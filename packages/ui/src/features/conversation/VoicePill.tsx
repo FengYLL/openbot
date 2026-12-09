@@ -302,16 +302,17 @@ export function VoicePill(props: VoicePillProps) {
       },
       options,
     );
-    const release = () => {
+    const release = (lost?: () => void) => {
       if (!holding) return props.onTalkEnd();
       holding = false;
-      (props.onTalkLost ?? props.onTalkCancel)();
+      (lost ?? props.onTalkCancel)();
     };
-    window.addEventListener("blur", release, options);
+    const blur = () => release(props.onTalkLost);
+    window.addEventListener("blur", blur, options);
     document.addEventListener(
       "visibilitychange",
       () => {
-        if (document.visibilityState === "hidden") release();
+        if (document.visibilityState === "hidden") blur();
       },
       options,
     );

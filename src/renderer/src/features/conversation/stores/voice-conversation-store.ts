@@ -139,6 +139,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let disposed = false;
   let endedGeneration: number | undefined;
   let finishing: Promise<void> = Promise.resolve();
+  let keptAfterEnd = false;
   let turn: Turn | undefined;
   let preparation: "idle" | "loading" | "ready" = "idle";
   let releaseWhenListening = false;
@@ -440,7 +441,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       return;
     }
     turn.own = ++generation;
-    if (!turn.spoke) restartRecording(turn);
+    if (!speaking(turn)) restartRecording(turn);
     setStep("listening");
     setState((draft) => {
       draft.heard = "";
@@ -693,13 +694,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       draft.levels = quietLevels();
     });
     const own = current.own;
-    ended.recorder.addEventListener(
-      "stop",
-      () => {
-        finishing = finishTurn(ended, own);
-      },
-      { once: true },
-    );
+    finishing = new Promise((resolve) => {
+      ended.recorder.addEventListener("stop", () => resolve(finishTurn(ended, own)), { once: true });
+    });
     ended.recorder.stop();
   }
 
@@ -739,7 +736,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         failure_code: "transcription_failed",
       });
       if (disposed) {
-        deps.showFailure(voiceTranscriptionError(error));
+        if (current.chunks.length > 0) deps.showFailure(voiceTranscriptionError(error));
         return;
       }
       if (held) await resumeReply();
@@ -835,8 +832,12 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       return;
     }
     discardRecording(recordingId);
-    if (!disposed) notSent();
-    else if (WORD.test(text)) deps.keepWords(text);
+    if (!disposed) {
+      notSent();
+      return;
+    }
+    keptAfterEnd = true;
+    if (WORD.test(text)) deps.keepWords(text);
     else deps.showFailure(currentText().t("conversation.voice.notSent"));
   }
 
@@ -859,7 +860,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     const open = currentRecording(current);
     const own = current.own;
     const before = finishing;
-    const finish = () => (released ? finishTurn(open, own) : keepOpenTurn(open));
+    const finish = () => (released && !keptAfterEnd ? finishTurn(open, own) : keepOpenTurn(open));
     open.recorder.addEventListener(
       "stop",
       () => {
