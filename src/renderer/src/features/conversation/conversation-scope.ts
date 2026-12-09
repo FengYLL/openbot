@@ -3578,12 +3578,13 @@ export function createConversationViewScope(props: ConversationProps) {
     threadComposer.setText(key, appendVoiceTranscript(threadComposer.draft(key).text, words));
   }
   onCleanup(() => controller.voiceSessions.release());
-  const startVoiceConversation = ({ agentId, taskId }: VoiceChat, startMuted: boolean) =>
-    createVoiceConversation({
+  const startVoiceConversation = ({ agentId, taskId }: VoiceChat, startMuted: boolean) => {
+    const serverId = props.server?.id ?? "local";
+    return createVoiceConversation({
       agentId,
       taskId,
       startMuted,
-      serverId: props.server?.id ?? "local",
+      serverId,
       voice: conversationRuntime(props).voice,
       agent: conversationRuntime(props).agent,
       hearsAudio: () => {
@@ -3601,7 +3602,13 @@ export function createConversationViewScope(props: ConversationProps) {
       inChannel: Boolean(channel),
       agentName: () => (channel ? channel.voiceAgent() : props.agent)?.name,
       end: () => controller.voiceSessions.stop({ agentId, taskId }),
+      keepWords: (words) => keepSpokenWords({ agentId, taskId }, serverId, words),
+      showFailure: (message) => {
+        if (taskId === null) setConversationError({ agentId, serverId }, message);
+        else actionToast.error(message);
+      },
     });
+  };
 
   return {
     sideThreadOpen,
