@@ -758,7 +758,7 @@ function nodeOfStep(step: WorkflowStep, current: NodeMap, ran: NodeMap | null, s
   const then = ran?.get(step.nodeId);
   if (!then) return now;
   const settings = saved.get(step.id)?.settings;
-  return now && settings && !ranWith(then, settings) && ranWith(now, settings) ? now : then;
+  return now?.kind === then.kind && settings && !ranWith(then, settings) && ranWith(now, settings) ? now : then;
 }
 
 function compactStep(step: WorkflowStep, current: NodeMap, ran: NodeMap | null, saved: SavedSettings) {
