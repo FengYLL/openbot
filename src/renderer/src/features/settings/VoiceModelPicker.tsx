@@ -348,13 +348,13 @@ export function VoiceModelSheet<Id extends string>(props: VoiceModelSheetProps<I
   const suggested = () => (searching() ? [] : shown().filter((model) => suitsLanguages(model, props.languages)));
   const other = () => shown().filter((model) => !suggested().includes(model));
   const languageList = () => format.list(props.languages.map((language) => t(VOICE_LANGUAGE_NAME[language])));
-  const unheardLanguages = () =>
+  const weakLanguages = () =>
     props.languages.filter((language) => !shown().some((model) => suitsLanguages(model, [language])));
   const noSuggestedText = () => {
-    const unheard = unheardLanguages();
-    if (unheard.length === 0) return t("settings.voice.model.noSuggested");
-    const languages = format.list(unheard.map((language) => t(VOICE_LANGUAGE_NAME[language])));
-    return t("settings.voice.model.noneHearsWell", { languages });
+    const weak = weakLanguages();
+    if (weak.length === 0) return t("settings.voice.model.noSuggested");
+    const languages = format.list(weak.map((language) => t(VOICE_LANGUAGE_NAME[language])));
+    return t("settings.voice.model.noneKnowsWell", { languages });
   };
   const row = (model: CatalogModel<Id>) => (
     <VoiceModelSheetRow

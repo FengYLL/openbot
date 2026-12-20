@@ -981,7 +981,7 @@ export const messages = {
   "settings.voice.model.results": "결과",
   "settings.voice.model.noMatches": "검색과 일치하는 모델이 없습니다.",
   "settings.voice.model.noSuggested": "여기에는 모든 언어를 잘 아는 모델이 없습니다.",
-  "settings.voice.model.noneHearsWell": "아직 이 언어를 잘 알아듣는 모델이 여기에 없어요: {languages}",
+  "settings.voice.model.noneKnowsWell": "아직 이 언어를 잘 아는 모델이 여기에 없어요: {languages}",
   "settings.voice.model.gradeHelp":
     "등급은 모델이 각 언어를 얼마나 잘 아는지에 대한 OpenBot의 추정치로, A(최고)부터 C까지입니다. 언어가 3개 이상이면 행에 가장 낮은 등급이 표시됩니다. 대시는 모델이 그 언어를 지원하지 않는다는 뜻입니다.",
   "settings.voice.model.parakeetUltra.description":

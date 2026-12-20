@@ -1007,7 +1007,7 @@ export const messages = {
   "settings.voice.model.results": "תוצאות",
   "settings.voice.model.noMatches": "אין מודל שמתאים לחיפוש.",
   "settings.voice.model.noSuggested": "אין כאן מודל שמכיר היטב את כל השפות שלך.",
-  "settings.voice.model.noneHearsWell": "עדיין אין כאן מודל שמבין היטב את השפות האלה: {languages}.",
+  "settings.voice.model.noneKnowsWell": "עדיין אין כאן מודל שמכיר היטב את השפות האלה: {languages}.",
   "settings.voice.model.gradeHelp":
     "הציונים הם הערכה של OpenBot לכמה טוב המודל מכיר כל אחת מהשפות שלך, מ-A (הכי טוב) עד C. עם 3 שפות או יותר, השורה מציגה את הציון החלש ביותר. מקף אומר שהמודל לא תומך בשפה.",
   "settings.voice.model.parakeetUltra.description":

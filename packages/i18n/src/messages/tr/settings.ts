@@ -1002,7 +1002,7 @@ export const messages = {
   "settings.voice.model.results": "Sonuçlar",
   "settings.voice.model.noMatches": "Aramayla eşleşen model yok.",
   "settings.voice.model.noSuggested": "Buradaki hiçbir model tüm dillerinizi iyi bilmiyor.",
-  "settings.voice.model.noneHearsWell": "Buradaki hiçbir model şu dilleri henüz iyi anlamıyor: {languages}.",
+  "settings.voice.model.noneKnowsWell": "Buradaki hiçbir model şu dilleri henüz iyi bilmiyor: {languages}.",
   "settings.voice.model.gradeHelp":
     "Notlar, bir modelin dillerinizin her birini ne kadar iyi bildiğine dair OpenBot tahminidir; A (en iyi) ile C arasındadır. 3 veya daha fazla dilde satır en düşük notu gösterir. Tire, modelin o dili desteklemediği anlamına gelir.",
   "settings.voice.model.parakeetUltra.description":

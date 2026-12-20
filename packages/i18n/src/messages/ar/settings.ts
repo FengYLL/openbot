@@ -1062,7 +1062,7 @@ export const messages = {
   "settings.voice.model.results": "النتائج",
   "settings.voice.model.noMatches": "لا يوجد نموذج يطابق البحث.",
   "settings.voice.model.noSuggested": "لا يوجد هنا نموذج يعرف كل لغاتك جيدًا.",
-  "settings.voice.model.noneHearsWell": "لا يوجد هنا بعد نموذج يفهم هذه اللغات جيدًا: {languages}.",
+  "settings.voice.model.noneKnowsWell": "لا يوجد هنا بعد نموذج يعرف هذه اللغات جيدًا: {languages}.",
   "settings.voice.model.gradeHelp":
     "الدرجات هي تقدير OpenBot لمدى معرفة النموذج بكل لغة من لغاتك، من A (الأفضل) إلى C. مع 3 لغات أو أكثر، يعرض الصف أضعف درجة. تعني الشرطة أن النموذج لا يدعم اللغة.",
   "settings.voice.model.parakeetUltra.description":

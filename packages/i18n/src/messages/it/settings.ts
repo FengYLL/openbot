@@ -1018,7 +1018,7 @@ export const messages = {
   "settings.voice.model.results": "Risultati",
   "settings.voice.model.noMatches": "Nessun modello corrisponde alla ricerca.",
   "settings.voice.model.noSuggested": "Nessun modello qui conosce bene tutte le tue lingue.",
-  "settings.voice.model.noneHearsWell": "Nessun modello qui capisce ancora bene queste lingue: {languages}.",
+  "settings.voice.model.noneKnowsWell": "Nessun modello qui conosce ancora bene queste lingue: {languages}.",
   "settings.voice.model.gradeHelp":
     "I voti sono la stima di OpenBot di quanto bene un modello conosce ciascuna delle tue lingue, da A (il migliore) a C. Con 3 o più lingue, la riga mostra il voto più basso. Un trattino significa che il modello non supporta la lingua.",
   "settings.voice.model.parakeetUltra.description":
