@@ -1736,7 +1736,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     thread: PiThread,
     model: PiStateModel,
   ) {
-    const root = this.options.providerStateDirectory ?? tmpdir();
+    const root = (this.options.confine ? undefined : this.options.providerStateDirectory) ?? tmpdir();
     yield* providerCall(() => mkdir(root, { recursive: true, mode: 0o700 }));
     const folder = yield* Effect.acquireRelease(
       providerCall(() => mkdtemp(join(root, "openbot-pi-compaction-"))),
