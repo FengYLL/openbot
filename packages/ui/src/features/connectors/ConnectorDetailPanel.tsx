@@ -320,6 +320,7 @@ export function ConnectorDetailPanel(
         {(detail) => (
           <TelegramIntegrationPanel
             {...detail().props}
+            setup={props.setup}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}

@@ -118,7 +118,10 @@ export function createMarketplaceNavigation(): MarketplaceNavigation {
 }
 
 export function connectorOpensSetup(app: MarketplaceApp): boolean {
-  return app.kind === "connector" && (app.connector === "slack" || app.connector === "discord");
+  return (
+    app.kind === "connector" &&
+    (app.connector === "slack" || app.connector === "discord" || app.connector === "telegram")
+  );
 }
 
 export function openAppSetup(nav: MarketplaceNavigation, id: string): void {
