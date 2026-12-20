@@ -710,12 +710,11 @@
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 720px;
   height: 100%;
   align-items: center;
   align-self: stretch;
   gap: 0;
-  margin-inline-start: calc(-1 * var(--openbot-space-2));
+  margin-inline: calc(-1 * var(--openbot-space-2)) calc(2 * var(--openbot-space-6));
 }
 
 .dashboard-tab-row .agent-threads-header {
