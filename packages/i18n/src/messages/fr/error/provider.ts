@@ -296,6 +296,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode n’a pas fini de se charger à temps. OpenBot va réessayer.",
   "error.provider.opencodeRateLimited":
     "Le fournisseur du modèle a refusé la requête à cause de sa limite de débit. Attendez quelques minutes ou choisissez un autre modèle, puis réessayez.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "Le fournisseur du modèle a refusé la requête à cause de sa limite de débit. Il accepte de nouveau les requêtes dans environ {minutes} min. Attendez ou choisissez un autre modèle, puis réessayez.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "Le fournisseur du modèle a refusé la requête à cause de sa limite de débit. Il accepte de nouveau les requêtes dans environ {hours} h. Attendez ou choisissez un autre modèle, puis réessayez.\n{detail}",
   "error.provider.opencodeBilling":
     "Le fournisseur du modèle a refusé la requête à cause de la facturation du compte. Attendre ne corrige pas ce problème. Ajoutez un moyen de paiement ou des fonds dans le compte du fournisseur, ou choisissez un autre modèle.\n{detail}",
   "error.provider.opencodeInvalidUpload":

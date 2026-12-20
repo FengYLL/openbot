@@ -260,6 +260,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "لم ينتهِ OpenCode من التحميل في الوقت المحدد. سيحاول OpenBot مرة أخرى.",
   "error.provider.opencodeRateLimited":
     "رفض مزوّد النموذج الطلب بسبب حد المعدل. انتظر بضع دقائق أو اختر نموذجًا آخر، ثم أعد المحاولة.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "رفض مزوّد النموذج الطلب بسبب حد المعدل. يقبل الطلبات مرة أخرى بعد نحو {minutes} دقيقة. انتظر أو اختر نموذجًا آخر، ثم أعد المحاولة.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "رفض مزوّد النموذج الطلب بسبب حد المعدل. يقبل الطلبات مرة أخرى بعد نحو {hours} ساعة. انتظر أو اختر نموذجًا آخر، ثم أعد المحاولة.\n{detail}",
   "error.provider.opencodeBilling":
     "رفض مزوّد النموذج الطلب بسبب فوترة الحساب. الانتظار لا يحل هذه المشكلة. أضف طريقة دفع أو رصيدًا في حساب المزوّد، أو اختر نموذجًا آخر.\n{detail}",
   "error.provider.opencodeInvalidUpload":

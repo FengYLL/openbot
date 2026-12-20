@@ -280,6 +280,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode is niet op tijd klaar met laden. OpenBot probeert het opnieuw.",
   "error.provider.opencodeRateLimited":
     "De modelaanbieder heeft het verzoek geweigerd vanwege de limiet op het aantal verzoeken. Wacht een paar minuten of kies een ander model, en probeer het opnieuw.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "De modelaanbieder heeft het verzoek geweigerd vanwege de limiet op het aantal verzoeken. Over ongeveer {minutes} min. neemt hij weer verzoeken aan. Wacht of kies een ander model, en probeer het opnieuw.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "De modelaanbieder heeft het verzoek geweigerd vanwege de limiet op het aantal verzoeken. Over ongeveer {hours} u neemt hij weer verzoeken aan. Wacht of kies een ander model, en probeer het opnieuw.\n{detail}",
   "error.provider.opencodeBilling":
     "De modelaanbieder heeft het verzoek geweigerd vanwege de facturering van het account. Wachten lost dit niet op. Voeg een betaalmethode of tegoed toe in het account van de aanbieder, of kies een ander model.\n{detail}",
   "error.provider.opencodeInvalidUpload":

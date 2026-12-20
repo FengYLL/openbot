@@ -291,6 +291,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode non ha finito di caricarsi in tempo. OpenBot riproverà.",
   "error.provider.opencodeRateLimited":
     "Il provider del modello ha rifiutato la richiesta per via del suo limite di frequenza. Aspetta qualche minuto o scegli un altro modello, poi riprova.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "Il provider del modello ha rifiutato la richiesta per via del suo limite di frequenza. Accetta di nuovo le richieste tra circa {minutes} min. Aspetta o scegli un altro modello, poi riprova.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "Il provider del modello ha rifiutato la richiesta per via del suo limite di frequenza. Accetta di nuovo le richieste tra circa {hours} h. Aspetta o scegli un altro modello, poi riprova.\n{detail}",
   "error.provider.opencodeBilling":
     "Il provider del modello ha rifiutato la richiesta a causa della fatturazione dell'account. Aspettare non risolve il problema. Aggiungi un metodo di pagamento o dei fondi nell'account del provider, oppure scegli un altro modello.\n{detail}",
   "error.provider.opencodeInvalidUpload":

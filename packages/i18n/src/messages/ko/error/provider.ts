@@ -278,6 +278,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode가 제시간에 로드를 마치지 못했습니다. OpenBot이 다시 시도합니다.",
   "error.provider.opencodeRateLimited":
     "모델 제공자가 속도 제한 때문에 요청을 거부했어요. 몇 분 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "모델 제공자가 속도 제한 때문에 요청을 거부했어요. 약 {minutes}분 후에 다시 요청을 받아요. 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "모델 제공자가 속도 제한 때문에 요청을 거부했어요. 약 {hours}시간 후에 다시 요청을 받아요. 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.opencodeBilling":
     "모델 제공자가 계정 결제 문제 때문에 요청을 거부했어요. 기다려도 해결되지 않아요. 제공자 계정에 결제 수단이나 잔액을 추가하거나 다른 모델을 선택하세요.\n{detail}",
   "error.provider.opencodeInvalidUpload":

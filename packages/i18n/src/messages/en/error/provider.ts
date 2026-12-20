@@ -270,6 +270,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.opencodeStillStarting": "OpenCode did not finish loading in time. OpenBot will try again.",
   "error.provider.opencodeRateLimited":
     "The model provider refused the request because of its rate limit. Wait a few minutes or choose another model, then try again.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "The model provider refused the request because of its rate limit. It accepts requests again in about {minutes} min. Wait, or choose another model, then try again.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "The model provider refused the request because of its rate limit. It accepts requests again in about {hours} h. Wait, or choose another model, then try again.\n{detail}",
   "error.provider.opencodeBilling":
     "The model provider refused the request because of the account's billing. Waiting does not fix this. Add a payment method or funds in the provider account, or choose another model.\n{detail}",
   "error.provider.opencodeInvalidUpload":

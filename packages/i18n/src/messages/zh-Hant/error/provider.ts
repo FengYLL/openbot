@@ -246,6 +246,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode 未能及時完成載入。OpenBot 會再試一次。",
   "error.provider.opencodeRateLimited":
     "模型供應商因速率限制拒絕了該請求。請等幾分鐘或選擇其他模型，然後重試。\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "模型供應商因速率限制拒絕了該請求。約 {minutes} 分鐘後它會再次接受請求。請等待或選擇其他模型，然後重試。\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "模型供應商因速率限制拒絕了該請求。約 {hours} 小時後它會再次接受請求。請等待或選擇其他模型，然後重試。\n{detail}",
   "error.provider.opencodeBilling":
     "模型供應商因帳戶的帳單問題拒絕了該請求。等待無法解決此問題。請在供應商帳戶中新增付款方式或儲值，或選擇其他模型。\n{detail}",
   "error.provider.opencodeInvalidUpload":

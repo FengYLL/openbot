@@ -261,6 +261,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode לא סיים להיטען בזמן. OpenBot ינסה שוב.",
   "error.provider.opencodeRateLimited":
     "ספק המודלים דחה את הבקשה בגלל מגבלת הקצב שלו. יש להמתין כמה דקות או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "ספק המודלים דחה את הבקשה בגלל מגבלת הקצב שלו. הוא יקבל בקשות שוב בעוד כ-{minutes} דק׳. יש להמתין או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "ספק המודלים דחה את הבקשה בגלל מגבלת הקצב שלו. הוא יקבל בקשות שוב בעוד כ-{hours} שע׳. יש להמתין או לבחור מודל אחר, ואז לנסות שוב.\n{detail}",
   "error.provider.opencodeBilling":
     "ספק המודלים דחה את הבקשה בגלל החיוב בחשבון. המתנה לא תפתור זאת. יש להוסיף אמצעי תשלום או כספים בחשבון הספק, או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeInvalidUpload":

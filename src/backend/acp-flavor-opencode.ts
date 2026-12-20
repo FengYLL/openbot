@@ -221,6 +221,22 @@ const OPENCODE_REQUEST_FAILURES = [
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
+const OPENCODE_LONGEST_RETRY_WAIT_MS = 45 * 24 * 60 * 60_000;
+
+function openCodeRateLimitText(retryAfterMs: unknown, reason: string): string {
+  const detail = shownFailureDetail(reason);
+  if (
+    typeof retryAfterMs !== "number" ||
+    !Number.isFinite(retryAfterMs) ||
+    retryAfterMs <= 0 ||
+    retryAfterMs > OPENCODE_LONGEST_RETRY_WAIT_MS
+  )
+    return sourceText("error.provider.opencodeRateLimited", { detail });
+  const minutes = Math.ceil(retryAfterMs / 60_000);
+  if (minutes < 60) return sourceText("error.provider.opencodeRateLimitedMinutes", { minutes, detail });
+  return sourceText("error.provider.opencodeRateLimitedHours", { hours: Math.round(minutes / 60), detail });
+}
+
 function openCodeRequestFailure(
   error: unknown,
   detail: string,
@@ -277,6 +293,8 @@ function openCodeRequestFailure(
     return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const errorName = isRecord(error.data) ? error.data.errorName : undefined;
   const matched = OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
+  if (errorName === "provider.rate-limit" || matched === "error.provider.opencodeRateLimited")
+    return openCodeRateLimitText(isRecord(error.data) ? error.data.retryAfterMs : undefined, redact(reason));
   const connection = connectionFailure(reason);
   if (
     endpoint?.host &&

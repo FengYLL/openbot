@@ -278,6 +278,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode zamanında yüklenmeyi bitiremedi. OpenBot yeniden deneyecek.",
   "error.provider.opencodeRateLimited":
     "Model sağlayıcısı, hız sınırı nedeniyle isteği reddetti. Birkaç dakika bekleyin veya başka bir model seçin, sonra tekrar deneyin.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "Model sağlayıcısı, hız sınırı nedeniyle isteği reddetti. Yaklaşık {minutes} dk sonra yeniden istek kabul eder. Bekleyin veya başka bir model seçin, sonra tekrar deneyin.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "Model sağlayıcısı, hız sınırı nedeniyle isteği reddetti. Yaklaşık {hours} sa sonra yeniden istek kabul eder. Bekleyin veya başka bir model seçin, sonra tekrar deneyin.\n{detail}",
   "error.provider.opencodeBilling":
     "Model sağlayıcısı, hesabın faturalandırması nedeniyle isteği reddetti. Beklemek bunu çözmez. Sağlayıcı hesabına bir ödeme yöntemi veya bakiye ekleyin ya da başka bir model seçin.\n{detail}",
   "error.provider.opencodeInvalidUpload":

@@ -284,6 +284,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "O OpenCode não terminou de carregar a tempo. O OpenBot vai tentar de novo.",
   "error.provider.opencodeRateLimited":
     "O provedor do modelo recusou a solicitação por causa do limite de taxa dele. Aguarde alguns minutos ou escolha outro modelo e tente novamente.\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "O provedor do modelo recusou a solicitação por causa do limite de taxa dele. Ele volta a aceitar solicitações em cerca de {minutes} min. Aguarde ou escolha outro modelo e tente novamente.\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "O provedor do modelo recusou a solicitação por causa do limite de taxa dele. Ele volta a aceitar solicitações em cerca de {hours} h. Aguarde ou escolha outro modelo e tente novamente.\n{detail}",
   "error.provider.opencodeBilling":
     "O provedor do modelo recusou a solicitação por causa da cobrança da conta. Esperar não resolve. Adicione uma forma de pagamento ou fundos na conta do provedor, ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeInvalidUpload":

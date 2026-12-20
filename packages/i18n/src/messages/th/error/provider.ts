@@ -251,6 +251,10 @@ export const messages = {
   "error.provider.opencodeStillStarting": "OpenCode โหลดไม่เสร็จภายในเวลาที่กำหนด OpenBot จะลองอีกครั้ง",
   "error.provider.opencodeRateLimited":
     "ผู้ให้บริการโมเดลปฏิเสธคำขอเพราะเกินขีดจำกัดอัตรา รอสักครู่หรือเลือกโมเดลอื่น แล้วลองอีกครั้ง\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "ผู้ให้บริการโมเดลปฏิเสธคำขอเพราะเกินขีดจำกัดอัตรา จะรับคำขออีกครั้งในอีกประมาณ {minutes} นาที รอหรือเลือกโมเดลอื่น แล้วลองอีกครั้ง\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "ผู้ให้บริการโมเดลปฏิเสธคำขอเพราะเกินขีดจำกัดอัตรา จะรับคำขออีกครั้งในอีกประมาณ {hours} ชม. รอหรือเลือกโมเดลอื่น แล้วลองอีกครั้ง\n{detail}",
   "error.provider.opencodeBilling":
     "ผู้ให้บริการโมเดลปฏิเสธคำขอเพราะปัญหาการเรียกเก็บเงินของบัญชี การรอไม่ช่วยแก้ปัญหานี้ เพิ่มวิธีชำระเงินหรือเติมเงินในบัญชีผู้ให้บริการ หรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.opencodeInvalidUpload":

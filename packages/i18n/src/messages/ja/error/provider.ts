@@ -289,6 +289,10 @@ export const messages = {
     "OpenCode の読み込みが時間内に終わりませんでした。OpenBot がもう一度試します。",
   "error.provider.opencodeRateLimited":
     "モデルプロバイダーがレート制限のためリクエストを拒否しました。数分待つか別のモデルを選んでから、もう一度お試しください。\n{detail}",
+  "error.provider.opencodeRateLimitedMinutes":
+    "モデルプロバイダーがレート制限のためリクエストを拒否しました。約 {minutes} 分後にリクエストを再び受け付けます。待つか別のモデルを選んでから、もう一度お試しください。\n{detail}",
+  "error.provider.opencodeRateLimitedHours":
+    "モデルプロバイダーがレート制限のためリクエストを拒否しました。約 {hours} 時間後にリクエストを再び受け付けます。待つか別のモデルを選んでから、もう一度お試しください。\n{detail}",
   "error.provider.opencodeBilling":
     "モデルプロバイダーがアカウントの請求の問題のためリクエストを拒否しました。待っても解決しません。プロバイダーのアカウントに支払い方法または残高を追加するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeInvalidUpload":
