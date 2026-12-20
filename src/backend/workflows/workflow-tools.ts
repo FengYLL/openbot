@@ -749,8 +749,9 @@ type NodeMap = ReadonlyMap<string, WorkflowNode>;
 
 const nodeMap = (graph: WorkflowGraph): NodeMap => new Map(graph.nodes.map((node) => [node.id, node]));
 
-function ranWith(node: WorkflowNode, settings: WorkflowFields) {
-  return Object.entries(runtimeFields(node)).every(([name, value]) => settings[name] === value);
+function fieldsRanWith(node: WorkflowNode, settings: WorkflowFields): number | null {
+  const fields = Object.entries(runtimeFields(node));
+  return fields.every(([name, value]) => settings[name] === value) ? fields.length : null;
 }
 
 function nodeOfStep(step: WorkflowStep, current: NodeMap, ran: NodeMap | null, saved: SavedSettings) {
@@ -758,7 +759,10 @@ function nodeOfStep(step: WorkflowStep, current: NodeMap, ran: NodeMap | null, s
   const then = ran?.get(step.nodeId);
   if (!then) return now;
   const settings = saved.get(step.id)?.settings;
-  return now?.kind === then.kind && settings && !ranWith(then, settings) && ranWith(now, settings) ? now : then;
+  if (now?.kind !== then.kind || !settings) return then;
+  const matchedNow = fieldsRanWith(now, settings);
+  const matchedThen = fieldsRanWith(then, settings);
+  return matchedNow !== null && (matchedThen === null || matchedNow > matchedThen) ? now : then;
 }
 
 function compactStep(step: WorkflowStep, current: NodeMap, ran: NodeMap | null, saved: SavedSettings) {

@@ -950,13 +950,13 @@ try {
       .parse(value)
       .steps.filter((step) => step.nodeId === draftNodeId);
   };
-  const draftDeadline = Date.now() + WAIT_MS;
-  const endedSteps = async (count: number) => {
-    let steps = await draftSteps("renamed-wait", draftRunId);
+  const endedSteps = async (count: number, runId = draftRunId) => {
+    const deadline = Date.now() + WAIT_MS;
+    let steps = await draftSteps("renamed-wait", runId);
     while (steps.length < count || steps.some((step) => step.status === "running" || step.status === "queued")) {
-      if (Date.now() > draftDeadline) throw new Error(`The named model step did not end: ${JSON.stringify(steps)}`);
+      if (Date.now() > deadline) throw new Error(`The named model step did not end: ${JSON.stringify(steps)}`);
       await new Promise((done) => setImmediate(done));
-      steps = await draftSteps("renamed-wait", draftRunId);
+      steps = await draftSteps("renamed-wait", runId);
     }
     return steps;
   };
@@ -993,6 +993,33 @@ try {
       first?.label === "Draft A" &&
       first.settings?.model === "model-a",
     afterRetry,
+  );
+  const cleared = await call("renamed-clear", "edit_workflow", {
+    workflowId: draft.workflowId,
+    ops: [{ op: "update", node: draftNodeId, fields: { stepName: "Draft C", model: "" } }],
+  });
+  check("edit_workflow clears the model of the model step", cleared.ok, cleared.value);
+  const defaultRunId = runStarted.parse(
+    (await call("renamed-run-default", "run_workflow", { workflowId: draft.workflowId })).value,
+  ).runId;
+  const [failedDefault] = await endedSteps(1, defaultRunId);
+  assert.ok(failedDefault);
+  const added = await call("renamed-add-model", "edit_workflow", {
+    workflowId: draft.workflowId,
+    ops: [{ op: "update", node: draftNodeId, fields: { stepName: "Draft D", model: "model-d" } }],
+  });
+  check("edit_workflow sets a model on the model step again", added.ok, added.value);
+  await runCauseEffect(workflows.retryStep({ stepId: failedDefault.stepId, requestId: "renamed-retry-default" }));
+  const afterAdded = await endedSteps(2, defaultRunId);
+  const retriedAdded = afterAdded.find((step) => step.stepId !== failedDefault.stepId);
+  const firstDefault = afterAdded.find((step) => step.stepId === failedDefault.stepId);
+  check(
+    "a retry after an edit that sets a model has the new name, and the first attempt with no model keeps the old name",
+    retriedAdded?.label === "Draft D" &&
+      retriedAdded.settings?.model === "model-d" &&
+      firstDefault?.label === "Draft C" &&
+      firstDefault.settings?.model === undefined,
+    afterAdded,
   );
 
   report.passed = true;
