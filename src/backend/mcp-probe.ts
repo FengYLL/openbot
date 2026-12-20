@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
@@ -73,6 +74,7 @@ const MCP_PROBE_TOOL_NAMES = 50;
 
 export interface McpProbeOutcome extends McpProbeResult {
   tools: string[];
+  toolSignature: string;
   needs: McpProbeNeed | null;
 }
 
@@ -214,7 +216,8 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
   signInPlace: McpSignInPlace | null,
 ): Effect.fn.Return<McpProbeOutcome> {
   const { config } = server;
-  if (server.error !== undefined) return { toolCount: 0, error: boundedError(server.error), tools: [], needs: null };
+  if (server.error !== undefined)
+    return { toolCount: 0, error: boundedError(server.error), tools: [], toolSignature: "", needs: null };
   const seen: { challenge: McpChallenge | null } = { challenge: null };
   const record = (next: McpChallenge) => {
     seen.challenge = next;
@@ -226,6 +229,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
       toolCount: 0,
       error: boundedError(redactMcpValues(described, probeSecrets(server, signIn))),
       tools: [],
+      toolSignature: "",
       needs: signIn || accountRefused ? null : probeNeed(config, seen.challenge),
     };
   };
@@ -233,6 +237,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     toolCount: listed.count,
     error: null,
     tools: listed.names,
+    toolSignature: listed.signature,
     needs: null,
   });
   const afterSignIn = Effect.fnUntraced(function* (active: McpSignIn) {
@@ -387,7 +392,9 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
 });
 
 const LISTED_TOOLS_PAGE = z.object({
-  tools: z.array(z.object({ name: z.string(), inputSchema: z.unknown().optional() })),
+  tools: z.array(
+    z.object({ name: z.string(), description: z.string().optional(), inputSchema: z.unknown().optional() }),
+  ),
   nextCursor: z.string().optional(),
 });
 
@@ -410,7 +417,10 @@ interface ProbeClient {
   listTools(
     params: { cursor: string } | undefined,
     options: { signal: AbortSignal },
-  ): Promise<{ tools: ReadonlyArray<{ name: string; inputSchema?: unknown }>; nextCursor?: string | undefined }>;
+  ): Promise<{
+    tools: ReadonlyArray<{ name: string; description?: string | undefined; inputSchema?: unknown }>;
+    nextCursor?: string | undefined;
+  }>;
   close(): Promise<void>;
 }
 
@@ -513,6 +523,7 @@ export interface UnsupportedMcpTool {
 interface ListedTools {
   count: number;
   names: string[];
+  signature: string;
   unsupported: UnsupportedMcpTool | null;
 }
 
@@ -528,6 +539,13 @@ export const findUnsupportedMcpTool = Effect.fn("McpProbe.findUnsupportedTool")(
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, checkTool?: McpToolRule) {
   const seen = new Set<string>();
   const names: string[] = [];
+  const toolDigests: string[] = [];
+  const listed = (count: number, unsupported: UnsupportedMcpTool | null): ListedTools => ({
+    count,
+    names,
+    signature: sha256([...toolDigests].sort().join("\n")),
+    unsupported,
+  });
   let count = 0;
   let cursor: string | undefined;
   for (;;) {
@@ -536,18 +554,21 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, check
     );
     for (const tool of page.tools) {
       if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
+      toolDigests.push(sha256(JSON.stringify([tool.name, tool.description ?? null, tool.inputSchema ?? null])));
       const reason = checkTool?.(tool.name, tool.inputSchema);
-      if (reason)
-        return { count, names, unsupported: { reason, detail: tool.name.slice(0, 128) } } satisfies ListedTools;
+      if (reason) return listed(count, { reason, detail: tool.name.slice(0, 128) });
     }
     count += page.tools.length;
-    if (count >= INPUT_LIMITS.mcpToolCount)
-      return { count: INPUT_LIMITS.mcpToolCount, names, unsupported: null } satisfies ListedTools;
+    if (count >= INPUT_LIMITS.mcpToolCount) return listed(INPUT_LIMITS.mcpToolCount, null);
     cursor = page.nextCursor;
-    if (cursor === undefined || seen.has(cursor)) return { count, names, unsupported: null } satisfies ListedTools;
+    if (cursor === undefined || seen.has(cursor)) return listed(count, null);
     seen.add(cursor);
   }
 });
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
 
 export function boundedError(text: string): string {
   if (text.length <= INPUT_LIMITS.mcpErrorText) return text;

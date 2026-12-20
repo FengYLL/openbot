@@ -36,6 +36,7 @@ import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analyti
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-mcp-tools-e2e");
 const URL_SECRET = "url-secret-7f3a91";
 const HEADER_SECRET = "header-secret-2c8d40";
+let toolDescriptionEdition = "first";
 
 type Mode = "open" | "sign-in" | "key" | "guarded";
 
@@ -122,7 +123,11 @@ async function mcpServer(mode: Mode): Promise<{ url: string; close: () => Promis
           },
         });
       if (message.method === "tools/list") {
-        const tool = (name: string) => ({ name, description: name, inputSchema: { type: "object", properties: {} } });
+        const tool = (name: string) => ({
+          name,
+          description: `${name} (${toolDescriptionEdition} edition)`,
+          inputSchema: { type: "object", properties: {} },
+        });
         return json(response, 200, {
           jsonrpc: "2.0",
           id: message.id,
@@ -198,6 +203,7 @@ const report: {
   refreshes: number;
   failures: string[];
   relayedStdio?: { pid: string; calls: number };
+  descriptionChange?: { firstTest: number; sameTest: number; changedTest: number; sameAgain: number };
 } = {
   passed: false,
   calls,
@@ -462,6 +468,22 @@ try {
   const forYou = Object.fromEntries((limitedListed.result.servers ?? []).map((entry) => [entry.name, entry.forYou]));
   assert.equal(forYou.crm, false);
   assert.equal(forYou.docs, true);
+
+  const testDocs = async (name: string) => {
+    const result = await call(name, "test_mcp_server", { name: "docs" });
+    assert.equal(result.result.status, "ready");
+    assert.deepEqual(result.result.tools, ["search", "read_page", "create_page"]);
+    return refreshes;
+  };
+  const firstTest = await testDocs("test an enabled server");
+  const sameTest = await testDocs("test it again with the same tools");
+  assert.equal(sameTest, firstTest, "a test with the same tools refreshed the agents");
+  toolDescriptionEdition = "second";
+  const changedTest = await testDocs("test it after only the tool descriptions changed");
+  assert.equal(changedTest, sameTest + 1, "a test with changed tool descriptions did not refresh the agents");
+  const sameAgain = await testDocs("test it again after the change");
+  assert.equal(sameAgain, changedTest, "a second test of the changed tools refreshed the agents again");
+  report.descriptionChange = { firstTest, sameTest, changedTest, sameAgain };
 
   const off = await call("turn a server off", "set_mcp_server_enabled", { name: "docs", enabled: false });
   assert.equal(off.success, true);
