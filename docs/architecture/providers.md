@@ -1941,6 +1941,11 @@ and the user's own older Hermes then cannot read them. `resolveHermesCli` looks 
 On Windows, `where.exe` for each provider CLI also searches the User and Machine `PATH` that the registry
 holds now, after the `PATH` that OpenBot got at start, so a check finds a CLI that was installed or
 repaired while OpenBot was open.
+When OpenBot got no `HERMES_HOME` at start, each Hermes check on Windows reads the User, then the
+Machine `HERMES_HOME` that the registry holds now. OpenBot then uses that folder for the program
+search, the version check, the start, the sign-in and the import, and gives it to Hermes, so a custom
+Hermes folder that the user saved while OpenBot was open works without a restart. A `HERMES_HOME`
+that OpenBot got at start always wins.
 
 A missing CLI is `not-installed`. On macOS and Linux, with no `OPENBOT_HERMES_PATH`, its row has a
 Download: `HermesInstaller` (`src/main/hermes-installer.ts`) runs the official installer as the

@@ -64,6 +64,7 @@ import {
   COPILOT_ENV,
   cliPathEnvironment,
   compareReleases,
+  hermesEnvironment,
   isVersion,
   kimiLoginArgs,
   resolveAntigravityCli,
@@ -80,6 +81,7 @@ import {
   resolveMuseCli,
   resolveOpencodeCli,
   resolvePiCli,
+  savedHermesHomeEnvironment,
 } from "./cli";
 import { clineFreeModels } from "./cline-free-models";
 import { trustCursorFolder } from "./cursor-mcp-disabled";
@@ -1639,19 +1641,19 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "hermes",
     signIn: {
       kind: "cli-command",
-      command: { argv: HERMES_NOUS_SIGN_IN, env: () => ({}), timeoutMs: CLI_LOGIN_TIMEOUT_MS },
+      command: { argv: HERMES_NOUS_SIGN_IN, env: savedHermesHomeEnvironment, timeoutMs: CLI_LOGIN_TIMEOUT_MS },
     },
     codeSignIn: {
       kind: "cli",
       flow: "device",
       command: {
         argv: [...HERMES_NOUS_SIGN_IN, "--no-browser"],
-        env: () => ({}),
+        env: savedHermesHomeEnvironment,
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
         closeInput: true,
       },
     },
-    signInFiles: () => ["auth.json", ".env", "config.yaml"].map((name) => join(hermesHome(), name)),
+    signInFiles: () => ["auth.json", ".env", "config.yaml"].map((name) => join(hermesHome(hermesEnvironment()), name)),
     resolveCli: (options) => resolveHermesCli({ launchProcess: options?.launchProcess }),
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
@@ -1665,13 +1667,21 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         ...(confinement
           ? {
               confine: (target) =>
-                confineHermesTarget(target, confinement, { ...process.env, ...context.agentEnvironment?.() }),
+                confineHermesTarget(
+                  target,
+                  confinement,
+                  hermesEnvironment({ ...process.env, ...context.agentEnvironment?.() }),
+                ),
             }
           : {}),
         extraEnv: () => {
           const agentEnvironment = context.agentEnvironment?.() ?? {};
           return {
-            ...hermesSettingsEnvironment({ ...process.env, ...agentEnvironment }, context.providerStateDirectory),
+            ...hermesSettingsEnvironment(
+              hermesEnvironment({ ...process.env, ...agentEnvironment }),
+              context.providerStateDirectory,
+            ),
+            ...savedHermesHomeEnvironment(),
             ...agentEnvironment,
           };
         },
@@ -1694,7 +1704,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         argv: HERMES_ARGV,
         profileGeneration: true,
         env: {},
-        extraEnv: () => hermesSettingsEnvironment(process.env, context.providerStateDirectory),
+        extraEnv: () => ({
+          ...hermesSettingsEnvironment(hermesEnvironment(), context.providerStateDirectory),
+          ...savedHermesHomeEnvironment(),
+        }),
         signInMessage: sourceText("error.provider.hermesSignIn"),
         authenticate: requireHermesProvider,
         servesModel: context.servesModel,

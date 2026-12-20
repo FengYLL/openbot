@@ -13,6 +13,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { parse as parseYaml } from "yaml";
+import { hermesEnvironment } from "../backend/cli";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
 import { createRedaction } from "./instance-transfer-service";
 import { archiveDirectory, inspectArchive, normalizedFiles } from "./skill-package";
@@ -66,7 +67,7 @@ export interface HermesProfileData {
 }
 
 export function hermesRoot(
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = hermesEnvironment(),
   home: string = homedir(),
   platform: NodeJS.Platform = process.platform,
 ): string {
