@@ -901,6 +901,7 @@ export class TurnLifecycle {
     this.#runningTurns.clear();
     this.#noUpdateTurns.clear();
     this.#turnPlanMarks.clear();
+    this.#untrackedPlanThreads.clear();
     this.#heldQuietAnswers.clear();
     this.#taskStartTurns.clear();
     this.#quietChannelTurns.clear();

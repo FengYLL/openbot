@@ -698,7 +698,7 @@ const USER_SEND_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIVE_VOICE_RELAYED_LIMIT = 50;
 const FROM_CHROME_LIMIT = 200;
 const CLOSED_QUESTION_NOTE_LIMIT = 200;
-const PLAN_LOOKUP_MESSAGES = 200;
+const PLAN_LOOKUP_MESSAGES = 1000;
 
 export function userSendKey(
   sender: ConversationMessageSender | undefined,
