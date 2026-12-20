@@ -532,7 +532,7 @@ export class AcpConfiguration {
   ): Effect.Effect<void, ProviderClientOperationError> {
     return this.#timed("session/set_model", () => {
       const connection = this.#connection(thread);
-      this.#processModel(connection).value = null;
+      if (this.options.processWideModel) this.#processModel(connection).value = null;
       return connection.request("session/set_model", {
         sessionId: thread.id,
         modelId: value,

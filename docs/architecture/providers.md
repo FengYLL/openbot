@@ -1584,14 +1584,14 @@ session: in one shared process, a turn set its model and another agent's turn ch
 first prompt ran, so the first agent ran on the other agent's model (#30362). And the CLI has no
 `session/close`: it keeps each session that it opened or loaded, with the stdio MCP servers of that
 session (the Computer Use driver and the user's servers), until the process stops. In one shared
-process that the agents keep busy, each routine run, task or reloaded session added one set of
-MCP processes, until the computer ran out of memory (#35007). Now an idle session closes with its
-process. On macOS and Linux, OpenBot then stops the process group (`endProcessGroupOnExit`), so the
-MCP servers of the session stop too. The
-session loads again in a new process (`session/load`) on its next turn. This costs one process for
-each open Cursor session and a process start on that turn. `AcpConfiguration` remembers the model of
-each process connection, so a turn sends `session/set_config_option` only when the model of its
-process changes (#3800).
+process that the agents keep busy, each routine run, task or reloaded session added one set of MCP
+processes, until the computer ran out of memory (#35007). Now an idle session closes with its
+process: after `ACP_SESSION_IDLE_RELEASE_MS`, or at once when another session becomes idle
+(`ACP_IDLE_SESSION_LIMIT` is 1). On macOS and Linux, OpenBot then stops the process group
+(`endProcessGroupOnExit`), so the MCP servers of the session stop too. The session loads again in a
+new process (`session/load`) on its next turn. This costs one process for each open Cursor session
+and a process start on that turn. `AcpConfiguration` remembers the model of each process connection,
+so a turn sends `session/set_config_option` only when the model of its process changes (#3800).
 
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
