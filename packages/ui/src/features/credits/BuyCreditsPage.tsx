@@ -80,8 +80,10 @@ function position(index: number): string {
 type PriceVat = "included" | "extra" | "none";
 
 function priceVat(details: BillingDetails): PriceVat {
-  if (details.country === null) return "extra";
-  return chargesVat(details.country, details.vatId) ? "included" : "none";
+  const country = details.country ?? details.suggestedCountry ?? null;
+  if (country === null) return "extra";
+  if (!chargesVat(country, details.vatId)) return "none";
+  return details.country === null ? "extra" : "included";
 }
 
 function shownPrice(net: number, vat: PriceVat): number {
@@ -432,14 +434,13 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
   const [confirming, setConfirming] = createSignal<{ stop: CreditStop; button: HTMLElement | undefined } | null>(null);
   const [moving, setMoving] = createSignal(false);
   const [redeeming, setRedeeming] = createSignal(false);
-  const [vat, setVat] = createSignal<PriceVat>("extra");
+  const billingDetails = untrack(() => props.billingDetails);
+  const [vat, setVat] = createSignal<PriceVat | null>(billingDetails ? null : "extra");
   const loadVat = () => {
-    void untrack(() => props.billingDetails)
-      ?.getDetails()
-      .then(
-        (details) => setVat(priceVat(details)),
-        () => undefined,
-      );
+    void billingDetails?.getDetails().then(
+      (details) => setVat(priceVat(details)),
+      () => setVat((current) => current ?? "extra"),
+    );
   };
   loadVat();
   const credits = () => props.store.state.credits;
@@ -468,7 +469,7 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
   const ready = createMemo((): CreditsState | null => {
     const state = credits();
     const chosen = currency();
-    return state?.available && chosen !== null && target() ? { ...state, currency: chosen } : null;
+    return state?.available && chosen !== null && target() && vat() !== null ? { ...state, currency: chosen } : null;
   });
   const pickCurrency = (next: HostedCurrency) => {
     const chosen = HOSTED_BILLING_CURRENCY[next];
@@ -494,8 +495,8 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
     const chosen = confirming();
     if (!state || !where || !chosen) return;
     setPayButton(chosen.button);
-    const opened = await props.store.openCheckout(checkoutRequest(chosen.stop, state.currency, where, consent));
     loadVat();
+    const opened = await props.store.openCheckout(checkoutRequest(chosen.stop, state.currency, where, consent));
     if (opened) setConfirming(null);
   };
 
@@ -581,7 +582,7 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
                         credits: state(),
                         target: selected(),
                         pending: props.store.state.pending !== null,
-                        vat: vat(),
+                        vat: vat() ?? "extra",
                         estimates: estimates(),
                         onPay: pay,
                       }}
