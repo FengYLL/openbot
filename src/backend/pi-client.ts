@@ -1372,6 +1372,10 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       );
     } else if (record.type === "compaction_start" || record.type === "compaction_end") {
       turn.compacting = record.type === "compaction_start";
+      if (failedOverflowRecovery(record)) {
+        turn.failure = sourceText("error.provider.piContextRecoveryFailed");
+        turn.failureCause = "context_too_long";
+      }
     } else if (record.type === "message_update") {
       const update = getRecord(record, "assistantMessageEvent");
       const kind = getString(update, "type");
@@ -2035,6 +2039,16 @@ function openRouterCreditError(message: string): string {
   if (/\b(?:openrouter_key_limit|key (?:spending |credit )?limit (?:exceeded|reached|exhausted))\b/iu.test(message))
     return sourceText("error.provider.openrouterKeyLimit");
   return sourceText("error.provider.openrouterCreditLimit");
+}
+
+function failedOverflowRecovery(record: DynamicRecord): boolean {
+  return (
+    record.type === "compaction_end" &&
+    getString(record, "reason") === "overflow" &&
+    record.aborted !== true &&
+    record.willRetry !== true &&
+    Boolean(getString(record, "errorMessage"))
+  );
 }
 
 function piFailureCause(message: string | null): CauseCode {

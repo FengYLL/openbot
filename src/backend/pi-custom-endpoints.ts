@@ -18,6 +18,8 @@ const PAYLOAD_FILE = "endpoints.json";
 const CHILD_EXTENSION_ID = "openbot-custom-endpoints";
 
 const DEFAULT_CONTEXT_WINDOW = 128_000;
+const MIN_OUTPUT_TOKENS = 16;
+const OUTPUT_FIELDS = ["max_completion_tokens", "max_tokens", "max_output_tokens"] as const;
 
 interface EndpointPayload {
   readonly id: string;
@@ -157,6 +159,20 @@ function loadInSubagents(pi, extensionPath) {
   });
 }
 
+function keepOutputMinimum(pi, endpoints) {
+  const completions = new Set(endpoints.filter((endpoint) => endpoint.api === "openai-completions").map((endpoint) => endpoint.id));
+  if (completions.size === 0) return;
+  pi.on("before_provider_request", (event, ctx) => {
+    const payload = event.payload;
+    if (!payload || typeof payload !== "object" || !completions.has(ctx.model?.provider)) return undefined;
+    const raised = ${JSON.stringify(OUTPUT_FIELDS)}.filter(
+      (field) => typeof payload[field] === "number" && payload[field] < ${MIN_OUTPUT_TOKENS},
+    );
+    if (raised.length === 0) return undefined;
+    return { ...payload, ...Object.fromEntries(raised.map((field) => [field, ${MIN_OUTPUT_TOKENS}])) };
+  });
+}
+
 export default function (pi) {
   const extensionPath = ownPath();
   const slot = Symbol.for("openbot.pi.customEndpoints");
@@ -165,7 +181,9 @@ export default function (pi) {
   if (!payload) return;
   loadInSubagents(pi, extensionPath);
   const literal = (value) => value.replaceAll("$", "$$$$").replace(/^!/, "$$!");
-  for (const endpoint of JSON.parse(payload)) {
+  const endpoints = JSON.parse(payload);
+  keepOutputMinimum(pi, endpoints);
+  for (const endpoint of endpoints) {
     pi.registerProvider(endpoint.id, {
       name: endpoint.name,
       baseUrl: endpoint.baseUrl,

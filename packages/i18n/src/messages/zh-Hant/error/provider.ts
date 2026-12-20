@@ -468,6 +468,8 @@ export const messages = {
     "模型無法讀取此聊天中的一張圖片。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。如果你傳送了圖片，請換一張圖片。",
   "error.provider.requestTooLarge":
     "此聊天太大，無法傳送給模型。這通常是聊天中的圖片導致的。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。",
+  "error.provider.piContextRecoveryFailed":
+    "該對話對模型來說已經太長，壓縮後也沒有騰出足夠空間。請重新發送你的訊息。如果該提示再次出現，請開始新對話。",
   "error.provider.opencodeSessionRejected":
     "OpenCode 拒絕了該請求，但沒有說明原因。長對話中或更換模型後可能出現這種情況。OpenBot 已帶著對話歷史開啟了新的 OpenCode 會話。請重試。如果錯誤仍然出現，請選擇其他模型或降低強度。",
   "error.provider.opencodeInputRefused":

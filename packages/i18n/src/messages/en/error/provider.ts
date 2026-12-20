@@ -513,6 +513,8 @@ export const messages = defineMessages("error.provider", {
     "The model could not read an image in this chat. OpenBot started a new {provider} session with the chat history. Try again. If you sent an image, send a different one.",
   "error.provider.requestTooLarge":
     "This chat became too large to send to the model. Images in the chat often cause this. OpenBot started a new {provider} session with the chat history. Try again.",
+  "error.provider.piContextRecoveryFailed":
+    "This chat became too long for the model, and compacting it did not make enough room. Send your message again. If this message comes back, start a new chat.",
   "error.provider.opencodeSessionRejected":
     "OpenCode refused the request and did not give the cause. This can occur in a long chat or after a model change. OpenBot started a new OpenCode session with the chat history. Try again. If the error continues, select a different model or a lower effort.",
   "error.provider.opencodeInputRefused":
