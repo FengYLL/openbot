@@ -1292,7 +1292,7 @@ const readSavedHermesHome = Effect.fn("Cli.readSavedHermesHome")(function* () {
 });
 
 export function savedHermesHomeEnvironment(): Readonly<Record<string, string>> {
-  return savedHermesHome ? { HERMES_HOME: savedHermesHome } : {};
+  return savedHermesHome && !process.env.HERMES_HOME?.trim() ? { HERMES_HOME: savedHermesHome } : {};
 }
 
 export function hermesEnvironment(environment: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
