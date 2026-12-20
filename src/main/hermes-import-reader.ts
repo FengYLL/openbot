@@ -66,7 +66,7 @@ export interface HermesProfileData {
   hasHistory: boolean;
 }
 
-export function hermesRoot(
+function hermesRoot(
   env: NodeJS.ProcessEnv = hermesEnvironment(),
   home: string = homedir(),
   platform: NodeJS.Platform = process.platform,
