@@ -9,6 +9,7 @@ import {
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
@@ -253,6 +254,8 @@ interface AcpUserRequest {
 export const PARTIAL_LIST_RECHECK_MS = 5_000;
 
 export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
+
+const logger = createOpenBotLogger("acp-client");
 
 const COPILOT_PLAN_USED_UP =
   /^\s*(?:Add a payment method to continue\.?|Error: You have exceeded your monthly quota\b[^\n]*)\s*$/u;
@@ -590,15 +593,9 @@ function cursorTurnFailure(error: unknown, detail: string): string {
   const text = errorText(error);
   if (CURSOR_STREAM_FAILURE.test(text))
     return sourceText("error.provider.acpServerLost", { provider: agentProviderName("cursor") });
-  if (CURSOR_PROVIDER_FAILURE.test(text))
-    return sourceText("error.provider.acpProviderFailed", { provider: agentProviderName("cursor") });
-  return detail;
-}
-
-function cursorFailureCause(error: unknown): CauseCode | null {
-  const text = errorText(error);
-  if (CURSOR_STREAM_FAILURE.test(text)) return "network";
-  return CURSOR_PROVIDER_FAILURE.test(text) ? "provider_internal_error" : null;
+  if (!CURSOR_PROVIDER_FAILURE.test(text) || classifyFailure(text) !== "unknown") return detail;
+  logger.warn("Cursor refused a prompt with a provider error.", { message: detail });
+  return sourceText("error.provider.acpProviderFailed", { provider: agentProviderName("cursor") });
 }
 
 export const CURSOR_ACP_FLAVOR: AcpFlavor = {
@@ -616,7 +613,7 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   connectionLostChunk: /^\s*Error: RetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*\s*$/u,
   providerFailedChunk: /^\s*Error: NonRetriableError: [^\n]*\s*$/u,
   turnFailure: cursorTurnFailure,
-  failureCause: cursorFailureCause,
+  failureCause: (error) => (CURSOR_STREAM_FAILURE.test(errorText(error)) ? "network" : null),
   processWideModel: true,
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,

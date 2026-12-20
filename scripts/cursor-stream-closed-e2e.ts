@@ -29,6 +29,8 @@ interface Report {
   providerChunk?: CanceledTurn;
   providerReject?: CanceledTurn;
   providerSplitQuote?: TurnResult;
+  providerAuthChunk?: CanceledTurn;
+  providerModelReject?: CanceledTurn;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-cursor-stream-closed-e2e-"));
@@ -105,6 +107,15 @@ try {
     "provider_internal_error",
     "A refused prompt with a provider error is a provider failure.",
   );
+
+  report.providerAuthChunk = await runWithCause("provider-auth-chunk-case");
+  assert.equal(report.providerAuthChunk.status, "failed", "A provider sign-in error fails the turn.");
+  assert.equal(report.providerAuthChunk.causeCode, "authentication", "A provider sign-in error keeps its cause.");
+
+  report.providerModelReject = await runWithCause("provider-model-reject-case");
+  assert.equal(report.providerModelReject.status, "failed", "A refused prompt with a model error fails the turn.");
+  assert.equal(report.providerModelReject.causeCode, "model_not_found", "A refused prompt keeps its model cause.");
+  assert.notEqual(report.providerModelReject.error, providerFailed, "A model error keeps its own text.");
 
   report.providerSplitQuote = await runTurn(client, thread, { text: "provider-split-quote-case" });
   assert.equal(report.providerSplitQuote.reply, SPLIT_QUOTE, "An answer that quotes the provider error keeps it.");

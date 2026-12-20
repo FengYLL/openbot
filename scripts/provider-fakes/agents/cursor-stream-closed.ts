@@ -34,6 +34,15 @@ serveFakeAcpAgent({
     } else if (text.includes("provider-reject-case")) {
       peer.fail(request, { code: -32603, message: "Internal error", data: { details: PROVIDER_FAILURE } });
       return;
+    } else if (text.includes("provider-auth-chunk-case")) {
+      peer.say(sessionId, "\n\nError: NonRetriableError: Invalid API key");
+    } else if (text.includes("provider-model-reject-case")) {
+      peer.fail(request, {
+        code: -32603,
+        message: "Internal error",
+        data: { details: "NonRetriableError: Model not found" },
+      });
+      return;
     } else if (text.includes("provider-split-quote-case")) {
       peer.say(sessionId, "Cursor said: Error: NonRetri");
       peer.say(sessionId, "ableError: Provider Error The resource was not found.");

@@ -4255,13 +4255,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return;
       }
       if (this.#flavor.providerFailedChunk?.test(update.content.text)) {
-        logger.warn("An ACP agent sent a provider error as its answer.", {
-          provider: this.provider,
-          message: this.#redact(update.content.text.trim()),
-        });
+        const failure = this.#redact(update.content.text.trim());
+        logger.warn("An ACP agent sent a provider error as its answer.", { provider: this.provider, message: failure });
+        const cause = classifyFailure(failure);
         turn.receivedOutput = true;
-        turn.failureCause = "provider_internal_error";
-        turn.providerError = sourceText("error.provider.acpProviderFailed", { provider: this.#label });
+        turn.failureCause = cause === "unknown" ? "provider_internal_error" : cause;
+        turn.providerError =
+          cause === "unknown" ? sourceText("error.provider.acpProviderFailed", { provider: this.#label }) : failure;
         return;
       }
       if (!turn.text.trim() && this.#flavor.emptyReplyChunk?.test(update.content.text)) {
