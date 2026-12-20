@@ -129,7 +129,7 @@ export const FailedSteps: Story = {
     <div style={{ width: "640px" }}>
       <AgentStepsDisclosure
         steps={[
-          { id: "p1", kind: "progress", text: "Working through the next tool-assisted step…" },
+          { id: "p1", kind: "progress", text: "Looking for the right tool…" },
           {
             id: "p2",
             kind: "progress",
@@ -137,7 +137,7 @@ export const FailedSteps: Story = {
             error:
               "Error: ENOENT: no such file or directory, open '/Users/me/project/config/settings.json'\n    at Object.openSync (node:fs:573:3)",
           },
-          { id: "p3", kind: "progress", text: "Working through the next tool-assisted step…" },
+          { id: "p3", kind: "progress", text: "Using “save issue” in linear…" },
           {
             id: "p4",
             kind: "progress",

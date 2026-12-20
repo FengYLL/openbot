@@ -3,7 +3,9 @@ import { mkdtemp, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { CODEX_UNFIT_SKILLS } from "../src/backend/agent/codex-prompt-settings";
+import { toolProgressText } from "../src/backend/agent/thread-items";
 import { resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { getRecord, getString, isRecord } from "../src/backend/protocol";
@@ -28,7 +30,7 @@ const BROWSER_NAMESPACE = "openbot_browser";
 const TAB_TITLE = "Smoke tab 5512";
 const DIRECT_BROWSER_TOOLS = ["open", "list_tabs", "snapshot", "navigate", "click", "type", "run_script"];
 
-const TURNS: Array<{ step: string; prompt: string; expect: string[] }> = [
+const TURNS: Array<{ step: string; prompt: string; expect: string[]; steps?: string[] }> = [
   {
     step: "core tools",
     prompt:
@@ -57,6 +59,7 @@ const TURNS: Array<{ step: string; prompt: string; expect: string[] }> = [
       `Use the OpenBot tool_search tool to find the \`${ECHO_TOOL}\` tool, then run it once with tool_call. ` +
       "Reply with the text it returns.",
     expect: ["dynamicToolCall:tool_search", "dynamicToolCall:tool_call"],
+    steps: [sourceText("status.agent.toolsFinding")],
   },
   {
     step: "browser tool",
@@ -83,6 +86,7 @@ const TURNS: Array<{ step: string; prompt: string; expect: string[] }> = [
 interface TurnLog {
   step: string;
   items: string[];
+  steps: string[];
   reply: string;
   expectMissing: string[];
   requests: number;
@@ -144,6 +148,9 @@ agent.client.on("notification", (notification) => {
     const item = getRecord(notification.params, "item");
     if (!item) return;
     current.items.push(itemLabel(item));
+    const type = getString(item, "type");
+    const step = type ? toolProgressText({ ...item, type }, false) : null;
+    if (step) current.steps.push(step);
     if (getString(item, "type") === "agentMessage") current.reply = getString(item, "text") ?? "";
   }
 });
@@ -171,7 +178,7 @@ const prompt: {
 try {
   thread = await agent.startThread(workspace, MODEL, openbotConfig(agent.read));
   for (const turn of TURNS) {
-    current = { step: turn.step, items: [], reply: "", expectMissing: [], requests: 0, input: 0 };
+    current = { step: turn.step, items: [], steps: [], reply: "", expectMissing: [], requests: 0, input: 0 };
     try {
       const requests = await agent.runTurn(thread.id, turn.prompt, 300_000);
       current.requests = requests.length;
@@ -180,7 +187,11 @@ try {
       current.error = error instanceof Error ? error.message : String(error);
     }
     const labels = current.items;
-    current.expectMissing = turn.expect.filter((expected) => !labels.some((label) => matches(label, expected)));
+    const shown = current.steps;
+    current.expectMissing = [
+      ...turn.expect.filter((expected) => !labels.some((label) => matches(label, expected))),
+      ...(turn.steps ?? []).filter((step) => !shown.includes(step)).map((step) => `step "${step}"`),
+    ];
     turns.push(current);
     process.stdout.write(
       `${turn.step.padEnd(14)} requests=${current.requests} input=${current.input} ` +
@@ -204,7 +215,11 @@ try {
   await removeRun(root);
 }
 
+const UNNAMED_STEP = sourceText("status.agent.toolStepWorking");
 const failures = [
+  ...turns
+    .filter((turn) => turn.steps.includes(UNNAMED_STEP))
+    .map((turn) => `${turn.step}: a tool step shows "${UNNAMED_STEP}"`),
   ...turns.filter((turn) => turn.error).map((turn) => `${turn.step}: ${turn.error}`),
   ...turns
     .filter((turn) => turn.expectMissing.length > 0)

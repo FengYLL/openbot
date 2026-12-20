@@ -4941,7 +4941,8 @@ export class TurnLifecycle {
     const usage = completed ? toolUsage(item) : null;
     if (usage) this.#hooks.emitToolUsage({ ...usage, agentId, turnId });
     if (yield* this.#images.handleItem(agentId, threadId, turnId, item, completed)) return;
-    const toolProgress = toolProgressText(item, completed);
+    const progress = toolProgressText(item, completed);
+    const toolProgress = progress === null ? null : this.#hooks.redactMcp(progress);
     const running = this.#runningTurns.get(turnId);
     const openTools = running?.openTools;
     let lastToolClosed = false;
