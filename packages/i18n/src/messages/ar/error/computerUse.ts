@@ -13,4 +13,8 @@ export const messages = {
   "error.computerUse.socketNotReady": "لم يقبل اتصالًا خلال {seconds} ثانية. {reason}",
   "error.computerUse.stoppedByUser":
     "أوقف المستخدم التحكم في الحاسوب لهذا الوكيل. لا تستخدم التحكم في الحاسوب مرة أخرى في هذا الدور.",
+  "error.computerUse.typingUnconfirmed":
+    "أرسل type_text المفاتيح، لكن الحقل لم يُظهر أي تغيير، لذلك لا يُعرف هل وصل النص.",
+  "error.computerUse.typingUnconfirmedNext":
+    "اقرأ الشاشة قبل أن تكتب مرة أخرى. قد يكون النص موجودًا بالفعل: اكتب فقط ما ينقص.",
 } as const satisfies PartialTranslation<typeof source>;

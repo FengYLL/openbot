@@ -14,4 +14,8 @@ export const messages = {
   "error.computerUse.socketNotReady": "{seconds}초 안에 연결을 받지 못했어요. {reason}",
   "error.computerUse.stoppedByUser":
     "사용자가 이 에이전트의 컴퓨터 제어를 중지했어요. 이번 턴에서는 컴퓨터 제어를 다시 사용하지 마세요.",
+  "error.computerUse.typingUnconfirmed":
+    "type_text가 키를 보냈지만 필드에 변화가 없어서 텍스트가 들어갔는지 알 수 없어요.",
+  "error.computerUse.typingUnconfirmedNext":
+    "다시 입력하기 전에 화면을 읽으세요. 텍스트가 이미 들어가 있을 수 있어요. 빠진 부분만 입력하세요.",
 } as const satisfies PartialTranslation<typeof source>;

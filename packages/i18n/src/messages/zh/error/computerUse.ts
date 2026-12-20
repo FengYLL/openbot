@@ -12,4 +12,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared": "Computer Use 套接字目录 {path} 向其他用户开放了访问权限。",
   "error.computerUse.socketNotReady": "{seconds} 秒内未接受连接。{reason}",
   "error.computerUse.stoppedByUser": "用户已停止此助手的 Computer Use。本轮中不要再使用 Computer Use。",
+  "error.computerUse.typingUnconfirmed": "type_text 已发送按键，但字段没有变化，因此不知道文本是否已输入。",
+  "error.computerUse.typingUnconfirmedNext": "再次输入前请先读取屏幕。文本可能已经在那里：只输入缺少的部分。",
 } as const satisfies PartialTranslation<typeof source>;

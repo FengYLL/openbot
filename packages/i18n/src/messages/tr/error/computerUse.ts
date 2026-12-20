@@ -14,4 +14,8 @@ export const messages = {
   "error.computerUse.socketNotReady": "{seconds} saniye içinde bağlantı kabul etmedi. {reason}",
   "error.computerUse.stoppedByUser":
     "Kullanıcı bu ajan için Bilgisayar Kullanımını durdurdu. Bu turda Bilgisayar Kullanımını yeniden kullanma.",
+  "error.computerUse.typingUnconfirmed":
+    "type_text tuşları gönderdi ancak alanda değişiklik görünmedi, bu yüzden metnin ulaşıp ulaşmadığı bilinmiyor.",
+  "error.computerUse.typingUnconfirmedNext":
+    "Yeniden yazmadan önce ekranı oku. Metin zaten orada olabilir: yalnızca eksik olanı yaz.",
 } as const satisfies PartialTranslation<typeof source>;

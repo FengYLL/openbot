@@ -22,6 +22,12 @@ import {
   type WindowReadScope,
 } from "./cua-driver-element-cursor";
 import { parseAnswerLine, rewriteCallAnswer } from "./cua-driver-structured-text";
+import {
+  TYPING_TOOLS,
+  typingTakesDelay,
+  withPacedTyping,
+  withUnconfirmedTyping,
+} from "./cua-driver-unconfirmed-typing";
 
 const MAX_REQUEST_LINE_BYTES = 1_048_576;
 
@@ -396,6 +402,7 @@ class CallAnswerLines extends Transform {
   readonly #now: () => number;
   readonly #compact: CompactScreenshot | null;
   readonly #listed: (line: Buffer) => Buffer;
+  readonly #pacedTyping: boolean;
 
   constructor(
     answered: (tool: string, ms: number) => void,
@@ -404,6 +411,7 @@ class CallAnswerLines extends Transform {
     now: () => number,
     compact: CompactScreenshot | null,
     listed: (line: Buffer) => Buffer,
+    pacedTyping: boolean,
   ) {
     super();
     this.#answered = answered;
@@ -412,6 +420,7 @@ class CallAnswerLines extends Transform {
     this.#now = now;
     this.#compact = compact;
     this.#listed = listed;
+    this.#pacedTyping = pacedTyping;
   }
 
   expect(request: ExpectedAnswer | null): void {
@@ -504,7 +513,8 @@ class CallAnswerLines extends Transform {
             onAnswer?.(answer);
           }
         : undefined;
-      this.push(withCopy(line, read, this.#compact));
+      const typing = this.#pacedTyping && TYPING_TOOLS.has(call?.tool ?? "");
+      this.push(withCopy(line, read, this.#compact, typing));
       if (isAccessibilityRefusal(line)) this.#refused();
     }
   }
@@ -540,6 +550,7 @@ function withCopy(
   line: Buffer,
   read: ((answer: DynamicRecord) => void) | undefined,
   compact: CompactScreenshot | null,
+  typing: boolean,
 ): Buffer {
   const pngCompact = compact && line.includes('"image/png"') ? compact : null;
   if (
@@ -553,9 +564,10 @@ function withCopy(
   if (!parsed) return line;
   read?.(parsed);
   const compacted = pngCompact ? withCompactImages(parsed, pngCompact) : null;
-  const rewritten = rewriteCallAnswer(compacted ?? parsed);
+  const changed = (typing ? withUnconfirmedTyping(compacted ?? parsed) : null) ?? compacted;
+  const rewritten = rewriteCallAnswer(changed ?? parsed);
   if (rewritten !== null) return Buffer.from(`${rewritten}\n`, "utf8");
-  return compacted ? Buffer.from(`${JSON.stringify(compacted)}\n`, "utf8") : line;
+  return changed ? Buffer.from(`${JSON.stringify(changed)}\n`, "utf8") : line;
 }
 
 function reviveLine(agent: AgentTap, sessionId: string | null): string | null {
@@ -620,6 +632,8 @@ export class CuaDriverActionTap {
   readonly #toolCallListeners = new Set<() => void>();
   readonly #compact: CompactScreenshot | null;
   readonly #foregroundInput: boolean;
+  readonly #pacedTyping: boolean;
+  #typingTakesDelay = true;
   #deliveryModeTools: ReadonlySet<string> = new Set();
   #typing = false;
   readonly #typingWaiters: TypingWaiter[] = [];
@@ -633,11 +647,13 @@ export class CuaDriverActionTap {
     logger: Logger = defaultLogger,
     compact: CompactScreenshot | null = null,
     foregroundInput = false,
+    pacedTyping = false,
   ) {
     this.#now = now;
     this.#logger = logger;
     this.#compact = compact;
     this.#foregroundInput = foregroundInput;
+    this.#pacedTyping = pacedTyping;
   }
 
   onAccessibilityRefused(listener: () => void): void {
@@ -917,6 +933,7 @@ export class CuaDriverActionTap {
       this.#now,
       this.#compact,
       (line) => this.#listed(line),
+      this.#pacedTyping,
     );
     const queue: RequestPiece[] = [];
     let waitingToType: (() => void) | null = null;
@@ -1142,13 +1159,15 @@ export class CuaDriverActionTap {
 
   #forwarded(line: string): string {
     const cleaned = withoutEmptyScreenshotFiles(line);
-    return this.#foregroundInput ? inForeground(cleaned, this.#deliveryModeTools) : cleaned;
+    const paced = this.#pacedTyping && this.#typingTakesDelay ? withPacedTyping(cleaned) : cleaned;
+    return this.#foregroundInput ? inForeground(paced, this.#deliveryModeTools) : paced;
   }
 
   #listed(line: Buffer): Buffer {
-    if (!this.#foregroundInput) return withListedTools(line, HIDDEN_TOOLS, null);
-    return withListedTools(line, FOREGROUND_HIDDEN_TOOLS, (tools) => {
-      this.#deliveryModeTools = deliveryModeTools(tools);
+    if (!this.#foregroundInput && !this.#pacedTyping) return withListedTools(line, HIDDEN_TOOLS, null);
+    return withListedTools(line, this.#foregroundInput ? FOREGROUND_HIDDEN_TOOLS : HIDDEN_TOOLS, (tools) => {
+      if (this.#foregroundInput) this.#deliveryModeTools = deliveryModeTools(tools);
+      if (this.#pacedTyping) this.#typingTakesDelay = typingTakesDelay(tools);
     });
   }
 

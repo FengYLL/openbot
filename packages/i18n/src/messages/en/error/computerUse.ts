@@ -13,4 +13,8 @@ export const messages = defineMessages("error.computerUse", {
   "error.computerUse.socketNotReady": "It did not accept a connection in {seconds} seconds. {reason}",
   "error.computerUse.stoppedByUser":
     "The user stopped Computer Use for this agent. Do not use Computer Use again in this turn.",
+  "error.computerUse.typingUnconfirmed":
+    "type_text sent the keys, but the field showed no change, so it is not known if the text arrived.",
+  "error.computerUse.typingUnconfirmedNext":
+    "Read the screen before you type again. The text can already be there: type only what is missing.",
 });

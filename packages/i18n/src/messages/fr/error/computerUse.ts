@@ -17,4 +17,8 @@ export const messages = {
   "error.computerUse.socketNotReady": "Il n’a accepté aucune connexion en {seconds} secondes. {reason}",
   "error.computerUse.stoppedByUser":
     "L’utilisateur a arrêté Computer Use pour cet agent. N’utilisez plus Computer Use pendant ce tour.",
+  "error.computerUse.typingUnconfirmed":
+    "type_text a envoyé les touches, mais le champ n’a montré aucun changement : on ne sait donc pas si le texte est arrivé.",
+  "error.computerUse.typingUnconfirmedNext":
+    "Lisez l’écran avant de taper à nouveau. Le texte est peut-être déjà là : tapez seulement ce qui manque.",
 } as const satisfies PartialTranslation<typeof source>;

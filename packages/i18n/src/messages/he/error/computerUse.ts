@@ -12,4 +12,7 @@ export const messages = {
   "error.computerUse.socketDirectoryShared": "תיקיית הסוקט {path} של שליטה במחשב פתוחה למשתמשים אחרים.",
   "error.computerUse.socketNotReady": "לא התקבל חיבור תוך {seconds} שניות. {reason}",
   "error.computerUse.stoppedByUser": "המשתמש עצר את השליטה במחשב עבור הסוכן הזה. אין להשתמש שוב בשליטה במחשב בתור הזה.",
+  "error.computerUse.typingUnconfirmed": "type_text שלח את ההקשות, אבל השדה לא הראה שינוי, ולכן לא ידוע אם הטקסט הגיע.",
+  "error.computerUse.typingUnconfirmedNext":
+    "יש לקרוא את המסך לפני הקלדה חוזרת. ייתכן שהטקסט כבר שם: יש להקליד רק את מה שחסר.",
 } as const satisfies PartialTranslation<typeof source>;

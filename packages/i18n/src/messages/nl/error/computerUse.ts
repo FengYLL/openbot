@@ -16,4 +16,8 @@ export const messages = {
   "error.computerUse.socketNotReady": "Er is binnen {seconds} seconden geen verbinding geaccepteerd. {reason}",
   "error.computerUse.stoppedByUser":
     "De gebruiker heeft computerbesturing voor deze agent gestopt. Gebruik computerbesturing niet meer in deze beurt.",
+  "error.computerUse.typingUnconfirmed":
+    "type_text heeft de toetsen verstuurd, maar het veld toonde geen wijziging. Het is dus niet bekend of de tekst is aangekomen.",
+  "error.computerUse.typingUnconfirmedNext":
+    "Lees het scherm voordat je opnieuw typt. De tekst kan er al staan: typ alleen wat ontbreekt.",
 } as const satisfies PartialTranslation<typeof source>;
