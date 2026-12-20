@@ -148,18 +148,14 @@ function shownPath(path: string): string {
 }
 
 export function toolLabel(tool: string): string | null {
-  const name = spokenName(tool);
+  const name = quote(tool);
   return name ? sourceText("status.agent.toolUsing", { tool: name }) : null;
 }
 
 export function appToolLabel(server: string, tool: string): string | null {
-  const app = spokenName(server);
-  const name = spokenName(tool);
+  const app = quote(server);
+  const name = quote(tool);
   return app && name ? sourceText("status.agent.appToolUsing", { tool: name, app }) : null;
-}
-
-function spokenName(value: string): string {
-  return quote(redactText(value).replace(/[_\-.]+/gu, " "));
 }
 
 function quote(value: string): string {

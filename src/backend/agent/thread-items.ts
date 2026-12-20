@@ -794,7 +794,12 @@ function toolLoadingProgress(item: ThreadItem, openBot: string | null): string {
 }
 
 function namedToolProgress(item: ThreadItem, openBot: string | null): string | null {
-  if (openBot) return toolLabel(openBot);
+  if (openBot) return openBot === "tool_call" ? null : toolLabel(openBot);
+  const bridged = bridgedToolName(item);
+  if (bridged) {
+    const dot = bridged.indexOf(".");
+    return dot > 0 ? appToolLabel(bridged.slice(0, dot), bridged.slice(dot + 1)) : toolLabel(bridged);
+  }
   const usage = toolUsage(item);
   return usage?.kind === "mcp" && usage.server && usage.tool ? appToolLabel(usage.server, usage.tool) : null;
 }

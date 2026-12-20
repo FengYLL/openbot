@@ -4857,7 +4857,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const openStep = [...turn.toolItems.values()].at(-1);
     const step = openStep ? toolProgressText(openStep, false) : null;
     return step
-      ? sourceText("error.agent.stepStalled", { detail: step })
+      ? sourceText("error.agent.stepStalled", { detail: this.#redact(step) })
       : sourceText("error.agent.turnStalled", { provider: this.#providerName(thread) });
   }
 

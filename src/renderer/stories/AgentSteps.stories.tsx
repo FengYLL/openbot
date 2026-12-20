@@ -137,7 +137,7 @@ export const FailedSteps: Story = {
             error:
               "Error: ENOENT: no such file or directory, open '/Users/me/project/config/settings.json'\n    at Object.openSync (node:fs:573:3)",
           },
-          { id: "p3", kind: "progress", text: "Using “save issue” in linear…" },
+          { id: "p3", kind: "progress", text: "Using “save_issue” in linear…" },
           {
             id: "p4",
             kind: "progress",
