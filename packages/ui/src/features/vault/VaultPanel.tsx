@@ -75,6 +75,7 @@ import type { UserErrorDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createStore, For, Match, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
+import { createRowWindow, ROW_WINDOW_FROM } from "../files/file-row-window";
 import type { SettingsCrumb } from "../settings/SettingsDialogShell";
 import { type VaultAgentChoice, type VaultAgentScope, VaultAgentsButton } from "./VaultAgents";
 import { VaultLinkAccount, type VaultLinkAccountProps } from "./VaultLinkAccount";
@@ -424,9 +425,17 @@ export function VaultPanel(props: VaultPanelProps) {
   const ready = () => props.state.status === "ready";
   const filters = () => FILTERS.filter((item) => item.value !== "apiKey" || props.apiKeys);
   const contacts = () => props.state.items.filter((item): item is VaultContactSummary => item.kind === "contact");
-  const count = (kind: Filter) => props.state.items.filter((item) => kind === "all" || item.kind === kind).length;
-  const visible = (kind: Filter) =>
-    props.state.items.filter((item) => (kind === "all" || item.kind === kind) && itemMatches(item, query()));
+  const counts = createMemo(() => {
+    const totals = new Map<Filter, number>([["all", props.state.items.length]]);
+    for (const item of props.state.items) totals.set(item.kind, (totals.get(item.kind) ?? 0) + 1);
+    return totals;
+  });
+  const count = (kind: Filter) => counts().get(kind) ?? 0;
+  const shown = createMemo(() => {
+    const kind = filter();
+    const needle = query();
+    return props.state.items.filter((item) => (kind === "all" || item.kind === kind) && itemMatches(item, needle));
+  });
   const empty = () => props.state.items.length === 0;
   const nearConnected = () => (props.near ? nearWalletConnected(props.near.status) : false);
   const nearOpen = () => nearPage() && nearConnected();
@@ -444,6 +453,57 @@ export function VaultPanel(props: VaultPanelProps) {
   const agentChoices = () => (props.state.agentScope && props.agents?.length ? props.agents : undefined);
   const saveAgents = (item: VaultItemSummary, agents: VaultAgentScope) =>
     run(() => props.onSave(saveInput(draftOf(item.kind, item), item.id, agents)));
+  const itemRow = (item: VaultItemSummary) => (
+    <Item class="settings-modal-row integrations-hub-row">
+      <Button
+        type="button"
+        variant="ghost"
+        class="integrations-hub-hitarea"
+        aria-label={t("vault.edit", { name: itemTitle(item) })}
+        onClick={() => openEdit(item.kind, item)}
+      />
+      <ItemMedia>
+        <ItemLogo item={item} />
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle class="vault-truncate">{itemTitle(item)}</ItemTitle>
+        <ItemDescription class="vault-truncate">{itemSummary(item)}</ItemDescription>
+      </ItemContent>
+      <ItemActions class="integrations-hub-actions">
+        <Show when={agentChoices()}>
+          {(agents) => (
+            <VaultAgentsButton
+              name={itemTitle(item)}
+              agents={agents()}
+              scope={item.agents ?? null}
+              onChange={async (scope) => {
+                await saveAgents(item, scope);
+              }}
+            />
+          )}
+        </Show>
+        <Show when={twoStepCodes.code(item.id)}>
+          {(code) => <TwoStepRowCode code={code()} now={twoStepCodes.now()} site={itemTitle(item)} onCopy={copyCode} />}
+        </Show>
+        <ItemMenu
+          item={item}
+          title={itemTitle(item)}
+          address={item.kind === "contact" ? contactLine(item) : ""}
+          mount={props.menuMount}
+          onEdit={() => openEdit(item.kind, item)}
+          onDelete={() =>
+            setUi((draft) => {
+              draft.failure = null;
+              draft.notice = null;
+              draft.deleting = item;
+            })
+          }
+          onCopySecret={(field) => void run(() => props.onCopy({ id: item.id, field }), "vault.copyFailed")}
+          onCopyText={(value) => void run(() => props.onCopyText(value), "vault.copyFailed")}
+        />
+      </ItemActions>
+    </Item>
+  );
 
   async function run(action: () => Promise<void>, fallback: AppTextKey = "vault.failed"): Promise<boolean> {
     setUi((draft) => {
@@ -627,87 +687,35 @@ export function VaultPanel(props: VaultPanelProps) {
                         />
                       )}
                     </Show>
-                    <ItemGroup class="settings-modal-card" surface="subtle" aria-label={t(tab.label)}>
+                    <Show when={filter() === tab.value}>
                       <Show
-                        when={visible(tab.value).length > 0}
+                        when={shown().length > ROW_WINDOW_FROM}
                         fallback={
-                          <Item class="server-settings-empty-row">
-                            <ItemContent>
-                              <ItemDescription>
-                                {empty()
-                                  ? t("vault.empty")
-                                  : query()
-                                    ? t("vault.noMatch", { query: query() })
-                                    : t(tab.empty)}
-                              </ItemDescription>
-                            </ItemContent>
-                          </Item>
+                          <ItemGroup class="settings-modal-card" surface="subtle" aria-label={t(tab.label)}>
+                            <Show
+                              when={shown().length > 0}
+                              fallback={
+                                <Item class="server-settings-empty-row">
+                                  <ItemContent>
+                                    <ItemDescription>
+                                      {empty()
+                                        ? t("vault.empty")
+                                        : query()
+                                          ? t("vault.noMatch", { query: query() })
+                                          : t(tab.empty)}
+                                    </ItemDescription>
+                                  </ItemContent>
+                                </Item>
+                              }
+                            >
+                              <For each={shown()}>{itemRow}</For>
+                            </Show>
+                          </ItemGroup>
                         }
                       >
-                        <For each={visible(tab.value)}>
-                          {(item) => (
-                            <Item class="settings-modal-row integrations-hub-row">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                class="integrations-hub-hitarea"
-                                aria-label={t("vault.edit", { name: itemTitle(item) })}
-                                onClick={() => openEdit(item.kind, item)}
-                              />
-                              <ItemMedia>
-                                <ItemLogo item={item} />
-                              </ItemMedia>
-                              <ItemContent>
-                                <ItemTitle class="vault-truncate">{itemTitle(item)}</ItemTitle>
-                                <ItemDescription class="vault-truncate">{itemSummary(item)}</ItemDescription>
-                              </ItemContent>
-                              <ItemActions class="integrations-hub-actions">
-                                <Show when={agentChoices()}>
-                                  {(agents) => (
-                                    <VaultAgentsButton
-                                      name={itemTitle(item)}
-                                      agents={agents()}
-                                      scope={item.agents ?? null}
-                                      onChange={async (scope) => {
-                                        await saveAgents(item, scope);
-                                      }}
-                                    />
-                                  )}
-                                </Show>
-                                <Show when={twoStepCodes.code(item.id)}>
-                                  {(code) => (
-                                    <TwoStepRowCode
-                                      code={code()}
-                                      now={twoStepCodes.now()}
-                                      site={itemTitle(item)}
-                                      onCopy={copyCode}
-                                    />
-                                  )}
-                                </Show>
-                                <ItemMenu
-                                  item={item}
-                                  title={itemTitle(item)}
-                                  address={item.kind === "contact" ? contactLine(item) : ""}
-                                  mount={props.menuMount}
-                                  onEdit={() => openEdit(item.kind, item)}
-                                  onDelete={() =>
-                                    setUi((draft) => {
-                                      draft.failure = null;
-                                      draft.notice = null;
-                                      draft.deleting = item;
-                                    })
-                                  }
-                                  onCopySecret={(field) =>
-                                    void run(() => props.onCopy({ id: item.id, field }), "vault.copyFailed")
-                                  }
-                                  onCopyText={(value) => void run(() => props.onCopyText(value), "vault.copyFailed")}
-                                />
-                              </ItemActions>
-                            </Item>
-                          )}
-                        </For>
+                        <ItemRowWindow items={shown()} label={t(tab.label)} row={itemRow} />
                       </Show>
-                    </ItemGroup>
+                    </Show>
                   </SlidingTabs.Content>
                 )}
               </For>
@@ -897,6 +905,26 @@ function ContactLogo(props: { name: string }) {
         {initials()}
       </Show>
     </span>
+  );
+}
+
+function ItemRowWindow(props: {
+  items: readonly VaultItemSummary[];
+  label: string;
+  row: (item: VaultItemSummary) => JSX.Element;
+}) {
+  const rows = createRowWindow(() => props.items.length);
+  const drawn = createMemo(() => props.items.slice(rows.start(), rows.end()));
+  return (
+    <ItemGroup
+      ref={rows.attach}
+      class="settings-modal-card"
+      surface="subtle"
+      aria-label={props.label}
+      style={{ "padding-block": `${rows.before()}px ${rows.after()}px` }}
+    >
+      <For each={drawn()}>{(item) => props.row(item)}</For>
+    </ItemGroup>
   );
 }
 
