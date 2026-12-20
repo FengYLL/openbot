@@ -43,6 +43,7 @@ const KEPT_IN_RESULTS: readonly (readonly [string, string])[] = [
   ["send file to user", "openbot.attach_files_to_response"],
   ["post message in channel", "openbot.send_to_channel"],
   ["agent settings", "openbot.show_setting"],
+  ["stop whatsapp code reply setting", "openbot.show_setting"],
   ["read discord messages", "openbot.messaging_history"],
   ["email the report", "openbot.email_send"],
   ["create a canvas", "openbot.edit_workflow"],

@@ -642,6 +642,16 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
     words: "switch change select pick list menu rail layout other",
   },
+  {
+    title: "WhatsApp: Personal number",
+    place:
+      "On a computer, in the OpenBot app (also in a browser at openbot.run/app): Marketplace > Apps > WhatsApp, then the Personal number switch under the linked number. On the phone app: Marketplace > Apps > WhatsApp > Personal number.",
+    about:
+      "Only the owner or an admin. On: only the user's “Message yourself” chat and the people that the user allowed reach the agents; unknown people get no reply and no code, and the waiting code requests are deleted. Off: each unknown person who writes gets a code (“This number answers only people that its owner allowed. Give the owner this code”), and the user approves them in Requests. To stop all replies of the number, also to allowed people: Pause on a computer, or turn off Answer messages on the phone app.",
+    words:
+      "code codes pairing pair unknown stranger strangers sender senders contact contacts reply replies answer automatic auto stop block ignore allow allowed people request requests private personal own",
+    matchesQuery: (query) => query.some((term) => hits(term, ["whatsapp"])),
+  },
 ];
 
 const CHAT_PLACES: readonly SettingLinkEntry[] = [
