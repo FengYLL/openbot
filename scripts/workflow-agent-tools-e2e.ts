@@ -914,6 +914,87 @@ try {
   }
   check("each step of a run with no trigger runs", titled.output === TITLE_ANSWER, titled);
 
+  const draftWorkflow = await call("renamed-create", "edit_workflow", {
+    title: "Slogan draft",
+    ops: [
+      {
+        op: "add",
+        ref: "draft",
+        kind: "llm",
+        fields: { stepName: "Draft A", provider: "codex", model: "model-a", prompt: "Draft a slogan." },
+      },
+    ],
+  });
+  check("edit_workflow makes a workflow with a named model step", draftWorkflow.ok, draftWorkflow.value);
+  const draft = created.parse(draftWorkflow.value);
+  const draftNodeId = draft.ids.draft;
+  assert.ok(draftNodeId);
+  const draftRunId = runStarted.parse(
+    (await call("renamed-run", "run_workflow", { workflowId: draft.workflowId })).value,
+  ).runId;
+  const ranStep = z.object({
+    stepId: z.string(),
+    nodeId: z.string(),
+    status: z.string(),
+    label: z.string().optional(),
+    settings: z.record(z.string(), z.unknown()).optional(),
+  });
+  const draftSteps = async (label: string, runId?: string) => {
+    const read = await call(label, "read_workflow_runs", {
+      workflowId: draft.workflowId,
+      ...(runId ? { runId } : { limit: 1 }),
+    });
+    const value = runId ? read.value : z.object({ runs: z.array(z.unknown()) }).parse(read.value).runs[0];
+    return z
+      .object({ steps: z.array(ranStep) })
+      .parse(value)
+      .steps.filter((step) => step.nodeId === draftNodeId);
+  };
+  const draftDeadline = Date.now() + WAIT_MS;
+  const endedSteps = async (count: number) => {
+    let steps = await draftSteps("renamed-wait", draftRunId);
+    while (steps.length < count || steps.some((step) => step.status === "running" || step.status === "queued")) {
+      if (Date.now() > draftDeadline) throw new Error(`The named model step did not end: ${JSON.stringify(steps)}`);
+      await new Promise((done) => setImmediate(done));
+      steps = await draftSteps("renamed-wait", draftRunId);
+    }
+    return steps;
+  };
+  const [failedDraft] = await endedSteps(1);
+  check(
+    "the named model step fails with its own name and model",
+    failedDraft?.status === "failed" && failedDraft.label === "Draft A" && failedDraft.settings?.model === "model-a",
+    failedDraft,
+  );
+  assert.ok(failedDraft);
+  const renamed = await call("renamed-edit", "edit_workflow", {
+    workflowId: draft.workflowId,
+    ops: [{ op: "update", node: draftNodeId, fields: { stepName: "Draft B", model: "model-b" } }],
+  });
+  check("edit_workflow renames the model step and changes its model", renamed.ok, renamed.value);
+  const afterRename = [
+    ...(await draftSteps("renamed-read-run", draftRunId)),
+    ...(await draftSteps("renamed-read-list")),
+  ];
+  check(
+    "an earlier run keeps the step name that ran with its model, in one run and in the run list",
+    afterRename.length === 2 &&
+      afterRename.every((step) => step.label === "Draft A" && step.settings?.model === "model-a"),
+    afterRename,
+  );
+  await runCauseEffect(workflows.retryStep({ stepId: failedDraft.stepId, requestId: "renamed-retry" }));
+  const afterRetry = await endedSteps(2);
+  const retried = afterRetry.find((step) => step.stepId !== failedDraft.stepId);
+  const first = afterRetry.find((step) => step.stepId === failedDraft.stepId);
+  check(
+    "a retry after the rename has the new name and model, and the first attempt keeps the old ones",
+    retried?.label === "Draft B" &&
+      retried.settings?.model === "model-b" &&
+      first?.label === "Draft A" &&
+      first.settings?.model === "model-a",
+    afterRetry,
+  );
+
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);

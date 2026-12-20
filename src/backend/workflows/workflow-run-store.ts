@@ -236,6 +236,13 @@ export class WorkflowRunStore {
     return row ? strictRun(row) : null;
   }
 
+  savedGraph(runId: string): WorkflowGraph | null {
+    const row = databaseRow(
+      this.#database.connection.prepare("SELECT graph_json FROM workflow_runs WHERE run_id = ?").get(runId),
+    );
+    return row ? runGraph(row) : null;
+  }
+
   handoffSource(runId: string): WorkflowRunSource | null {
     const connection = this.#database.connection;
     const run = databaseRow(connection.prepare("SELECT source FROM workflow_runs WHERE run_id = ?").get(runId));
