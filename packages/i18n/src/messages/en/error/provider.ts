@@ -308,6 +308,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} did not accept the workspace that you selected. Sign in again and select your personal account or a different workspace.",
   "error.provider.codexThreadInUse":
     "Another Codex app has this chat open, such as the Codex desktop app, the Codex CLI or an IDE extension. Only one app at a time can write to a Codex chat. Close the chat in that app, then send your message again.",
+  "error.provider.codexHistoryBusy":
+    "Codex was busy saving its chat history, so this message did not start. Wait a moment, then send your message again. If this occurs frequently, let fewer Codex agents work at the same time.",
   "error.provider.realtimeLimitZero":
     "Linux stopped the provider because OpenBot has a real-time CPU limit of 0. The limit comes from your system. Install and start rtkit (`rtkit-daemon`), run `systemctl --user restart xdg-desktop-portal`, then restart OpenBot. Restarting xdg-desktop-portal alone does not help while rtkit is missing.",
   "error.provider.cpuUnsupported": "The processor of this computer cannot run this provider. Use a different provider.",

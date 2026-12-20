@@ -322,6 +322,8 @@ export const messages = {
     "{provider} não aceitou o espaço de trabalho selecionado. Entre novamente e escolha sua conta pessoal ou outro espaço de trabalho.",
   "error.provider.codexThreadInUse":
     "Outro app do Codex está com este chat aberto, como o app do Codex para desktop, o Codex CLI ou uma extensão de IDE. Só um app por vez pode escrever em um chat do Codex. Feche o chat nesse app e envie sua mensagem novamente.",
+  "error.provider.codexHistoryBusy":
+    "O Codex estava ocupado salvando o histórico do chat, por isso esta mensagem não começou. Aguarde um momento e envie sua mensagem de novo. Se isso acontecer com frequência, deixe menos agentes do Codex trabalhando ao mesmo tempo.",
   "error.provider.realtimeLimitZero":
     "O Linux parou o provedor porque o OpenBot tem um limite de CPU em tempo real igual a 0. O limite vem do seu sistema. Instale e inicie o rtkit (`rtkit-daemon`), execute `systemctl --user restart xdg-desktop-portal` e depois reinicie o OpenBot. Reiniciar apenas o xdg-desktop-portal não resolve enquanto o rtkit estiver ausente.",
   "error.provider.cpuUnsupported":
