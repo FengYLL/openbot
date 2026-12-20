@@ -420,26 +420,29 @@ exactly `""`, from a direct `get_window_state` call, from each `get_window_state
 is. When a driver release reads an empty path as no path, the rewrite can go.
 
 On macOS, driver 0.73.7 (also 0.79.0) sends a `type_text` with no `delay_ms` as one batch of keys
-and then reads the field back. A field that does not show the text, such as the hidden input of a
-terminal in a web page (Termix, xterm.js), stays unchanged, and after 500 ms the driver counts 0
-delivered characters. It then types the whole text a second time and replies
-`type_text_incomplete` with `delivered_chars: 0` and `retry_from_character: 0`, so an agent that
-obeys types it a third time (#35046, upstream trycua/cua#9675 and #9447). The driver retypes only
-a batch, so on macOS the tap adds `delay_ms: 1` to a `type_text` call, and to each `type_text` step
-of `run_steps` in its three forms, when the call has no `delay_ms` and its text has at most 500
-characters. A `delay_ms` that the agent sends, also 0, stays. The paced keys cost about 16 ms for
-each character, which the driver already counts for a batch, so its time limits do not change. Longer text
-keeps the batch. The rule applies while the last tool list of the driver shows `delay_ms` for
-`type_text`, and before the first list. The tap also changes a reply with `code:
-"type_text_incomplete"` and no delivered character, direct or as the failed step of `run_steps`: its
-text, `message` and `hint` say that the keys were sent, that the field showed no change and that the
+and then reads the field back. When the driver does not see the field as a terminal or as web
+content, and the field value does not show the text, as with the terminal in a web page of #35046
+(Termix), the driver counts 0 delivered characters after 500 ms. It then types the whole text a
+second time and replies `type_text_incomplete` with `delivered_chars: 0` and
+`retry_from_character: 0`, so an agent that obeys types it a third time (upstream trycua/cua#9675
+and #9447). The driver retypes only a batch, so on macOS the tap adds `delay_ms: 1` to a
+`type_text` call, and to each `type_text` step of `run_steps` (also the `type` alias, in the three
+step forms), when it has no `delay_ms`. One call paces at most 500 characters in total; a step that
+does not fit keeps the batch. A `delay_ms` that the agent sends, also 0, stays. Paced keys take
+about 16 ms for each character, so one call types for at most about 8 s, inside the 60 s budget of
+`run_steps` and the 30 s typing wait of the tap. The check that the driver does before it types
+counts the same time for a batch, so it refuses no more text. Pacing stops when a tool list of the
+driver shows `type_text` without `delay_ms`; a list without `type_text` changes nothing. The tap
+also changes a reply with `code: "type_text_incomplete"` and no delivered character. In a direct
+reply, the text and `hint` say that the keys were sent, that the field showed no change and that the
 agent must read the screen before it types again (`error.computerUse.typingUnconfirmed` and
 `typingUnconfirmedNext`), with `retryable: false`, `effect: "indeterminate"` and no
-`delivered_chars` or `retry_from_character`. A reply with 1 or more delivered characters stays as it
-is. The tap changes the reply before it copies `structuredContent` into the text, so a shared
-computer, which sends only the text, gets the same words. `bun scripts/cua-driver-unconfirmed-typing-e2e.ts`
-sends recorded 0.73.7 traffic through the tap. When a driver release with both upstream changes is
-pinned, both rules can go.
+`delivered_chars` or `retry_from_character`. In a `run_steps` reply, the same words replace the
+`message` and `hint` of the failed step and its line in the text. A reply with 1 or more delivered
+characters stays as it is. The tap changes the reply before it copies `structuredContent` into the
+text, so a shared computer, which sends only the text, gets the same words.
+`bun scripts/cua-driver-unconfirmed-typing-e2e.ts` sends traffic in the 0.73.7 formats through the
+tap. When a driver release with both upstream changes is pinned, both rules can go.
 
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input

@@ -1167,7 +1167,7 @@ export class CuaDriverActionTap {
     if (!this.#foregroundInput && !this.#pacedTyping) return withListedTools(line, HIDDEN_TOOLS, null);
     return withListedTools(line, this.#foregroundInput ? FOREGROUND_HIDDEN_TOOLS : HIDDEN_TOOLS, (tools) => {
       if (this.#foregroundInput) this.#deliveryModeTools = deliveryModeTools(tools);
-      if (this.#pacedTyping) this.#typingTakesDelay = typingTakesDelay(tools);
+      if (this.#pacedTyping) this.#typingTakesDelay = typingTakesDelay(tools) ?? this.#typingTakesDelay;
     });
   }
 

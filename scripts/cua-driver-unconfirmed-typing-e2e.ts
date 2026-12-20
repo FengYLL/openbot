@@ -113,13 +113,15 @@ function typedAnswer(count: number): DynamicRecord {
   };
 }
 
-function toolList(withDelay: boolean): DynamicRecord {
-  const properties = withDelay ? { text: { type: "string" }, delay_ms: { type: "integer" } } : { text: {} };
+function toolList(listed: "delay" | "plain" | "noTyping"): DynamicRecord {
+  const properties =
+    listed === "delay" ? { text: { type: "string" }, delay_ms: { type: "integer" } } : { text: { type: "string" } };
+  const typing = listed === "noTyping" ? [] : [{ name: "type_text", input_schema: { type: "object", properties } }];
   return {
     ok: true,
     result: {
       tools: [
-        { name: "type_text", input_schema: { type: "object", properties } },
+        ...typing,
         { name: "run_steps", input_schema: { type: "object", properties: { steps: { type: "array" } } } },
       ],
     },
@@ -128,7 +130,7 @@ function toolList(withDelay: boolean): DynamicRecord {
 
 class FakeDriver {
   readonly requests: DynamicRecord[] = [];
-  listWithDelay = true;
+  listed: "delay" | "plain" | "noTyping" = "delay";
   readonly #server: Server;
 
   constructor(path: string) {
@@ -152,7 +154,7 @@ class FakeDriver {
   }
 
   #answer(request: DynamicRecord): DynamicRecord {
-    if (request.method === "list") return toolList(this.listWithDelay);
+    if (request.method === "list") return toolList(this.listed);
     const args = isDynamicRecord(request.args) ? request.args : {};
     const text = typeof args.text === "string" ? args.text : "";
     if (request.name === "run_steps")
@@ -365,7 +367,27 @@ async function main(): Promise<void> {
       assert.equal(structuredOf(partial).retryable, true);
       assert.ok(textOf(partial).includes("retry only the remaining suffix"), "A positive count keeps its text.");
 
-      driver.listWithDelay = false;
+      const aliasForms = [{ tool: "type", args: { text: "alias" } }, { type: { text: "keyed alias" } }];
+      await client.request({ method: "call", name: "run_steps", args: { pid, window_id, steps: aliasForms } });
+      const aliasSteps = stepsOf(sentLast());
+      record("run_steps type alias", aliasSteps, {});
+      const aliasArgs = isDynamicRecord(aliasSteps[0]?.args) ? aliasSteps[0].args : {};
+      const keyedAlias = isDynamicRecord(aliasSteps[1]?.type) ? aliasSteps[1].type : {};
+      assert.equal(aliasArgs.delay_ms, 1, "A {tool: type} step is paced.");
+      assert.equal(keyedAlias.delay_ms, 1, "A {type: args} step is paced.");
+
+      const longSteps = ["a", "b", "c"].map((letter) => ({ tool: "type_text", args: { text: letter.repeat(200) } }));
+      await client.request({ method: "call", name: "run_steps", args: { pid, window_id, steps: longSteps } });
+      const budgetSteps = stepsOf(sentLast()).map((step) => (isDynamicRecord(step.args) ? step.args.delay_ms : null));
+      record("run_steps paced total", budgetSteps, {});
+      assert.deepEqual(budgetSteps, [1, 1, undefined], "One call paces at most 500 characters in total.");
+
+      driver.listed = "noTyping";
+      await client.request({ method: "list" });
+      await client.request({ method: "call", name: "type_text", args: { pid, window_id, text: "still paced" } });
+      assert.equal(argsOf(sentLast()).delay_ms, 1, "A list without type_text changes nothing.");
+
+      driver.listed = "plain";
       await client.request({ method: "list" });
       await client.request({ method: "call", name: "type_text", args: { pid, window_id, text: "no schema" } });
       assert.ok(!Object.hasOwn(argsOf(sentLast()), "delay_ms"), "No pacing when the driver lists no delay_ms.");
