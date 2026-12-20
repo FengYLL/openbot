@@ -235,6 +235,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "ファイルは作成されましたが、OpenBot はチャットに保存できませんでした。",
   "error.agent.mcpToolDeclined":
     "ユーザーはこの MCP ツールの呼び出しを許可しませんでした。ツールは実行されていません。",
+  "error.agent.mcpServerNotForAgent":
+    "アプリ {name} はこのエージェントでオンになっていません。ユーザーはマーケットプレイス、アプリ、{name}、エージェントで、使えるエージェントを選べます。",
   "error.agent.screenCaptureWindowMissing":
     "そのウィンドウは現在開いていません。list_capture_sources を呼び出して、現在のウィンドウ ID を取得してください。",
   "error.agent.screenCaptureDisplayMissing":

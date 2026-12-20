@@ -134,6 +134,7 @@ export interface AgentMcpServers {
   redact(text: string): string;
   forAgent(agentId: string): McpServerConfig[];
   allowsAgent(mcpServerId: string, agentId: string): boolean;
+  accessReadable(): boolean;
   callTool(
     config: McpServerConfig,
     name: string,
@@ -183,6 +184,17 @@ export function findAgentMcpTool(
   return found && { config: found.config, tool: found.tool };
 }
 
+export function mcpServerNotForAgent(servers: AgentMcpServers, agentId: string, name: string): string | null {
+  if (!servers.accessReadable()) return null;
+  const saved = servers.list().filter((config) => config.enabled && !isReservedMcpServerName(config.name));
+  const found = findAgentMcpTool(saved, name);
+  if (!found || servers.allowsAgent(found.config.id, agentId)) return null;
+  if (findAgentMcpTool(servers.forAgent(agentId), name)) return null;
+  const matches = saved.filter((config) => findAgentMcpTool([config], name)?.tool === found.tool);
+  if (matches.length > 1) return null;
+  return servers.redact(sourceText("error.agent.mcpServerNotForAgent", { name: found.config.name }));
+}
+
 export function mcpToolCallResponse(answer: McpToolCallResult): DynamicToolResult {
   const decoded = CallToolResultSchema.safeParse(answer);
   if (!decoded.success) return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(answer) }] };
@@ -204,6 +216,7 @@ export function mcpServersFromGateway(
   prepareTest?: (config: McpServerConfig) => Effect.Effect<void, unknown>,
   forAgent: (agentId: string) => McpServerConfig[] = () => [],
   allowsAgent: (mcpServerId: string, agentId: string) => boolean = () => true,
+  accessReadable: () => boolean = () => true,
 ): AgentMcpServers {
   const toToolFailure = Effect.mapError(
     (failure: McpGatewayFailed) => new ToolOperationFailed({ cause: failure.cause }),
@@ -226,6 +239,7 @@ export function mcpServersFromGateway(
     redact: (text) => gateway.redact(text),
     forAgent,
     allowsAgent,
+    accessReadable,
     callTool: (config, name, args, agentId) =>
       prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args, agentId).pipe(toToolFailure))),
   };

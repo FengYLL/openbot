@@ -610,6 +610,7 @@ export interface AgentServiceOptions {
   avatarDecoder?: AvatarImageDecoder | null;
   prepareMcpTest?: (config: McpServerConfig) => Effect.Effect<void, unknown>;
   mcpAgentAccess?: (mcpServerId: string, agentId: string | null) => boolean;
+  mcpAgentAccessReadable?: () => boolean;
   usageReportWorkerPath?: string | null;
   conversationSearch?: ConversationSearchHandle;
   hiddenModels?: (provider: AgentProvider) => ReadonlySet<string> | undefined;
@@ -2800,6 +2801,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           return agentFallbackMcpServers(this.enabledMcpServers(agentId), saved, agent);
         },
         (mcpServerId, agentId) => this.#mcpAgentAccess?.(mcpServerId, agentId) ?? true,
+        () => options.mcpAgentAccessReadable?.() ?? true,
       ),
       gmailAccounts: (agentId) =>
         this.#mcp.accountTokens(

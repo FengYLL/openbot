@@ -217,6 +217,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "파일은 만들어졌지만 OpenBot이 채팅에 저장하지 못했습니다.",
   "error.agent.mcpServerDeclined": "사용자가 이 MCP 서버 변경을 허용하지 않았어요. 변경된 내용은 없어요.",
   "error.agent.mcpToolDeclined": "사용자가 이 MCP 도구 호출을 허용하지 않았어요. 도구는 실행되지 않았어요.",
+  "error.agent.mcpServerNotForAgent":
+    "앱 {name}은(는) 이 에이전트에 켜져 있지 않아요. 사용자가 마켓플레이스, 앱, {name}, 에이전트에서 사용할 수 있는 에이전트를 선택할 수 있어요.",
   "error.agent.mcpServerNotSaved": "MCP 서버가 응답하지 않아 저장하지 않았어요. {error}",
   "error.agent.mcpServerKeysMove":
     "MCP 서버 {name}에는 현재 서버용 키가 있어요. 사용자에게 마켓플레이스, 앱, {name}에서 주소, 명령, 인수 또는 전송 방식을 변경해 달라고 요청하세요.",

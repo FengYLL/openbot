@@ -140,6 +140,10 @@ export class McpAccessStore {
     return copyMcpServerAccess(this.#closed ? CLOSED : (this.#servers.get(mcpServerId) ?? DEFAULT_MCP_SERVER_ACCESS));
   }
 
+  readable(): boolean {
+    return !this.#closed;
+  }
+
   allowsAgent(mcpServerId: string, agentId: string | null): boolean {
     if (this.#closed) return false;
     const agents = this.#servers.get(mcpServerId)?.agents ?? null;

@@ -190,6 +190,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "文件已生成，但 OpenBot 无法将其保存到聊天中。",
   "error.agent.mcpServerDeclined": "用户没有允许此次 MCP 服务器更改。未做任何更改。",
   "error.agent.mcpToolDeclined": "用户未允许这次 MCP 工具调用，工具没有运行。",
+  "error.agent.mcpServerNotForAgent":
+    "应用 {name} 没有为该助手开启。用户可以在“市场 > 应用 > {name} > 智能体”中选择可以使用它的助手。",
   "error.agent.mcpServerNotSaved": "MCP 服务器没有响应，因此未保存。{error}",
   "error.agent.mcpServerKeysMove":
     "MCP 服务器 {name} 保存着其当前服务器的密钥。请让用户在“市场 > 应用 > {name}”中更改它的地址、命令、参数或传输方式。",

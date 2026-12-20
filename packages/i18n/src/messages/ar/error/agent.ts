@@ -204,6 +204,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "تم إنشاء الملف، لكن OpenBot لم يتمكن من حفظه في الدردشة.",
   "error.agent.mcpServerDeclined": "لم يسمح المستخدم بتغيير خادم MCP هذا. لم يتغير شيء.",
   "error.agent.mcpToolDeclined": "لم يسمح المستخدم باستدعاء أداة MCP هذه. لم تعمل الأداة.",
+  "error.agent.mcpServerNotForAgent":
+    "التطبيق {name} غير مفعّل لهذا الوكيل. يمكن للمستخدم اختيار الوكلاء الذين يمكنهم استخدامه في المتجر، التطبيقات، {name}، الوكلاء.",
   "error.agent.mcpServerNotSaved": "لم يستجب خادم MCP، لذا لم يُحفظ. {error}",
   "error.agent.mcpServerKeysMove":
     "يحتفظ خادم MCP {name} بمفاتيح لخادمه الحالي. اطلب من المستخدم تغيير عنوانه أو أمره أو وسائطه أو طريقة نقله في المتجر، التطبيقات، {name}.",

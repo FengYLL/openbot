@@ -218,6 +218,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.creditMediaNotSaved": "The file was made, but OpenBot could not save it in the chat.",
   "error.agent.mcpServerDeclined": "The user did not allow this MCP server change. Nothing changed.",
   "error.agent.mcpToolDeclined": "The user did not allow this MCP tool call. The tool did not run.",
+  "error.agent.mcpServerNotForAgent":
+    "The app {name} is not on for this agent. The user can choose the agents that can use it in Marketplace, Apps, {name}, Agents.",
   "error.agent.mcpServerNotSaved": "The MCP server did not answer, so it was not saved. {error}",
   "error.agent.mcpServerKeysMove":
     "The MCP server {name} holds keys for its current server. Ask the user to change its address, command, arguments or transport in Marketplace, Apps, {name}.",

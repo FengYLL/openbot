@@ -218,6 +218,8 @@ export const messages = {
   "error.agent.creditMediaDeclined": "Kullanıcı bu oluşturmaya izin vermedi. Hiç kredi harcanmadı.",
   "error.agent.creditMediaNotSaved": "Dosya oluşturuldu, ancak OpenBot onu sohbete kaydedemedi.",
   "error.agent.mcpToolDeclined": "Kullanıcı bu MCP aracı çağrısına izin vermedi. Araç çalışmadı.",
+  "error.agent.mcpServerNotForAgent":
+    "{name} uygulaması bu ajan için açık değil. Kullanıcı, onu kullanabilecek ajanları Pazar yeri, Uygulama listesi, {name}, Ajanlar bölümünde seçebilir.",
   "error.agent.screenCaptureWindowMissing":
     "Bu pencere şu anda açık değil. Geçerli pencere kimliklerini almak için list_capture_sources çağırın.",
   "error.agent.screenCaptureDisplayMissing":

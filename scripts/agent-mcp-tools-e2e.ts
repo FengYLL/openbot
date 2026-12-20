@@ -23,6 +23,7 @@ import {
   type McpServerToolName,
   marketplaceAppStatus,
   mcpFallbackRunsServer,
+  mcpServerNotForAgent,
   mcpServersFromGateway,
   mcpToolCallResponse,
 } from "../src/backend/agent/mcp-tools";
@@ -198,6 +199,7 @@ const report: {
   refreshes: number;
   failures: string[];
   relayedStdio?: { pid: string; calls: number };
+  notForAgent?: string | null;
 } = {
   passed: false,
   calls,
@@ -462,10 +464,30 @@ try {
   const forYou = Object.fromEntries((limitedListed.result.servers ?? []).map((entry) => [entry.name, entry.forYou]));
   assert.equal(forYou.crm, false);
   assert.equal(forYou.docs, true);
+  const notForAgent = mcpServerNotForAgent(limited, "agent-a", "crm.search");
+  assert.equal(
+    notForAgent,
+    "The app crm is not on for this agent. The user can choose the agents that can use it in Marketplace, Apps, crm, Agents.",
+  );
+  assert.equal(mcpServerNotForAgent(limited, "agent-b", "crm.search"), null, "an agent that has the app");
+  assert.equal(mcpServerNotForAgent(limited, "agent-a", "docs.search"), null, "an app that is on for the agent");
+  assert.equal(mcpServerNotForAgent(limited, "agent-a", "unknown.search"), null, "an unknown app");
+  assert.equal(mcpServerNotForAgent(limited, "agent-a", "crm."), null, "no tool name");
+  const unreadable = mcpServersFromGateway(
+    gateway,
+    undefined,
+    undefined,
+    () => false,
+    () => false,
+  );
+  assert.equal(mcpServerNotForAgent(unreadable, "agent-a", "crm.search"), null, "an access file that cannot be read");
+  report.notForAgent = notForAgent;
 
   const off = await call("turn a server off", "set_mcp_server_enabled", { name: "docs", enabled: false });
   assert.equal(off.success, true);
   assert.equal(row("docs")?.enabled, false);
+  const deniedAll = mcpServersFromGateway(gateway, undefined, undefined, () => false);
+  assert.equal(mcpServerNotForAgent(deniedAll, "agent-a", "docs.search"), null, "an app that is off");
 
   const tested = await call("test a saved server", "test_mcp_server", { name: "docs" });
   assert.equal(tested.result.status, "ready");

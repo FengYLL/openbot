@@ -189,6 +189,8 @@ export const messages = {
   "error.agent.creditMediaNotSaved": "สร้างไฟล์แล้ว แต่ OpenBot บันทึกไฟล์ในแชทไม่สำเร็จ",
   "error.agent.mcpServerDeclined": "ผู้ใช้ไม่อนุญาตการเปลี่ยนเซิร์ฟเวอร์ MCP นี้ ไม่มีสิ่งใดเปลี่ยนแปลง",
   "error.agent.mcpToolDeclined": "ผู้ใช้ไม่อนุญาตการเรียกเครื่องมือ MCP นี้ เครื่องมือไม่ได้ทำงาน",
+  "error.agent.mcpServerNotForAgent":
+    "แอป {name} ไม่ได้เปิดสำหรับเอเจนต์นี้ ผู้ใช้เลือกเอเจนต์ที่ใช้แอปนี้ได้ใน มาร์เก็ตเพลส, แอป, {name}, เอเจนต์",
   "error.agent.mcpServerNotSaved": "เซิร์ฟเวอร์ MCP ไม่ตอบกลับ จึงไม่ได้บันทึก {error}",
   "error.agent.mcpServerKeysMove":
     "เซิร์ฟเวอร์ MCP {name} เก็บคีย์สำหรับเซิร์ฟเวอร์ปัจจุบันไว้ ขอให้ผู้ใช้เปลี่ยนที่อยู่ คำสั่ง อาร์กิวเมนต์ หรือทรานสปอร์ตใน มาร์เก็ตเพลส, แอป, {name}",

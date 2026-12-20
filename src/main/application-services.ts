@@ -2881,6 +2881,7 @@ export async function createApplicationServices({
       return passwordManagers.list().some((status) => status.manager === manager && status.state === "connected");
     },
     mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId),
+    mcpAgentAccessReadable: () => mcpAccessStore.readable(),
     hiddenModels: (provider) => modelVisibility.hiddenIn(provider),
     sendsVoiceAudio: (provider) => voiceAudioPreference.get().providers.includes(provider),
     prepareMcpTest: (config) =>

@@ -299,6 +299,7 @@ import {
   isMcpServerTool,
   type MarketplaceAppServer,
   marketplaceAppStatus,
+  mcpServerNotForAgent,
   mcpToolCallFallback,
   mcpToolCallResponse,
   searchSignIns,
@@ -1044,6 +1045,7 @@ export class OpenBotToolRouter {
                 client.respond(
                   request.id,
                   mcpResult ??
+                    this.#mcpServerOffForAgent(params) ??
                     openBotToolFailure(
                       deferredCallArgumentsError(params, client.provider, () =>
                         this.#deferredMcpNote(client, threadId),
@@ -1469,6 +1471,14 @@ export class OpenBotToolRouter {
     }
     if (client.provider !== "codex") return null;
     return codexDeferredMcpServers(this.#mcpServers?.list() ?? []).length > 0 ? CODEX_DEFERRED_MCP_NOTE : null;
+  }
+
+  #mcpServerOffForAgent(params: DynamicToolCallParams): OpenBotToolResponse | null {
+    const servers = this.#mcpServers;
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    const call = deferredCall(params);
+    const text = servers && agentId && call ? mcpServerNotForAgent(servers, agentId, call.name) : null;
+    return text ? openBotToolFailure(text) : null;
   }
 
   #runsHiddenMcpTools(client: AgentClient, threadId: string): boolean {
