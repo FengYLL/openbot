@@ -12,6 +12,7 @@ import { installFakeAgent, runTurn, startThread, stopClients, type TurnResult } 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/cursor-stream-closed-e2e");
 const QUOTED_ANSWER = "Cursor said: Error: RetriableError: WritableIterable is closed";
 const INTERNAL_FAILURE = "Error: RetriableError: [internal] The agent loop failed.";
+const SPLIT_QUOTE = "Cursor said: Error: NonRetriableError: Provider Error The resource was not found.";
 
 interface CanceledTurn extends TurnResult {
   causeCode: string | null;
@@ -25,6 +26,9 @@ interface Report {
   canceledReject?: CanceledTurn;
   canceledRecovered?: TurnResult;
   internal?: TurnResult;
+  providerChunk?: CanceledTurn;
+  providerReject?: CanceledTurn;
+  providerSplitQuote?: TurnResult;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-cursor-stream-closed-e2e-"));
@@ -85,6 +89,26 @@ try {
   assert.equal(report.canceledRecovered.reply, "Done.", "Cursor recovered, so the reply is the answer.");
   assert.equal(report.canceledRecovered.status, "completed", "A turn that continues after the error completes.");
   assert.equal(report.canceledRecovered.error, null, "A recovered turn reports no error.");
+
+  const providerFailed = sourceText("error.provider.acpProviderFailed", { provider: "Cursor" });
+  report.providerChunk = await runWithCause("provider-chunk-case");
+  assert.equal(report.providerChunk.reply, "", "The provider error is not the answer.");
+  assert.equal(report.providerChunk.status, "failed", "A provider error fails the turn.");
+  assert.equal(report.providerChunk.error, providerFailed, "The error says that Cursor had an error.");
+  assert.equal(report.providerChunk.causeCode, "provider_internal_error", "A provider error is a provider failure.");
+
+  report.providerReject = await runWithCause("provider-reject-case");
+  assert.equal(report.providerReject.status, "failed", "A refused prompt with a provider error fails the turn.");
+  assert.equal(report.providerReject.error, providerFailed, "The refused prompt says that Cursor had an error.");
+  assert.equal(
+    report.providerReject.causeCode,
+    "provider_internal_error",
+    "A refused prompt with a provider error is a provider failure.",
+  );
+
+  report.providerSplitQuote = await runTurn(client, thread, { text: "provider-split-quote-case" });
+  assert.equal(report.providerSplitQuote.reply, SPLIT_QUOTE, "An answer that quotes the provider error keeps it.");
+  assert.equal(report.providerSplitQuote.status, "completed", "The quoting turn completes.");
 
   report.internal = await runTurn(client, thread, { text: "internal-case" });
   assert.equal(report.internal.reply.trim(), INTERNAL_FAILURE, "An internal Cursor failure keeps its text.");

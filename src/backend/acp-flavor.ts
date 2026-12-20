@@ -223,6 +223,7 @@ export interface AcpFlavor {
   startUnreachable?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
+  providerFailedChunk?: RegExp;
   emptyReplyChunk?: RegExp;
   approvedEditSweep?: RegExp;
   mcpCallInputNamesServer?: true;
@@ -583,11 +584,21 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
 };
 
 const CURSOR_STREAM_FAILURE = /\bRetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] /u;
+const CURSOR_PROVIDER_FAILURE = /\bNonRetriableError: /u;
 
 function cursorTurnFailure(error: unknown, detail: string): string {
-  return CURSOR_STREAM_FAILURE.test(errorText(error))
-    ? sourceText("error.provider.acpServerLost", { provider: agentProviderName("cursor") })
-    : detail;
+  const text = errorText(error);
+  if (CURSOR_STREAM_FAILURE.test(text))
+    return sourceText("error.provider.acpServerLost", { provider: agentProviderName("cursor") });
+  if (CURSOR_PROVIDER_FAILURE.test(text))
+    return sourceText("error.provider.acpProviderFailed", { provider: agentProviderName("cursor") });
+  return detail;
+}
+
+function cursorFailureCause(error: unknown): CauseCode | null {
+  const text = errorText(error);
+  if (CURSOR_STREAM_FAILURE.test(text)) return "network";
+  return CURSOR_PROVIDER_FAILURE.test(text) ? "provider_internal_error" : null;
 }
 
 export const CURSOR_ACP_FLAVOR: AcpFlavor = {
@@ -603,8 +614,9 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   noModelsAfterRetry: () => sourceText("error.provider.cursorNoModels"),
   planUsedUpChunk: /^(?:\n\nUpgrade your plan to continue|\s*Add a payment method to continue\.?\s*)$/u,
   connectionLostChunk: /^\s*Error: RetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*\s*$/u,
+  providerFailedChunk: /^\s*Error: NonRetriableError: [^\n]*\s*$/u,
   turnFailure: cursorTurnFailure,
-  failureCause: (error) => (CURSOR_STREAM_FAILURE.test(errorText(error)) ? "network" : null),
+  failureCause: cursorFailureCause,
   processWideModel: true,
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,

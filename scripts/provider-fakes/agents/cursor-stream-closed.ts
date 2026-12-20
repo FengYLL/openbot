@@ -4,6 +4,7 @@ const MODEL = "auto";
 const QUOTED_ANSWER = "Cursor said: Error: RetriableError: WritableIterable is closed";
 const STREAM_CANCELED = "RetriableError: [canceled] http/2 stream closed with error code CANCEL (0x8)";
 const INTERNAL_FAILURE = "\n\nError: RetriableError: [internal] The agent loop failed.";
+const PROVIDER_FAILURE = "NonRetriableError: Provider Error The resource was not found.";
 
 let count = 0;
 serveFakeAcpAgent({
@@ -28,6 +29,14 @@ serveFakeAcpAgent({
     } else if (text.includes("canceled-reject-case")) {
       peer.fail(request, { code: -32603, message: "Internal error", data: { details: STREAM_CANCELED } });
       return;
+    } else if (text.includes("provider-chunk-case")) {
+      peer.say(sessionId, `\n\nError: ${PROVIDER_FAILURE}`);
+    } else if (text.includes("provider-reject-case")) {
+      peer.fail(request, { code: -32603, message: "Internal error", data: { details: PROVIDER_FAILURE } });
+      return;
+    } else if (text.includes("provider-split-quote-case")) {
+      peer.say(sessionId, "Cursor said: Error: NonRetri");
+      peer.say(sessionId, "ableError: Provider Error The resource was not found.");
     } else if (text.includes("internal-case")) {
       peer.say(sessionId, INTERNAL_FAILURE);
     } else if (text.includes("quote-case")) {
