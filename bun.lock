@@ -560,6 +560,7 @@
     "expo-speech-recognition@58.2.0": "patches/expo-speech-recognition@58.2.0.patch",
     "expo-image@58.0.19": "patches/expo-image@58.0.19.patch",
     "@kobalte/core@2.0.0-alpha.0": "patches/@kobalte%2Fcore@2.0.0-alpha.0.patch",
+    "electron-updater@6.8.11": "patches/electron-updater@6.8.11.patch",
     "expo-widgets@58.0.32": "patches/expo-widgets@58.0.32.patch",
     "react-native-screens@4.31.0": "patches/react-native-screens@4.31.0.patch",
     "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
