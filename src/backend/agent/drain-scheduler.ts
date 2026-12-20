@@ -51,6 +51,7 @@ import {
   combinedPromptInput,
   deliveryPromptInput,
   type OpenThreadNote,
+  type QueuedMessageOrder,
   readPastedTexts,
   restartedResultInput,
   restatedContinuationInput,
@@ -118,6 +119,7 @@ const OTHER_WORK_HOLDS: ReadonlySet<string> = new Set([
 const PROVIDER_SESSION_BUSY_RETRY_MS = 15_000;
 const PROVIDER_SESSION_BUSY_RETRY_MAX_MS = 2 * 60_000;
 const STOPPED_TURN_RECHECK_MS = 5_000;
+const LONG_QUEUE_WAIT_MS = 60 * 60_000;
 const SESSION_RESUME_TIMEOUT_RETRIES = 3;
 
 interface SessionRetry {
@@ -1064,6 +1066,7 @@ export class DrainScheduler {
       deliveryStart.session = this.#threads.takeSessionStart(threadId);
       this.#startRetry.forget(delivery.id);
       const pastedTexts = yield* readPastedTexts(batch);
+      const queuedOrders = this.#queuedOrders(batch);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
       if (snapshot.activeTurnId) {
         for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
@@ -1153,6 +1156,7 @@ export class DrainScheduler {
                   : undefined,
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,
               pastedTexts,
+              queuedOrder: queuedOrders.get(item.delivery.id),
               ...(executionText === undefined ? {} : { executionText }),
             });
           }),
@@ -1798,6 +1802,19 @@ export class DrainScheduler {
     const agent = this.#store.get(agentId);
     if (!head || !agent || this.#runsInOwnSession(head)) return false;
     return this.#publicThreadId(head, agent.threadId) === agent.threadId;
+  }
+
+  #queuedOrders(batch: readonly DeliveryContext[]): ReadonlyMap<string, QueuedMessageOrder> {
+    const now = Date.now();
+    const orders = new Map<string, QueuedMessageOrder>();
+    for (const item of batch) {
+      if (item.delivery.sender.kind !== "user" || item.resumeAfterUsageLimit || item.restartedResult) continue;
+      const order = this.#mailbox.queuedMessageOrder(item.delivery.id);
+      if (!order) continue;
+      const waitedLong = now - Date.parse(order.sentAt) >= LONG_QUEUE_WAIT_MS;
+      orders.set(item.delivery.id, { ...order, waitedLong });
+    }
+    return [...orders.values()].some((order) => order.newerHandled || order.waitedLong) ? orders : new Map();
   }
 
   #runsInOwnSession(context: DeliveryContext): boolean {

@@ -156,6 +156,27 @@ export interface DeliveryPromptSources {
   openThreads?: readonly OpenThreadNote[];
   shownReports?: readonly ShownReport[];
   pastedTexts?: PastedTexts;
+  queuedOrder?: QueuedMessageOrder | undefined;
+}
+
+export interface QueuedMessageOrder {
+  sentAt: string;
+  newerHandled: boolean;
+  waitedLong: boolean;
+}
+
+function queuedMessageNote({ sentAt, newerHandled, waitedLong }: QueuedMessageOrder): string {
+  return [
+    `OpenBot note, not from the user: the user sent the message below at ${sentAt}.`,
+    newerHandled || waitedLong ? "It waited in the queue, so it can be out of date." : null,
+    newerHandled
+      ? "A newer message of the user in this chat already reached you before it. Read the newest user messages in this chat first. If a newer message changes, stops or replaces this request, follow the newer message and do not do this one. If you cannot tell, ask the user before you act."
+      : waitedLong
+        ? "If a newer user message in this chat changes or stops this request, follow the newer message. Otherwise, do this request as usual."
+        : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 type PastedTexts = ReadonlyMap<string, string | null>;
@@ -860,6 +881,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${MEET_LINK_NOTE}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (delivery.sender.kind === "user" && sources.sharedComputers?.length)
     text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.queuedOrder)
+    text = `${queuedMessageNote(sources.queuedOrder)}\n\n${text}`;
   if (sources.closedQuestions?.length) text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.openThreads?.length)
     text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;

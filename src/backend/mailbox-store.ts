@@ -2447,6 +2447,34 @@ export class MailboxStore {
     return this.#contexts(run);
   }
 
+  queuedMessageOrder(deliveryId: string): { sentAt: string; newerHandled: boolean } | null {
+    const delivery = this.#deliveryById(deliveryId);
+    if (!delivery) return null;
+    const messages = this.#messagesById();
+    const message = messages.get(delivery.messageId);
+    if (!message || !isChatMessageFromPerson(message)) return null;
+    const lane = this.#laneOf(delivery, messages);
+    const newerHandled = this.#state.deliveries.some((candidate) => {
+      if (
+        candidate.id === delivery.id ||
+        candidate.recipientAgentId !== delivery.recipientAgentId ||
+        candidate.turnId === null ||
+        candidate.status === "queued" ||
+        candidate.status === "cancelled"
+      )
+        return false;
+      const newer = messages.get(candidate.messageId);
+      return (
+        newer !== undefined &&
+        newer.createdAt > message.createdAt &&
+        isChatMessageFromPerson(newer) &&
+        newer.senderMember?.id === message.senderMember?.id &&
+        this.#laneOf(candidate, messages) === lane
+      );
+    });
+    return { sentAt: message.createdAt, newerHandled };
+  }
+
   ownTaskReportsToStartWith(deliveryId: string): DeliveryContext[] {
     const next = this.#deliveryById(deliveryId);
     if (!next) return [];
