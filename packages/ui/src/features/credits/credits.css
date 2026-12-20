@@ -770,10 +770,12 @@ svg.credit-target-logo {
   bottom: var(--openbot-space-3);
   left: var(--openbot-space-3);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--openbot-space-2);
   min-height: 52px;
+  padding-block: var(--openbot-space-2);
   padding-inline: var(--openbot-space-4) var(--openbot-space-3);
   border-radius: var(--openbot-radius-lg);
   background: oklch(from var(--credit-tier) calc(l - 0.34) calc(c * 0.8) h / 0.42);
