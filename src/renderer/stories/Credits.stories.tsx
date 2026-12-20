@@ -26,6 +26,7 @@ function detailsCalls(initial: BillingDetails): BillingDetailsCalls {
 
 const NEW_BUYER: BillingDetails = { country: null, vatId: null, suggestedCountry: "DE" };
 const KNOWN_BUYER: BillingDetails = { country: "US", vatId: null };
+const POLISH_CONSUMER: BillingDetails = { country: "PL", vatId: null };
 
 function BuyStory(props: { calls: CreditsCalls; details?: BillingDetails; serverId?: string }) {
   const calls = untrack(() => props.calls);
@@ -94,6 +95,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BuyForYou: Story = { render: () => <BuyStory calls={createMockCredits()} details={NEW_BUYER} /> };
+
+export const BuyAsPolishConsumer: Story = {
+  render: () => <BuyStory calls={createMockCredits()} details={POLISH_CONSUMER} />,
+};
 
 export const BuyForServer: Story = { render: () => <BuyStory calls={createMockCredits()} serverId="team" /> };
 
