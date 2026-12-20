@@ -1091,7 +1091,7 @@ function SecretInput(props: {
     if (props.field !== "key") return;
     const pasted = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
     const text = pasted.replace(OUTER_LINE_BREAKS, "");
-    if (text === pasted && !LINE_BREAK.test(text) && !lines()) return;
+    if (!text || (text === pasted && !LINE_BREAK.test(text) && !lines())) return;
     event.preventDefault();
     const input = event.currentTarget;
     const start = input.selectionStart ?? input.value.length;
