@@ -3311,7 +3311,7 @@ export class AttentionRegistry {
     const deadlines = [request.detachAfterMs, request.answerBeforeMs].filter((ms) => ms !== undefined);
     pending.detach = {
       target,
-      timer: setTimeout(() => this.#detachPrompt(request.id, pending), Math.min(this.#userAnswerLimitMs, ...deadlines)),
+      timer: setTimeout(() => this.#stopWaiting(request.id, pending), Math.min(this.#userAnswerLimitMs, ...deadlines)),
     };
   }
 
@@ -3322,12 +3322,24 @@ export class AttentionRegistry {
   detachPromptsOf(provider: AgentProvider): void {
     for (const [requestId, pending] of this.#prompts)
       if (pending.client.provider === provider && pending.detach && !pending.saving)
-        this.#detachPrompt(requestId, pending);
+        this.#stopWaiting(requestId, pending);
+  }
+
+  #stopWaiting(requestId: RequestId, pending: PendingPrompt): void {
+    if (this.#prompts.get(requestId) !== pending) return;
+    if (!this.#routines.runsTurn(pending.turnId)) {
+      this.#detachPrompt(requestId, pending);
+      return;
+    }
+    this.#routines.markRunningForTurn(pending.turnId);
+    this.#expirePrompt(requestId, pending);
+    this.#emitRuntimeSnapshot();
   }
 
   #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt, note?: string): boolean {
     const savesOnlyOnHost = pending.uiBlock?.apiKey !== undefined || pending.uiBlock?.vault !== undefined;
-    if (pending.saving || (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret))) return false;
+    if (pending.saving || this.#routines.runsTurn(pending.turnId)) return false;
+    if (!savesOnlyOnHost && pending.questions.some((question) => question.isSecret)) return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
     return target !== null && this.#detachPrompt(requestId, pending, target, note);
   }

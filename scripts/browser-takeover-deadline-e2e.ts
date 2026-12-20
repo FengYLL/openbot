@@ -903,14 +903,14 @@ try {
     const firstRoutineQuestion = await ask("routine-turn-limit-13", "Post the report?");
     assert.deepEqual(
       open([chatQuestion, firstRoutineQuestion]),
-      [chatQuestion, firstRoutineQuestion],
+      [chatQuestion],
       "the routine question closed the user's question",
     );
     const nextRoutineQuestion = await ask("routine-turn-limit-14", "Post the next report?");
     assert.deepEqual(
       open([chatQuestion, firstRoutineQuestion, nextRoutineQuestion]),
-      [chatQuestion, nextRoutineQuestion],
-      "a newer routine question did not replace the older routine question",
+      [chatQuestion],
+      "a routine question stayed open after its run stopped waiting",
     );
     const late = releasedAnswers.length;
     await runCauseEffect(limited.respondToPrompt({ requestId: Number(chatQuestion), answers: { pick: ["Yes"] } }));
