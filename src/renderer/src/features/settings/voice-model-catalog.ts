@@ -159,6 +159,60 @@ const MAJOR_LANGUAGES: readonly WhisperLanguage[] = [
 ];
 const WESTERN_LANGUAGES: readonly WhisperLanguage[] = ["en", "es", "de", "fr", "it", "pt"];
 const WIDE_LANGUAGES: readonly WhisperLanguage[] = WHISPER_LANGUAGES;
+const WHISPER_TURBO_WEAK_LANGUAGES: readonly WhisperLanguage[] = [
+  "af",
+  "am",
+  "be",
+  "bn",
+  "cy",
+  "fa",
+  "gu",
+  "hy",
+  "jw",
+  "ka",
+  "km",
+  "kn",
+  "lo",
+  "ml",
+  "mn",
+  "mr",
+  "mt",
+  "my",
+  "ne",
+  "pa",
+  "sr",
+  "sw",
+  "te",
+  "uz",
+  "yue",
+];
+const WHISPER_LARGE_WEAK_LANGUAGES: readonly WhisperLanguage[] = [
+  "af",
+  "am",
+  "be",
+  "bn",
+  "cy",
+  "fa",
+  "gu",
+  "hy",
+  "is",
+  "jw",
+  "ka",
+  "kk",
+  "km",
+  "kn",
+  "lo",
+  "ml",
+  "mn",
+  "mr",
+  "mt",
+  "my",
+  "ne",
+  "pa",
+  "sw",
+  "te",
+  "uz",
+];
 
 function tiers(levels: readonly (readonly [LanguageGrade, readonly WhisperLanguage[]])[]) {
   const grades = new Map<WhisperLanguage, LanguageGrade>();
@@ -251,6 +305,7 @@ const LISTEN_TRAITS: Record<VoiceModelId, ListenTraits> = {
     grade: tiers([
       ["A", WESTERN_LANGUAGES],
       ["A−", MAJOR_LANGUAGES],
+      ["C", WHISPER_TURBO_WEAK_LANGUAGES],
       ["B+", WIDE_LANGUAGES],
     ]),
   },
@@ -289,6 +344,7 @@ const LISTEN_TRAITS: Record<VoiceModelId, ListenTraits> = {
     grade: tiers([
       ["A", WESTERN_LANGUAGES],
       ["A−", MAJOR_LANGUAGES],
+      ["C", WHISPER_TURBO_WEAK_LANGUAGES],
       ["B+", WIDE_LANGUAGES],
     ]),
   },
@@ -299,6 +355,7 @@ const LISTEN_TRAITS: Record<VoiceModelId, ListenTraits> = {
     speed: 3,
     grade: tiers([
       ["A", MAJOR_LANGUAGES],
+      ["C", WHISPER_LARGE_WEAK_LANGUAGES],
       ["A−", WIDE_LANGUAGES],
     ]),
   },

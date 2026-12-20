@@ -946,6 +946,7 @@ export const messages = {
   "settings.voice.model.results": "结果",
   "settings.voice.model.noMatches": "没有与搜索匹配的模型。",
   "settings.voice.model.noSuggested": "这里没有能很好支持你所有语言的模型。",
+  "settings.voice.model.noneHearsWell": "这里还没有能准确识别这些语言的模型：{languages}。",
   "settings.voice.model.gradeHelp":
     "等级是 OpenBot 对模型掌握你每种语言程度的估计，从 A（最好）到 C。有 3 种或更多语言时，该行显示最低的等级。短横线表示模型不支持该语言。",
   "settings.voice.model.parakeetUltra.description":

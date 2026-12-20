@@ -1006,6 +1006,7 @@ export const messages = {
   "settings.voice.model.results": "Resultaten",
   "settings.voice.model.noMatches": "Geen model past bij de zoekopdracht.",
   "settings.voice.model.noSuggested": "Geen model hier kent al je talen goed.",
+  "settings.voice.model.noneHearsWell": "Nog geen model hier verstaat deze talen goed: {languages}.",
   "settings.voice.model.gradeHelp":
     "De cijfers zijn de schatting van OpenBot van hoe goed een model elk van je talen kent, van A (best) tot C. Met 3 of meer talen toont de rij het zwakste cijfer. Een streepje betekent dat het model de taal niet ondersteunt.",
   "settings.voice.model.parakeetUltra.description":

@@ -1040,6 +1040,7 @@ export const messages = {
   "settings.voice.model.results": "Результаты",
   "settings.voice.model.noMatches": "Нет модели, подходящей под поиск.",
   "settings.voice.model.noSuggested": "Здесь нет модели, которая хорошо знает все ваши языки.",
+  "settings.voice.model.noneHearsWell": "Здесь пока нет модели, которая хорошо понимает эти языки: {languages}.",
   "settings.voice.model.gradeHelp":
     "Оценки — это прогноз OpenBot, насколько хорошо модель знает каждый из ваших языков, от A (лучше всего) до C. При 3 и более языках в строке показана самая низкая оценка. Прочерк означает, что модель не поддерживает язык.",
   "settings.voice.model.parakeetUltra.description":

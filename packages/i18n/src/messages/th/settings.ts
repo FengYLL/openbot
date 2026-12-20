@@ -993,6 +993,7 @@ export const messages = {
   "settings.voice.model.results": "ผลลัพธ์",
   "settings.voice.model.noMatches": "ไม่มีโมเดลที่ตรงกับการค้นหา",
   "settings.voice.model.noSuggested": "ไม่มีโมเดลในที่นี้ที่รู้จักทุกภาษาของคุณดี",
+  "settings.voice.model.noneHearsWell": "ยังไม่มีโมเดลในที่นี้ที่ฟังภาษาเหล่านี้ได้ดี: {languages}",
   "settings.voice.model.gradeHelp":
     "เกรดตัวอักษรคือการประเมินของ OpenBot ว่าโมเดลรู้จักแต่ละภาษาของคุณดีเพียงใด จาก A (ดีที่สุด) ถึง C เมื่อมี 3 ภาษาขึ้นไป แถวจะแสดงเกรดที่ต่ำที่สุด ขีดหมายความว่าโมเดลไม่รองรับภาษานั้น",
   "settings.voice.model.parakeetUltra.description": "ผิดพลาดน้อยกว่า Parakeet TDT ใน 25 ภาษายุโรปเดียวกัน ตรวจหาภาษาที่พูดเองได้",

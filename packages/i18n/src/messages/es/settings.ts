@@ -1020,6 +1020,7 @@ export const messages = {
   "settings.voice.model.results": "Resultados",
   "settings.voice.model.noMatches": "Ningún modelo coincide con la búsqueda.",
   "settings.voice.model.noSuggested": "Ningún modelo de aquí conoce bien todos tus idiomas.",
+  "settings.voice.model.noneHearsWell": "Ningún modelo de aquí entiende bien todavía estos idiomas: {languages}.",
   "settings.voice.model.gradeHelp":
     "Las notas son la estimación de OpenBot de lo bien que un modelo conoce cada uno de tus idiomas, de A (la mejor) a C. Con 3 o más idiomas, la fila muestra la nota más baja. Un guion significa que el modelo no admite el idioma.",
   "settings.voice.model.parakeetUltra.description":

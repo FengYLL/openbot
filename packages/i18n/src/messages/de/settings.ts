@@ -1027,6 +1027,7 @@ export const messages = {
   "settings.voice.model.results": "Ergebnisse",
   "settings.voice.model.noMatches": "Kein Modell passt zur Suche.",
   "settings.voice.model.noSuggested": "Kein Modell hier kann alle deine Sprachen gut.",
+  "settings.voice.model.noneHearsWell": "Noch kein Modell hier versteht diese Sprachen gut: {languages}.",
   "settings.voice.model.gradeHelp":
     "Die Noten sind OpenBots Einschätzung, wie gut ein Modell jede deiner Sprachen kann, von A (am besten) bis C. Bei 3 oder mehr Sprachen zeigt die Zeile die schwächste Note. Ein Strich bedeutet, dass das Modell die Sprache nicht unterstützt.",
   "settings.voice.model.parakeetUltra.description":
