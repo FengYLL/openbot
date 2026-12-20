@@ -160,6 +160,7 @@ const SECRET_TEXT = {
 
 const digitsOf = (value: string) => value.replace(/\D/gu, "");
 const LINE_BREAK = /[\r\n]/u;
+const OUTER_LINE_BREAKS = /^\n+|\n+$/gu;
 
 function parseExpiry(text: string): { month: number; year: number } | null {
   const plain = text.normalize("NFKC").trim();
@@ -1087,8 +1088,10 @@ function SecretInput(props: {
   }
   const lines = () => props.field === "key" && LINE_BREAK.test(props.value);
   function pasteLines(event: ClipboardEvent & { currentTarget: HTMLInputElement }): void {
-    const text = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
-    if (props.field !== "key" || !LINE_BREAK.test(text)) return;
+    if (props.field !== "key") return;
+    const pasted = (event.clipboardData?.getData("text") ?? "").replace(/\r\n?/gu, "\n");
+    const text = pasted.replace(OUTER_LINE_BREAKS, "");
+    if (text === pasted && !LINE_BREAK.test(text) && !lines()) return;
     event.preventDefault();
     const input = event.currentTarget;
     const start = input.selectionStart ?? input.value.length;
