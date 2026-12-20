@@ -3144,6 +3144,10 @@ export class AttentionRegistry {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!closesForUserMessage(pending, agentId, publicThreadId, turnId)) continue;
+      const staysForRoutine =
+        this.#routines.runsTurn(turnId) &&
+        ((!privileged && waitsForPrivilegedAnswer(pending)) || (spoken && staysOpenForSpeech(pending)));
+      if (staysForRoutine) continue;
       this.#routines.markRunningForTurn(turnId);
       const keptForOwner =
         !privileged &&
@@ -3331,6 +3335,7 @@ export class AttentionRegistry {
       this.#detachPrompt(requestId, pending);
       return;
     }
+    if (pending.saving) return;
     this.#routines.markRunningForTurn(pending.turnId);
     this.#expirePrompt(requestId, pending);
     this.#emitRuntimeSnapshot();

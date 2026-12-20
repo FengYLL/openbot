@@ -904,7 +904,7 @@ try {
     assert.deepEqual(
       open([chatQuestion, firstRoutineQuestion]),
       [chatQuestion],
-      "the routine question closed the user's question",
+      "the routine question closed the user's question, or stayed open after its run stopped waiting",
     );
     const nextRoutineQuestion = await ask("routine-turn-limit-14", "Post the next report?");
     assert.deepEqual(

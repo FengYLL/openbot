@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { ConversationSnapshot } from "@openbot/contracts/ipc";
+import { normalizeUiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { AttentionRegistry } from "../src/backend/agent/attention-registry";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
@@ -153,6 +154,34 @@ await step("a routine question expires when its provider restarts", async () => 
   assert.equal(openCard(id), undefined);
   assert.deepEqual(lateAnswers, []);
   return { resolution: cardOf(turnId, id)?.resolution };
+});
+
+await step("a spoken message keeps a routine form waiting until it expires", async () => {
+  const turnId = "routine-spoken-turn";
+  routineTurns.add(turnId);
+  const id = nextRequest++;
+  const spec = normalizeUiBlockSpec({
+    type: "confirm",
+    title: "Send the report?",
+    fields: [{ label: "To", value: "team@example.com" }],
+    actions: [{ id: "send", label: "Send", style: "primary" }],
+  });
+  assert(spec, "the form spec is invalid");
+  registry.surfaceUiBlock(
+    client,
+    { id, method: "item/tool/call", params: { threadId: THREAD, turnId }, detachAfterMs: LIMIT_MS },
+    { blockId: `block-${id}`, spec },
+  );
+  registry.releaseForUserMessage("agent-1", THREAD, turnId, true, true);
+  assert.equal(client.answers.has(id), false, "the spoken message closed or detached the routine form");
+  assert.notEqual(openCard(id), undefined);
+  await client.answered(id);
+  const toolResult = client.answers.get(id) ?? "";
+  assert.match(toolResult, /expired/u);
+  assert.doesNotMatch(toolResult, /waiting/u);
+  assert.equal(openCard(id), undefined);
+  assert.deepEqual(lateAnswers, []);
+  return { toolResult };
 });
 
 await step("a main chat question still stays open for a late answer", async () => {
