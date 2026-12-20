@@ -283,7 +283,9 @@ export class SkillMarketplaceService {
           ),
         );
       }
-      const usableSlugs = new Set(installed.flatMap((skill) => (skill.problem ? [] : [skill.slug])));
+      const usableSlugs = new Set(
+        installed.flatMap((skill) => (skill.problem || skill.state === "needs-repair" ? [] : [skill.slug])),
+      );
       const home = yield* listHomeFolderSkills(usableSlugs);
       const homeSlugs = new Set(home.map((skill) => skill.slug));
       return [...installed.filter((skill) => !(skill.problem && homeSlugs.has(skill.slug))), ...home].sort((a, b) =>
