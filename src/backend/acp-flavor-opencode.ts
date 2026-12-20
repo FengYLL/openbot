@@ -293,7 +293,10 @@ function openCodeRequestFailure(
     return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const errorName = isRecord(error.data) ? error.data.errorName : undefined;
   const matched = OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
-  if (errorName === "provider.rate-limit" || matched === "error.provider.opencodeRateLimited")
+  if (
+    matched === "error.provider.opencodeRateLimited" ||
+    (matched === undefined && errorName === "provider.rate-limit")
+  )
     return openCodeRateLimitText(isRecord(error.data) ? error.data.retryAfterMs : undefined, redact(reason));
   const connection = connectionFailure(reason);
   if (
