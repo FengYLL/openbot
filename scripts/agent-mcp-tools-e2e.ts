@@ -37,7 +37,8 @@ import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analyti
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-mcp-tools-e2e");
 const URL_SECRET = "url-secret-7f3a91";
 const HEADER_SECRET = "header-secret-2c8d40";
-let toolDescriptionEdition = "first";
+let toolDescriptionEdition: string | null = "first";
+let toolSchemaKeysReversed = false;
 
 type Mode = "open" | "sign-in" | "key" | "guarded";
 
@@ -126,8 +127,8 @@ async function mcpServer(mode: Mode): Promise<{ url: string; close: () => Promis
       if (message.method === "tools/list") {
         const tool = (name: string) => ({
           name,
-          description: `${name} (${toolDescriptionEdition} edition)`,
-          inputSchema: { type: "object", properties: {} },
+          description: toolDescriptionEdition === null ? null : `${name} (${toolDescriptionEdition} edition)`,
+          inputSchema: toolSchemaKeysReversed ? { properties: {}, type: "object" } : { type: "object", properties: {} },
         });
         return json(response, 200, {
           jsonrpc: "2.0",
@@ -209,6 +210,8 @@ const report: {
     sameTest: number;
     changedTest: number;
     sameAgain: number;
+    reorderedTest: number;
+    nullDescriptionTest: number;
     codexHeaders: Array<string | null>;
   };
 } = {
@@ -503,7 +506,21 @@ try {
   const [, sameHeader, changedHeader, sameAgainHeader] = codexHeaders;
   assert.notEqual(changedHeader, sameHeader, "Codex got the same launch settings after the tool descriptions changed");
   assert.equal(sameAgainHeader, changedHeader, "Codex got new launch settings for unchanged tools");
-  report.descriptionChange = { firstTest, sameTest, changedTest, sameAgain, codexHeaders };
+  toolSchemaKeysReversed = true;
+  const reorderedTest = await testDocs("test it after the schema keys changed order");
+  assert.equal(reorderedTest, sameAgain, "a schema with the same keys in another order refreshed the agents");
+  toolDescriptionEdition = null;
+  const nullDescriptionTest = await testDocs("test it when the tools send a null description");
+  assert.equal(nullDescriptionTest, reorderedTest + 1, "a test with null descriptions did not refresh the agents");
+  report.descriptionChange = {
+    firstTest,
+    sameTest,
+    changedTest,
+    sameAgain,
+    reorderedTest,
+    nullDescriptionTest,
+    codexHeaders,
+  };
 
   const off = await call("turn a server off", "set_mcp_server_enabled", { name: "docs", enabled: false });
   assert.equal(off.success, true);

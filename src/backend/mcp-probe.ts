@@ -393,7 +393,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
 
 const LISTED_TOOLS_PAGE = z.object({
   tools: z.array(
-    z.object({ name: z.string(), description: z.string().optional(), inputSchema: z.unknown().optional() }),
+    z.object({ name: z.string(), description: z.string().nullish(), inputSchema: z.unknown().optional() }),
   ),
   nextCursor: z.string().optional(),
 });
@@ -418,7 +418,7 @@ interface ProbeClient {
     params: { cursor: string } | undefined,
     options: { signal: AbortSignal },
   ): Promise<{
-    tools: ReadonlyArray<{ name: string; description?: string | undefined; inputSchema?: unknown }>;
+    tools: ReadonlyArray<{ name: string; description?: string | null | undefined; inputSchema?: unknown }>;
     nextCursor?: string | undefined;
   }>;
   close(): Promise<void>;
@@ -554,7 +554,7 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, check
     );
     for (const tool of page.tools) {
       if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
-      toolDigests.push(sha256(JSON.stringify([tool.name, tool.description ?? null, tool.inputSchema ?? null])));
+      toolDigests.push(sha256(sortedKeysJson([tool.name, tool.description ?? null, tool.inputSchema ?? null])));
       const reason = checkTool?.(tool.name, tool.inputSchema);
       if (reason) return listed(count, { reason, detail: tool.name.slice(0, 128) });
     }
@@ -565,6 +565,18 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, check
     seen.add(cursor);
   }
 });
+
+function sortedKeysJson(value: unknown): string {
+  return JSON.stringify(value, (_key, part: unknown) =>
+    isDynamicRecord(part)
+      ? Object.fromEntries(Object.entries(part).sort(([left], [right]) => compareKeys(left, right)))
+      : part,
+  );
+}
+
+function compareKeys(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
 
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
