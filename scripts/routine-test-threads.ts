@@ -26,6 +26,7 @@ export function routineTestThreads(store: AgentStore, mailbox: MailboxStore, con
       activeRoutineIds: (agentId) => new Set(routines.openRuns(agentId).map((run) => run.routineId)),
       archived: () => Effect.void,
       turnAnswer: () => null,
+      openPlanSteps: () => 0,
       closeTask: () => Effect.void,
       fork: (work) => {
         Effect.runFork(work);

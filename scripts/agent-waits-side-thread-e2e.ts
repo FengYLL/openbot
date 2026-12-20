@@ -86,6 +86,7 @@ const tasks = new AgentTasks({
     activeRoutineIds: (agentId) => scheduler.activeRoutineIds(agentId),
     archived: () => Effect.void,
     turnAnswer: () => null,
+    openPlanSteps: () => 0,
     closeTask: () => Effect.void,
     fork: (work) => {
       Effect.runFork(work);

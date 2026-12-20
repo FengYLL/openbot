@@ -171,13 +171,25 @@ export interface OpenThreadNote {
   taskId: string;
   title: string;
   state: "working" | "done" | "failed" | "stopped" | "idle";
+  openPlanSteps?: number;
+}
+
+function threadStateText(thread: { state: string; openPlanSteps?: number | undefined }): string {
+  if (!thread.openPlanSteps) return thread.state;
+  const steps = thread.openPlanSteps === 1 ? "1 open plan step" : `${thread.openPlanSteps} open plan steps`;
+  return `ended its turn with ${steps}, not done`;
 }
 
 function openThreadsNote(threads: readonly OpenThreadNote[]): string {
   const list = threads
-    .map((thread) => `"${tagLine(thread.title, TAG_TITLE_LIMIT)}" (taskId ${thread.taskId}, ${thread.state})`)
+    .map(
+      (thread) => `"${tagLine(thread.title, TAG_TITLE_LIMIT)}" (taskId ${thread.taskId}, ${threadStateText(thread)})`,
+    )
     .join("; ");
-  return `OpenBot note, not from the user: your open threads, newest first: ${list}. When this message continues the topic of one of them, send it to that thread with openbot.message_task and its taskId. Do not start a second thread for the same topic.`;
+  const openSteps = threads.some((thread) => thread.openPlanSteps)
+    ? " Before you tell the user that a thread with open plan steps is done, read its last answer with openbot.history_read and its taskId."
+    : "";
+  return `OpenBot note, not from the user: your open threads, newest first: ${list}. When this message continues the topic of one of them, send it to that thread with openbot.message_task and its taskId. Do not start a second thread for the same topic.${openSteps}`;
 }
 
 function shownReportsNote(reports: readonly ShownReport[]): string {
@@ -232,7 +244,9 @@ export type ChatGuidance = FollowUps["chatGuidance"];
 
 export interface TagReferenceSource {
   tab(tabId: string): { title: string; url: string } | null;
-  thread(taskId: string): { title: string; state: TaggedThreadState; detail: string | null } | null;
+  thread(
+    taskId: string,
+  ): { title: string; state: TaggedThreadState; detail: string | null; openPlanSteps?: number } | null;
 }
 
 const TAG_TITLE_LIMIT = 80;
@@ -276,7 +290,8 @@ function taggedReference(
   if (!thread) return `${title} (deleted thread)`;
   if (repeat) return title;
   const detail = thread.detail ? `: ${tagLine(thread.detail, TAG_DETAIL_LIMIT)}` : "";
-  return `${title} (thread taskId ${reference.id}${thread.state ? `, ${thread.state}${detail}` : ""})`;
+  const state = thread.state ? `, ${threadStateText({ ...thread, state: thread.state })}${detail}` : "";
+  return `${title} (thread taskId ${reference.id}${state})`;
 }
 
 const TEAMMATE_HEADER = "Message from OpenBot teammate";

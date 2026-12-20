@@ -1240,6 +1240,103 @@ try {
     return { turns: turnsSince(mark).length, checks: check.length };
   });
 
+  await check("a thread whose turn ended with open plan steps is not called done in the main chat", async () => {
+    const lead = current.service.listAgents().find((agent) => agent.name === "Threader");
+    assert.ok(lead, "The agent of the earlier thread check exists.");
+    const blockedTurn: FakeTurn = {
+      steps: [
+        ["Gather the files", "completed"],
+        ["Build the release", "pending"],
+        ["Ship the release", "pending"],
+      ],
+      answer: "I am blocked: I need you to give me the build key.",
+    };
+    const threads = {
+      blocked: {
+        title: "Blocked build",
+        brief: `${verdicts({ verdict: "user", missing: "The build key of the blocked build." })} ${plan(blockedTurn)}`,
+      },
+      finished: {
+        title: "Finished build",
+        brief: plan({ steps: [["Build the release", "completed"]], answer: "The build is done." }),
+      },
+      cleared: {
+        title: "Cleared build",
+        brief: `${verdicts({ verdict: "continue", missing: "Finish the cleared build." })} ${plan(
+          { steps: [["Build the release", "pending"]], commands: ["make release"], answer: "I started the build." },
+          { steps: [], planUpdate: "cleared", commands: ["make release"], answer: "The build is done." },
+        )}`,
+      },
+      dropped: {
+        title: "Dropped build",
+        brief: `${verdicts({ verdict: "user", missing: "The build key of the dropped build." })} ${plan(blockedTurn)}`,
+      },
+    };
+    const delegated = await send(
+      lead.id,
+      `Build the releases in threads. ${plan({
+        steps: [],
+        answer: "Four threads build them.",
+        calls: Object.values(threads).map((thread) => ({ tool: "start_task", arguments: thread })),
+      })}`,
+    );
+    assert.equal(await settled(delegated), "completed");
+    const taskOf = (title: string) =>
+      current.service.listTasks(lead.id).tasks.find((task) => task.title === title && task.origin === "agent");
+    const ids = await waitFor("the four threads to end their turns", () => {
+      const tasks = Object.values(threads).map((thread) => taskOf(thread.title));
+      return tasks.every((task) => task?.state === "idle" && task.outcome === "completed")
+        ? tasks.map((task) => task?.id ?? "")
+        : null;
+    });
+    const [blockedId, finishedId, clearedId, droppedId] = ids;
+    const dropped = await send(
+      lead.id,
+      `Forget that plan, the release is cancelled. ${plan({ steps: [], answer: "I stopped the release work." })}`,
+      droppedId,
+    );
+    assert.equal(await settled(dropped), "completed");
+    await waitFor("the main chat to settle", () =>
+      current.service.listQueue(lead.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    const asked = loggedTurns().length;
+    const status = await send(
+      lead.id,
+      `How are @[Blocked build](thread:${blockedId}) and the others? ${plan({ steps: [], answer: "I checked them." })}`,
+    );
+    assert.equal(await settled(status), "completed");
+    const text = turnsSince(asked).find((turn) => turn.text.includes("and the others?"))?.text ?? "";
+    const noteState = (title: string, taskId: string | undefined) =>
+      new RegExp(`"${title}" \\(taskId ${taskId}, ([^)]*)\\)`).exec(text)?.[1];
+    const states = {
+      blocked: noteState(threads.blocked.title, blockedId),
+      finished: noteState(threads.finished.title, finishedId),
+      cleared: noteState(threads.cleared.title, clearedId),
+      dropped: noteState(threads.dropped.title, droppedId),
+    };
+    assert.deepEqual(
+      states,
+      {
+        blocked: "ended its turn with 2 open plan steps, not done",
+        finished: "done",
+        cleared: "done",
+        dropped: "done",
+      },
+      "The open-thread note names the open plan steps of the blocked thread only.",
+    );
+    assert.ok(
+      text.includes("read its last answer with openbot.history_read"),
+      "The note tells the agent to read the last answer of a thread with open plan steps.",
+    );
+    const tagged = new RegExp(`"Blocked build" \\(thread taskId ${blockedId}, ([^:)]*)`).exec(text)?.[1];
+    assert.equal(
+      tagged,
+      "ended its turn with 2 open plan steps, not done",
+      "The tagged thread names its open plan steps.",
+    );
+    return { states, tagged };
+  });
+
   await check("a turn that waits for an open channel hand-off does not continue", async () => {
     const lead = await createAgent("Handoffer");
     const worker = await createAgent("Matcher");

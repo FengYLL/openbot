@@ -155,6 +155,7 @@ import type {
   WorkflowBuilderSession,
 } from "@openbot/contracts/ipc";
 import {
+  AGENT_EXCHANGE_ITEM_TYPE,
   AGENT_MEMORY_APPS,
   AGENT_TASK_LIMIT_DEFAULT,
   type AgentBackupModelChoice,
@@ -172,6 +173,7 @@ import {
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
+  CONVERSATION_PLAN_ITEM_TYPE,
   type CreditsHold,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
@@ -340,7 +342,7 @@ import {
   type McpServerOwnerHooks,
   OpenBotToolRouter,
 } from "./agent/openbot-tool-router";
-import { PlanContinuation } from "./agent/plan-continuation";
+import { openPlanStepCount, PlanContinuation } from "./agent/plan-continuation";
 import { ProfileClients } from "./agent/profile-clients";
 import {
   GenerationUsageLimitError,
@@ -696,6 +698,7 @@ const USER_SEND_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIVE_VOICE_RELAYED_LIMIT = 50;
 const FROM_CHROME_LIMIT = 200;
 const CLOSED_QUESTION_NOTE_LIMIT = 200;
+const PLAN_LOOKUP_MESSAGES = 200;
 
 export function userSendKey(
   sender: ConversationMessageSender | undefined,
@@ -1096,6 +1099,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#drain.scheduleDrain(agentId);
         }).bind(this),
         turnAnswer: (agentId, threadId, turnId) => this.#turnAnswer(agentId, turnId, threadId),
+        openPlanSteps: (agentId, threadId) => this.#openPlanSteps(agentId, threadId),
         closeTask: (agentId, taskId) => this.closeTask({ agentId, taskId }),
         fork: (work) => {
           Effect.runFork(work.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
@@ -9118,9 +9122,32 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         if (task.outcome === null) return { title: task.title, state: "idle", detail: null };
         const answer = this.#store.database.readAgentHistory(agentId, task.threadId, { author: "assistant", limit: 1 })
           .messages[0]?.message.text;
-        return { title: task.title, state: task.outcome === "completed" ? "done" : "stopped", detail: redact(answer) };
+        if (task.outcome !== "completed") return { title: task.title, state: "stopped", detail: redact(answer) };
+        const openPlanSteps = task.routineId ? 0 : this.#openPlanSteps(agentId, task.threadId);
+        return {
+          title: task.title,
+          state: "done",
+          detail: redact(answer),
+          ...(openPlanSteps > 0 ? { openPlanSteps } : {}),
+        };
       },
     };
+  }
+
+  #openPlanSteps(agentId: string, threadId: string): number {
+    if (this.#turn.planUntracked(threadId)) return 0;
+    let read = 0;
+    const endsLookup = (message: ConversationMessage) => {
+      read += 1;
+      return (
+        read > PLAN_LOOKUP_MESSAGES ||
+        message.itemType === CONVERSATION_PLAN_ITEM_TYPE ||
+        message.itemType === AGENT_EXCHANGE_ITEM_TYPE ||
+        message.author === "user"
+      );
+    };
+    const latest = this.#store.database.findLastConversationMessage(agentId, threadId, endsLookup);
+    return latest?.itemType === CONVERSATION_PLAN_ITEM_TYPE ? openPlanStepCount(latest.plan) : 0;
   }
 
   readonly #startReminderTurn = Effect.fn("AgentService.startReminderTurn")(function* (
