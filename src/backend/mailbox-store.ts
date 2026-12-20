@@ -2456,6 +2456,7 @@ export class MailboxStore {
     const lane = this.#laneOf(delivery, messages);
     const newerHandled = this.#state.deliveries.some((candidate) => {
       if (
+        candidate.steeredAt === undefined ||
         candidate.id === delivery.id ||
         candidate.recipientAgentId !== delivery.recipientAgentId ||
         candidate.turnId === null ||
