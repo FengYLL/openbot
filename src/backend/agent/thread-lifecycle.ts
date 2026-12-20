@@ -48,6 +48,7 @@ import {
   codexMcpServers,
   codexThreadMcpServers,
   type McpEndpointSource,
+  type McpReconnectSource,
   type McpServerDrop,
   type McpServerSource,
   type McpToolRuntimeSource,
@@ -236,6 +237,7 @@ export interface ThreadLifecycleOptions {
   mcpEndpoint?: McpEndpointSource;
   mcpProxyFingerprint?: (configs: readonly McpServerConfig[]) => Effect.Effect<string | null, McpOperationError>;
   mcpProxiedServerIds?: (configs: readonly McpServerConfig[]) => readonly string[];
+  mcpReconnect?: McpReconnectSource;
   agentEnvironment?: (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>>;
   codexCommandCertificates?: () => Readonly<{ SSL_CERT_FILE?: string }>;
   passwordVaultConnected?: () => boolean;
@@ -273,6 +275,7 @@ export class ThreadLifecycle {
     configs: readonly McpServerConfig[],
   ) => Effect.Effect<string | null, McpOperationError>;
   readonly #mcpProxiedServerIds: (configs: readonly McpServerConfig[]) => readonly string[];
+  readonly #mcpReconnect: McpReconnectSource;
   readonly #agentEnvironment: () => Readonly<Record<string, string>>;
   readonly #codexCommandCertificates: () => Readonly<{ SSL_CERT_FILE?: string }>;
   readonly #passwordVaultConnected: () => boolean;
@@ -323,6 +326,7 @@ export class ThreadLifecycle {
     this.#mcpEndpoint = options.mcpEndpoint;
     this.#mcpProxyFingerprint = options.mcpProxyFingerprint ?? (() => Effect.succeed(null));
     this.#mcpProxiedServerIds = options.mcpProxiedServerIds ?? (() => []);
+    this.#mcpReconnect = options.mcpReconnect ?? (() => 0);
     this.#agentEnvironment = options.agentEnvironment ?? (() => ({}));
     this.#codexCommandCertificates = options.codexCommandCertificates ?? (() => ({}));
     this.#passwordVaultConnected = options.passwordVaultConnected ?? (() => false);
@@ -1121,7 +1125,7 @@ export class ThreadLifecycle {
     const usable = yield* usableMcpServers(configs, toolRuntimes, this.#mcpEndpoint, agent.id).pipe(
       toThreadOperationFailed,
     );
-    const { servers, dropped } = yield* threadStep(() => codexMcpServers(usable, own.transports));
+    const { servers, dropped } = yield* threadStep(() => codexMcpServers(usable, own.transports, this.#mcpReconnect));
     this.#hooks.reportMcpDrops(client.provider, dropped);
     const mcpServers = codexThreadMcpServers(own.disabled, servers);
     return {

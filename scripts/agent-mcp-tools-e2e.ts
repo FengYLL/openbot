@@ -27,6 +27,7 @@ import {
   mcpToolCallResponse,
 } from "../src/backend/agent/mcp-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { codexMcpServers, MCP_RECONNECT_HEADER, usableMcpServers } from "../src/backend/mcp-provider-shapes";
 import { CATALOG_PIN_MOVES, McpServerStore } from "../src/backend/mcp-server-store";
 import { startStdioMcpRelay } from "../src/backend/mcp-stdio-relay";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -203,7 +204,13 @@ const report: {
   refreshes: number;
   failures: string[];
   relayedStdio?: { pid: string; calls: number };
-  descriptionChange?: { firstTest: number; sameTest: number; changedTest: number; sameAgain: number };
+  descriptionChange?: {
+    firstTest: number;
+    sameTest: number;
+    changedTest: number;
+    sameAgain: number;
+    codexHeaders: Array<string | null>;
+  };
 } = {
   passed: false,
   calls,
@@ -469,10 +476,20 @@ try {
   assert.equal(forYou.crm, false);
   assert.equal(forYou.docs, true);
 
+  const codexReconnectHeader = async () => {
+    const docs = row("docs");
+    assert.ok(docs);
+    const usable = await runCauseEffect(usableMcpServers([docs]));
+    const [launch] = Object.values(codexMcpServers(usable, {}, (id) => gateway.reconnects(id)).servers);
+    assert.ok(launch && "http_headers" in launch);
+    return launch.http_headers[MCP_RECONNECT_HEADER] ?? null;
+  };
+  const codexHeaders: Array<string | null> = [];
   const testDocs = async (name: string) => {
     const result = await call(name, "test_mcp_server", { name: "docs" });
     assert.equal(result.result.status, "ready");
     assert.deepEqual(result.result.tools, ["search", "read_page", "create_page"]);
+    codexHeaders.push(await codexReconnectHeader());
     return refreshes;
   };
   const firstTest = await testDocs("test an enabled server");
@@ -483,7 +500,10 @@ try {
   assert.equal(changedTest, sameTest + 1, "a test with changed tool descriptions did not refresh the agents");
   const sameAgain = await testDocs("test it again after the change");
   assert.equal(sameAgain, changedTest, "a second test of the changed tools refreshed the agents again");
-  report.descriptionChange = { firstTest, sameTest, changedTest, sameAgain };
+  const [, sameHeader, changedHeader, sameAgainHeader] = codexHeaders;
+  assert.notEqual(changedHeader, sameHeader, "Codex got the same launch settings after the tool descriptions changed");
+  assert.equal(sameAgainHeader, changedHeader, "Codex got new launch settings for unchanged tools");
+  report.descriptionChange = { firstTest, sameTest, changedTest, sameAgain, codexHeaders };
 
   const off = await call("turn a server off", "set_mcp_server_enabled", { name: "docs", enabled: false });
   assert.equal(off.success, true);
