@@ -20,7 +20,7 @@ import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentClient } from "../agent-client";
 import type { McpSignInAddressOutcome, McpSignInOffer } from "../mcp-oauth-provider";
-import type { McpProbeOutcome, McpToolArguments, McpToolCallResult } from "../mcp-probe";
+import { hasCredentialHeader, type McpProbeOutcome, type McpToolArguments, type McpToolCallResult } from "../mcp-probe";
 import { providerMcpServerName } from "../mcp-provider-shapes";
 import { redactMcpSecrets } from "../mcp-redaction";
 import type { DynamicToolResult } from "../protocol";
@@ -547,7 +547,7 @@ const report = Effect.fnUntraced(function* (
       status: "needs_sign_in",
       server,
       ...signInNeeded(servers, saved),
-      ...(server.transport === "http" && server.signedIn
+      ...(server.transport === "http" && "signedIn" in server && server.signedIn
         ? {
             observation:
               "The saved connection is signed in, but this probe still needs authorization. Check for expired access or missing permissions before reporting a fault.",
@@ -633,13 +633,15 @@ function describeBuiltInServer(config: McpServerConfig) {
 function describeServer(config: McpServerConfig, signIns: readonly McpSignInState[]) {
   if (config.transport === "http") {
     const signIn = signIns.find((state) => state.mcpServerId === config.id);
+    const signedIn = signIn?.signedIn ?? false;
+    const usesSavedKey = !signedIn && !signIn?.needsSignIn && hasCredentialHeader(config);
     return {
       name: config.name,
       transport: config.transport,
       enabled: config.enabled,
       url: addressWithoutQuery(config.url),
       headerNames: config.headers.map(({ key }) => key),
-      signedIn: signIn?.signedIn ?? false,
+      ...(usesSavedKey ? { usesSavedKey: true } : { signedIn }),
       ...(signIn?.needsSignIn ? { needsSignIn: true } : {}),
     };
   }
