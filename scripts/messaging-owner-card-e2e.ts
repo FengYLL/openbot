@@ -578,7 +578,7 @@ try {
   );
   const whatsappSwitch = "WhatsApp: Personal number";
   const whatsappQueries = ["WhatsApp unknown senders pairing code", "stop the whatsapp code reply to strangers"];
-  const otherQueries = ["pair a phone with a qr code", "unknown senders pairing code"];
+  const otherQueries = ["pair a phone with a qr code", "unknown senders pairing code", "what is the code font"];
   const placeQueries = [...whatsappQueries, ...otherQueries];
   const placeStart = toolLogs().length;
   await runCauseEffect(
