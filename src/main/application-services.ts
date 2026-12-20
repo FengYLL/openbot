@@ -341,7 +341,7 @@ import { createGitHubRest, type WorkflowGitHubDirectory, workflowGitHubDirectory
 import { githubSkillSource } from "./github-skill-source";
 import { GoogleAppsAllowance, type GoogleAppsUsageControl, googleAppsCreditsClient } from "./google-apps-allowance";
 import { googleSignIn } from "./google-token-broker";
-import { hermesRoot } from "./hermes-import-reader";
+import { hermesImportRoot } from "./hermes-import-reader";
 import { HermesImportService } from "./hermes-import-service";
 import { HermesInstaller } from "./hermes-installer";
 import {
@@ -4500,7 +4500,7 @@ export async function createApplicationServices({
     hostedSites,
     agentImport,
     hermesImport: {
-      read: () => hermesImport.stage(hermesRoot()),
+      read: () => hermesImportRoot().pipe(Effect.flatMap((root) => hermesImport.stage(root))),
       apply: (input) => hermesImport.apply(input),
       discard: (token) => hermesImport.discard(token),
     },

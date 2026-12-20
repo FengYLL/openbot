@@ -1234,31 +1234,35 @@ export function windowsWhere(command: string, path: string | null, launchProcess
   );
 }
 
+const REGISTRY_VALUE_MISSING_EXIT_CODE = 1;
+const UNEXPANDED_WINDOWS_VARIABLE = /%[^%]+%/u;
+
 interface RegistryRead {
-  readonly values: Promise<string[]>;
+  readonly values: Promise<(string | null)[]>;
   settledAt: number | null;
 }
 
 const registryReads = new Map<string, RegistryRead>();
 
-function readWindowsRegistryValues(name: string): Promise<string[]> {
+function readWindowsRegistryValues(name: string): Promise<(string | null)[]> {
   const reg = windowsSystemTool("reg.exe");
   const line = new RegExp(`^\\s*${name}\\s+REG_(?:EXPAND_)?SZ\\s+(.*)$`, "imu");
   return Promise.all(
     WINDOWS_ENVIRONMENT_KEYS.map(
       (key) =>
-        new Promise<string>((resolve) => {
+        new Promise<string | null>((resolve) => {
           execFile(reg, ["query", key, "/v", name], { timeout: 5_000, windowsHide: true }, (error, stdout) => {
-            resolve(error ? "" : (line.exec(stdout)?.[1] ?? ""));
+            if (!error) resolve(line.exec(stdout)?.[1] ?? "");
+            else resolve(error.code === REGISTRY_VALUE_MISSING_EXIT_CODE ? "" : null);
           });
         }),
     ),
   );
 }
 
-const windowsRegistryValues = Effect.fn("Cli.windowsRegistryValues")(function* (name: string) {
+const windowsRegistryValues = Effect.fn("Cli.windowsRegistryValues")(function* (name: string, reuseMs: number) {
   const kept = registryReads.get(name);
-  if (kept && (kept.settledAt === null || Date.now() - kept.settledAt < REGISTRY_PATH_REUSE_MS)) {
+  if (kept && (kept.settledAt === null || Date.now() - kept.settledAt < reuseMs)) {
     return yield* Effect.promise(() => kept.values);
   }
   const read: RegistryRead = {
@@ -1276,19 +1280,21 @@ function expandWindowsVariables(value: string): string {
 }
 
 export const windowsRegistryPathFolders = Effect.fn("Cli.windowsRegistryPathFolders")(function* () {
-  return (yield* windowsRegistryValues("Path"))
-    .flatMap((value) => value.split(";"))
+  return (yield* windowsRegistryValues("Path", REGISTRY_PATH_REUSE_MS))
+    .flatMap((value) => (value ?? "").split(";"))
     .map((folder) => expandWindowsVariables(folder.trim()))
     .filter((folder) => folder.length > 0);
 });
 
 let savedHermesHome: string | undefined;
 
-const readSavedHermesHome = Effect.fn("Cli.readSavedHermesHome")(function* () {
+export const readSavedHermesHome = Effect.fn("Cli.readSavedHermesHome")(function* () {
   if (process.platform !== "win32" || process.env.HERMES_HOME?.trim()) return;
-  savedHermesHome = (yield* windowsRegistryValues("HERMES_HOME"))
-    .map((value) => expandWindowsVariables(value.trim()))
-    .find((value) => value.length > 0);
+  const values = yield* windowsRegistryValues("HERMES_HOME", 0);
+  if (values.includes(null)) return;
+  savedHermesHome = values
+    .map((value) => expandWindowsVariables((value ?? "").trim()))
+    .find((value) => value.length > 0 && !UNEXPANDED_WINDOWS_VARIABLE.test(value));
 });
 
 export function savedHermesHomeEnvironment(): Readonly<Record<string, string>> {
@@ -1296,7 +1302,7 @@ export function savedHermesHomeEnvironment(): Readonly<Record<string, string>> {
 }
 
 export function hermesEnvironment(environment: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return { ...savedHermesHomeEnvironment(), ...environment };
+  return environment.HERMES_HOME?.trim() ? environment : { ...environment, ...savedHermesHomeEnvironment() };
 }
 
 function windowsPathKey(folder: string): string {

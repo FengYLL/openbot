@@ -13,7 +13,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { parse as parseYaml } from "yaml";
-import { hermesEnvironment } from "../backend/cli";
+import { hermesEnvironment, readSavedHermesHome } from "../backend/cli";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
 import { createRedaction } from "./instance-transfer-service";
 import { archiveDirectory, inspectArchive, normalizedFiles } from "./skill-package";
@@ -79,6 +79,11 @@ export function hermesRoot(
   if (platform === "win32" && env.LOCALAPPDATA) return join(env.LOCALAPPDATA, "hermes");
   return join(home, ".hermes");
 }
+
+export const hermesImportRoot = Effect.fn("HermesImport.root")(function* () {
+  yield* readSavedHermesHome();
+  return hermesRoot();
+});
 
 export function profileRoot(directory: string): string {
   return basename(dirname(directory)) === "profiles" ? dirname(dirname(directory)) : directory;
