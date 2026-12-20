@@ -116,6 +116,9 @@ function CreditPacks({
           />
         ))}
       </View>
+      <Typography.Paragraph className="px-1 text-grouped-secondary">
+        {t("mobile.settings.offers.pricesExclVat")}
+      </Typography.Paragraph>
       <NoStoreOffersNote />
     </SettingsContent>
   );

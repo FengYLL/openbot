@@ -376,6 +376,7 @@ export const messages = defineMessages("billing", {
     other: "{amount} videos {model} ({seconds} s, {resolution})",
   },
   "billing.credits.pay": "Pay {amount}",
+  "billing.credits.payExclVat": "Pay {amount} + VAT",
   "billing.credits.confirmPay": "Confirm and pay {amount}",
   "billing.credits.discount": "Discount",
   "billing.credits.discountAmount": "−{amount}",

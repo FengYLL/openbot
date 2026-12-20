@@ -1,4 +1,5 @@
 import type { BillingCurrency } from "@openbot/contracts/billing";
+import { type BillingDetails, chargesVat, vatAmount } from "@openbot/contracts/billing-details";
 import { type CreditMediaModel, creditEstimatesLive } from "@openbot/contracts/credit-media";
 import {
   CREDIT_CLIP_SECONDS,
@@ -76,8 +77,19 @@ function position(index: number): string {
   return `${(index / Math.max(1, CREDIT_STOP_COUNT - 1)) * 100}%`;
 }
 
-function creditsPerUnit(stop: CreditStop, currency: BillingCurrency): number {
-  const rate = (stop.credits * 100) / creditStopPrice(stop, currency);
+type PriceVat = "included" | "extra" | "none";
+
+function priceVat(details: BillingDetails): PriceVat {
+  if (details.country === null) return "extra";
+  return chargesVat(details.country, details.vatId) ? "included" : "none";
+}
+
+function shownPrice(net: number, vat: PriceVat): number {
+  return vat === "included" ? net + vatAmount(net) : net;
+}
+
+function creditsPerUnit(stop: CreditStop, currency: BillingCurrency, vat: PriceVat): number {
+  const rate = (stop.credits * 100) / shownPrice(creditStopPrice(stop, currency), vat);
   if (rate >= 10) return Math.round(rate);
   return Math.round(rate * 10) / 10;
 }
@@ -102,6 +114,7 @@ interface Purchase {
   credits: CreditsState;
   target: CreditTarget;
   pending: boolean;
+  vat: PriceVat;
   estimates: readonly CreditEstimate[];
   onPay: (stop: CreditStop, button: HTMLElement | undefined) => void;
 }
@@ -131,14 +144,18 @@ function PayButton(props: { purchase: Purchase; stop: CreditStop; class: string 
     >
       <RollingPrice
         class="credit-roll"
-        value={creditStopPrice(props.stop, props.purchase.credits.currency)}
-        format={(minor) => t("billing.credits.pay", { amount: credit.money(minor, props.purchase.credits.currency) })}
+        value={shownPrice(creditStopPrice(props.stop, props.purchase.credits.currency), props.purchase.vat)}
+        format={(minor) =>
+          t(props.purchase.vat === "extra" ? "billing.credits.payExclVat" : "billing.credits.pay", {
+            amount: credit.money(minor, props.purchase.credits.currency),
+          })
+        }
       />
     </Button>
   );
 }
 
-function PriceTag(props: { stop: CreditStop; currency: BillingCurrency; class: string }) {
+function PriceTag(props: { stop: CreditStop; currency: BillingCurrency; vat: PriceVat; class: string }) {
   const { t } = useText();
   const credit = useCreditFormat();
   return (
@@ -148,28 +165,28 @@ function PriceTag(props: { stop: CreditStop; currency: BillingCurrency; class: s
           <span class="sr-only">{t("billing.credits.regularPrice")}</span>
           <RollingPrice
             class="credit-roll"
-            value={creditRegularPrice(props.stop, props.currency)}
+            value={shownPrice(creditRegularPrice(props.stop, props.currency), props.vat)}
             format={(minor) => credit.money(minor, props.currency)}
           />
         </s>
       </Show>
       <RollingPrice
         class="credit-price-now"
-        value={creditStopPrice(props.stop, props.currency)}
+        value={shownPrice(creditStopPrice(props.stop, props.currency), props.vat)}
         format={(minor) => credit.money(minor, props.currency)}
       />
     </p>
   );
 }
 
-function RateChip(props: { stop: CreditStop; currency: BillingCurrency }) {
+function RateChip(props: { stop: CreditStop; currency: BillingCurrency; vat: PriceVat }) {
   const { t, format } = useText();
   const credit = useCreditFormat();
   return (
     <span class="credit-chip">
       <RollingPrice
         class="credit-roll"
-        value={creditsPerUnit(props.stop, props.currency)}
+        value={creditsPerUnit(props.stop, props.currency, props.vat)}
         format={(credits) =>
           t("billing.credits.rate", { price: credit.money(100, props.currency), credits: format.number(credits) })
         }
@@ -323,7 +340,7 @@ function PackCard(props: { purchase: Purchase; index: number; order: number }) {
       })}
     >
       <div class="credit-pack-card">
-        <RateChip stop={stop()} currency={currency()} />
+        <RateChip stop={stop()} currency={currency()} vat={props.purchase.vat} />
         <svg class="credit-pack-sticker" width="1" height="1" aria-hidden="true">
           <For each={STICKER_LAYERS}>
             {(layer) => (
@@ -333,7 +350,7 @@ function PackCard(props: { purchase: Purchase; index: number; order: number }) {
         </svg>
         <CreditEmblem class="credit-pack-emblem" />
         <div class="credit-pack-panel">
-          <PriceTag stop={stop()} currency={currency()} class="credit-pack-price" />
+          <PriceTag stop={stop()} currency={currency()} vat={props.purchase.vat} class="credit-pack-price" />
           <SaveChip stop={stop()} />
         </div>
         <PopularBadge index={props.index} />
@@ -367,13 +384,13 @@ function AmountAndPacks(props: { purchase: Purchase; index: number; onIndex: (in
               <RollingPrice class="credit-split-number" value={stop().credits} format={credit.count} />
               <span class="credit-split-unit">{t("billing.credits.unit")}</span>
             </p>
-            <RateChip stop={stop()} currency={currency()} />
+            <RateChip stop={stop()} currency={currency()} vat={props.purchase.vat} />
             <SaveChip stop={stop()} />
           </div>
           <StopSlider index={props.index} currency={currency()} onChange={props.onIndex} />
         </div>
         <div class="credit-split-side">
-          <PriceTag stop={stop()} currency={currency()} class="credit-split-price" />
+          <PriceTag stop={stop()} currency={currency()} vat={props.purchase.vat} class="credit-split-price" />
           <PayButton purchase={props.purchase} stop={stop()} class="credit-split-pay" />
           <BalanceAfter target={props.purchase.target} stop={stop()} />
         </div>
@@ -415,6 +432,16 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
   const [confirming, setConfirming] = createSignal<{ stop: CreditStop; button: HTMLElement | undefined } | null>(null);
   const [moving, setMoving] = createSignal(false);
   const [redeeming, setRedeeming] = createSignal(false);
+  const [vat, setVat] = createSignal<PriceVat>("extra");
+  const loadVat = () => {
+    void untrack(() => props.billingDetails)
+      ?.getDetails()
+      .then(
+        (details) => setVat(priceVat(details)),
+        () => undefined,
+      );
+  };
+  loadVat();
   const credits = () => props.store.state.credits;
   const estimates = createMemo(() =>
     props.models && props.models.length > 0 ? creditEstimatesLive(props.models) : creditEstimates(),
@@ -468,6 +495,7 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
     if (!state || !where || !chosen) return;
     setPayButton(chosen.button);
     const opened = await props.store.openCheckout(checkoutRequest(chosen.stop, state.currency, where, consent));
+    loadVat();
     if (opened) setConfirming(null);
   };
 
@@ -553,6 +581,7 @@ export function BuyCreditsPage(props: BuyCreditsPageProps): JSX.Element {
                         credits: state(),
                         target: selected(),
                         pending: props.store.state.pending !== null,
+                        vat: vat(),
                         estimates: estimates(),
                         onPay: pay,
                       }}

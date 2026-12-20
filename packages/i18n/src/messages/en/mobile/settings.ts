@@ -55,6 +55,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.offers.popular": "Most popular",
   "mobile.settings.offers.creditsUnit": "Credits",
   "mobile.settings.offers.rate": "{price} = {credits}",
+  "mobile.settings.offers.pricesExclVat": "Prices do not include VAT.",
   "mobile.settings.offers.regularPrice": "Regular price {price}",
   "mobile.settings.offers.recommended": "Recommended",
   "mobile.settings.offers.packImages": {
