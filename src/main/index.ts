@@ -2104,7 +2104,10 @@ if (!hasSingleInstanceLock) {
         process.platform === "darwin" ? built.screenAsk.onShortcutChange(tray.relabel) : null;
       const unsubscribeBackgroundTray = appBehavior.subscribe(syncBackground);
       const showRemoteControl = (memberNames: string[]) => tray.setRemoteControl(memberNames);
-      const announceRemoteControl = (memberName: string) => notifyRemoteControlStarted(language.translate, memberName);
+      const announceRemoteControl = (memberName: string) => {
+        if (serverMode || hostedServer) return;
+        notifyRemoteControlStarted(language.translate, memberName);
+      };
       host.on("remoteControlChanged", showRemoteControl);
       host.on("remoteControlStarted", announceRemoteControl);
       const showComputerUse = (sessions: readonly ComputerUseAgentSession[]) => {
