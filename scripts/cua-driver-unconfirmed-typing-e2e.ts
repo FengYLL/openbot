@@ -248,8 +248,8 @@ async function withTap(
   label: string,
   run: (client: LineClient, driver: FakeDriver) => Promise<void>,
 ): Promise<void> {
-  const driverSocket = join(work, `${label}-driver.sock`);
-  const tapSocket = join(work, `${label}-tap.sock`);
+  const driverSocket = join(work, `${label}-d.sock`);
+  const tapSocket = join(work, `${label}-t.sock`);
   const driver = new FakeDriver(driverSocket);
   const tap = new CuaDriverActionTap(Date.now, undefined, null, false, pacedTyping);
   await Effect.runPromise(tap.listen({ upstream: driverSocket, tap: tapSocket }));
@@ -265,7 +265,7 @@ async function withTap(
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
-  const work = await mkdtemp(join(tmpdir(), "openbot-unconfirmed-typing-e2e-"));
+  const work = await mkdtemp(join(tmpdir(), "obt-typing-"));
   const checks: Check[] = [];
   let passed = false;
   const record = (name: string, sent: unknown, answer: DynamicRecord) =>
