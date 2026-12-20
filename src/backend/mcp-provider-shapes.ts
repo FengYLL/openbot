@@ -56,7 +56,7 @@ export type McpEndpointSource = (
 export type McpReconnectSource = (mcpServerId: string) => number;
 
 export const MCP_RECONNECT_HEADER = "X-OpenBot-Reconnect";
-export const MCP_RECONNECT_ENV = "OPENBOT_MCP_RECONNECT";
+const MCP_RECONNECT_ENV = "OPENBOT_MCP_RECONNECT";
 export const GITHUB_TEXT_PAGES_HEADER = "x-openbot-github-text-pages";
 
 type McpDropReason =
