@@ -444,6 +444,7 @@
     "test:opencode-azure-responses": "bun scripts/opencode-azure-responses-e2e.ts",
     "test:opencode-builtin-id-format": "bun scripts/opencode-builtin-id-format-e2e.ts",
     "test:opencode-mistral-reasoning": "bun scripts/opencode-mistral-reasoning-e2e.ts",
+    "test:opencode-ifm-reasoning": "bun scripts/opencode-ifm-reasoning-e2e.ts",
     "test:claude-api-key": "bun scripts/claude-api-key-e2e.ts",
     "test:claude-key-accounts": "bun scripts/claude-key-accounts-e2e.ts",
     "test:claude-stored-sign-in": "bun scripts/claude-stored-sign-in-e2e.ts",

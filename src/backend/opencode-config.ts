@@ -88,6 +88,7 @@ interface OpenCodeModelEntry {
   readonly limit?: { readonly context: number; readonly output: number };
   readonly variants?: Readonly<Record<string, { readonly reasoningEffort: string }>>;
   readonly modalities?: { readonly input: readonly string[]; readonly output: readonly string[] };
+  readonly interleaved?: { readonly field: "reasoning_content" };
   readonly provider?: { readonly npm: string };
 }
 
@@ -179,6 +180,19 @@ function usesResponsesApi(provider: CustomProviderConfig): boolean {
   );
 }
 
+const REASONING_CONTENT_REPLAY = { field: "reasoning_content" } as const;
+
+const IFM_MODEL_PREFIX = "ifm/";
+
+function isIfmApi(baseUrl: string): boolean {
+  const url = URL.parse(baseUrl);
+  return url?.protocol === "https:" && (url.hostname === "ifm.ai" || url.hostname.endsWith(".ifm.ai"));
+}
+
+function requiresReasoningReplay(baseUrl: string, modelId: string): boolean {
+  return isIfmApi(baseUrl) || modelId.toLowerCase().startsWith(IFM_MODEL_PREFIX);
+}
+
 function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
   const anthropic = anthropicBaseUrl(provider.baseUrl);
   const npm = anthropic
@@ -203,6 +217,9 @@ function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
         const key = customModelKey(provider.id, model.id);
         const entry = {
           ...modelEntry(model, provider.withoutReasoning?.includes(model.id) === true),
+          ...(npm === OPENCODE_COMPATIBLE_NPM && requiresReasoningReplay(provider.baseUrl, model.id)
+            ? { interleaved: REASONING_CONTENT_REPLAY }
+            : {}),
           provider: { npm },
         };
         return [key, key === model.id ? entry : { id: model.id, ...entry }];
