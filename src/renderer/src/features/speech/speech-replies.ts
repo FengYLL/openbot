@@ -81,6 +81,7 @@ const followed = new Map<string, DictatedMessage>();
 const answerFollows = new Map<string, { message: DictatedMessage; readTurnIds: Set<string> }>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
+const replying = new Set<SpeechAgent>();
 const replyStartListeners = new Set<(agent: SpeechAgent) => void>();
 const replyEndListeners = new Set<(agent: SpeechAgent, end: DictatedReplyEnd) => void>();
 const drops = new Map<string, number>();
@@ -262,7 +263,7 @@ export function stopSpokenReply(): void {
   readingsGeneration += 1;
   forgetWaitingReadings();
   loading.clear();
-  if (spoken) answerFollows.delete(agentKey(spoken));
+  for (const agent of spoken ? [...replying, spoken] : replying) answerFollows.delete(agentKey(agent));
   spoken = undefined;
   stopSpeech();
 }
@@ -443,6 +444,7 @@ async function readReply(agent: SpeechAgent, turnId: string, message: DictatedMe
   const own = { ...agent };
   const ended = replyEndedUnlessDropped(agent);
   loading.add(own);
+  replying.add(own);
   try {
     if (!message.always && !(await port.voice.getSpeechSettings()).readReplies) return;
     const page = await port.agent.readConversationPage(
@@ -471,6 +473,7 @@ async function readReply(agent: SpeechAgent, turnId: string, message: DictatedMe
     reportReadFailure(error);
   } finally {
     loading.delete(own);
+    replying.delete(own);
     ended();
   }
 }
