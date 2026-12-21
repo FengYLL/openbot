@@ -1565,6 +1565,8 @@ export function createMarketplaceController(
   let t3Settle: ((connected: boolean) => void) | null = null;
   let t3Adding = false;
   let t3AccessUrl: string | null = null;
+  const t3CodeRowAt = (app: MarketplacePluginApp, url: string) =>
+    heldApps(app).find((row) => withoutMcpAccountFragment(row.url) === url) ?? heldApp(app);
   const t3CodeAddresses = () =>
     t3CodePlugin(t3CodeUrl())
       .apps.flatMap(heldApps)
@@ -1628,12 +1630,12 @@ export function createMarketplaceController(
     const plugin = localizedPlugin(t3CodePlugin(url), t);
     const [app] = plugin.apps;
     const accountId = t3Adding && app ? t3CodeAccountId() : null;
-    t3AccessUrl = accountId ? mcpAccountUrl(url, accountId) : null;
     const installed =
       app && accountId
         ? await addPluginAccount(plugin, app, { id: accountId, steps: t3Connect.steps })
         : await installPlugin(plugin, t3Connect.steps);
     if (read !== t3Read) return;
+    t3AccessUrl = accountId ? mcpAccountUrl(url, accountId) : app ? (t3CodeRowAt(app, url)?.url ?? null) : null;
     const serverId = props.pluginServerId;
     if (!installed || !serverId || t3Connect.steps.length < 3 || agents().length === 0) return endT3Connect(installed);
     await readAccess(serverId, true);
@@ -1644,7 +1646,7 @@ export function createMarketplaceController(
   }
 
   async function finishT3CodeAgents(agentIds: readonly string[] | null) {
-    const row = servers().find((held) => (t3AccessUrl ? held.url === t3AccessUrl : isT3CodeRow(held)));
+    const row = servers().find((held) => held.url === t3AccessUrl);
     if (row) {
       setT3Connect((draft) => {
         draft.agentsBusy = true;
