@@ -26,9 +26,12 @@ const READ_TOOLS: ReadonlySet<string> = new Set([
   "get_cursor_position",
   "get_accessibility_tree",
   "get_browser_state",
+  "get_guide",
+  "zoom",
   "health_report",
 ]);
 const OUTCOME_UNKNOWN = "The action may have worked. Take a screenshot before you try it again.";
+const STOPPED_BY_PERSON = "The person stopped Computer Use for this agent.";
 
 const REMOTE_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   ...HIDDEN_TOOLS,
@@ -261,15 +264,16 @@ export class RemoteComputerUse {
     if (refused !== null) return Effect.fail(refused);
     const session = this.#begin(tapId, agent);
     const run = Effect.suspend(() => {
-      if (this.#sessions.get(tapId) !== session)
-        return Effect.fail(failed("The person stopped Computer Use for this agent."));
+      if (this.#sessions.get(tapId) !== session) return Effect.fail(failed(STOPPED_BY_PERSON));
       this.#touch(tapId, session);
       const timeoutMs =
         tool === "browser_prepare"
           ? Math.min(BROWSER_PREPARE_TIMEOUT_MS, CALL_TIMEOUT_MS + Math.max(0, approvalDeadline - Date.now()))
           : CALL_TIMEOUT_MS;
       return session.client.call(tool, withScreenshotSize(tool, args), timeoutMs).pipe(
-        Effect.mapError((error) => driverFailed(error, tool)),
+        Effect.mapError((error) =>
+          this.#ended(tapId, session) ? failed(STOPPED_BY_PERSON) : driverFailed(error, tool),
+        ),
         Effect.flatMap((answer) => this.#result(answer)),
       );
     });
@@ -310,6 +314,10 @@ export class RemoteComputerUse {
       text: cappedText([text, note].filter(Boolean).join("\n") || "Done."),
       image: image?.base64 ?? null,
     });
+  }
+
+  #ended(tapId: string, session: RemoteSession): boolean {
+    return this.#sessions.get(tapId) !== session || this.#stopped.has(tapId);
   }
 
   #touch(tapId: string, session: RemoteSession): void {
