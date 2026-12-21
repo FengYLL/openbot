@@ -174,6 +174,7 @@ export interface AcpFlavor {
   promptOpenForBackgroundTasks?: true;
   silentTurnLimitMs?: number;
   unsentBackgroundTurns?: true;
+  backgroundReplyAfterStep?: true;
   backgroundJobTurns?: true;
   unsentTaskTurns?: AcpTaskTurns;
   wakesAfterPromptEnds?: true;

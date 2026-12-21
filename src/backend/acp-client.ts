@@ -5101,7 +5101,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   });
 
   #backgroundQuietLimit(thread: AcpThread, turn: AcpTurn): number {
-    const replyDue = turn.messages.at(-1)?.type === "toolCall" && !turn.text.trim();
+    const replyDue =
+      this.#flavor.backgroundReplyAfterStep === true && turn.messages.at(-1)?.type === "toolCall" && !turn.text.trim();
     if (!replyDue || this.#backgroundSubagentRuns(thread)) return ACP_BACKGROUND_TURN_QUIET_MS;
     return Math.max(ACP_BACKGROUND_TURN_QUIET_MS, this.#turnStallLimit(thread));
   }

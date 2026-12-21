@@ -402,6 +402,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   thoughtPartIds: /:reasoning:\d+$/u,
   leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
+  backgroundReplyAfterStep: true,
   backgroundJobTurns: true,
   contextCompaction: "events",
   reopenKeepsPrompts: true,

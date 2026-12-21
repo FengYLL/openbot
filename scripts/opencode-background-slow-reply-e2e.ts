@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AcpAgentClient } from "../src/backend/acp-client";
+import type { AcpFlavor } from "../src/backend/acp-flavor";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AppServerNotification, getRecord, getString, isRecord } from "../src/backend/protocol";
@@ -26,14 +27,20 @@ interface Report {
   passed: boolean;
   slowReply: TurnEnd | null;
   noReply: TurnEnd | null;
+  otherFlavor: TurnEnd | null;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-background-slow-reply-e2e-"));
 const release = join(root, "release");
-const report: Report = { passed: false, slowReply: null, noReply: null };
+const report: Report = { passed: false, slowReply: null, noReply: null, otherFlavor: null };
+const { backgroundReplyAfterStep: _replyWait, ...flavorWithoutReplyWait } = OPENCODE_ACP_FLAVOR;
 const clients: AgentClient[] = [];
 
-async function backgroundTurnEnd(name: string, replyDelay: string): Promise<TurnEnd> {
+async function backgroundTurnEnd(
+  name: string,
+  replyDelay: string,
+  flavor: AcpFlavor = OPENCODE_ACP_FLAVOR,
+): Promise<TurnEnd> {
   const workspace = join(root, name, "workspace");
   await mkdir(workspace, { recursive: true });
   const executable = join(root, name, "bin", "opencode");
@@ -44,7 +51,7 @@ async function backgroundTurnEnd(name: string, replyDelay: string): Promise<Turn
   });
   const client = new AcpAgentClient({ executable, version: "2.6.6", source: "managed" }, 10_000, {
     provider: "opencode",
-    flavor: OPENCODE_ACP_FLAVOR,
+    flavor,
     argv: ["acp"],
     env: {},
     signInMessage: "Sign in to the fake agent.",
@@ -129,12 +136,14 @@ async function backgroundTurnEnd(name: string, replyDelay: string): Promise<Turn
 
 try {
   await mkdir(release);
-  const [slowReply, noReply] = await Promise.all([
+  const [slowReply, noReply, otherFlavor] = await Promise.all([
     backgroundTurnEnd("slow-reply", String(SLOW_REPLY_MS)),
     backgroundTurnEnd("no-reply", "Infinity"),
+    backgroundTurnEnd("other-flavor", String(SLOW_REPLY_MS), flavorWithoutReplyWait),
   ]);
   report.slowReply = slowReply;
   report.noReply = noReply;
+  report.otherFlavor = otherFlavor;
   assert.equal(slowReply.status, "completed");
   assert.deepEqual(
     slowReply.answers,
@@ -151,6 +160,11 @@ try {
   assert.ok(
     noReply.endedAfterStepMs >= STALL_LIMIT_MS - QUIET_LIMIT_MS / 3,
     `A background turn that never replies ends at the stall limit, not after 15 s: ended ${noReply.endedAfterStepMs} ms after the step.`,
+  );
+  assert.deepEqual(otherFlavor.answers, [], "A flavor without the reply wait does not wait for the slow reply.");
+  assert.ok(
+    otherFlavor.endedAfterStepMs < SLOW_REPLY_MS,
+    `A flavor without the reply wait keeps the 15 s end: ended ${otherFlavor.endedAfterStepMs} ms after the step.`,
   );
   report.passed = true;
 } finally {
