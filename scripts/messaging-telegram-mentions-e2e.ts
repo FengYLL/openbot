@@ -217,6 +217,18 @@ try {
     return { html };
   });
 
+  await step("a status post keeps a formatted longer handle inert and code as it was", async () => {
+    const code = `rm file-@${WORD_JOINER}openbot_e2e_bot.txt`;
+    const text = `Ask @openbot_e2e_bot**x** or **a**@openbot_e2e_bot, run \`${code}\`\n\`\`\`\n${code}\n\`\`\``;
+    const made = await callsOf(() => runCauseEffect(adapter.post(target, { text })));
+    const html = textOf(made[0]);
+    assert.ok(html.includes(`@${WORD_JOINER}openbot_e2e_bot<b>x</b>`), "A formatted longer handle became live.");
+    assert.ok(html.includes(`</b>@${WORD_JOINER}openbot_e2e_bot,`), "A handle after a formatted word became live.");
+    assert.ok(html.includes(`<code>${code}</code>`), "Inline code was changed.");
+    assert.ok(html.includes(`<pre>${code}</pre>`), "A code block was changed.");
+    return { html };
+  });
+
   report.passed = true;
 } finally {
   mkdirSync(OUT, { recursive: true });

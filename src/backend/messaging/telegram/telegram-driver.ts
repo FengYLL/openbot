@@ -396,11 +396,19 @@ class TelegramAdapter implements MessagingAdapter {
 
 const TELEGRAM_BOT_USERNAME = /^[A-Za-z][A-Za-z0-9_]{4,31}$/u;
 const WORD_JOINER = String.fromCodePoint(0x2060);
+const STYLE_TAGS = "(?:</?[bis]>)*";
+const VERBATIM_HTML = /(<pre>[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>|<a [^>]*>[\s\S]*?<\/a>)/u;
 
 function withLiveBotHandle(html: string, botUsername: string): string {
   if (!TELEGRAM_BOT_USERNAME.test(botUsername)) return html;
-  const inertHandle = new RegExp(`(?<![A-Za-z0-9_@])@${WORD_JOINER}(${botUsername})(?![A-Za-z0-9_])`, "giu");
-  return html.replace(inertHandle, "@$1");
+  const inertHandle = new RegExp(
+    `(?<![A-Za-z0-9_@]${STYLE_TAGS})@${WORD_JOINER}(${botUsername})(?!${STYLE_TAGS}[A-Za-z0-9_])`,
+    "giu",
+  );
+  return html
+    .split(VERBATIM_HTML)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(inertHandle, "@$1")))
+    .join("");
 }
 
 function notModified(failure: MessagingAdapterError): boolean {
