@@ -1847,6 +1847,8 @@ export class MessagingService {
     files: readonly MessagingTriggerFile[],
     reservedBytes: number,
   ) {
+    const record = this.#threads.store.connection(connectionId);
+    if (record) yield* this.#transportFor(record, true);
     const live = this.#live.get(connectionId);
     if (!live?.identity || live.record.platform !== "slack" || !live.adapter.completeFiles)
       return { paths: [], missing: files.map((file) => `${file.name} (Slack is not connected now)`) };

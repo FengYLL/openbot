@@ -17,6 +17,7 @@ import { slackDriver } from "../src/backend/messaging/slack/slack-driver";
 import { slackInboundMessage } from "../src/backend/messaging/slack/slack-events";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
+import { EXTERNAL_EVENT_END, EXTERNAL_EVENT_START } from "../src/backend/webhook-trigger";
 import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
 import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
@@ -80,6 +81,16 @@ async function waitFor<T>(what: string, read: () => T | null | undefined, timeou
   }
 }
 
+let authGate: { promise: Promise<void>; release: () => void } | null = null;
+function holdSlackSignIn() {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  authGate = { promise, release };
+  return authGate;
+}
+
 const slack = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
@@ -95,6 +106,7 @@ const slack = Bun.serve({
     report.slackCalls.push(form.get("file") ? `${method} ${form.get("file")}` : method);
     const json = (body: unknown, headers: Record<string, string> = {}) =>
       Response.json(body, { headers: { ...headers } });
+    if (method === "auth.test" && authGate) await authGate.promise;
     if (method === "auth.test")
       return json(
         { ok: true, team_id: WORKSPACE, team: "Acme", user_id: BOT, bot_id: BOT_ID },
@@ -364,12 +376,24 @@ try {
     voiceMention("check this", GONE);
     const handoff = await waitFor("the second workflow handoff", () => handoffs[1]);
     assert.deepEqual(handoff.files, []);
-    const note = `(Files of the Slack message that did not arrive: ${GONE} (the chat app did not give this file))`;
-    const at = handoff.text.indexOf(note);
-    assert.ok(at >= 0, `The handoff does not name the missing file with its reason: ${handoff.text}`);
+    const note = "Some files of the Slack message did not arrive. Their names are in the data after the input.";
+    const data = `${JSON.stringify({ type: "slack.files-not-arrived", files: [`${GONE} (the chat app did not give this file)`] })}`;
     const input = handoff.text.indexOf("\n\n--- input ---\n");
-    assert.ok(input < 0 || at < input, "The missing-file note is inside the step input.");
-    return { note, beforeInput: input >= 0 };
+    const noteAt = handoff.text.indexOf(note);
+    const dataAt = handoff.text.lastIndexOf(data);
+    const eventStart = handoff.text.lastIndexOf(EXTERNAL_EVENT_START, dataAt);
+    assert.ok(noteAt >= 0 && (input < 0 || noteAt < input), `The fixed note is not before the input: ${handoff.text}`);
+    assert.ok(dataAt > input && eventStart > input, `The missing file name is not in a data block after the input.`);
+    assert.ok(
+      handoff.text.slice(dataAt).includes(EXTERNAL_EVENT_END),
+      "The data block of the missing file is not closed.",
+    );
+    assert.equal(
+      handoff.text.slice(0, input < 0 ? noteAt : input).includes(GONE),
+      false,
+      "The file name is outside the data.",
+    );
+    return { note, data, beforeInput: input >= 0 };
   });
 
   await step("Stop during the Slack handoff also stops the agent's new delivery", async () => {
@@ -387,6 +411,35 @@ try {
     const agentStep = after?.steps.find((item) => item.nodeId === "transcribe");
     assert.equal(agentStep?.status, "stopped", "The agent step is not stopped.");
     return { stopped: delivery, step: agentStep?.status };
+  });
+
+  await step("a run that resumes while Slack still signs in waits for the connection and gets the file", async () => {
+    await runCauseEffect(messaging.stop());
+    const gate = holdSlackSignIn();
+    const signIns = report.slackCalls.filter((call) => call === "auth.test").length;
+    const starting = runCauseEffect(messaging.start());
+    await waitFor("the held Slack sign-in", () =>
+      report.slackCalls.filter((call) => call === "auth.test").length > signIns ? true : null,
+    );
+    const fetching = Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fetched = yield* agents.messaging.slackFiles(
+            record.connectionId,
+            [{ id: CLIP, name: "audio_message.m4a" }],
+            0,
+          );
+          return { ...fetched, contents: fetched.paths.map((path) => readFileSync(path, "utf8")) };
+        }),
+      ),
+    );
+    authGate = null;
+    gate.release();
+    await starting;
+    const fetched = await fetching;
+    assert.deepEqual(fetched.missing, [], `A file is missing after the sign-in: ${JSON.stringify(fetched.missing)}`);
+    assert.deepEqual(fetched.contents, [VOICE]);
+    return { files: fetched.paths.map((path) => basename(path)), missing: fetched.missing };
   });
 
   await step("a deleted or hidden Slack file is still left out", async () => {
