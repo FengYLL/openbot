@@ -103,4 +103,6 @@ export const messages = {
     "共有フォルダー内の {number} 個のファイルはすでにここにあるため、そのまま保持されます。",
   "error.import.transferPartSkipped":
     "ファイルの一部をインポートできませんでした。ほかの部分はこのサーバーにあるため、ファイルを再度インポートしないでください。",
+  "error.import.transferStalled":
+    "サーバーが応答しなかったため、アップロードが止まりました。接続を確認してから、もう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

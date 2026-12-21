@@ -158,6 +158,12 @@ export const messages = {
     many: "Остановлено {count}",
     other: "Остановлено {count}",
   },
+  "routine.card.showEarlier": {
+    one: "Показать {count} предыдущий запуск",
+    few: "Показать {count} предыдущих запуска",
+    many: "Показать {count} предыдущих запусков",
+    other: "Показать {count} предыдущего запуска",
+  },
   "routine.card.progressLabel": "Завершённые автозадачи",
   "routine.card.actions": "Ещё действия для {name}",
   "routine.runStatus.queued": "Ожидает",

@@ -85,6 +85,7 @@ interface OutgoingTransfer {
   cancelled: Error | null;
   onProgress?: ((acknowledged: number, size: number) => void) | undefined;
   requestId?: string | undefined;
+  idleMilliseconds?: number | undefined;
 }
 
 interface IncomingWatch {
@@ -111,6 +112,8 @@ export interface ReceivedWebRtcFile {
 }
 
 export class TeamFileTooLargeError extends Error {}
+
+export class TeamFileStalledError extends Error {}
 
 export class TeamWebRtcFileTransfer {
   readonly #bridge: TransferPort;
@@ -179,6 +182,7 @@ export class TeamWebRtcFileTransfer {
       mimeType: string;
       bytes: Uint8Array;
       onProgress?: ((acknowledged: number, size: number) => void) | undefined;
+      idleMilliseconds?: number | undefined;
     },
   ): Effect.fn.Return<string, RemoteWorkflowError> {
     return yield* this.#owned(
@@ -192,6 +196,7 @@ export class TeamWebRtcFileTransfer {
           sha256: createHash("sha256").update(bytes).digest("hex"),
           read: async (offset, length) => bytes.subarray(offset, offset + length),
           onProgress: input.onProgress,
+          idleMilliseconds: input.idleMilliseconds,
         });
       }),
     );
@@ -331,7 +336,10 @@ export class TeamWebRtcFileTransfer {
   readonly #sendOutgoingEffect = Effect.fn("TeamFileTransfer.sendOutgoing")(function* (
     this: TeamWebRtcFileTransfer,
     peerId: string,
-    input: Pick<OutgoingTransfer, "name" | "mimeType" | "size" | "sha256" | "read" | "onProgress" | "requestId">,
+    input: Pick<
+      OutgoingTransfer,
+      "name" | "mimeType" | "size" | "sha256" | "read" | "onProgress" | "requestId" | "idleMilliseconds"
+    >,
     deadline?: number,
   ): Effect.fn.Return<string, RemoteWorkflowError> {
     const transferId = randomUUID();
@@ -350,6 +358,7 @@ export class TeamWebRtcFileTransfer {
       cancelled: null,
       onProgress: input.onProgress,
       requestId: input.requestId,
+      idleMilliseconds: input.idleMilliseconds,
     };
     return yield* Effect.gen({ self: this }, function* () {
       yield* this.#waitUntilEffect(
@@ -836,11 +845,19 @@ export class TeamWebRtcFileTransfer {
     this: TeamWebRtcFileTransfer,
     transfer: OutgoingTransfer,
   ): Effect.fn.Return<void, RemoteWorkflowError> {
-    while (Date.now() < transfer.lastProgressAt + this.#resumeMilliseconds) {
+    const windowMilliseconds = transfer.idleMilliseconds ?? this.#resumeMilliseconds;
+    const stalled = () =>
+      new RemoteWorkflowError({ cause: new TeamFileStalledError(sourceText("error.remote.fileResumeFailed")) });
+    while (Date.now() < transfer.lastProgressAt + windowMilliseconds) {
       if (transfer.cancelled) return yield* new RemoteWorkflowError({ cause: transfer.cancelled });
       yield* this.#waitUntilEffect(
         () => this.#connectedPeers.has(transfer.peerId),
-        transfer.lastProgressAt + this.#resumeMilliseconds,
+        transfer.lastProgressAt + windowMilliseconds,
+      ).pipe(
+        Effect.catchIf(
+          () => transfer.idleMilliseconds !== undefined && !this.#stopped,
+          () => Effect.fail(stalled()),
+        ),
       );
       const generation = transfer.acknowledgementGeneration;
       transfer.awaitingOpenReply = true;
@@ -867,7 +884,7 @@ export class TeamWebRtcFileTransfer {
             Boolean(transfer.cancelled) ||
             transfer.acknowledgementGeneration > generation ||
             !this.#connectedPeers.has(transfer.peerId),
-          transfer.lastProgressAt + this.#resumeMilliseconds,
+          transfer.lastProgressAt + windowMilliseconds,
         );
         if (transfer.cancelled) return yield* new RemoteWorkflowError({ cause: transfer.cancelled });
         if (!this.#connectedPeers.has(transfer.peerId)) return false;
@@ -898,7 +915,7 @@ export class TeamWebRtcFileTransfer {
             Boolean(transfer.cancelled) ||
             transfer.acknowledged === transfer.size ||
             !this.#connectedPeers.has(transfer.peerId),
-          transfer.lastProgressAt + this.#resumeMilliseconds,
+          transfer.lastProgressAt + windowMilliseconds,
         );
         if (transfer.cancelled) return yield* new RemoteWorkflowError({ cause: transfer.cancelled });
         return this.#connectedPeers.has(transfer.peerId);
@@ -907,12 +924,14 @@ export class TeamWebRtcFileTransfer {
         if (attempt.success) return;
         continue;
       }
-      if (Date.now() >= transfer.lastProgressAt + this.#resumeMilliseconds) break;
+      if (Date.now() >= transfer.lastProgressAt + windowMilliseconds) break;
       yield* this.#waitUntilEffect(
         () => !this.#connectedPeers.has(transfer.peerId),
-        Math.min(transfer.lastProgressAt + this.#resumeMilliseconds, Date.now() + 2_000),
+        Math.min(transfer.lastProgressAt + windowMilliseconds, Date.now() + 2_000),
       ).pipe(Effect.catch(() => Effect.void));
     }
+    if (transfer.cancelled) return yield* new RemoteWorkflowError({ cause: transfer.cancelled });
+    if (transfer.idleMilliseconds !== undefined && !this.#stopped) return yield* stalled();
     return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.fileResumeFailed")) });
   });
 

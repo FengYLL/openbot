@@ -38,6 +38,7 @@
         "monochromeImage": "./assets/icons/android-adaptive-eyes.png"
       },
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [{ "action": "ASSIST", "category": ["DEFAULT"] }],
       "permissions": ["android.permission.CAMERA"],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",

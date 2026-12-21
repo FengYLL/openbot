@@ -552,6 +552,7 @@ export function developerInstructionParts(
   const instructionsFileName = options.instructionsFileName ?? "AGENTS.md";
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
   const platform = options.platform ?? process.platform;
+  const longJobsInSandbox = agent.provider === "codex" && workspaceAccessEnforced(agent) && platform === "linux";
   const agentContextInTurns = options.agentContextInTurns === true;
   const agentContext: string[] = [];
   const agentState = (lines: readonly string[]): readonly string[] => {
@@ -646,7 +647,7 @@ export function developerInstructionParts(
         : []),
     ]),
     agent.provider === "codex"
-      ? `In exec, if a long job returns a session_id, await tools.write_stdin({session_id,yield_time_ms:2e9}) in the same cell. Without exec pair N commands with openbot.wait_for_command({new_commands:N}) via openbot.tool_call. Never repeat input or commands. Across turns, ${longJobStart(platform)}.`
+      ? `In exec, if a long job returns a session_id, await tools.write_stdin({session_id,yield_time_ms:2e9}) in the same cell. Without exec pair N commands with openbot.wait_for_command({new_commands:N}) via openbot.tool_call. Never repeat input or commands. Across turns, ${longJobsInSandbox ? CODEX_SANDBOX_LONG_JOB : longJobStart(platform)}.`
       : agent.provider === "antigravity"
         ? `For jobs up to ~15 minutes use run_command with WaitMsBeforeAsync 1000 and IsDaemon false. A background command reports its result automatically. Do not poll it. To outlive a turn, ${longJobStart(platform)}.`
         : `Check jobs up to ~15 minutes in this turn at growing intervals. ${longJobStart(platform)}.`,
@@ -720,7 +721,7 @@ export function developerInstructionParts(
         : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
     ...agentState([
       ...(agentAutomationAllowed(agent, agentDefaults)
-        ? [automationInstructions(agent.id, automationRoot, platform)]
+        ? [automationInstructions(agent.id, automationRoot, platform, longJobsInSandbox)]
         : []),
       ...(agentQuickAcknowledgementEnabled(agent, agentDefaults)
         ? [
@@ -792,7 +793,15 @@ function longJobStart(platform: NodeJS.Platform) {
   return "detach your own long job: setsid nohup ... >log 2>&1 &";
 }
 
-function automationInstructions(agentId: string, root: string, platform: NodeJS.Platform): string {
+const CODEX_SANDBOX_LONG_JOB =
+  "start your own long job as a normal command with a short yield_time_ms, do not wait for it with write_stdin, and end your turn: it keeps running. Never detach it with setsid, nohup or &, because your sandbox ends a detached job when its command returns. Tell the user that a restart or an update ends the job";
+
+function automationInstructions(
+  agentId: string,
+  root: string,
+  platform: NodeJS.Platform,
+  longJobsInSandbox: boolean,
+): string {
   const command = automationRunCommand({
     root,
     agentId,
@@ -801,7 +810,7 @@ function automationInstructions(agentId: string, root: string, platform: NodeJS.
     waitId: "<waitId>",
     platform,
   });
-  return `The user lets local scripts wake you through one of your routines. Use this instead of polling when a command must run after your turn ends, such as a long build, a download, or a worker CLI. Create a paused routine (active false) with openbot.create_routine whose instruction says what to do with the result, or reuse one that list_routines shows. Start the long command in its own process group, as for any long job, so that it continues after your turn, and run this command after it in the same detached process, also when the long command fails (join them with ";", not "&&"), with a short payload such as the exit status and the log path: ${command} Before you end your turn, open a wait with openbot.await_event and put its waitId in the command, so that the run continues the user's request; leave out waitId when no request waits for the result. Then end your turn. OpenBot runs the routine and adds the payload to its task. The command reads a secret token from a file: never print, copy, or send the token, and do not use this for work that ends within your turn.`;
+  return `The user lets local scripts wake you through one of your routines. Use this instead of polling when a command must run after your turn ends, such as a long build, a download, or a worker CLI. Create a paused routine (active false) with openbot.create_routine whose instruction says what to do with the result, or reuse one that list_routines shows. Start the long command${longJobsInSandbox ? "" : " in its own process group"}, as for any long job, so that it continues after your turn, and run this command after it in the same ${longJobsInSandbox ? "command" : "detached process"}, also when the long command fails (join them with ";", not "&&"), with a short payload such as the exit status and the log path: ${command} Before you end your turn, open a wait with openbot.await_event and put its waitId in the command, so that the run continues the user's request; leave out waitId when no request waits for the result. Then end your turn. OpenBot runs the routine and adds the payload to its task. The command reads a secret token from a file: never print, copy, or send the token, and do not use this for work that ends within your turn.`;
 }
 
 const MAX_HOME_SKILLS_IN_INSTRUCTIONS = 100;

@@ -108,4 +108,6 @@ export const messages = {
     "{number} fichiers du dossier partagé sont déjà présents ici. Ils restent tels quels.",
   "error.import.transferPartSkipped":
     "Certaines parties du fichier n’ont pas pu être importées. Les autres parties sont sur ce serveur : n’importez pas le fichier une deuxième fois.",
+  "error.import.transferStalled":
+    "L’envoi s’est arrêté, car le serveur n’a pas répondu. Vérifiez la connexion, puis réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

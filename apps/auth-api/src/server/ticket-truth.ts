@@ -10,6 +10,7 @@ import { clientBookmarkD1 } from "./observed-d1";
 import { SessionCache } from "./session-cache";
 import type { SessionTruthTicketInput, SessionTruthTicketRead } from "./session-truth-store";
 import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, type TruthCounterBindings, truthCounterSink } from "./truth-counters";
+import type { TruthAnswerKey, TruthLocalCache } from "./truth-local-cache";
 
 type TicketTruthMode = "compare" | "read";
 
@@ -89,6 +90,8 @@ export interface TicketTruth {
 export type PickedTruth<T, R> = { readonly truth: T } | { readonly truth: null; readonly row: R };
 
 type ObjectReply<A> = A | { readonly state: "slow" | "failed" };
+
+type TicketAccountValid = Extract<SessionTruthTicketRead, { readonly state: "valid" }>;
 
 const DEFAULT_SAMPLE = 100;
 const DEFAULT_READ_WAIT_MS = 150;
@@ -278,6 +281,16 @@ export interface TicketTruthOptions {
   readonly random?: () => number;
   readonly localAccount?: LocalTicketAccount | undefined;
   readonly hostSessions?: TicketHostSessions | undefined;
+  readonly accountAnswers?: TruthLocalCache | undefined;
+}
+
+function ticketAccountKey(userId: string, input: SessionTruthTicketInput): TruthAnswerKey {
+  const caller = "id" in input.caller ? `id:${input.caller.id}` : `hash:${input.caller.tokenHash}`;
+  return `ticketaccount:${userId}:${caller}:${input.ownerHash ?? "-"}`;
+}
+
+function openAccountAnswer(answer: TicketAccountValid, now: number): boolean {
+  return typeof answer.validUntil === "number" && answer.validUntil > now;
 }
 
 export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthOptions): TicketTruth | null {
@@ -295,10 +308,32 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   const hostStub = (hostId: string) => hosts.get(hosts.idFromName(hostId));
   const accountStub = (userId: string) => accounts.get(accounts.idFromName(userId));
   const local = options.localAccount;
-  const askAccount = (userId: string, input: SessionTruthTicketInput, now: number) =>
-    local?.owns(userId)
-      ? objectCall<SessionTruthTicketRead>(async () => local.read(input, now))
-      : objectCall<SessionTruthTicketRead>(async () => await accountStub(userId).sessionTruthTicket(input, now));
+  const accountAnswers = options.accountAnswers;
+  const askAccount = Effect.fn("TicketTruth.askAccount")(function* (
+    place: string,
+    userId: string,
+    input: SessionTruthTicketInput,
+    now: number,
+  ) {
+    if (local?.owns(userId)) return yield* objectCall<SessionTruthTicketRead>(async () => local.read(input, now));
+    const key = ticketAccountKey(userId, input);
+    const cached = accountAnswers
+      ? yield* accountAnswers.lookup<TicketAccountValid>(key, now, [`user:${userId}`])
+      : null;
+    if (cached && openAccountAnswer(cached, now)) {
+      count(`${place}.account.cached`, now);
+      return cached;
+    }
+    const answer = yield* objectCall<SessionTruthTicketRead>(
+      async () => await accountStub(userId).sessionTruthTicket(input, now),
+    );
+    if (!accountAnswers) return answer;
+    count(`${place}.account.read`, now);
+    if (answer.state === "valid" && openAccountAnswer(answer, now)) {
+      options.schedule(accountAnswers.store(key, answer, now));
+    }
+    return answer;
+  });
   const repair = (place: string, hostId: string, userId: string, host: string, account: string, now: number) => {
     if ((host === "unsynced" || host === "stale") && claimRepair(`host:${hostId}`, now)) options.repairHost(hostId);
     if ((account === "unsynced" || account === "stale" || place === "changed") && claimRepair(`user:${userId}`, now)) {
@@ -344,7 +379,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
     const [host, owner] = yield* Effect.all(
       [
         readHostSession(entry.hostId, sessionId, now),
-        askAccount(entry.userId, { caller, ownerHash: entry.authSessionHash }, now),
+        askAccount("ticket", entry.userId, { caller, ownerHash: entry.authSessionHash }, now),
       ],
       { concurrency: 2 },
     );
@@ -398,7 +433,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
         objectCall<HostTruthStartAnswer>(
           async () => await hostStub(hostId).readTruthStart(userId, authSessionHash, now),
         ),
-        askAccount(userId, { caller: { tokenHash: authSessionHash }, ownerHash: null }, now),
+        askAccount("start", userId, { caller: { tokenHash: authSessionHash }, ownerHash: null }, now),
       ],
       { concurrency: 2 },
     );

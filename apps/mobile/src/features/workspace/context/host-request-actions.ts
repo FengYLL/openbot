@@ -183,6 +183,19 @@ import {
   DASHBOARD_REFRESH_CAPABILITY,
   DASHBOARD_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-v1";
+import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
+import {
+  EMAIL_BCC_CAPABILITY,
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
+  EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_SYNC_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
@@ -245,6 +258,12 @@ import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/p
 import { PROVIDERS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v1";
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import {
+  type CalendarPageKind,
+  decodeRoutineCalendarPage,
+  ROUTINE_CALENDAR_PAGE_ROUTE,
+  ROUTINE_CALENDAR_PAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
 import {
   compactRoutineCalendar,
   decodeCompactRoutineCalendar,
@@ -328,6 +347,7 @@ import {
 import {
   buildRoutineCalendar,
   type RoutineCalendarSource,
+  readCalendarRecords,
   splitHostRoutineCalendar,
 } from "@openbot/team-client/routine-calendar";
 import {
@@ -513,6 +533,7 @@ import {
   clearAgentContext,
   deleteAgentThread,
   discardAgentImport,
+  discardAttachmentDraft,
   discardInstanceTransfer,
   downloadInstanceTransfer,
   instanceTransferSizeRefusal,
@@ -547,10 +568,12 @@ import {
   stopRoutineRun,
   type TeamApiRequest,
   TeamRequestError,
+  uploadAttachmentDraft,
 } from "@openbot/team-client/team-api-requests";
 import type { QueryClient } from "@tanstack/react-query";
 import { Effect } from "effect";
 import * as Crypto from "expo-crypto";
+import { createEmailHost } from "@/features/email/api/email-host";
 import { createProviderAdmin } from "@/features/servers/model/provider-admin";
 import { savedAgentAvatar, saveUploadedAvatar } from "@/features/workspace/model/agent-avatar-cache";
 import { isConnectionStop } from "@/features/workspace/model/connection-waits";
@@ -842,6 +865,7 @@ type HostRequestActions = Pick<
   | "loadServerRelease"
   | "checkServerRelease"
   | "loadHostedSites"
+  | "emailHost"
   | "deleteHostedSite"
   | "providerAdmin"
   | "manageOpenBotMcp"
@@ -992,7 +1016,21 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
     canRefreshDashboardCard: (serverId) => has(serverId, DASHBOARD_REFRESH_CAPABILITY),
     canUseCustomWidgets: (serverId) => has(serverId, CUSTOM_WIDGETS_CAPABILITY),
-    canLoadRoutineCalendar: (serverId) => has(serverId, ROUTINE_CALENDAR_CAPABILITY),
+    canLoadRoutineCalendar: (serverId) =>
+      has(serverId, ROUTINE_CALENDAR_PAGES_CAPABILITY) || has(serverId, ROUTINE_CALENDAR_CAPABILITY),
+    canUseEmail: (serverId) => has(serverId, EMAIL_CAPABILITY),
+    canSuggestEmailReplies: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_SUGGEST_CAPABILITY),
+    canAttachEmailFiles: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_FILES_CAPABILITY),
+    canUseEmailTemplates: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_TEMPLATES_CAPABILITY),
+    canUseEmailDrafts: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_DRAFTS_CAPABILITY),
+    canAddEmailAccounts: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_MULTI_ACCOUNT_CAPABILITY),
+    canOrderEmail: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_ORDER_CAPABILITY),
+    canFollowEmailSync: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_SYNC_CAPABILITY),
+    canSendEmailBcc: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_BCC_CAPABILITY),
+    canUseEmailSignatureCards: (serverId) =>
+      has(serverId, EMAIL_CAPABILITY) &&
+      has(serverId, EMAIL_TEMPLATES_CAPABILITY) &&
+      has(serverId, EMAIL_SIGNATURE_CARDS_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
     canSetNotificationRules: (serverId) => has(serverId, NOTIFICATION_RULES_CAPABILITY),
@@ -1025,6 +1063,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
 }
 
 export function createHostRequestActions({
+  whenConnected,
   request,
   teamApi,
   queryClient,
@@ -1034,6 +1073,7 @@ export function createHostRequestActions({
   largeAttachmentDownloads,
   synced,
 }: {
+  whenConnected: (serverId: string) => Promise<void>;
   request: WorkspaceRequest;
   teamApi: (serverId: string, onUploadProgress?: (fraction: number) => void) => TeamApiRequest;
   queryClient: QueryClient;
@@ -1089,6 +1129,23 @@ export function createHostRequestActions({
         pausedDayTimeZone,
       ),
     );
+  const calendarPage = (
+    serverId: string,
+    input: RoutineCalendarInput,
+    kind: CalendarPageKind,
+    cursor?: string | null,
+  ) =>
+    sharedRoutineReads(queryScope, serverId, teamApi(serverId), false)(
+      "POST",
+      ROUTINE_CALENDAR_PAGE_ROUTE,
+      decodeRoutineCalendarPage,
+      {
+        ...hostCalendarRange(input),
+        kind,
+        ...(kind === "week" || kind === "day" ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}),
+        ...(cursor ? { cursor } : {}),
+      },
+    );
   const hostRoutineCalendar = (
     input: RoutineCalendarInput,
     serverId: string,
@@ -1097,11 +1154,16 @@ export function createHostRequestActions({
   ) =>
     splitHostRoutineCalendar(
       (range) =>
-        teamApi(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeCompactRoutineCalendar, {
-          ...hostCalendarRange(range),
-          ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
-          ...(pausedDayTimeZone === undefined ? {} : { pausedDayTimeZone }),
-        }),
+        sharedRoutineReads(queryScope, serverId, teamApi(serverId), false)(
+          "POST",
+          ROUTINE_CALENDAR_ROUTES.calendar,
+          decodeCompactRoutineCalendar,
+          {
+            ...hostCalendarRange(range),
+            ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
+            ...(pausedDayTimeZone === undefined ? {} : { pausedDayTimeZone }),
+          },
+        ),
       input,
       upcomingRunLimit,
     );
@@ -1231,6 +1293,7 @@ export function createHostRequestActions({
     capabilityApi(serverId, HOST_RELEASE_CAPABILITY, "mobile.server.update.unavailable");
   const sitesApi = (serverId: string) =>
     capabilityApi(serverId, HOSTED_SITES_CAPABILITY, "mobile.server.sites.unsupported");
+  const emailApi = (serverId: string) => capabilityApi(serverId, EMAIL_CAPABILITY, "mobile.email.unsupported");
   const mcpAdmin = (serverId: string) =>
     capabilityApi(serverId, MCP_SERVERS_CAPABILITY, "mobile.server.mcp.unsupported");
   function memoryRequest(serverId: string): AgentMemoriesRequest<TeamRequestError> {
@@ -1557,6 +1620,23 @@ export function createHostRequestActions({
     loadServerRelease: async (serverId) => runTeamRequest(getHostReleaseStatus(releaseApi(serverId))),
     checkServerRelease: async (serverId) => runTeamRequest(checkHostRelease(releaseApi(serverId))),
     loadHostedSites: async (serverId) => runTeamRequest(listHostedSites(sitesApi(serverId))),
+    emailHost: (serverId) =>
+      createEmailHost({
+        request: emailApi(serverId),
+        attachment: (input, download) =>
+          request(
+            "POST",
+            EMAIL_ROUTES.attachment,
+            (value) => decodeHostFile(value, download?.file),
+            decodeTeamProtocolV2Json(input),
+            serverId,
+            undefined,
+            undefined,
+            download,
+          ),
+        addFile: (file) => runTeamRequest(uploadAttachmentDraft(emailApi(serverId), file)),
+        discardFile: (id) => runTeamRequest(discardAttachmentDraft(emailApi(serverId), id)),
+      }),
     deleteHostedSite: async (siteId, serverId) => runTeamRequest(deleteHostedSite(sitesApi(serverId), siteId)),
     providerAdmin: (serverId) =>
       createProviderAdmin(
@@ -1834,7 +1914,20 @@ export function createHostRequestActions({
             serverId,
           ),
       ),
-    loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit) => {
+    loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit, preview) => {
+      await whenConnected(serverId);
+      if (has(serverId, ROUTINE_CALENDAR_PAGES_CAPABILITY)) {
+        if (preview) return calendarPage(serverId, input, preview);
+        const calendar = await runTeamRequest(
+          readCalendarRecords(input, (cursor) =>
+            Effect.tryPromise({
+              try: () => calendarPage(serverId, input, "records", cursor),
+              catch: (cause) => new TeamRequestError({ cause }),
+            }),
+          ),
+        );
+        return owners ? ownersCalendar(calendar, owners) : calendar;
+      }
       const compact = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
         ? await hostRoutineCalendar(input, serverId, upcomingRunLimit)
         : null;
@@ -1842,9 +1935,15 @@ export function createHostRequestActions({
         const calendar = routineCalendarOfCompact(compact);
         return owners ? ownersCalendar(calendar, owners) : calendar;
       }
-      return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
+      const range = preview === "widget" ? { ...input, from: new Date(Date.now() + 1000).toISOString() } : input;
+      return builtRoutineCalendar(range, serverId, owners, upcomingRunLimit);
     },
-    loadCompactRoutineCalendar: async (input, serverId) => {
+    loadCompactRoutineCalendar: async (input, serverId, day) => {
+      await whenConnected(serverId);
+      if (has(serverId, ROUTINE_CALENDAR_PAGES_CAPABILITY)) {
+        const page = await calendarPage(serverId, input, day ? "day" : "week", day?.cursor);
+        return { ...compactRoutineCalendar(page), days: page.days, total: page.total, next: page.next };
+      }
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const fromHost = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
         ? await hostRoutineCalendar(input, serverId, undefined, timeZone)
@@ -2529,7 +2628,7 @@ export function createHostRequestActions({
   return { checks, actions };
 }
 
-const OLDER_HOST_CALENDAR_REQUESTS = 24;
+const OLDER_HOST_CALENDAR_REQUESTS = 4;
 
 function hostCalendarRange(input: RoutineCalendarInput): { from: string; to: string } {
   const from = Date.parse(input.from);

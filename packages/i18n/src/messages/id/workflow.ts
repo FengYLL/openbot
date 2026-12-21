@@ -74,6 +74,7 @@ export const messages = {
   "workflow.node.place.choose": "Pilih saluran",
   "workflow.node.result.title": "Hasil",
   "workflow.node.result.copy": "Salin hasil",
+  "workflow.node.result.empty": "Tidak ada keluaran",
   "workflow.node.result.yes": "Ya",
   "workflow.node.result.no": "Tidak",
   "workflow.node.result.list": "Hasil",

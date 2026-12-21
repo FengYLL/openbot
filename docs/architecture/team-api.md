@@ -731,8 +731,8 @@ Without the capability the routes answer 400, and a client hides the `once` opti
 
 The optional `routine-calendar-v1` capability (protocol 10 only) adds `POST /v1/routine-calendar`
 (`from`, `to`, and an optional `upcomingRunLimit` from 1 to 100; at most 44 days). The host makes the
-calendar of the range with `buildRoutineCalendar` from its own database, so a client sends one request
-for the range, not one for each owner and each routine. It uses the visibility of the agent and channel
+calendar of the range from its database. It reads a batch of owners at a time and stops when the
+reply would exceed the limit. It uses the visibility of the agent and channel
 lists: no agent that the member's protocol or access hides, and no archived channel or channel of only
 hidden agents (an admin sees every channel). The response has `routines`, `history` (one entry for each
 routine: `ids`, `times` and `statuses` of the runs that the host recorded in the range) and `scheduled`
@@ -742,6 +742,36 @@ time in milliseconds and each next number is the gap to the one before it. A sch
 `decodeCompactRoutineCalendar` keeps the scheduled times as numbers. When the encoded calendar is larger than the WebRTC body budget (`WEBRTC_FRAME_BODY_BUDGET`), the host answers `tooLarge: true` with empty lists, both decoders give `null`, and the client builds the calendar of that range from the per-routine routes. Without the capability, the mobile
 app, the desktop with a joined server and the web client build the calendar from the per-routine routes
 as before. The host route is `src/main/team-api/route-routine-calendar.ts`.
+
+The optional `routine-calendar-pages-v1` capability (protocol 10 only) adds
+`POST /v1/routine-calendar/page`. The client sends `from`, `to`, `kind`, an optional IANA `timeZone`
+(UTC by default) and, for the next page, the opaque `cursor` from `next`. The start is inclusive.
+The host excludes the end and checks agent and channel access on each request. The reply contains
+`routines`, `runs`, `days`, `total`, `asOf` and `next`. The last page has `next: null`.
+The cursor keeps the same reference time for scheduled runs. Edits and access changes can change
+the result between requests. The phone refreshes the week on a change. It keeps the pages of an
+open day while the user scrolls. It reads them again when the user reopens the day. A change to
+access clears the pages immediately.
+
+- `week` returns the count, the first four runs and up to six upcoming active runs for each local
+  day. The phone requests the seven days it displays. It uses local midnight at both ends, including
+  across a clock change. A paused schedule contributes at most one future run per day.
+- `day` returns up to 80 runs in time order. The routine ID and recorded run ID break ties.
+- `drawer` returns up to 12 upcoming runs of active agent routines. `widget` returns up to 64
+  upcoming runs and the most recent failure that is still the latest result of its routine.
+  These previews return an empty `days` list.
+- `records` returns up to 2,048 schedules and 20,000 recorded runs within the frame budget.
+  The order is by owner and routine ID. A page starts after the last pair on the previous page,
+  even if that routine is no longer visible. The desktop and web clients calculate upcoming runs
+  from these schedules. Phone search uses the schedules alone. For this request `total` is the number of
+  routines on the page. For the other requests it is the number of visible scheduled routines.
+
+The range limit is 44 days for records, 48 hours for day and 240 hours for the other requests.
+The host uses the same history limit as the released calendar. It selects the latest 100 runs of
+each routine, excluding missed occurrences, before it applies the date range. Webhook-only routines
+have no scheduled times. The phone waits for capability negotiation before it selects a route.
+If the host does not support pages, the phone tries the released calendar. If it must read each
+owner separately, the widget requests only future runs and has no recent failure to show.
 
 The optional `routine-calendar-workflows-v1` capability (protocol 10 only) adds
 `POST /v1/routine-calendar/workflows` with the same body. The response has `workflows`: one entry for
@@ -761,7 +791,7 @@ With the capability, a `workflows-changed` event makes the Schedule page read on
 again, not the routines, and the page keeps its calendar when the workflow list did not change, so
 the run and step events of a workflow do not draw the page again. Without the capability the page
 does not reload on `workflows-changed`.
-The mobile Schedule screen does not show workflows yet: it reads only the `routine-calendar-v1` route. The released `routine-calendar-v1` response does not change.
+The mobile Schedule screen shows routines only. The released `routine-calendar-v1` response does not change.
 
 The optional `routine-run-command-v1` capability (protocol 9 only) adds
 `POST /v1/admin/routines/run-command` (`agentId`, `routineId`). It answers `command`, the command that

@@ -170,6 +170,12 @@ export const messages = {
     many: "Zatrzymano {count}",
     other: "Zatrzymano {count}",
   },
+  "routine.card.showEarlier": {
+    one: "Pokaż {count} wcześniejsze uruchomienie",
+    few: "Pokaż {count} wcześniejsze uruchomienia",
+    many: "Pokaż {count} wcześniejszych uruchomień",
+    other: "Pokaż {count} wcześniejszego uruchomienia",
+  },
   "routine.card.progressLabel": "Zakończone rutyny",
   "routine.card.actions": "Więcej działań: {name}",
   "routine.runStatus.queued": "W kolejce",

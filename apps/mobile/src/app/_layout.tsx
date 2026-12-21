@@ -39,6 +39,7 @@ import { loadChatDetailPreferences } from "@/features/settings/model/chat-detail
 import { loadChatOrderPreference } from "@/features/settings/model/chat-order";
 import { loadChatPullPreference, loadChatSwipePreference } from "@/features/settings/model/chat-swipe";
 import { loadDictationLanguage } from "@/features/settings/model/dictation-language";
+import { loadDrawerSwipePreference } from "@/features/settings/model/drawer-swipe";
 import { loadHapticsPreference } from "@/features/settings/model/haptics";
 import { loadLargeFilePreference } from "@/features/settings/model/large-files";
 import { offerLayoutRestart } from "@/features/settings/model/layout-direction";
@@ -52,6 +53,7 @@ import { loadRoutineCollapsePreference } from "@/features/settings/model/routine
 import { loadTextSize } from "@/features/settings/model/text-size";
 import { loadFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { resetShareExtension } from "@/features/share/model/share-extension";
+import { assistant, assistantNavigation, installAssistant } from "@/features/shortcuts/assistant-native";
 import { resetShortcutDirectory } from "@/features/shortcuts/model/shortcut-directory";
 import {
   installShortcuts,
@@ -90,6 +92,7 @@ export const unstable_settings = {
 installSupportLog();
 installQuickActions();
 installShortcuts();
+installAssistant();
 installWatch();
 installCarPlay();
 installAppLock();
@@ -163,6 +166,9 @@ function RootNavigator() {
     resetShareExtension();
     resetShortcutDirectory();
     resetShortcuts();
+    assistantNavigation.reset();
+    const settings = assistant?.preferences?.();
+    if (settings?.screenshot) assistant?.configure(settings.panel, false);
     resetNotificationAvatars();
     resetWatch();
     resetCarPlay(signedOutCarSnapshot(currentText()));
@@ -246,7 +252,7 @@ export default function RootLayout() {
     [canvas],
   );
   useEffect(() => {
-    if (!isAndroid) return;
+    if (!isAndroid || assistant?.panelVisible?.()) return;
     void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
   }, [canvas]);
   useEffect(() => {
@@ -265,6 +271,7 @@ export default function RootLayout() {
         loadRoutineCollapsePreference(),
         loadChatDetailPreferences(),
         loadChatOrderPreference(),
+        loadDrawerSwipePreference(),
       ];
       const appLanguage = loadAppLanguage().catch(() => undefined);
       void appLanguage.then(() => offerLayoutRestart(splashColor.current, () => undefined));
@@ -283,7 +290,8 @@ export default function RootLayout() {
       supertonicModel.check();
       checkRecognitionModels();
     };
-    void untilForeground().then(loadSettings);
+    if (assistant?.panelVisible?.()) void loadSettings();
+    else void untilForeground().then(loadSettings);
     const stopShortcutLaunch = onShortcutVoiceRequest(() => {
       if (started) return;
       void shortcutDataReadable().then((readable) => {

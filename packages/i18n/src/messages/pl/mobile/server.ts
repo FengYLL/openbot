@@ -1872,6 +1872,11 @@ export const messages = {
   "mobile.server.sites.openFailed": "Nie udało się otworzyć witryny.",
   "mobile.server.sites.unsupported": "Zaktualizuj OpenBot na tym serwerze, aby zobaczyć tutaj jego witryny.",
   "mobile.server.sites.offline": "Połącz się z tym serwerem, aby zobaczyć jego witryny.",
+  "mobile.server.settings.experimentalSection": "Eksperymentalne",
+  "mobile.server.route.experimental": "Eksperymentalne",
+  "mobile.server.experimental.email": "E-mail",
+  "mobile.server.experimental.footer": "Te funkcje nie są gotowe. Mogą się zmienić lub zniknąć.",
+  "mobile.server.experimental.empty": "Ten serwer nie ma funkcji eksperymentalnych na telefon.",
   "mobile.server.route.roles": "Uprawnienia",
   "mobile.server.route.role": "Rola",
   "mobile.server.roles.description":

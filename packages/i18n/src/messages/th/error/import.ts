@@ -121,6 +121,7 @@ export const messages = {
     "{name}: เอเจนต์ใช้โฟลเดอร์ {number} โฟลเดอร์นอกเวิร์กสเปซ เพิ่มอีกครั้งในการตั้งค่าของเอเจนต์ ที่หัวข้อโฟลเดอร์",
   "error.import.transferPartsClosed": "การย้ายข้อมูลกับเซิร์ฟเวอร์หยุดลง ลองอีกครั้ง",
   "error.import.transferPartInvalid": "บางส่วนของไฟล์ย้ายข้อมูลมาถึงไม่ถูกต้อง ลองอีกครั้ง",
+  "error.import.transferStalled": "การอัปโหลดหยุดลงเพราะเซิร์ฟเวอร์ไม่ตอบกลับ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "error.import.transferStepFailed": "เซิร์ฟเวอร์นี้ไม่ได้บันทึกรายการนี้",
   "error.import.transferNoSpace": "พื้นที่ดิสก์ว่างบนเซิร์ฟเวอร์ไม่พอสำหรับไฟล์ย้ายข้อมูลนี้",
 } as const satisfies PartialTranslation<typeof source>;

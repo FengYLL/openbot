@@ -291,7 +291,9 @@ const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
 const PASTED_TEXT_FILE_NAME = /^pasted-text(?:-\d+)?\.txt$/iu;
 const MOST_UTF8_BYTES_PER_UTF16_UNIT = 3;
 
-function isPastedTextFile(attachment: DeliveryContext["managedAttachments"][number]): boolean {
+export function isPastedTextFile(
+  attachment: Pick<DeliveryContext["managedAttachments"][number], "name" | "mimeType">,
+): boolean {
   const mimeType = attachment.mimeType.split(";")[0]?.trim().toLowerCase();
   return mimeType === "text/plain" && PASTED_TEXT_FILE_NAME.test(attachment.name);
 }

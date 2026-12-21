@@ -140,6 +140,7 @@ export const messages = {
     "{name}: agen menggunakan {number} folder di luar ruang kerjanya. Tambahkan kembali di bagian Folder dalam pengaturan agen.",
   "error.import.transferPartsClosed": "Transfer dengan server berhenti. Coba lagi.",
   "error.import.transferPartInvalid": "Sebagian file transfer tidak diterima dengan benar. Coba lagi.",
+  "error.import.transferStalled": "Unggahan berhenti karena server tidak merespons. Periksa koneksi dan coba lagi.",
   "error.import.transferStepFailed": "Server ini tidak menyimpannya.",
   "error.import.transferNoSpace": "Ruang disk yang tersedia di server tidak cukup untuk file transfer ini.",
 } as const satisfies PartialTranslation<typeof source>;

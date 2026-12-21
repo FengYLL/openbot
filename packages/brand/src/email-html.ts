@@ -201,7 +201,9 @@ function mailtoFields(search: string): Map<string, string> {
   return fields;
 }
 
-export type EmailTextSegment = { kind: "text"; text: string } | { kind: "link"; text: string; url: string };
+export type EmailTextSegment =
+  | { kind: "text"; text: string }
+  | { kind: "link"; text: string; url: string; start: number };
 
 const TEXT_LINK = /\bhttps?:\/\/[^\s<>"]+/giu;
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]$/u;
@@ -226,7 +228,7 @@ export function emailTextSegments(text: string): EmailTextSegment[] {
     const url = trimmedLink(match[0]);
     const start = match.index;
     if (start > index) segments.push({ kind: "text", text: text.slice(index, start) });
-    segments.push({ kind: "link", text: url, url });
+    segments.push({ kind: "link", text: url, url, start });
     index = start + url.length;
   }
   if (index < text.length) segments.push({ kind: "text", text: text.slice(index) });

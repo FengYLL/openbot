@@ -117,4 +117,6 @@ export const messages = {
   "error.import.transferSharedKept": "{number} bestanden in de map Shared staan hier al, dus ze blijven zoals ze zijn.",
   "error.import.transferPartSkipped":
     "Sommige delen van het bestand konden niet worden geïmporteerd. De andere delen staan op deze server, dus importeer het bestand niet opnieuw.",
+  "error.import.transferStalled":
+    "Het uploaden is gestopt omdat de server niet reageerde. Controleer de verbinding en probeer het opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -254,6 +254,10 @@ export const UnreadReplies: Story = {
   args: { messages: longHistory(40), unreadCount: 4, firstUnreadMessageId: "long-35" },
 };
 
+export const UnreadRepliesInLongHistory: Story = {
+  args: { messages: longHistory(120), unreadCount: 4, firstUnreadMessageId: "long-117" },
+};
+
 export const Archived: Story = {
   args: { archived: true },
 };

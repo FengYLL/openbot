@@ -346,6 +346,7 @@ const REMOTE_DUPLICATION_TIMEOUT_MS = TEAM_WEBRTC_REMOTE_REQUEST_TIMEOUT_MILLISE
 const REMOTE_DESKTOP_SESSION_HTTP_TIMEOUT_MS = 60_000;
 export const AGENT_IMPORT_UPLOAD_TIMEOUT_MS = TEAM_WEBRTC_REMOTE_REQUEST_TIMEOUT_MILLISECONDS;
 const INSTANCE_TRANSFER_PART_TIMEOUT_MS = 3 * 60_000;
+const INSTANCE_TRANSFER_PART_IDLE_MS = 90_000;
 const HOST_RESTART_RETRY_MS = 30 * 60_000;
 const REMOTE_PICTURES_DIRECTORY = "remote-pictures";
 const REMOTE_AGENTS_SYNC_WAIT_MS = 15_000;
@@ -2685,6 +2686,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         INSTANCE_TRANSFER_PART_TIMEOUT_MS,
         undefined,
         onProgress,
+        INSTANCE_TRANSFER_PART_IDLE_MS,
       );
       yield* this.#rejectHostError(response, url);
     },

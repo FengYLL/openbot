@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Cara menggunakan browser",
   "mobile.browser.switchAgent": "{name}. Beralih ke browser agen lain",
   "mobile.browser.options": "Opsi browser",
+  "mobile.browser.controls.show": "Tampilkan kontrol browser",
+  "mobile.browser.controls.hide": "Sembunyikan kontrol browser",
   "mobile.browser.trackpadMode": "Mode trackpad",
   "mobile.browser.recenterPointer": "Pusatkan penunjuk",
   "mobile.browser.reload": "Muat ulang halaman",

@@ -2131,6 +2131,11 @@ export const messages = {
   "mobile.server.sites.openFailed": "Gagal membuka situs.",
   "mobile.server.sites.unsupported": "Perbarui OpenBot di server ini agar dapat melihat situsnya dari sini.",
   "mobile.server.sites.offline": "Hubungkan ke server ini untuk melihat situsnya.",
+  "mobile.server.settings.experimentalSection": "Eksperimental",
+  "mobile.server.route.experimental": "Eksperimental",
+  "mobile.server.experimental.email": "Email",
+  "mobile.server.experimental.footer": "Fitur ini belum selesai dan dapat berubah atau dihapus.",
+  "mobile.server.experimental.empty": "Server ini tidak memiliki fitur eksperimental untuk ponsel.",
   "mobile.server.route.roles": "Izin",
   "mobile.server.route.role": "Peran",
   "mobile.server.roles.description":
