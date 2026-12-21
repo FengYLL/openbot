@@ -13,6 +13,7 @@ import {
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   MESSAGING_LIMITS,
   NO_ANSWER_NOTICE_ITEM_TYPE,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
@@ -65,6 +66,7 @@ export type MessagingActivity =
       origin: MessagingOrigin | null;
       followUp: boolean;
       teammateRequest: boolean;
+      quiet: boolean;
       answer: string | null;
       files: MessagingAnswerFile[];
       reason?: string | null;
@@ -976,7 +978,7 @@ export class MessagingThreads {
               )
             : null;
         Effect.runFork(
-          this.#finished(link, event.turnId, event.status, started, reason).pipe(
+          this.#finished(link, event.turnId, event.status, started, reason, event.quiet === true).pipe(
             Effect.uninterruptible,
             Effect.forkIn(scope, { startImmediately: true }),
           ),
@@ -1062,7 +1064,7 @@ export class MessagingThreads {
     }
     const answer =
       status === "completed" && turnId
-        ? ([...this.#turnMessages(link, turnId)].reverse().find(isAnswer)?.text ?? null)
+        ? ([...this.#turnMessages(link, turnId)].reverse().find(isPostedAnswer)?.text ?? null)
         : null;
     this.#publish({
       type: "finished",
@@ -1072,6 +1074,7 @@ export class MessagingThreads {
       origin,
       followUp: delivery?.sender.kind === "agent",
       teammateRequest: delivery !== undefined && isTeammateMessage(delivery, this.#mailbox),
+      quiet: false,
       answer,
       files: [],
       reason,
@@ -1165,9 +1168,10 @@ export class MessagingThreads {
       teammateRequest,
     }: { origin: MessagingOrigin | null; followUp: boolean; teammateRequest: boolean },
     reason: string | null,
+    quiet: boolean,
   ): Effect.fn.Return<void, MessagingThreadFailed> {
     const messages = yield* threadsStep(() => this.#turnMessages(link, turnId));
-    const answer = [...messages].reverse().find(isAnswer)?.text ?? null;
+    const answer = [...messages].reverse().find(isPostedAnswer)?.text ?? null;
     const files: MessagingAnswerFile[] = [];
     for (const message of messages) {
       if (message.author === "user") continue;
@@ -1184,6 +1188,7 @@ export class MessagingThreads {
       origin,
       followUp,
       teammateRequest,
+      quiet,
       answer,
       files,
       reason,
@@ -1218,6 +1223,10 @@ export function isAnswer(message: ConversationMessage): boolean {
     message.itemType !== CONVERSATION_SUBAGENTS_ITEM_TYPE &&
     Boolean(message.text.trim())
   );
+}
+
+function isPostedAnswer(message: ConversationMessage): boolean {
+  return message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE && isAnswer(message);
 }
 
 export class MessagingThreadFailed extends Schema.TaggedError<MessagingThreadFailed>()("MessagingThreadFailed", {

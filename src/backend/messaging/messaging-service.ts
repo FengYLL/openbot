@@ -3137,12 +3137,10 @@ function finalPost(
       ? delegated(true)
       : null;
   if (quietHandoff) return { answer: false, text: quietHandoff, status: "delegated", reaction };
-  if (activity.answer && isQuietAnswer(activity.answer) && whatsapp)
+  const quietAnswer = activity.quiet || (activity.answer !== null && isQuietAnswer(activity.answer));
+  if (quietAnswer && whatsapp)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
-  if (
-    activity.answer &&
-    (isQuietAnswer(activity.answer) || (activity.teammateRequest && RESULT_REPORT.test(activity.answer)))
-  )
+  if (quietAnswer || (activity.answer && activity.teammateRequest && RESULT_REPORT.test(activity.answer)))
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };

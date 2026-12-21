@@ -145,6 +145,7 @@ import {
   settleQuietRoutineTurn,
   teammateRequest,
   writesNoAnswer,
+  writesOnlyText,
 } from "./routine-quiet-runs";
 import { type SkillLoad, skillLoads, skillLoadTokens } from "./skill-loads";
 import {
@@ -3871,7 +3872,7 @@ export class TurnLifecycle {
       const lateResult =
         settles &&
         noUpdateCalled &&
-        writesNoAnswer(snapshot, turnId) &&
+        writesOnlyText(snapshot, turnId) &&
         this.#resultsAfterAnswer(snapshot, turnId, deliveries);
       const quietTurn =
         settles &&

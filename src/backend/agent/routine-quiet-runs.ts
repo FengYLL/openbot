@@ -230,6 +230,12 @@ export function writesNoAnswer(snapshot: ConversationSnapshot, turnId: string): 
   );
 }
 
+export function writesOnlyText(snapshot: ConversationSnapshot, turnId: string): boolean {
+  return snapshot.messages.every(
+    (message) => message.author !== "assistant" || message.turnId !== turnId || !hasNonTextContent(message),
+  );
+}
+
 export function keptQuietAnswer(message: ConversationMessage): boolean {
   return isTextAnswer(message) && message.text.trim() !== "" && !isNoUpdateAnswer(message.text);
 }
