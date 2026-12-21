@@ -56,6 +56,8 @@ const SEARCH_ALL_THREADS = 8;
 const SEARCH_ALL_CHARACTERS = 8_000;
 const SEARCH_SCAN_ROWS = 200;
 const SEARCH_TERMS = /"([^"]+)"|(\S+)/gu;
+const SENT_TO_TEAMMATE_SHOWN =
+  "A message to a teammate, not a reply to the user. The chat shows it only in a closed row of messages with agents.";
 
 function searchTerms(query: string): string[] {
   return [...query.toLowerCase().matchAll(SEARCH_TERMS)].flatMap((match) => {
@@ -244,6 +246,7 @@ interface HistoryEntry {
   messageId: string;
   author: string;
   sentTo?: string[];
+  shown?: string;
   createdAt: string;
   answeredBy?: { id: string; name: string };
   status?: "interrupted" | "failed";
@@ -526,7 +529,7 @@ export class HistoryTools {
       const entry: HistoryEntry = {
         messageId: message.id,
         author: sentTo ? "assistant" : message.author,
-        ...(sentTo ? { sentTo } : {}),
+        ...(sentTo ? { sentTo, shown: SENT_TO_TEAMMATE_SHOWN } : {}),
         createdAt: message.createdAt,
         ...(answeredBy ? { answeredBy: { id: answeredBy.id, name: redact(answeredBy.name) } } : {}),
         ...(row.beforeReset ? { beforeNewChat: true as const } : {}),
