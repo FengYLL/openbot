@@ -1365,17 +1365,17 @@ async function run() {
       return { quiet: true };
     });
 
-    await step("quiet turn: text folded after routine_no_update posts nothing (#35580)", async () => {
+    await step("quiet follow-up turn: text folded after routine_no_update posts nothing (#35580)", async () => {
       const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER_JID, "dm");
       assert.ok(link, "No conversation for the owner's chat.");
-      const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
-      assert.ok(request, "No request waits in the owner's chat.");
-      const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
-      assert.ok(requestId, "The request has no WhatsApp message.");
-      await runCauseEffect(mailbox.markStarting(request.delivery.id));
       const scope = Effect.runSync(Scope.make());
-      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-folded-quiet-text" };
-      agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-folded-quiet-follow-up" };
+      const finished: { followUp: boolean; quiet: boolean; answer: string | null }[] = [];
+      const stopListening = agents.messaging.onActivity((activity) => {
+        if (activity.type === "finished" && activity.turnId === turn.turnId)
+          finished.push({ followUp: activity.followUp, quiet: activity.quiet, answer: activity.answer });
+      });
+      agents.messaging.event({ type: "turn-started", ...turn, origin: "unknown" }, scope);
       const notes = "Turn ended without posting anything.";
       const snapshot = database.readConversation(link.agentId, link.threadId);
       snapshot.messages.push({
@@ -1388,36 +1388,18 @@ async function run() {
         status: "completed",
       });
       database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
-      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
       agents.messaging.event({ type: "turn-completed", ...turn, status: "completed", quiet: true }, scope);
-      await until(
-        () =>
-          phone.sent.some(
-            (sent) =>
-              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "",
-          ),
-        "the removed 👀 of the folded quiet turn",
-      );
+      await until(() => finished.length > 0, "the end of the quiet follow-up turn");
+      stopListening();
+      assert.deepEqual(finished, [{ followUp: true, quiet: true, answer: null }]);
       const marker = message({ chat: OWNER_JID, fromMe: true, text: "folded quiet marker" });
       phone.current().receive([marker]);
-      await until(() => phone.reactedTo(marker.key.id), "the marker after the quiet turn");
-      assert.ok(
-        !phone.sent.some(
-          (sent) =>
-            "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
-        ),
-        "A quiet turn got the done reaction.",
-      );
+      await until(() => phone.reactedTo(marker.key.id), "the marker after the quiet follow-up turn");
       const sentTexts = phone.sent.flatMap((sent) =>
         "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
       );
       assert.ok(!sentTexts.some((text) => text.includes(notes)), "The folded text of the quiet turn reached WhatsApp.");
-      for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
-        const again = message({ chat: OWNER_JID, fromMe: true, text: `folded quiet request again ${index}` });
-        phone.current().receive([again]);
-        await until(() => received(agents, OWNER_JID, again.key.id ?? ""), `folded quiet request again ${index}`);
-      }
-      return { quiet: true };
+      return { finished };
     });
 
     await step(

@@ -3137,7 +3137,8 @@ function finalPost(
       ? delegated(true)
       : null;
   if (quietHandoff) return { answer: false, text: quietHandoff, status: "delegated", reaction };
-  const quietAnswer = activity.quiet || (activity.answer !== null && isQuietAnswer(activity.answer));
+  const quietAnswer =
+    (activity.quiet && activity.followUp) || (activity.answer !== null && isQuietAnswer(activity.answer));
   if (quietAnswer && whatsapp)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (quietAnswer || (activity.answer && activity.teammateRequest && RESULT_REPORT.test(activity.answer)))
