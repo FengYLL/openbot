@@ -9,6 +9,7 @@ const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
 const HANG_LOAD = process.env.FAKE_HANG_LOAD === "1";
 const HANG_RESUME = process.env.FAKE_HANG_RESUME === "1";
 const HOLD_NEW = process.env.FAKE_HOLD_NEW ?? "";
+const REPLY_DELAY_MS = process.env.FAKE_REPLY_DELAY_MS === undefined ? null : Number(process.env.FAKE_REPLY_DELAY_MS);
 const CHILD_METHOD = "opencode/session/child_update";
 const NL = "\n";
 
@@ -17,7 +18,8 @@ interface Session {
   cwd: string;
   history: SessionUpdate[];
   updatedAt: number;
-  pending: 0 | 1 | 2 | 3 | 4;
+  pending: 0 | 1 | 2 | 3 | 4 | 5;
+  replyAt: number;
   prompts: number;
   followsChildren: boolean;
   tagged: boolean;
@@ -93,6 +95,22 @@ function advance(session: Session): void {
     logEntry({ event: "background-started", session: session.id });
     return;
   }
+  if (session.pending === 2 && RELEASE && existsSync(join(RELEASE, session.id)) && REPLY_DELAY_MS !== null) {
+    session.history.push({ sessionUpdate: "tool_call_update", toolCallId: "tool_bg_check", status: "completed" });
+    session.replyAt = Date.now() + REPLY_DELAY_MS;
+    session.pending = 5;
+    touch(session);
+    logEntry({ event: "reply-due", session: session.id });
+    return;
+  }
+  if (session.pending === 5) {
+    if (Date.now() < session.replyAt) return;
+    session.history.push(text("msg_bg_2", ANSWER[2]));
+    session.pending = 0;
+    touch(session);
+    logEntry({ event: "background-ended", session: session.id });
+    return;
+  }
   if (session.pending === 2 && RELEASE && existsSync(join(RELEASE, session.id))) {
     session.history.push(
       { sessionUpdate: "tool_call_update", toolCallId: "tool_bg_check", status: "completed" },
@@ -141,6 +159,7 @@ serveFakeAcpAgent({
       history: [],
       updatedAt: 0,
       pending: 0,
+      replyAt: 0,
       prompts: 0,
       followsChildren: true,
       tagged: false,

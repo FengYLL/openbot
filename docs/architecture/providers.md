@@ -1247,6 +1247,13 @@ command that runs in the background does the same when it ends (#7713). The flag
   (#1904), no delivery attaches to that turn, and a message sent meanwhile fails with
   `ProviderTurnActiveError` and waits in the queue.
 - OpenBot ends that turn when the session sends nothing new for 15 seconds and no tool call is open.
+  When the last item of the turn is a finished step with no text after it, the model still owes a
+  reply, and OpenCode stores nothing new until the model writes. Then the turn uses the stall limit
+  of a prompted turn (5 minutes, or the custom endpoint's limit, with the model retry margin), so a
+  slow first token does not end the turn with the "did some steps but did not answer" notice
+  (#35378). A reply that does not come by that limit ends the turn as completed, and the notice
+  shows. While a background subagent of the session still runs, OpenBot does not read the session,
+  so the turn keeps the 15 second limit. Time that the computer sleeps does not count.
   While a tool call is open, the turn uses the open-step limit of a prompted turn
   (`AcpFlavor.openToolStallMs`, 30 minutes for OpenCode). At that limit OpenBot sends
   `session/cancel` and ends the turn as failed ("stopped responding"), and the open tool calls end as
