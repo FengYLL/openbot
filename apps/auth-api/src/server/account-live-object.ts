@@ -55,6 +55,7 @@ import { hostD1WriteTruth, withHostD1Truth } from "./host-d1";
 import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { HostListReads } from "./host-list-reads";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
+import { countObjectCall } from "./object-call-counts";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { observedD1 } from "./observed-d1";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
@@ -233,6 +234,11 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       ).then((listed) => ({ body: listed.value, bookmark: listed.bookmark })),
   });
 
+  #countCall(method: string): void {
+    const sending = countObjectCall(this.env, "AccountLive", method, Date.now());
+    if (sending) this.ctx.waitUntil(sending);
+  }
+
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
@@ -406,10 +412,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   hostList(user: AuthUser, bookmark: string | null): Promise<HostListCopyReply> {
+    this.#countCall("hostList");
     return this.#hostListCopy.list(user, bookmark, Date.now());
   }
 
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
+    this.#countCall("changed");
     const previous = this.#currentVersion();
     this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
     if (topics.includes("servers") || topics.includes("profile")) {
@@ -437,6 +445,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   presence(host: string, online: boolean, at: number): number {
+    this.#countCall("presence");
     const message = encodeAccountLivePresence({ type: "presence", host, online, at });
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
@@ -450,18 +459,26 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    this.#countCall("restorePoint");
     return objectRestorePoint(this.ctx.storage, at);
   }
 
   restoreTo(bookmark: string): Promise<string> {
+    this.#countCall("restoreTo");
     return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
   }
 
   restart(): void {
+    this.#countCall("restart");
     this.ctx.abort(OBJECT_RESTORE_RESTART);
   }
 
   signInRequests(bookmark: string | null = null): number {
+    this.#countCall("signInRequests");
+    return this.#signInRequests(bookmark);
+  }
+
+  #signInRequests(bookmark: string | null): number {
     this.#signInListChanges += 1;
     this.#signInListed = null;
     const stored = this.#signInStored();
@@ -479,6 +496,11 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   signInList(now: number, store = false): SignInListRead {
+    this.#countCall("signInList");
+    return this.#signInList(now, store);
+  }
+
+  #signInList(now: number, store: boolean): SignInListRead {
     const cached = this.#signInListed;
     const fresh = cached !== null && now >= cached.at && now - cached.at < SIGN_IN_LIST_FRESH_MS;
     const stored = store && !fresh && this.#signInStoredEmpty(now);
@@ -490,6 +512,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   signInListed(version: string, listed: ExtensionSignInRequests, now: number, store = false): boolean {
+    this.#countCall("signInListed");
     if (version !== this.#signInListVersion()) return false;
     this.#signInListed = { at: now, listed };
     if (!store) return true;
@@ -499,9 +522,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   signInPending(id: string, bookmark: string | null, now: number): boolean {
-    const listed = this.signInList(now, true).listed;
+    this.#countCall("signInPending");
+    const listed = this.#signInList(now, true).listed;
     if (listed === null || listed.requests.some((request) => request.id === id)) return false;
-    this.signInRequests(bookmark);
+    this.#signInRequests(bookmark);
     return true;
   }
 
@@ -552,26 +576,31 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   async sessionTruthSync(snapshot: SessionTruthSnapshot): Promise<void> {
+    this.#countCall("sessionTruthSync");
     this.#sessionTruth().sync(snapshot);
     this.#closeEndedSessions(snapshot);
     await this.#armPrune();
   }
 
   sessionTruthTouch(sessionId: string, usedAt: number): SessionTruthTouch {
+    this.#countCall("sessionTruthTouch");
     return this.#sessionTruth().touch(sessionId, usedAt);
   }
 
   async sessionTruthUse(kind: ActivityKind, id: string, usedAt: number): Promise<SessionTruthTouch> {
+    this.#countCall("sessionTruthUse");
     const touch = this.#sessionTruth().use(kind, id, usedAt);
     if (touch === "updated") await this.#armActivityCopy();
     return touch;
   }
 
   sessionTruthRead(sessionId: string, now: number): SessionTruthRead & { readonly ageMs: number } {
+    this.#countCall("sessionTruthRead");
     return { ...this.#sessionTruth().read(sessionId, now), ageMs: Date.now() - this.#madeAt };
   }
 
   sessionTruthWatchRead(tokenHash: string, now: number): SessionTruthWatchRead {
+    this.#countCall("sessionTruthWatchRead");
     return this.#sessionTruth().watchRead(tokenHash, now);
   }
 
@@ -655,18 +684,22 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   sessionTruthTicket(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
+    this.#countCall("sessionTruthTicket");
     return this.#sessionTruth().ticketRead(input, now);
   }
 
   sessionTruthStale(at: number): void {
+    this.#countCall("sessionTruthStale");
     this.#sessionTruth().markStale(at);
   }
 
   sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult & { readonly ageMs: number } {
+    this.#countCall("sessionTruthCheck");
     return { ...this.#sessionTruth().check(input), ageMs: Date.now() - this.#madeAt };
   }
 
   sessionTruthPing(): boolean {
+    this.#countCall("sessionTruthPing");
     return true;
   }
 
@@ -676,14 +709,17 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   billingCopySync(snapshot: BillingCopySnapshot): BillingCopySync {
+    this.#countCall("billingCopySync");
     return this.#billingCopyStore().sync(snapshot);
   }
 
   billingCopyRead(input: BillingCopyReadInput): BillingCopyRead {
+    this.#countCall("billingCopyRead");
     return this.#billingCopyStore().read(input);
   }
 
   billingCopyStale(at: number): void {
+    this.#countCall("billingCopyStale");
     this.#billingCopyStore().markStale(at);
   }
 

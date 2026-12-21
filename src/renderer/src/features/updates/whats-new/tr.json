@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.93.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Seçili metni sesli okutun. Bunu Ayarlar › Klavye bölümünden açın, bir uygulamada metin seçin ve hoparlör simgesine tıklayın.",
+          "Ajanlar bir Google Meet toplantısına katılabilir. Sözlü sorulara yanıt verir, dökümünü ve özetini bir toplantı mesaj dizisine kaydeder.",
+          "Bir sohbetin yan panelinde Excel çalışma kitabındaki hücreleri düzenleyin.",
+          "Bir rutine bitiş saati verin. Rutin o saatte ya da ajan beklediği yanıtı aldığında durur.",
+          "Ajan anılarının bir arşivi var. Bir ajanın çok fazla anısı olduğunda en az kullanılan anıyı arşivler. Bunu Ayarlar › Anılar bölümünden geri yükleyebilirsiniz.",
+          "Pazar yeri'nden Outlook Mail ve Outlook Calendar'ı ekleyin; ayrıca Ayarlar › Model sağlayıcıları bölümünden birden fazla OpenCode hesabı bağlayın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajan rutinleri çalıştırırken sohbet edebilirsiniz. Her rutin çalıştırmasının kendi mesaj dizisi vardır.",
+          "14 gün etkinliği olmayan bir mesaj dizisi Arşivlenenler bölümüne taşınır. İstediğiniz zaman geri yükleyebilirsiniz.",
+          "Bilgisayar Kullanımı olan ajanlar oturum açılmış Chrome profillerinizi kullanabilir. Bunu durdurmak için Ayarlar › Bilgisayar Kullanımı bölümünde “Oturum açılmış tarayıcı profillerini kullan” seçeneğini kapatın.",
+          "OpenBot, kendi kurduğu Kimi CLI 1.x sürümünü Kimi Code 2.x sürümüne yükseltir. Sohbetleriniz kalır. Yeniden oturum açmanız gerekebilir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uzun yanıtlar daha hızlı kaydedilir ve uzun bir geçmişiniz olduğunda uygulama kısa süreliğine daha az donar.",
+          "Kitaplık çok daha hızlı açılır.",
+          "Durdur, durdurulan bir Codex turunun başlattığı komutları da sonlandırır.",
+          "Hesap servisi yavaş olduğunda ya da erişim tokeni süresi dolduğunda uygulama daha güvenilir biçimde yeniden bağlanır."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

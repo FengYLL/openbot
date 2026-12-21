@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Actualiza a 0.93.0 el servidor al que te has unido para usar las nuevas funciones del servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lee en voz alta el texto seleccionado. Actívalo en Ajustes › Teclado, selecciona texto en una app y haz clic en el altavoz.",
+          "Los agentes pueden unirse a una llamada de Google Meet. Responden a preguntas habladas y guardan la transcripción y un resumen en un hilo de la reunión.",
+          "Edita las celdas de un libro de Excel en el panel lateral de un chat.",
+          "Pon una hora de fin a una rutina. La rutina se detiene a esa hora o cuando el agente recibe la respuesta que espera.",
+          "Los recuerdos de los agentes tienen un archivo. Cuando un agente tiene demasiados recuerdos, archiva el que menos usa. Puedes restaurarlo en Ajustes › Recuerdos.",
+          "Añade Outlook Mail y Outlook Calendar desde Marketplace, y más de una cuenta de OpenCode en Ajustes › Proveedores."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Puedes chatear mientras un agente ejecuta rutinas. Cada ejecución de una rutina tiene su propio hilo.",
+          "Un hilo sin actividad durante 14 días pasa a «Archivados». Puedes restaurarlo en cualquier momento.",
+          "Los agentes con Uso del equipo pueden usar tus perfiles de Chrome con sesión iniciada. Para evitarlo, desactiva «Usar perfiles del navegador con sesión iniciada» en Ajustes › Uso del equipo.",
+          "OpenBot actualiza la Kimi CLI 1.x que instaló a Kimi Code 2.x. Tus chats se conservan. Es posible que tengas que volver a iniciar sesión."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Las respuestas largas se guardan más rápido, y la app se bloquea brevemente con menos frecuencia si tienes un historial largo.",
+          "La biblioteca se abre mucho más rápido.",
+          "Detener también termina los comandos que inició un turno de Codex que se detuvo.",
+          "La app se reconecta de forma más fiable cuando el servicio de cuentas va lento o caduca un token de acceso."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

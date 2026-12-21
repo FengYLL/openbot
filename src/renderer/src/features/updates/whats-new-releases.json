@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Update your joined server to 0.93.0 to use the new server features."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Read selected text aloud. Turn it on in Settings > Keyboard, select text in an app and click the speaker.",
+          "Agents can join a Google Meet call. They answer spoken questions and save the transcript and a summary in a meeting thread.",
+          "Edit the cells of an Excel workbook in the side panel of a chat.",
+          "Give a routine an end time. The routine stops at that time, or when the agent gets the reply that it waits for.",
+          "Agent memories have an archive. When an agent has too many memories, it archives the least used one. You can restore it in Settings > Memories.",
+          "Add Outlook Mail and Outlook Calendar from Marketplace, and more than one OpenCode account in Settings > Providers."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "You can chat while an agent runs routines. Each routine run has its own thread.",
+          "A thread with no activity for 14 days moves to Archived. You can restore it at any time.",
+          "Agents with Computer Use can use your signed-in Chrome profiles. To stop this, turn off \"Use signed-in browser profiles\" in Settings > Computer Use.",
+          "OpenBot upgrades the Kimi CLI 1.x that it installed to Kimi Code 2.x. Your chats stay. You may need to sign in again."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Long replies save faster, and the app stops for short times less often when you have a long history.",
+          "The Library opens much faster.",
+          "Stop also ends the commands that a stopped Codex turn started.",
+          "The app reconnects more reliably when the account service is slow or an access token expires."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

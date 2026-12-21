@@ -79,6 +79,7 @@ export const messages = {
   "workflow.node.place.choose": "Kanal wählen",
   "workflow.node.result.title": "Ergebnis",
   "workflow.node.result.copy": "Ergebnis kopieren",
+  "workflow.node.result.empty": "Keine Ausgabe",
   "workflow.node.result.yes": "Ja",
   "workflow.node.result.no": "Nein",
   "workflow.node.result.list": "Ergebnisse",

@@ -123,6 +123,7 @@ export const messages = {
   "routine.card.ran": { other: "已运行 {count} 个自动化任务" },
   "routine.card.settings": "自动化任务设置",
   "routine.card.stopped": { other: "已停止 {count} 个" },
+  "routine.card.showEarlier": { one: "显示更早的 {count} 次运行", other: "显示更早的 {count} 次运行" },
   "routine.card.progressLabel": "已结束的自动化任务",
   "routine.card.actions": "{name} 的其他操作",
   "routine.runStatus.queued": "排队等待",

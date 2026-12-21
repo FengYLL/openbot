@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Zaktualizuj dołączony serwer do wersji 0.93.0, aby korzystać z nowych funkcji serwera."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Odczytuj zaznaczony tekst na głos. Włącz to w Ustawieniach › Klawiatura, zaznacz tekst w aplikacji i kliknij ikonę głośnika.",
+          "Agenci mogą dołączyć do spotkania w Google Meet. Odpowiadają na pytania zadane głosem i zapisują transkrypcję oraz podsumowanie w wątku spotkania.",
+          "Edytuj komórki skoroszytu Excel w panelu bocznym czatu.",
+          "Ustaw dla rutyny czas zakończenia. Rutyna zatrzyma się o tej porze albo wtedy, gdy agent dostanie odpowiedź, na którą czeka.",
+          "Wspomnienia agentów mają archiwum. Gdy agent ma za dużo wspomnień, archiwizuje najrzadziej używane. Możesz je przywrócić w Ustawieniach › Wspomnienia.",
+          "Dodaj Outlook Mail i Outlook Calendar z Marketplace oraz więcej niż jedno konto OpenCode w Ustawieniach › Dostawcy."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Możesz pisać na czacie, gdy agent uruchamia rutyny. Każde uruchomienie rutyny ma własny wątek.",
+          "Wątek bez aktywności przez 14 dni przechodzi do listy Zarchiwizowane. Możesz go przywrócić w każdej chwili.",
+          "Agenci ze sterowaniem komputerem mogą używać twoich zalogowanych profili Chrome. Aby to zatrzymać, wyłącz „Używaj zalogowanych profili przeglądarki” w Ustawieniach › Sterowanie PC.",
+          "OpenBot aktualizuje zainstalowane przez siebie Kimi CLI 1.x do Kimi Code 2.x. Twoje czaty zostają. Może być konieczne ponowne zalogowanie."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Długie odpowiedzi zapisują się szybciej, a aplikacja rzadziej zamraża się na krótko, gdy masz długą historię.",
+          "Biblioteka otwiera się znacznie szybciej.",
+          "Zatrzymaj kończy też polecenia uruchomione przez zatrzymaną turę Codex.",
+          "Aplikacja niezawodniej łączy się ponownie, gdy usługa konta działa wolno albo wygasa token dostępu."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

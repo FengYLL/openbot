@@ -111,6 +111,7 @@ export const messages = {
   "routine.card.ran": { other: "เรียกใช้งานประจำแล้ว {count} งาน" },
   "routine.card.settings": "การตั้งค่างานประจำ",
   "routine.card.stopped": { other: "หยุดแล้ว {count} งาน" },
+  "routine.card.showEarlier": { other: "แสดงการทำงานก่อนหน้าอีก {count} รายการ" },
   "routine.card.progressLabel": "งานประจำที่เสร็จแล้ว",
   "routine.card.actions": "การดำเนินการเพิ่มเติมสำหรับ {name}",
   "routine.runStatus.queued": "อยู่ในคิว",

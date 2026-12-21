@@ -95,6 +95,7 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="browser-profile-agents" options={{ title: t("mobile.server.browserProfiles.agentsTitle") }} />
       <Stack.Screen name="browser-profile-proxy" options={{ title: t("mobile.server.browserProxies.menu") }} />
       <Stack.Screen name="browser-proxy" options={{ title: t("mobile.server.browserProxies.title") }} />
+      <Stack.Screen name="experimental" options={{ title: t("mobile.server.route.experimental") }} />
     </Stack>
   );
 }

@@ -207,8 +207,11 @@ and the scoring rules with scripted replies. Neither command needs a model or wr
 Use a checkout with the recorded Git history.
 
 The [benchmark](scripts/norbiai-review-bench.ts) copies the full tree of the first parent of each
-fix, so the reviewer can read callers as it does in CI. The broken review adds the parent's target
-file as a new file, so the whole file is in scope. The fixed review gets the real fix as its
+fix, so the reviewer can read callers as it does in CI. The broken review is a small pull request:
+its base does not have the code unit that holds the bug, and its change adds that unit back. A
+unit is the declaration, class member, switch case or object property around the target lines. If
+one unit is 150 lines or more, the benchmark goes into its outermost block that holds the target
+lines. The result file gives the added lines in `added`. The fixed review gets the real fix as its
 change. A blocker after the fix is then a possible false alarm. Each run has a separate temporary repository
 with a neutral title and no original commit messages, prior findings or expected answers.
 

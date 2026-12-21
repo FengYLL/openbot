@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.93.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Faites lire à voix haute le texte sélectionné. Activez-le dans Réglages › Clavier, sélectionnez du texte dans une app et cliquez sur l’icône du haut-parleur.",
+          "Les agents peuvent rejoindre un appel Google Meet. Ils répondent aux questions posées à l’oral et enregistrent la transcription et un résumé dans un fil de réunion.",
+          "Modifiez les cellules d’un classeur Excel dans le panneau latéral d’une discussion.",
+          "Donnez une heure de fin à une routine. La routine s’arrête à cette heure, ou quand l’agent reçoit la réponse qu’il attend.",
+          "Les souvenirs des agents ont une archive. Quand un agent a trop de souvenirs, il archive le moins utilisé. Vous pouvez le restaurer dans Réglages › Souvenirs.",
+          "Ajoutez Outlook Mail et Outlook Calendar depuis le Marketplace, et plusieurs comptes OpenCode dans Réglages › Fournisseurs."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Vous pouvez discuter pendant qu’un agent exécute des routines. Chaque exécution de routine a son propre fil.",
+          "Un fil sans activité pendant 14 jours passe dans « Archivés ». Vous pouvez le restaurer à tout moment.",
+          "Les agents avec Computer Use peuvent utiliser vos profils Chrome connectés. Pour l’empêcher, désactivez « Utiliser les profils de navigateur connectés » dans Réglages › Computer Use.",
+          "OpenBot met à niveau la Kimi CLI 1.x qu’il a installée vers Kimi Code 2.x. Vos discussions restent. Vous devrez peut-être vous reconnecter."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Les longues réponses s’enregistrent plus vite, et l’app se fige brièvement moins souvent quand vous avez un long historique.",
+          "La Bibliothèque s’ouvre beaucoup plus vite.",
+          "Arrêter met aussi fin aux commandes lancées par un tour Codex arrêté.",
+          "L’app se reconnecte plus fiablement quand le service de comptes est lent ou qu’un jeton d’accès expire."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

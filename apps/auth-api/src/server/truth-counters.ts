@@ -41,6 +41,18 @@ export function truthCounterSink(bindings: TruthCounterBindings): DurableObjectN
   return bindings.TRUTH_COUNTER_SINK?.trim() === "object" && bindings.TRUTH_COUNTERS ? bindings.TRUTH_COUNTERS : null;
 }
 
+export function sendPendingHostCounts(
+  sink: DurableObjectNamespace<TruthCounterSink>,
+  pending: Map<string, number>,
+  now: number,
+): Effect.Effect<void> {
+  const counts = Object.fromEntries(pending);
+  pending.clear();
+  return Effect.tryPromise(() =>
+    sink.get(sink.idFromName(TRUTH_COUNTER_SINK_NAME)).add("host", truthCounterDay(now), counts),
+  ).pipe(Effect.timeout(TRUTH_COUNTER_SINK_CALL_LIMIT), Effect.ignore);
+}
+
 export function sendTruthCounts(
   bindings: TruthCounterBindings,
   database: D1Database,

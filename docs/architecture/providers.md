@@ -2281,7 +2281,11 @@ limit has no model, so for a provider whose limits depend on the model it resets
 poll reads. These reads, and the reads of a usage reset, are not paced. A credential change, another
 login, a sign-out, turning the provider off or a new key resets the gate and forgets the kept reading and
 reset credits, so the next poll reads at once and no view shows the old login's reading; a read that
-started before the reset does not set the next read time. An account check or a usage reset of an
+started before the reset does not set the next read time. For Gemini (`retriesUsageAfterRecovery` in
+`src/backend/provider-drivers.ts`), a start of its own CLI and a wake of the computer, after the network
+check, also end the wait after a failed read, so the next poll reads again; the kept reading stays, and a
+read that started before does not set the wait again. Claude and Codex keep the wait, which protects their
+per-login usage endpoint. An account check or a usage reset of an
 account after the first also counts as a read.
 
 The values follow t3code (one refresh in five minutes for each host, one at a time) and openusage (5

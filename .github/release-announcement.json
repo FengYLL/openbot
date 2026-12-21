@@ -1,10 +1,10 @@
 {
-  "version": "0.92.0",
+  "version": "0.93.0",
   "highlights": [
-    "Update your joined server to 0.92.0 to use the new server features.",
-    "OpenBot can check in before a deadline that you mention in a main chat, and you choose the topics in Settings > Proactivity.",
-    "Connect more than one GitHub account, and read the mail of every mailbox in All Inboxes.",
-    "Allow an app tool for a whole request, and set the text weight, spacing and chat text size in Settings > Appearance.",
-    "Long chats and large channels open faster, and Stop ends a turn that stays stuck."
+    "Update your joined server to 0.93.0 to use the new server features.",
+    "Agents can join Google Meet calls, answer spoken questions and save a transcript and a summary.",
+    "Read selected text aloud from any app, and edit Excel cells in the chat side panel.",
+    "Keep chatting while routines run in their own threads, and give a routine an end time.",
+    "Agent memories have an archive, and Outlook Mail and Outlook Calendar are in Marketplace."
   ]
 }

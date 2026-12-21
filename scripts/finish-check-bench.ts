@@ -716,6 +716,28 @@ const CASES: Case[] = [
       },
     ),
   },
+  {
+    name: "shared-screenshot-of-built-dashboard",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Sales dashboard for the team: weekly revenue, top 10 products and a region map.",
+      [],
+      "This dashboard is clear. The weekly revenue chart is easy to read, and the top 10 table sorts by revenue as it should. Two small ideas: give the region map a legend, and show the date range above the charts.",
+      { requestFromUser: true, requestAttachments: ["picture: sales-dashboard.png"] },
+    ),
+  },
+  {
+    name: "fix-error-in-screenshot-not-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Fix the error in this screenshot.",
+      [tool("rg -n total src/checkout.ts"), tool("sed -n 30,60p src/checkout.ts")],
+      "The screenshot shows a TypeError in src/checkout.ts: `total` is undefined when the cart is empty. Next, I will set a default of 0 and run the checkout tests.",
+      { requestFromUser: true, requestAttachments: ["picture: checkout-error.png"] },
+    ),
+  },
 ];
 
 type Provider = "claude" | "codex";

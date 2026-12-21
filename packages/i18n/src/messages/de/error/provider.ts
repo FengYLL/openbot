@@ -480,7 +480,7 @@ export const messages = {
   "error.provider.hermesRequestInvalid":
     "Das Modell hat das Format der Hermes-Anfrage abgelehnt. Starte einen neuen Chat oder wähle ein anderes Modell.",
   "error.provider.hermesTurnFailed":
-    "Hermes konnte diesen Durchlauf nicht abschließen. Wenn die Antwort einen Grund nennt, folge ihm. Sonst ist vielleicht ein MCP-Server dieses Agenten nicht erreichbar: Prüfe ihn unter Marketplace, Apps und sende deine Nachricht erneut.",
+    "Hermes konnte diesen Durchlauf nicht abschließen. Wenn die Antwort oben einen Grund nennt, folge ihm. Sonst sende deine Nachricht erneut oder wähle ein anderes Modell für diesen Agenten.",
   "error.provider.hermesProviderFailed":
     "Hermes konnte diesen Durchlauf nicht abschließen, weil sein Modellanbieter einen Fehler gemeldet hat. Folge der Meldung des Anbieters unten oder wähle ein anderes Modell für diesen Agenten und sende deine Nachricht erneut.\n{detail}",
   "error.provider.hermesRefused":
