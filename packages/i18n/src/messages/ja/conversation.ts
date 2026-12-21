@@ -43,6 +43,8 @@ export const messages = {
   "conversation.direct.send": "ダイレクトメッセージを送信",
   "conversation.header.settings": "エージェントの設定を表示",
   "conversation.header.mainChat": "メインチャットを開く",
+  "conversation.newChat.mainChatStarted":
+    "メインチャットで新しいチャットを始めました。このサイドスレッドは変わっていません。",
   "conversation.header.resumeRemote": "リモート操作を再開",
   "conversation.header.openRemote": "リモート操作を開く",
   "conversation.header.publish": "エージェントを公開",

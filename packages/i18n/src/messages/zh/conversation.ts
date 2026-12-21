@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "发送私信消息",
   "conversation.header.settings": "打开助手设置",
   "conversation.header.mainChat": "打开主聊天",
+  "conversation.newChat.mainChatStarted": "已在主聊天中开始新对话。该侧边线程没有变化。",
   "conversation.header.resumeRemote": "继续远程控制",
   "conversation.header.openRemote": "进入远程控制",
   "conversation.header.publish": "发布此助手",

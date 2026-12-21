@@ -124,6 +124,7 @@ export const messages = {
   "routine.card.ran": { other: "已執行 {count} 個自動化任務" },
   "routine.card.settings": "自動化任務設定",
   "routine.card.stopped": { other: "已停止 {count} 個" },
+  "routine.card.showEarlier": { one: "顯示更早的 {count} 次執行", other: "顯示更早的 {count} 次執行" },
   "routine.card.progressLabel": "已結束的自動化任務",
   "routine.card.actions": "{name} 的其他操作",
   "routine.runStatus.queued": "排隊等待",

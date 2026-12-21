@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Direktnachricht senden",
   "conversation.header.settings": "Agenteneinstellungen",
   "conversation.header.mainChat": "Hauptchat öffnen",
+  "conversation.newChat.mainChatStarted": "Neuer Chat im Hauptchat gestartet. Dieser Nebenthread bleibt unverändert.",
   "conversation.header.resumeRemote": "Fernsteuerung fortsetzen",
   "conversation.header.openRemote": "Fernsteuerung öffnen",
   "conversation.header.publish": "Agenten veröffentlichen",

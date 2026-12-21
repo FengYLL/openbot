@@ -129,6 +129,10 @@ export const messages = {
   "routine.card.ran": { one: "Se ejecutó {count} rutina", other: "Se ejecutaron {count} rutinas" },
   "routine.card.settings": "Ajustes de la rutina",
   "routine.card.stopped": { one: "{count} detenida", other: "{count} detenidas" },
+  "routine.card.showEarlier": {
+    one: "Mostrar {count} ejecución anterior",
+    other: "Mostrar {count} ejecuciones anteriores",
+  },
   "routine.card.progressLabel": "Rutinas finalizadas",
   "routine.card.actions": "Más acciones para {name}",
   "routine.runStatus.queued": "En cola",

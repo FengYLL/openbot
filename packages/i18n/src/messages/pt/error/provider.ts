@@ -466,7 +466,7 @@ export const messages = {
   "error.provider.hermesRequestInvalid":
     "O modelo recusou o formato da solicitação do Hermes. Inicie uma nova conversa ou selecione outro modelo.",
   "error.provider.hermesTurnFailed":
-    "O Hermes não conseguiu terminar este turno. Se a resposta dele der um motivo, siga o que ela diz. Se não, um servidor MCP deste agente pode estar indisponível: verifique-o na Loja, Apps, e envie sua mensagem de novo.",
+    "O Hermes não conseguiu terminar este turno. Se a resposta dele acima der um motivo, siga o que ela diz. Se não, envie sua mensagem de novo ou escolha outro modelo para este agente.",
   "error.provider.hermesProviderFailed":
     "O Hermes não conseguiu terminar este turno porque o provedor do modelo retornou um erro. Siga a mensagem do provedor abaixo, ou escolha outro modelo para este agente, e envie sua mensagem de novo.\n{detail}",
   "error.provider.hermesRefused":

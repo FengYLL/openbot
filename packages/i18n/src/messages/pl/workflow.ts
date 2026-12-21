@@ -96,6 +96,7 @@ export const messages = {
   "workflow.node.place.choose": "Wybierz kanał",
   "workflow.node.result.title": "Wynik",
   "workflow.node.result.copy": "Kopiuj wynik",
+  "workflow.node.result.empty": "Brak danych wyjściowych",
   "workflow.node.result.yes": "Tak",
   "workflow.node.result.no": "Nie",
   "workflow.node.result.list": "Wyniki",

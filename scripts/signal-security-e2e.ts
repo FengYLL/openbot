@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { createHostGrantKeyPair } from "@openbot/contracts/host-grant";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
 import {
   GITHUB_DELIVERY_BODY_BYTES_LIMIT,
@@ -59,9 +60,12 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
+import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
   decodeTeamProtocolV2AuthFrame,
+  decodeTeamProtocolV2RpcFrame,
   encodeTeamProtocolV2Frame,
+  TEAM_WEBRTC_CLIENT_PROTOCOL,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import type { WatchCommand } from "@openbot/contracts/watch-protocol";
@@ -955,6 +959,10 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
   const payload = randomBytes(1024 * 1024);
   const received = Promise.withResolvers<boolean>();
   const disconnected = Promise.withResolvers<void>();
+  const resumeCheck = Promise.withResolvers<void>();
+  const retained = Promise.withResolvers<boolean>();
+  const relayRoundTripMs = 200;
+  let holdNextCheck = false;
   let route: string | undefined;
   let authenticated = false;
   let ticket = "";
@@ -980,6 +988,7 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
         async onDiagnostic({ step, detail }) {
           if (step === "route") route = detail;
           if (step === "authenticated") authenticated = true;
+          if (step === "path-check" && detail === "host answered another request") retained.resolve(true);
         },
         async onTeamEvent() {},
         onHostStreamData(data) {
@@ -1013,6 +1022,31 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
       data(channel, data) {
         if (channel !== "rpc") return;
         expect(binding !== undefined && typeof data === "string", "Missing relay binding.");
+        if (authenticated) {
+          const request = decodeTeamProtocolV2RpcFrame(data);
+          expect(
+            request.type === "request" &&
+              isDynamicRecord(request.payload) &&
+              request.payload.path === TEAM_API_ROUTES.compatibility,
+            "Unexpected relay request.",
+          );
+          if (holdNextCheck) {
+            holdNextCheck = false;
+            resumeCheck.resolve();
+            return;
+          }
+          const body = { appVersion: "0.0.0-e2e", protocol: TEAM_WEBRTC_CLIENT_PROTOCOL, capabilities: [] };
+          const response = encodeTeamProtocolV2Frame({
+            version: 2,
+            type: "response",
+            requestId: request.requestId,
+            result: { status: 200, body },
+          });
+          setTimeout(() => {
+            void relay?.send("rpc", response).catch(() => retained.resolve(false));
+          }, relayRoundTripMs);
+          return;
+        }
         const frame = decodeTeamProtocolV2AuthFrame(data);
         if (frame.type === "auth-init") {
           expect(frame.ticket === ticket && frame.clientPublicKey === clientKey, "Wrong client ticket or key.");
@@ -1076,6 +1110,25 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
       return;
     }
     expect(result.ok && authenticated, "Phone authentication failed.");
+    const compatibility = () =>
+      phone.execute({
+        type: "request",
+        id: randomUUID(),
+        method: "GET",
+        path: TEAM_API_ROUTES.compatibility,
+        body: null,
+      });
+    expect((await withDeadline(compatibility(), "initial relay check")).status === 200, "Missing host support.");
+    holdNextCheck = true;
+    phone.setActive(false);
+    phone.setActive(true);
+    await withDeadline(resumeCheck.promise, "automatic relay check");
+    expect((await withDeadline(compatibility(), "second relay check")).status === 200, "No reply after resume.");
+    const stayedOnline = await withDeadline(
+      Promise.race([retained.promise, disconnected.promise.then(() => false)]),
+      "relay stays online",
+    );
+    expect(stayedOnline, "A late automatic check closed the relay after a successful return check.");
     await withDeadline(relay.send("desktop", Uint8Array.from(payload).buffer), "encrypted stream send");
     expect(await withDeadline(received.promise, "encrypted stream receive"), "Stream data changed.");
     relay.close();
@@ -1112,7 +1165,7 @@ try {
   await check("A phone without WebRTC verifies both relay keys and receives a large binary stream", async () => {
     await checkEncryptedTeamConnection(false);
     await checkEncryptedTeamConnection(true);
-    return "The phone received 1 MiB, detected relay loss, retried and refused an invalid key and a changed binding.";
+    return "The phone kept the relay after overlapping checks, received 1 MiB, detected loss, retried and refused an invalid key and a changed binding.";
   });
 
   await check("An encrypted Team record cannot be sent back to its sender", async () => {

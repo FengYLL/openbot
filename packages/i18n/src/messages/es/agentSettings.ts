@@ -190,11 +190,11 @@ export const messages = {
     "Esta opción es solo para ti y se aplica en todos tus dispositivos. Si el servidor está silenciado o en «Nada», este agente también queda en silencio.",
   "agentSettings.newChat.title": "Nuevo chat",
   "agentSettings.newChat.description":
-    "El agente empieza de cero y puede consultar este chat cuando lo necesite. Se conserva su configuración.",
+    "El agente empieza de cero en el chat principal y puede consultar los mensajes anteriores cuando lo necesite. Se conservan los hilos secundarios y su configuración.",
   "agentSettings.newChat.button": "Iniciar",
   "agentSettings.newChat.confirmTitle": "¿Iniciar un nuevo chat con {name}?",
   "agentSettings.newChat.confirmDescription":
-    "El agente empieza de cero y puede consultar este chat cuando lo necesite. Los mensajes permanecen visibles sobre un separador. Las instrucciones, el modelo, las herramientas, los recuerdos, el espacio de trabajo y el navegador no cambian.",
+    "El agente empieza de cero en el chat principal y puede consultar los mensajes anteriores cuando lo necesite. Los mensajes permanecen visibles sobre un separador. Los hilos secundarios, las instrucciones, el modelo, las herramientas, los recuerdos, el espacio de trabajo y el navegador no cambian.",
   "agentSettings.newChat.confirm": "Iniciar nuevo chat",
   "agentSettings.newChat.failed": "No se pudo iniciar un nuevo chat.",
   "agentSettings.newChat.busy":

@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "שליחת הודעה ישירה",
   "conversation.header.settings": "הצגת הגדרות הסוכן",
   "conversation.header.mainChat": "פתיחת הצ'אט הראשי",
+  "conversation.newChat.mainChatStarted": "צ׳אט חדש התחיל בצ׳אט הראשי. השרשור הצדדי הזה לא השתנה.",
   "conversation.header.resumeRemote": "חידוש השליטה מרחוק",
   "conversation.header.openRemote": "פתיחת השליטה מרחוק",
   "conversation.header.publish": "פרסום הסוכן",

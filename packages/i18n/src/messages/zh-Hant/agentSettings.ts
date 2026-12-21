@@ -184,11 +184,12 @@ export const messages = {
     "此選項僅對你生效，並適用於你的所有裝置。當伺服器已靜音或設為「無」時，此助手也保持靜默。",
   "agentSettings.newChat.title": "新聊天",
 
-  "agentSettings.newChat.description": "助手會重新開始，需要時仍可查詢目前對話，已有設定保持不變。",
+  "agentSettings.newChat.description":
+    "助手會在主聊天中重新開始，需要時仍可查詢之前的訊息，側邊執行緒和已有設定保持不變。",
   "agentSettings.newChat.button": "啟動",
   "agentSettings.newChat.confirmTitle": "與{name}開始新聊天？",
   "agentSettings.newChat.confirmDescription":
-    "助手會重新開始，需要時仍可查閱這段對話。訊息會保留在分隔線上方。指令、模型、工具、記憶、工作區和瀏覽器均不變。",
+    "助手會在主聊天中重新開始，需要時仍可查閱之前的訊息。訊息會保留在分隔線上方。側邊執行緒、指令、模型、工具、記憶、工作區和瀏覽器均不變。",
   "agentSettings.newChat.confirm": "開始新聊天",
   "agentSettings.newChat.failed": "無法開始新聊天。",
   "agentSettings.newChat.busy": "助手正在工作。要開始新對話，請等待它完成或停止它。",

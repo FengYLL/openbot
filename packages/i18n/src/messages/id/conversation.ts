@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Kirim pesan langsung",
   "conversation.header.settings": "Lihat pengaturan agen",
   "conversation.header.mainChat": "Buka obrolan utama",
+  "conversation.newChat.mainChatStarted": "Obrolan baru dimulai di obrolan utama. Utas samping ini tidak berubah.",
   "conversation.header.resumeRemote": "Lanjutkan kendali jarak jauh",
   "conversation.header.openRemote": "Buka kendali jarak jauh",
   "conversation.header.publish": "Terbitkan agen",

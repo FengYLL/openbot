@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "1:1 메시지 보내기",
   "conversation.header.settings": "에이전트 설정 보기",
   "conversation.header.mainChat": "메인 채팅 열기",
+  "conversation.newChat.mainChatStarted": "메인 채팅에서 새 채팅을 시작했어요. 이 사이드 스레드는 바뀌지 않았어요.",
   "conversation.header.resumeRemote": "원격 제어 재개",
   "conversation.header.openRemote": "원격 제어 열기",
   "conversation.header.publish": "에이전트 게시",

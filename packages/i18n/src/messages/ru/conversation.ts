@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Отправить в личку",
   "conversation.header.settings": "Посмотреть настройки агента",
   "conversation.header.mainChat": "Открыть основной чат",
+  "conversation.newChat.mainChatStarted": "В основном чате начат новый чат. Эта побочная ветка не изменилась.",
   "conversation.header.resumeRemote": "Продолжить удалённое управление",
   "conversation.header.openRemote": "Перейти к удалённому управлению",
   "conversation.header.publish": "Опубликовать этого агента",

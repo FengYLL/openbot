@@ -187,6 +187,7 @@ export function ConversationComposer() {
     settingsProvider,
     settingsModel,
     selectAndConfirmModel,
+    startNewMainChat,
   } = useConversationViewScope();
   const { t, format, errorMessage, sourceText: localizeSourceText } = useText();
   const connectableApps = createMemo(() =>
@@ -304,8 +305,10 @@ export function ConversationComposer() {
     props.contextState?.agentId === props.agent?.id && props.contextState?.threadId === props.agent?.threadId
       ? props.contextState
       : undefined;
-  const newChat = () =>
-    props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
+  const newChat = () => {
+    const start = startNewMainChat();
+    return props.agent && start ? { agent: props.agent, start } : undefined;
+  };
   const newChatMenuItem = () => {
     const action = newChat();
     return action && { ...action, disabled: context()?.compaction?.status === "running" };

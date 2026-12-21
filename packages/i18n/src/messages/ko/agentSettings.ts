@@ -184,11 +184,11 @@ export const messages = {
     "이 설정은 나에게만 적용되며 내 모든 기기에 적용돼요. 서버가 음소거되었거나 '없음'으로 설정되면 이 에이전트도 알리지 않아요.",
   "agentSettings.newChat.title": "새 채팅",
   "agentSettings.newChat.description":
-    "에이전트가 새로 시작하지만, 필요하면 이 채팅을 찾아볼 수 있어요. 설정은 그대로 유지돼요.",
+    "에이전트가 메인 채팅에서 새로 시작하지만, 필요하면 이전 메시지를 찾아볼 수 있어요. 사이드 스레드와 설정은 그대로 유지돼요.",
   "agentSettings.newChat.button": "시작",
   "agentSettings.newChat.confirmTitle": "{name}과(와) 새 채팅을 시작할까요?",
   "agentSettings.newChat.confirmDescription":
-    "에이전트가 새로 시작하지만, 필요하면 이 채팅을 찾아볼 수 있어요. 메시지는 구분선 위에 계속 표시돼요. 지침, 모델, 도구, 메모리, 워크스페이스, 브라우저는 바뀌지 않아요.",
+    "에이전트가 메인 채팅에서 새로 시작하지만, 필요하면 이전 메시지를 찾아볼 수 있어요. 메시지는 구분선 위에 계속 표시돼요. 사이드 스레드, 지침, 모델, 도구, 메모리, 워크스페이스, 브라우저는 바뀌지 않아요.",
   "agentSettings.newChat.confirm": "새 채팅 시작",
   "agentSettings.newChat.failed": "새 채팅을 시작할 수 없어요.",
   "agentSettings.newChat.busy": "에이전트가 작업 중이에요. 새 채팅을 시작하려면 끝날 때까지 기다리거나 중지하세요.",

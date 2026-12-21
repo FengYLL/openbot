@@ -193,11 +193,11 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.newChat.title": "New chat",
   "agentSettings.newChat.description":
-    "The agent starts fresh and can still look up this chat when it needs to. Its setup stays.",
+    "The agent starts fresh in the main chat and can still look up the old messages when it needs to. Side threads and its setup stay.",
   "agentSettings.newChat.button": "Start",
   "agentSettings.newChat.confirmTitle": "Start a new chat with {name}?",
   "agentSettings.newChat.confirmDescription":
-    "The agent starts fresh and can still look up this chat when it needs to. The messages stay visible above a divider. The instructions, model, tools, memories, workspace, and browser do not change.",
+    "The agent starts fresh in the main chat and can still look up the old messages when it needs to. The messages stay visible above a divider. Side threads, instructions, model, tools, memories, workspace, and browser do not change.",
   "agentSettings.newChat.confirm": "Start new chat",
   "agentSettings.newChat.failed": "Could not start a new chat.",
   "agentSettings.newChat.busy": "The agent is working. To start a new chat, wait until it finishes or stop it.",

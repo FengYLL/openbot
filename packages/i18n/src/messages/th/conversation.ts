@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "ส่งข้อความส่วนตัว",
   "conversation.header.settings": "ดูการตั้งค่าเอเจนต์",
   "conversation.header.mainChat": "เปิดแชทหลัก",
+  "conversation.newChat.mainChatStarted": "เริ่มแชทใหม่ในแชทหลักแล้ว เธรดย่อยนี้ไม่เปลี่ยนแปลง",
   "conversation.header.resumeRemote": "กลับไปควบคุมระยะไกลต่อ",
   "conversation.header.openRemote": "เปิดการควบคุมระยะไกล",
   "conversation.header.publish": "เผยแพร่เอเจนต์",

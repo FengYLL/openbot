@@ -13,23 +13,26 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { END_X } from "@/shared/lib/text-direction";
 
-export const PIN_REVEAL_DISTANCE = 88;
-export const PIN_COMMIT_DISTANCE = 144;
-const PIN_DISARM_DISTANCE = 128;
+export const SWIPE_ACTION_WIDTH = 88;
+const COMMIT_EXTRA = 56;
+const DISARM_MARGIN = 16;
 
 function thresholdFeedback() {
   void haptics.impact("light");
 }
 
-export function useAgentPinSwipe(
+export function useRowSwipe(
   openingGesture: PanGesture,
-  onPin: (withHaptic: boolean) => void,
-  pinBlocked: boolean,
+  revealDistance: number,
+  onCommit: ((withHaptic: boolean) => void) | undefined,
+  blocked: boolean,
   dragGesture?: PanGesture,
 ) {
+  const commitDistance = revealDistance + COMMIT_EXTRA;
+  const canCommit = onCommit !== undefined;
   const swipeable = useRef<SwipeableMethods>(null);
   const restOffset = useSharedValue(0);
-  const pendingPin = useRef<boolean | null>(null);
+  const pendingAction = useRef<boolean | null>(null);
   const origin = useSharedValue({ x: 0, y: 0 });
   const start = useSharedValue(0);
   const active = useSharedValue(false);
@@ -37,7 +40,7 @@ export function useAgentPinSwipe(
   const feedbackPlayed = useSharedValue(false);
   const committing = useSharedValue(false);
   const [revealed, setRevealed] = useState(false);
-  const [pinPending, setPinPending] = useState(false);
+  const [pending, setPending] = useState(false);
 
   const close = useCallback(() => swipeable.current?.close(), []);
   const restore = useCallback(() => {
@@ -46,24 +49,24 @@ export function useAgentPinSwipe(
     else swipeable.current?.openLeft();
   }, [restOffset]);
 
-  const pin = useCallback(
+  const commit = useCallback(
     (withHaptic = true) => {
       if (committing.get()) return;
       committing.set(true);
-      setPinPending(true);
-      if (pinBlocked) {
+      setPending(true);
+      if (blocked) {
         void haptics.notification("warning");
         swipeable.current?.close();
         return;
       }
-      pendingPin.current = withHaptic;
+      pendingAction.current = withHaptic;
       swipeable.current?.close();
     },
-    [committing, pinBlocked],
+    [committing, blocked],
   );
 
   const onWillOpen = () => {
-    restOffset.set(-PIN_REVEAL_DISTANCE);
+    restOffset.set(-revealDistance);
     setRevealed(true);
   };
   const onWillClose = () => {
@@ -71,13 +74,13 @@ export function useAgentPinSwipe(
     setRevealed(false);
   };
   const onClose = () => {
-    const withHaptic = pendingPin.current;
-    pendingPin.current = null;
+    const withHaptic = pendingAction.current;
+    pendingAction.current = null;
     committing.set(false);
-    setPinPending(false);
+    setPending(false);
     if (withHaptic !== null) {
-      if (pinBlocked) void haptics.notification("warning");
-      else onPin(withHaptic);
+      if (blocked) void haptics.notification("warning");
+      else onCommit?.(withHaptic);
     }
   };
 
@@ -119,18 +122,19 @@ export function useAgentPinSwipe(
       },
       onUpdate: (event) => {
         "worklet";
+        if (!canCommit) return;
         const distance = Math.max(0, -(start.get() + event.translationX * END_X));
-        if (distance >= PIN_COMMIT_DISTANCE && !armed.get()) {
+        if (distance >= commitDistance && !armed.get()) {
           armed.set(true);
-          if (!pinBlocked && !feedbackPlayed.get()) {
+          if (!blocked && !feedbackPlayed.get()) {
             feedbackPlayed.set(true);
             scheduleOnRN(thresholdFeedback);
           }
-        } else if (distance < PIN_DISARM_DISTANCE) armed.set(false);
+        } else if (distance < commitDistance - DISARM_MARGIN) armed.set(false);
       },
       onDeactivate: (event) => {
         "worklet";
-        if (!event.canceled && armed.get()) scheduleOnRN(pin, false);
+        if (!event.canceled && armed.get()) scheduleOnRN(commit, false);
       },
       onFinalize: (event) => {
         "worklet";
@@ -148,8 +152,10 @@ export function useAgentPinSwipe(
       feedbackPlayed,
       openingGesture,
       origin,
-      pin,
-      pinBlocked,
+      canCommit,
+      commit,
+      commitDistance,
+      blocked,
       restOffset,
       restore,
       start,
@@ -196,8 +202,9 @@ export function useAgentPinSwipe(
     onClose,
     onWillClose,
     onWillOpen,
-    pin,
-    pinPending,
+    commit,
+    commitDistance,
+    pending,
     revealed,
     swipeable,
   };

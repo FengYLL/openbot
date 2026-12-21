@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Privébericht versturen",
   "conversation.header.settings": "Agentinstellingen bekijken",
   "conversation.header.mainChat": "Hoofdchat openen",
+  "conversation.newChat.mainChatStarted": "Nieuwe chat gestart in de hoofdchat. Deze zijthread is niet veranderd.",
   "conversation.header.resumeRemote": "Bediening op afstand hervatten",
   "conversation.header.openRemote": "Bediening op afstand openen",
   "conversation.header.publish": "Agent publiceren",

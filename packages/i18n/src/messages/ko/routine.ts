@@ -125,6 +125,7 @@ export const messages = {
   "routine.card.ran": { other: "루틴 {count}개 실행함" },
   "routine.card.settings": "루틴 설정",
   "routine.card.stopped": { other: "{count}개 중지됨" },
+  "routine.card.showEarlier": { other: "이전 실행 {count}개 보기" },
   "routine.card.progressLabel": "종료된 루틴",
   "routine.card.actions": "{name} 추가 작업",
   "routine.runStatus.queued": "대기 중",

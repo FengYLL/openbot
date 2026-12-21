@@ -44,6 +44,7 @@ export const messages = {
   "conversation.direct.send": "傳送私信訊息",
   "conversation.header.settings": "開啟助手設定",
   "conversation.header.mainChat": "開啟主聊天",
+  "conversation.newChat.mainChatStarted": "已在主聊天中開始新對話。該側邊執行緒沒有變化。",
   "conversation.header.resumeRemote": "繼續遠端控制",
   "conversation.header.openRemote": "進入遠端控制",
   "conversation.header.publish": "發布此助手",

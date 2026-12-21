@@ -107,4 +107,6 @@ export const messages = {
     "Liczba plików z folderu współdzielonego, które już tu są: {number}. Zostają bez zmian.",
   "error.import.transferPartSkipped":
     "Nie udało się zaimportować części pliku. Pozostałe części są na tym serwerze, więc nie importuj pliku ponownie.",
+  "error.import.transferStalled":
+    "Przesyłanie zatrzymało się, bo serwer nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

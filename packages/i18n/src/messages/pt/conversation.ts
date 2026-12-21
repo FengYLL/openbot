@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Enviar a mensagem direta",
   "conversation.header.settings": "Abrir configurações do agente",
   "conversation.header.mainChat": "Abrir o chat principal",
+  "conversation.newChat.mainChatStarted": "Novo chat iniciado no chat principal. Esta thread paralela não mudou.",
   "conversation.header.resumeRemote": "Retomar o controle remoto",
   "conversation.header.openRemote": "Abrir o controle remoto",
   "conversation.header.publish": "Publicar o agente",

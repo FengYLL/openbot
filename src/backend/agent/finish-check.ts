@@ -1,4 +1,5 @@
 import {
+  type AttachmentSummary,
   type ConversationMessage,
   type ConversationPlan,
   type ConversationTraceStep,
@@ -49,6 +50,7 @@ export interface FinishCheckChatLine {
 
 export interface FinishCheckInput {
   request: readonly string[];
+  requestAttachments?: readonly string[];
   agentInstructions?: string;
   agentInstructionsTruncated?: boolean;
   requestFromUser?: boolean;
@@ -251,14 +253,31 @@ export function shownFileNames(
   return [];
 }
 
+const fileListLines = (files: readonly string[]) =>
+  files.slice(-SHOWN_FILES).map((file) => `- ${clip(oneLine(file).replace(/[<>]/g, ""), STEP_CHARACTERS)}`);
+
 function shownFileLines(files: readonly string[]): string[] {
   if (files.length === 0) return [];
   return [
     "",
     "Files that OpenBot already showed to the user in the chat for this request, with the agent's answers:",
     "<shown-files>",
-    ...files.slice(-SHOWN_FILES).map((file) => `- ${clip(oneLine(file).replace(/[<>]/g, ""), STEP_CHARACTERS)}`),
+    ...fileListLines(files),
     "</shown-files>",
+  ];
+}
+
+export function requestAttachmentLine(attachment: Pick<AttachmentSummary, "kind" | "name">): string {
+  return `${attachment.kind === "image" ? "picture" : "file"}: ${attachment.name}`;
+}
+
+function requestAttachmentLines(attachments: readonly string[]): string[] {
+  if (attachments.length === 0) return [];
+  return [
+    "Files that the user attached to the request. You cannot see their content:",
+    "<request-attachments>",
+    ...fileListLines(attachments),
+    "</request-attachments>",
   ];
 }
 
@@ -281,6 +300,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const forms = completedFormLines(input.completedForms ?? []);
   const skipped = input.skippedForms ?? [];
   const files = shownFileLines(input.shownFiles ?? []);
+  const attached = requestAttachmentLines(input.requestAttachments ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   const resultsShortened = shownTools.some(
@@ -298,6 +318,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...attached,
     ...(input.agentInstructions
       ? [
           "",
@@ -447,6 +468,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(forms.length > 0
       ? [
           "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
+        ]
+      : []),
+    ...(attached.length > 0
+      ? [
+          "A file in <request-attachments> is something that the user shared. It is not a task by itself: only the text of the request says what work the user asked for. When the text only shows, describes, or asks about a shared file, an answer completes it. When the text asks the agent to do work with the file, such as to fix, build, or change what it shows, check that work as usual.",
         ]
       : []),
     ...(files.length > 0

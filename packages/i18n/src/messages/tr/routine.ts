@@ -130,6 +130,7 @@ export const messages = {
   "routine.card.ran": { one: "{count} rutin çalıştırıldı", other: "{count} rutin çalıştırıldı" },
   "routine.card.settings": "Rutin ayarları",
   "routine.card.stopped": { one: "{count} durduruldu", other: "{count} durduruldu" },
+  "routine.card.showEarlier": { one: "Önceki {count} çalışmayı göster", other: "Önceki {count} çalışmayı göster" },
   "routine.card.progressLabel": "Tamamlanan rutinler",
   "routine.card.actions": "{name} için diğer işlemler",
   "routine.runStatus.queued": "Sırada",

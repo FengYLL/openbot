@@ -3458,6 +3458,47 @@ try {
     return { checks: ran.length, laterChecks: later.length };
   });
 
+  await check("the finish check names the user's attached files, without pasted text", async () => {
+    const agent = await createAgent("Viewer");
+    const picture = join(root, "sales-dashboard.png");
+    const pasted = join(root, "pasted-text-1.txt");
+    await writeFile(
+      picture,
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    await writeFile(pasted, "Weekly revenue rose by 4 percent.");
+    const drafts = await runCauseEffect(current.mailbox.prepareAttachments([picture, pasted]));
+    const checks = loggedChecks().length;
+    const { deliveries } = await runCauseEffect(
+      current.service.sendMessage({
+        agentId: agent.id,
+        text: `Sales dashboard for the team. ${plan({ steps: [], commands: ["ls"], answer: "This dashboard is clear." })}`,
+        attachmentDraftIds: drafts.map(({ id }) => id),
+      }),
+    );
+    const shared = deliveries[0]?.id;
+    assert.ok(shared, "The message has a delivery.");
+    assert.equal(await settled(shared), "completed");
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 1);
+    const text = ran[0]?.text ?? "";
+    assert.ok(text.includes("<request-attachments>\n- picture: sales-dashboard.png\n</request-attachments>"));
+    assert.ok(!text.includes("pasted-text-1.txt"));
+    assert.ok(text.includes("A file in <request-attachments> is something that the user shared."));
+    const next = await send(
+      agent.id,
+      `Check the build. ${plan({ steps: [], commands: ["bun run build"], answer: "The build passes." })}`,
+    );
+    assert.equal(await settled(next), "completed");
+    const later = loggedChecks().slice(checks + ran.length);
+    assert.equal(later.length, 1);
+    assert.ok(!later[0]?.text.includes("<request-attachments>"));
+    return { checks: ran.length, laterChecks: later.length };
+  });
+
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -79,6 +79,7 @@ export const messages = {
   "workflow.node.place.choose": "Kanal seç",
   "workflow.node.result.title": "Sonuç",
   "workflow.node.result.copy": "Sonucu kopyala",
+  "workflow.node.result.empty": "Çıktı yok",
   "workflow.node.result.yes": "Evet",
   "workflow.node.result.no": "Hayır",
   "workflow.node.result.list": "Sonuçlar",

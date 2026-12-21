@@ -695,6 +695,7 @@ export class DrainScheduler {
     if (hold === "active-turn") this.#settleStaleTurn(lane);
     if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(lane.agentId);
     if (hold === "machine") this.#recoverIdleLane(lane);
+    if (hold === "pending-runtime") queueMicrotask(() => this.#recoverIdleLane(lane));
     if (followUsageLimit && hold === "sign-in" && this.#hooks.followUsageLimit(lane.agentId, true)) return true;
     if (followUsageLimit && (!hold || hold === "usage-limit") && this.#hooks.followUsageLimit(lane.agentId))
       return true;
@@ -810,7 +811,7 @@ export class DrainScheduler {
       if (hold === "stopped-turn") this.#recheckStoppedTurn(agentId);
       if (hold === "active-turn") this.#settleStaleTurn(lane);
       if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(agentId);
-      if (hold === "machine") this.#recoverIdleLane(lane);
+      if (hold === "machine" || hold === "pending-runtime") this.#recoverIdleLane(lane);
       return;
     }
     this.#reportedHolds.delete(key);

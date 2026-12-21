@@ -265,6 +265,7 @@ import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-app
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { AssistanceChange, AssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
+import type { RoutineCalendarPage } from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
 import type { CompactRoutineCalendar } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { RoutineCheckScriptEntry } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import type { RoutineEndTimeEntry } from "@openbot/contracts/team-protocol/routine-end-times-v1";
@@ -282,6 +283,7 @@ import type { MobileBrowserTab } from "@/features/browser/model/browser-tabs";
 import type { BrowserViewBridgeEvent, RemoteBrowserViewSession } from "@/features/browser/model/browser-view-bridge";
 import type { MobileChannelStore } from "@/features/channels/model/channel-store";
 import type { MessageFileTarget } from "@/features/chat/model/message-file-target";
+import type { MobileEmailHost } from "@/features/email/api/email-host";
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import type { RemoteDesktopConnection } from "@/features/workspace/components/remote-team-transport";
 import type { WorkspaceSyncCollections } from "@/features/workspace/sync/workspace-sync";
@@ -693,6 +695,8 @@ export interface MobileWorkspaceContextValue {
   canViewHostedSites: (serverId: string) => boolean;
   canDeleteHostedSites: (serverId: string) => boolean;
   loadHostedSites: (serverId: string) => Promise<HostedSiteList>;
+  emailHost: (serverId: string) => MobileEmailHost;
+  canManageEmail: (serverId: string) => boolean;
   deleteHostedSite: (siteId: string, serverId: string) => Promise<void>;
   canManageProviders: (serverId: string) => boolean;
   providerAdmin: (serverId: string) => ProviderAdmin;
@@ -775,8 +779,13 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
     upcomingRunLimit?: number,
+    preview?: "drawer" | "widget",
   ) => Promise<RoutineCalendar>;
-  loadCompactRoutineCalendar: (input: RoutineCalendarInput, serverId: string) => Promise<CompactRoutineCalendar>;
+  loadCompactRoutineCalendar: (
+    input: RoutineCalendarInput,
+    serverId: string,
+    day?: { cursor: string | null },
+  ) => Promise<CompactRoutineCalendar & Partial<Pick<RoutineCalendarPage, "days" | "total" | "next">>>;
   loadAgentAnalytics: (input: AgentAnalyticsInput, serverId: string) => Promise<AgentAnalytics | null>;
   loadHostAnalytics: (input: HostAnalyticsInput, serverId: string) => Promise<HostAnalytics | null>;
   loadAgentSkills: (agentId: string, serverId: string, manage?: boolean) => Promise<InstalledSkill[] | null>;
@@ -791,6 +800,16 @@ export interface MobileWorkspaceContextValue {
   canRefreshDashboardCard: (serverId: string) => boolean;
   canUseCustomWidgets: (serverId: string) => boolean;
   canLoadRoutineCalendar: (serverId: string) => boolean;
+  canUseEmail: (serverId: string) => boolean;
+  canSuggestEmailReplies: (serverId: string) => boolean;
+  canAttachEmailFiles: (serverId: string) => boolean;
+  canUseEmailTemplates: (serverId: string) => boolean;
+  canUseEmailDrafts: (serverId: string) => boolean;
+  canAddEmailAccounts: (serverId: string) => boolean;
+  canOrderEmail: (serverId: string) => boolean;
+  canFollowEmailSync: (serverId: string) => boolean;
+  canSendEmailBcc: (serverId: string) => boolean;
+  canUseEmailSignatureCards: (serverId: string) => boolean;
   canReadMachineMetrics: (serverId: string) => boolean;
   loadMachineMetrics: (serverId: string) => Promise<MachineMetrics>;
   canControlComputer: (serverId: string) => boolean;
@@ -1106,6 +1125,16 @@ export type MobileWorkspaceCapabilityCheck =
   | "canUseWorkflowAssets"
   | "canPauseWorkflows"
   | "canReadServerStorage"
+  | "canUseEmail"
+  | "canSuggestEmailReplies"
+  | "canAttachEmailFiles"
+  | "canUseEmailTemplates"
+  | "canUseEmailDrafts"
+  | "canAddEmailAccounts"
+  | "canOrderEmail"
+  | "canFollowEmailSync"
+  | "canSendEmailBcc"
+  | "canUseEmailSignatureCards"
   | "canOrganizeLibrary"
   | "canUseDashboard"
   | "canRefreshDashboardCard"
@@ -1171,6 +1200,7 @@ type ServerCheckKey =
   | "canSetServerEarlyAccess"
   | "canViewHostedSites"
   | "canDeleteHostedSites"
+  | "canManageEmail"
   | "canManageProviders"
   | "canManageOpenBotMcp"
   | "canManageMcpServers"

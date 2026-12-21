@@ -121,13 +121,13 @@ const runsSchema = z
 export const WORKFLOW_TOOL_DEFINITIONS = [
   {
     name: "list_workflows",
-    description: "List the workflows of this computer: id, title, step count and last run.",
+    description: "List workflows: id, title, steps, last run.",
     shape: listSchema.shape,
   },
   {
     name: "read_workflow",
     description:
-      "Read a workflow's nodes, edges and triggers. Fields are the ones a run uses. layout adds positions and sizes.",
+      "Read a workflow: nodes with run fields (e.g. github repositories), edges, manual/schedule/webhook triggers. layout adds positions, sizes.",
     shape: readSchema.shape,
   },
   {
@@ -744,16 +744,22 @@ function compactSettings(saved: WorkflowStepSettings | undefined) {
 
 type SavedSettings = ReadonlyMap<string, WorkflowStepSettings>;
 
+function stepOutput(step: WorkflowStep, node: WorkflowNode | undefined) {
+  if (step.output) return { output: cut(step.output) };
+  return step.status === "done" && node?.kind === "agent" ? { output: "", noOutput: true } : {};
+}
+
 function compactStep(step: WorkflowStep, nodes: ReadonlyMap<string, WorkflowNode>, saved: SavedSettings) {
+  const node = nodes.get(step.nodeId);
   return {
     stepId: step.id,
     nodeId: step.nodeId,
-    ...stepLabel(nodes.get(step.nodeId)),
+    ...stepLabel(node),
     status: step.status,
     ...(step.waiting ? { waitsInAgentQueue: true } : {}),
     ...(step.branch ? { branch: step.branch } : {}),
     ...(step.error ? { error: step.error } : {}),
-    ...(step.output ? { output: cut(step.output) } : {}),
+    ...stepOutput(step, node),
     ...compactSettings(saved.get(step.id)),
   };
 }

@@ -43,6 +43,8 @@ export const messages = {
   "conversation.direct.send": "Envoyer le message privé",
   "conversation.header.settings": "Afficher les réglages de l’agent",
   "conversation.header.mainChat": "Ouvrir le chat principal",
+  "conversation.newChat.mainChatStarted":
+    "Nouvelle discussion démarrée dans le chat principal. Ce fil secondaire n’a pas changé.",
   "conversation.header.resumeRemote": "Reprendre le contrôle à distance",
   "conversation.header.openRemote": "Ouvrir le contrôle à distance",
   "conversation.header.publish": "Publier l’agent",

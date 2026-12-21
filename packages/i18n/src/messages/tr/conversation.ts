@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Birebir mesaj gönder",
   "conversation.header.settings": "Ajanın ayarlarına bak",
   "conversation.header.mainChat": "Ana sohbeti aç",
+  "conversation.newChat.mainChatStarted": "Ana sohbette yeni bir sohbet başladı. Bu yan konu değişmedi.",
   "conversation.header.resumeRemote": "Uzaktan kontrole devam et",
   "conversation.header.openRemote": "Uzaktan denetim ekranını aç",
   "conversation.header.publish": "Ajanı yayımla",

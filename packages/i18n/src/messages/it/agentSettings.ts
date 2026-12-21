@@ -196,11 +196,11 @@ export const messages = {
   "agentSettings.newChat.title": "Nuova chat",
 
   "agentSettings.newChat.description":
-    "L'agente riparte da zero e può ancora consultare questa chat quando serve. La sua configurazione resta.",
+    "L'agente riparte da zero nella chat principale e può ancora consultare i messaggi precedenti quando serve. I thread secondari e la sua configurazione restano.",
   "agentSettings.newChat.button": "Avvia",
   "agentSettings.newChat.confirmTitle": "Vuoi iniziare una nuova chat con {name}?",
   "agentSettings.newChat.confirmDescription":
-    "L’agente riparte da zero e può comunque consultare questa chat quando serve. I messaggi restano visibili sopra un divisore. Istruzioni, modello, strumenti, memorie, workspace e browser non cambiano.",
+    "L’agente riparte da zero nella chat principale e può comunque consultare i messaggi precedenti quando serve. I messaggi restano visibili sopra un divisore. Thread secondari, istruzioni, modello, strumenti, memorie, workspace e browser non cambiano.",
   "agentSettings.newChat.confirm": "Inizia nuova chat",
   "agentSettings.newChat.failed": "La nuova chat non è partita.",
   "agentSettings.newChat.busy": "L'agente sta lavorando. Per iniziare una nuova chat, attendi che finisca o fermalo.",

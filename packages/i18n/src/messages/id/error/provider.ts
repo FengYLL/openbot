@@ -465,7 +465,7 @@ export const messages = {
   "error.provider.hermesRequestInvalid":
     "Model menolak format permintaan Hermes. Mulai obrolan baru atau pilih model lain.",
   "error.provider.hermesTurnFailed":
-    "Hermes gagal menyelesaikan giliran ini. Jika balasannya menyebutkan alasan, ikuti petunjuknya. Jika tidak, salah satu server MCP agen ini mungkin tidak tersedia. Periksa di Marketplace > Aplikasi, lalu kirim ulang pesan Anda.",
+    "Hermes gagal menyelesaikan giliran ini. Jika balasan di atas menyebutkan alasannya, ikuti petunjuknya. Jika tidak, kirim ulang pesan Anda atau pilih model lain untuk agen ini.",
   "error.provider.hermesProviderFailed":
     "Hermes gagal menyelesaikan giliran ini karena penyedia modelnya mengembalikan kesalahan. Ikuti petunjuk dalam pesan penyedia di bawah atau pilih model lain untuk agen ini, lalu kirim ulang pesan Anda.\n{detail}",
   "error.provider.hermesRefused":

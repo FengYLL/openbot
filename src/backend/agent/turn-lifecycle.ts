@@ -77,7 +77,7 @@ import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } fro
 import type { BrowserUploadTarget } from "./browser-uploads";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
-import { HANDOFF_START } from "./delivery-content";
+import { HANDOFF_START, isPastedTextFile } from "./delivery-content";
 import type { DeltaBuffer } from "./delta-buffer";
 import { type OpenBotStop, openBotStopNote, type StopNote } from "./developer-instructions";
 import type { FailureContext, FailureSignal } from "./failure-signal";
@@ -92,6 +92,7 @@ import {
   finishCheckGap,
   namesRoutineOnlyTool,
   ROUTINE_RUN_AUTHOR,
+  requestAttachmentLine,
   routineResultSummary,
   shownFileNames,
   skippedFormLine,
@@ -177,7 +178,7 @@ import {
 } from "./thread-items";
 import type { SessionStart } from "./thread-lifecycle";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
-import { collectProviderUsage } from "./usage-collection";
+import { collectCodexChildUsage, collectProviderUsage } from "./usage-collection";
 import { type RunAccount, USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
 import { codexSandboxMode } from "./workspace-sandbox";
 
@@ -185,6 +186,7 @@ const logger = createOpenBotLogger("turn-lifecycle");
 const turnMetrics = createOpenBotLogger("provider-turn");
 const RETRY_NOTICE_ATTEMPTS = 3;
 const GAVE_UP_RETRY_LIMIT = 64;
+const UNLINKED_CODEX_CHILD_USAGE_LIMIT = 64;
 const CAPACITY_CAUSE: CauseCode = "provider_unavailable";
 const MODEL_AT_CAPACITY = /\bmodel is at capacity\b/iu;
 
@@ -364,6 +366,7 @@ export interface TurnHooks {
   redactMcpKeepingUnscanned(text: string): string;
   modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
+  skipsFinishCheck?(agentId: string): boolean;
   requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
   awaitsChannelResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   briefedTaskWorks(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
@@ -608,6 +611,8 @@ export class TurnLifecycle {
   readonly #completingTurns = new Set<string>();
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
+  readonly #codexChildUsage = new Map<string, CodexSubagentParent & { model: string | null; spawned: boolean }>();
+  readonly #unlinkedCodexChildUsage = new Map<string, { params: unknown; source: AgentClient }>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
   readonly #subagentTurns = new Map<string, Set<string>>();
   readonly #subagentThreads = new Map<string, string>();
@@ -689,6 +694,8 @@ export class TurnLifecycle {
     this.#loopRestartChats.delete(agentId);
     for (const [childId, parent] of this.#codexChildren)
       if (parent.agentId === agentId) this.#codexChildren.delete(childId);
+    for (const [childId, parent] of this.#codexChildUsage)
+      if (parent.agentId === agentId) this.#codexChildUsage.delete(childId);
     for (const [threadId, stop] of this.#stopNotes) if (stop.agentId === agentId) this.#stopNotes.delete(threadId);
     for (const [deliveryId, stop] of this.#stoppedTaskDeliveries)
       if (stop.agentId === agentId) this.#stoppedTaskDeliveries.delete(deliveryId);
@@ -942,6 +949,8 @@ export class TurnLifecycle {
     this.#loopRestartTurns.clear();
     this.#lastEventAt.clear();
     this.#codexChildren.clear();
+    this.#codexChildUsage.clear();
+    this.#unlinkedCodexChildUsage.clear();
     this.#codexChildTurns.clear();
     this.#waitingThreads.clear();
     this.#itemTurns.clear();
@@ -1260,6 +1269,13 @@ export class TurnLifecycle {
     if (request.length === 0) return Effect.succeed(null);
     const requestDeliveries = linked && origin ? [origin] : deliveries;
     const requestFromUser = requestDeliveries.every(({ delivery }) => delivery.sender.kind === "user");
+    const requestAttachments = requestDeliveries.flatMap(({ delivery, managedAttachments }) =>
+      delivery.sender.kind === "user"
+        ? managedAttachments
+            .filter((attachment) => !isPastedTextFile(attachment))
+            .map((attachment) => redact(requestAttachmentLine(attachment)))
+        : [],
+    );
     const firstRequest = requestDeliveries[0]?.delivery;
     const zone = firstRequest && this.#hooks.requestTimezone?.(firstRequest.id);
     const userTurn =
@@ -1313,6 +1329,7 @@ export class TurnLifecycle {
     );
     const input: FinishCheckInput = {
       request,
+      ...(requestAttachments.length > 0 ? { requestAttachments } : {}),
       ...(requestFromUser ? { requestFromUser } : {}),
       ...(replies.length > 0 ? { replies } : {}),
       ...(later.length > 0 ? { later } : {}),
@@ -2194,6 +2211,8 @@ export class TurnLifecycle {
         }
       }
     }
+    if (threadId && !agentId && notification.method === "thread/tokenUsage/updated")
+      this.#collectCodexChildUsage(threadId, params, source);
 
     switch (notification.method) {
       case "account/login/completed": {
@@ -3708,6 +3727,8 @@ export class TurnLifecycle {
       if (transientRoutine && !this.#subagentsWork(agentId, turnId)) this.#archivableRoutineSessions.add(threadId);
       for (const [childId, parent] of this.#codexChildren)
         if (parent.turnId === turnId && !working.has(childId)) this.#codexChildren.delete(childId);
+      for (const [childId, parent] of this.#codexChildUsage)
+        if (parent.turnId === turnId && !working.has(childId)) this.#codexChildUsage.delete(childId);
       for (const message of snapshot.messages) {
         if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
         message.status = normalizeCompletionStatus(
@@ -3949,6 +3970,7 @@ export class TurnLifecycle {
       const finishCheck: FinishCheckMode =
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
+        this.#hooks.skipsFinishCheck?.(agentId) === true ||
         (toolSteps.length === 0 &&
           instructionsChange === null &&
           !leavesWorkUndone(checkedAnswer) &&
@@ -5116,14 +5138,26 @@ export class TurnLifecycle {
   }
 
   #applyCodexSubagents(agentId: string, threadId: string, turnId: string, item: DynamicRecord): void {
+    for (const receiver of getArray(item, "receiverThreadIds").filter(isString))
+      this.#linkCodexChildUsage(
+        receiver,
+        { agentId, threadId, turnId },
+        getString(item, "model"),
+        item.tool === "spawnAgent",
+      );
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
     const current = snapshot.messages.find((candidate) => candidate.id === `${turnId}:subagents`)?.subagents ?? [];
     const subagents = foldCodexSubagentItem(current, item, new Date().toISOString());
     const clamped = subagents && clampConversationSubagents(subagents);
     if (!clamped) return;
     for (const subagent of clamped)
-      if (subagent.status === "running") this.#codexChildren.set(subagent.id, { agentId, threadId, turnId });
-      else this.#codexChildren.delete(subagent.id);
+      if (subagent.status === "running") {
+        this.#codexChildren.set(subagent.id, { agentId, threadId, turnId });
+        this.#linkCodexChildUsage(subagent.id, { agentId, threadId, turnId }, subagent.agentType, false);
+      } else {
+        this.#codexChildren.delete(subagent.id);
+        if (!this.#runningTurns.has(turnId)) this.#codexChildUsage.delete(subagent.id);
+      }
     this.#applySubagents(agentId, threadId, turnId, clamped);
   }
 
@@ -5135,6 +5169,8 @@ export class TurnLifecycle {
     if (starts && (kind === "started" || !this.#codexChildren.has(childThreadId)))
       this.#codexChildren.set(childThreadId, { agentId, threadId, turnId });
     const parent = this.#codexChildren.get(childThreadId) ?? { agentId, threadId, turnId };
+    if (starts) this.#linkCodexChildUsage(childThreadId, parent, getString(item, "model"), kind === "started");
+    else if (!this.#runningTurns.has(parent.turnId)) this.#codexChildUsage.delete(childThreadId);
     const snapshot = this.#conversation.ensureSnapshot(parent.agentId, parent.threadId);
     const id = `${parent.turnId}:subagents`;
     const current =
@@ -5174,6 +5210,7 @@ export class TurnLifecycle {
     const parent = this.#codexChildren.get(childThreadId);
     if (!parent || this.#runningTurns.has(parent.turnId)) return;
     this.#codexChildren.delete(childThreadId);
+    this.#codexChildUsage.delete(childThreadId);
     const snapshot = this.#conversation.ensureSnapshot(parent.agentId, parent.threadId);
     const id = `${parent.turnId}:subagents`;
     const current =
@@ -5190,6 +5227,49 @@ export class TurnLifecycle {
 
   codexSubagentParent(childThreadId: string): CodexSubagentParent | undefined {
     return this.#codexChildren.get(childThreadId);
+  }
+
+  #linkCodexChildUsage(
+    childThreadId: string,
+    parent: CodexSubagentParent,
+    model: string | null,
+    spawned: boolean,
+  ): void {
+    const known = this.#codexChildUsage.get(childThreadId);
+    this.#codexChildUsage.set(childThreadId, {
+      ...parent,
+      model: model ?? known?.model ?? null,
+      spawned: spawned || (known?.spawned ?? false),
+    });
+    const unlinked = this.#unlinkedCodexChildUsage.get(childThreadId);
+    if (!unlinked) return;
+    this.#unlinkedCodexChildUsage.delete(childThreadId);
+    this.#collectCodexChildUsage(childThreadId, unlinked.params, unlinked.source);
+  }
+
+  #collectCodexChildUsage(childThreadId: string, params: unknown, source: AgentClient): void {
+    const child = this.#codexChildUsage.get(childThreadId);
+    if (!child) {
+      this.#unlinkedCodexChildUsage.delete(childThreadId);
+      this.#unlinkedCodexChildUsage.set(childThreadId, { params, source });
+      const oldest = this.#unlinkedCodexChildUsage.keys().next().value;
+      if (this.#unlinkedCodexChildUsage.size > UNLINKED_CODEX_CHILD_USAGE_LIMIT && oldest !== undefined)
+        this.#unlinkedCodexChildUsage.delete(oldest);
+      return;
+    }
+    const usage = this.#usageSession(child.agentId, child.threadId, source);
+    if (!usage) return;
+    try {
+      collectCodexChildUsage(
+        this.#store.database.usage,
+        usage.agent,
+        usage.session,
+        { threadId: childThreadId, turnId: child.turnId, model: child.model, spawned: child.spawned },
+        params,
+      );
+    } catch {
+      this.#hooks.emitError("usage_collection_failed", new Error("Usage data could not be saved."), child.agentId);
+    }
   }
 
   #applyCodexChildItem(childThreadId: string, item: DynamicRecord | null): void {

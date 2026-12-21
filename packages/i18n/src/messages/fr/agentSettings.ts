@@ -197,11 +197,11 @@ export const messages = {
 
   "agentSettings.newChat.title": "Nouvelle discussion",
   "agentSettings.newChat.description":
-    "L’agent repart de zéro et peut encore consulter cette discussion au besoin. Sa configuration reste.",
+    "L’agent repart de zéro dans le chat principal et peut encore consulter les anciens messages au besoin. Les fils secondaires et sa configuration restent.",
   "agentSettings.newChat.button": "Commencer",
   "agentSettings.newChat.confirmTitle": "Commencer une nouvelle discussion avec {name} ?",
   "agentSettings.newChat.confirmDescription":
-    "L’agent repart de zéro et peut encore consulter cette discussion au besoin. Les messages restent visibles au-dessus d’un séparateur. Les instructions, le modèle, les outils, les souvenirs, l’espace de travail et le navigateur ne changent pas.",
+    "L’agent repart de zéro dans le chat principal et peut encore consulter les anciens messages au besoin. Les messages restent visibles au-dessus d’un séparateur. Les fils secondaires, les instructions, le modèle, les outils, les souvenirs, l’espace de travail et le navigateur ne changent pas.",
   "agentSettings.newChat.confirm": "Nouvelle discussion",
   "agentSettings.newChat.failed": "Impossible de commencer une nouvelle discussion.",
   "agentSettings.newChat.busy":

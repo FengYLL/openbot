@@ -47,6 +47,7 @@ interface ProbeResult {
   revoked?: boolean | null;
   valid?: boolean[];
   objectCalls: string[];
+  accountCalls: string[];
   background: number;
   d1: D1Call[];
   backgroundD1: D1Call[];
@@ -908,6 +909,83 @@ try {
       warm: memberWarm.map(counted),
       remove: summary(memberRemoved),
       afterRemove: afterRemove.map(counted),
+    },
+  );
+
+  const ACCOUNT_ON: ProbeOptions = { ...COLO, cuts: "ticket,ticket-host,ticket-account" };
+  const accountReads = (result: ProbeResult) =>
+    result.accountCalls.filter((name) => name === "sessionTruthTicket").length;
+  const accountReadsOf = (results: readonly ProbeResult[]) => results.map(accountReads);
+  const withAccount = (result: ProbeResult) => ({ ...counted(result), accountReads: accountReads(result) });
+
+  const accountHost = "h-colo-ticket";
+  const accountOffStart = await start(TICKET_HOST_ON, "a", accountHost);
+  const accountOff = await ticketsFor(TICKET_HOST_ON, "a", accountOffStart.sessionId ?? "");
+  const accountOnStart = await start(ACCOUNT_ON, "a", accountHost);
+  const accountOn = await ticketsFor(ACCOUNT_ON, "a", accountOnStart.sessionId ?? "");
+  check(
+    "ticket account cache: repeated tickets for the same sign-in make one sessionTruthTicket call when the cut is on",
+    accountOffStart.ok &&
+      accountOnStart.ok &&
+      [...accountOff, ...accountOn].every((result) => result.ok) &&
+      accountReadsOf(accountOff).every((count) => count === 1) &&
+      accountReads(accountOn[0] ?? accountOnStart) === 1 &&
+      total(accountReadsOf(accountOn).slice(1)) === 0,
+    {
+      tickets: COLO_CHECKS,
+      sessionTruthTicket: { cutOff: accountReadsOf(accountOff), cutOn: accountReadsOf(accountOn) },
+      cutOn: accountOn.map(withAccount),
+    },
+  );
+
+  const ACCOUNT_LATER: ProbeOptions = { ...ACCOUNT_ON, clockOffsetMs: COLO_TTL_MS + 1_000 };
+  const accountAfterTtl = await ticketsFor(ACCOUNT_LATER, "a", accountOnStart.sessionId ?? "", 2);
+  check(
+    "ticket account cache: a cached account answer older than the TTL calls the object again",
+    accountAfterTtl.every((result) => result.ok) &&
+      JSON.stringify(accountReadsOf(accountAfterTtl)) === JSON.stringify([1, 0]),
+    { afterTtl: accountAfterTtl.map(withAccount) },
+  );
+
+  const expiringStart = await start(TICKET_HOST_ON, "owner", sessionHost);
+  const expiringSession = expiringStart.sessionId ?? "";
+  const expiresIn = 15_000;
+  const expiring = await call(ACCOUNT_ON, { op: "expire-sign-in", userId: "owner", expiresAt: Date.now() + expiresIn });
+  const beforeExpiry = await ticketsFor(ACCOUNT_ON, "owner", expiringSession, 2);
+  const afterExpiry = await ticketsFor(
+    { ...ACCOUNT_ON, clockOffsetMs: expiresIn + 5_000 },
+    "owner",
+    expiringSession,
+    2,
+  );
+  check(
+    "ticket account cache: a cached answer is not used after the sign-in expires, even inside the TTL",
+    expiringStart.ok &&
+      expiring.ok &&
+      beforeExpiry.every((result) => result.ok) &&
+      JSON.stringify(accountReadsOf(beforeExpiry)) === JSON.stringify([1, 0]) &&
+      afterExpiry.every((result) => !result.ok) &&
+      accountReadsOf(afterExpiry).every((count) => count === 1),
+    { beforeExpiry: beforeExpiry.map(withAccount), afterExpiry: afterExpiry.map(withAccount) },
+  );
+
+  const signOutStart = await start(ACCOUNT_ON, "a", accountHost);
+  const signOutSession = signOutStart.sessionId ?? "";
+  const signOutWarm = await ticketsFor(ACCOUNT_ON, "a", signOutSession, 2);
+  const signedOut = await call(ACCOUNT_ON, { op: "revoke-account-session", userId: "a" });
+  const afterSignOut = await ticketsFor(ACCOUNT_ON, "a", signOutSession, TICKETS);
+  check(
+    "ticket account cache: a sign-out purges the cached answer, and a refused answer is never kept, so each later ticket calls the object and is refused",
+    signOutStart.ok &&
+      signOutWarm.every((result) => result.ok) &&
+      accountReads(signOutWarm[1] ?? signOutStart) === 0 &&
+      signedOut.ok &&
+      afterSignOut.every((result) => !result.ok) &&
+      accountReadsOf(afterSignOut).every((count) => count === 1),
+    {
+      warm: signOutWarm.map(withAccount),
+      signOut: summary(signedOut),
+      afterSignOut: afterSignOut.map(withAccount),
     },
   );
 } finally {
