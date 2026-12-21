@@ -249,6 +249,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
           steps={controller.t3Connect.steps}
           found={controller.t3Connect.found}
           finding={controller.t3Connect.finding}
+          connectedUrls={controller.t3Connect.connectedUrls}
           hostName={props.pluginHostName}
           onContinue={(url) => void controller.continueT3Code(url)}
           onCancel={controller.cancelT3Code}

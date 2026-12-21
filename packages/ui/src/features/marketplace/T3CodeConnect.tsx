@@ -56,6 +56,7 @@ export function T3CodeWhereDialog(
   props: StepProps & {
     found: T3CodeFound | null;
     finding: boolean;
+    connectedUrls?: readonly string[] | undefined;
     hostName?: string | undefined;
     onContinue: (mcpUrl: string) => void;
     onCancel: () => void;
@@ -63,7 +64,9 @@ export function T3CodeWhereDialog(
 ) {
   const { t } = useText();
   const [state, setState] = createStore<WhereState>({ choice: "here", address: "", problem: "" });
-  const choice = () => (state.choice === "here" && !props.found && !props.finding ? "other" : state.choice);
+  const hereConnected = () => Boolean(props.found && props.connectedUrls?.includes(props.found.mcpUrl));
+  const hereReady = () => Boolean(props.found) && !hereConnected();
+  const choice = () => (state.choice === "here" && !hereReady() && !props.finding ? "other" : state.choice);
   const hereLabel = () =>
     props.hostName
       ? t("marketplace.t3Code.where.server", { name: props.hostName })
@@ -79,7 +82,7 @@ export function T3CodeWhereDialog(
       : displayAddress(found.mcpUrl);
   const submit = () => {
     if (choice() === "here") {
-      if (props.found) props.onContinue(props.found.mcpUrl);
+      if (props.found && hereReady()) props.onContinue(props.found.mcpUrl);
       return;
     }
     const read = t3CodeAddress(state.address);
@@ -105,7 +108,7 @@ export function T3CodeWhereDialog(
           <Button type="button" variant="outline" onClick={props.onCancel}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={choice() === "here" && !props.found}>
+          <Button type="submit" disabled={choice() === "here" && !hereReady()}>
             {t("common.continue")}
           </Button>
         </>
@@ -122,7 +125,7 @@ export function T3CodeWhereDialog(
           })
         }
       >
-        <RadioGroup.Item class="settings-mobile-route-option" value="here" disabled={!props.found}>
+        <RadioGroup.Item class="settings-mobile-route-option" value="here" disabled={!hereReady()}>
           <RadioGroup.ItemInput />
           <RadioGroup.ItemControl class="settings-mobile-route-card">
             <span class="settings-mobile-route-dot" aria-hidden="true" />
@@ -137,7 +140,12 @@ export function T3CodeWhereDialog(
                     </Badge>
                   }
                 >
-                  <Badge variant="success-light">{t("marketplace.t3Code.where.found")}</Badge>
+                  <Show
+                    when={hereConnected()}
+                    fallback={<Badge variant="success-light">{t("marketplace.t3Code.where.found")}</Badge>}
+                  >
+                    <Badge variant="secondary">{t("marketplace.app.connected")}</Badge>
+                  </Show>
                 </Show>
               </RadioGroup.ItemLabel>
               <RadioGroup.ItemDescription class="settings-mobile-route-hint">{hereHint()}</RadioGroup.ItemDescription>

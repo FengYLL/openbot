@@ -1,9 +1,15 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
-import type { MarketplacePluginDetail } from "@openbot/ui/features/settings/marketplace-plugins";
+import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
+import {
+  isPluginAppConfig,
+  type MarketplacePluginApp,
+  type MarketplacePluginDetail,
+} from "@openbot/ui/features/settings/marketplace-plugins";
 
 export const T3_CODE_SLUG = "t3-code";
 const T3_CODE_APP_ID = "app-t3-code-mcp";
 const T3_CODE_SERVER_NAME = "t3-code";
+const T3_CODE_ACCOUNT_PREFIX = "t3-code-";
 export const T3_CODE_NAME = "T3 Code";
 const T3_CODE_DEFAULT_URL = "http://127.0.0.1:3773/mcp";
 
@@ -13,6 +19,20 @@ export const T3_CODE_ICON = `data:image/svg+xml,${encodeURIComponent(
 
 export function isT3CodeRow(row: Pick<McpServerConfig, "name" | "transport">): boolean {
   return row.name === T3_CODE_SERVER_NAME && row.transport === "http";
+}
+
+export function t3CodeAccountId(): string {
+  return `${T3_CODE_ACCOUNT_PREFIX}${crypto.randomUUID()}`;
+}
+
+function isT3CodeAccountRow(row: McpServerConfig): boolean {
+  return (
+    row.transport === "http" && (mcpAccountFragment(row.url)?.startsWith(`#account-${T3_CODE_ACCOUNT_PREFIX}`) ?? false)
+  );
+}
+
+export function isMarketplaceAppRow(row: McpServerConfig, app: MarketplacePluginApp): boolean {
+  return isPluginAppConfig(row, app) || (app.id === T3_CODE_APP_ID && isT3CodeAccountRow(row));
 }
 
 export function t3CodePlugin(url: string | undefined): MarketplacePluginDetail {
