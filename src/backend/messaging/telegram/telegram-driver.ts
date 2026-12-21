@@ -291,10 +291,13 @@ class TelegramAdapter implements MessagingAdapter {
   }
 
   #statusHtml(text: string): string {
-    return telegramHtml(text).replace(/@⁠?([0-9]+)/gu, (_match, userId: string) => {
-      const name = this.#state.name(userId) ?? userId;
-      return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
-    });
+    return withLiveBotHandle(telegramHtml(text), this.#state.botUsername).replace(
+      /@⁠?([0-9]+)/gu,
+      (_match, userId: string) => {
+        const name = this.#state.name(userId) ?? userId;
+        return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
+      },
+    );
   }
 
   #content(body: MessageBody): {
@@ -389,6 +392,15 @@ class TelegramAdapter implements MessagingAdapter {
       }),
     );
   }
+}
+
+const TELEGRAM_BOT_USERNAME = /^[A-Za-z][A-Za-z0-9_]{4,31}$/u;
+const WORD_JOINER = String.fromCodePoint(0x2060);
+
+function withLiveBotHandle(html: string, botUsername: string): string {
+  if (!TELEGRAM_BOT_USERNAME.test(botUsername)) return html;
+  const inertHandle = new RegExp(`(?<![A-Za-z0-9_@])@${WORD_JOINER}(${botUsername})(?![A-Za-z0-9_])`, "giu");
+  return html.replace(inertHandle, "@$1");
 }
 
 function notModified(failure: MessagingAdapterError): boolean {

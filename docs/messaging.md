@@ -160,6 +160,8 @@ agents.
 - 👀 means the message arrived. "Working on it…" is replaced by the answer. 👌, 💔 or 🫡 shows the end.
 - An answer or a post that mentions a person as `@username` or `@<user ID>` pings that person. An
   edit pings nobody, so an answer with a mention is a new message, and "Working on it…" is deleted.
+- In a status post of OpenBot, such as the connect notice, an `@username` pings nobody. Only the
+  bot's own `@<bot>` is a live mention, so people can tap it or copy it into a message.
 - An approval appears with **Approve** and **Deny**. Only the person who wrote the message can answer
   it there. When another person presses a button, the bot answers in the chat that only the requester
   can do it.

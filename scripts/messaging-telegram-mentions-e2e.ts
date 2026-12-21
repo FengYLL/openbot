@@ -205,6 +205,18 @@ try {
     return { text: textOf(made[0]) };
   });
 
+  await step("a status post names this bot as a live mention and keeps other handles inert", async () => {
+    const text =
+      "Mention @openbot_e2e_bot or @OpenBot_E2E_bot, not @openbot_e2e_botx, @alice_bob or a@openbot_e2e_bot.com";
+    const made = await callsOf(() => runCauseEffect(adapter.post(target, { text })));
+    const html = textOf(made[0]);
+    assert.ok(html.includes("Mention @openbot_e2e_bot or @OpenBot_E2E_bot,"), "The bot handle is not a live mention.");
+    assert.ok(html.includes(`@${WORD_JOINER}openbot_e2e_botx`), "A longer handle became a live mention.");
+    assert.ok(html.includes(`@${WORD_JOINER}alice_bob`), "Another handle became a live mention.");
+    assert.ok(html.includes(`a@${WORD_JOINER}openbot_e2e_bot.com`), "An email address became a live mention.");
+    return { html };
+  });
+
   report.passed = true;
 } finally {
   mkdirSync(OUT, { recursive: true });
