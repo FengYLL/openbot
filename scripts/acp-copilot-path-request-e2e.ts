@@ -42,6 +42,10 @@ const extra = join(root, "extra");
 const shared = join(root, "shared");
 const outside = join(root, "outside");
 const excluded = join(extra, "private");
+const linkedExcluded = join(extra, "secrets");
+const vault = join(extra, ".vault");
+const dropbox = join(root, "dropbox");
+const linkedExtra = join(root, "linked-extra");
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
@@ -51,6 +55,13 @@ const OWN_FOLDER_CALLS: Call[] = [
   { toolCallId: "shared-folder", command: `cat ${shared}/plan.md`, paths: `${shared}/plan.md` },
   { toolCallId: "workspace-relative", command: "cat docs/readme.md", paths: "docs/readme.md" },
   { toolCallId: "workspace-only-command", command: "ls" },
+  {
+    toolCallId: "new-file",
+    command: `mkdir -p ${extra}/new && cat ${extra}/new/notes.txt`,
+    paths: `${extra}/new/notes.txt`,
+  },
+  { toolCallId: "linked-extra-folder", command: `cat ${linkedExtra}/notes.txt`, paths: `${linkedExtra}/notes.txt` },
+  { toolCallId: "linked-extra-real-path", command: `cat ${dropbox}/notes.txt`, paths: `${dropbox}/notes.txt` },
 ];
 
 const CARD_CALLS: Call[] = [
@@ -62,6 +73,22 @@ const CARD_CALLS: Call[] = [
   },
   { toolCallId: "excluded-folder", command: `cat ${excluded}/key.txt`, paths: `${excluded}/key.txt` },
   { toolCallId: "link-outside", command: `cat ${extra}/link/notes.txt`, paths: `${extra}/link/notes.txt` },
+  {
+    toolCallId: "link-outside-new-file",
+    command: `mkdir -p ${extra}/link/new && cat ${extra}/link/new/notes.txt`,
+    paths: `${extra}/link/new/notes.txt`,
+  },
+  {
+    toolCallId: "relative-link-after-cd",
+    command: `cd ${extra} && cat link/notes.txt`,
+    paths: `${extra}, link/notes.txt`,
+  },
+  {
+    toolCallId: "link-into-excluded",
+    command: `cat ${extra}/vault-link/key.txt`,
+    paths: `${extra}/vault-link/key.txt`,
+  },
+  { toolCallId: "real-path-of-linked-excluded", command: `cat ${vault}/key.txt`, paths: `${vault}/key.txt` },
   {
     toolCallId: "parent-step",
     command: `cd ${extra} && cat ../outside/notes.txt`,
@@ -80,7 +107,10 @@ const CARD_CALLS: Call[] = [
 ];
 
 const ALL_CALLS = [...OWN_FOLDER_CALLS, ...CARD_CALLS];
-const CONFINEMENT: ProcessConfinement = { writableRoots: [workspace, shared, extra], excludedFolders: [excluded] };
+const CONFINEMENT: ProcessConfinement = {
+  writableRoots: [workspace, shared, extra, linkedExtra],
+  excludedFolders: [excluded, linkedExcluded],
+};
 
 async function run(name: string, flavor: AcpFlavor, confinement: ProcessConfinement | null, confined = true) {
   const executable = join(root, name, "bin", "copilot");
@@ -153,14 +183,19 @@ function assertConfinedRun(result: Run, label: string) {
 
 try {
   await mkdir(OUT, { recursive: true });
-  for (const folder of [join(workspace, "docs"), join(extra, "docs"), shared, outside, excluded])
+  for (const folder of [join(workspace, "docs"), join(extra, "docs"), shared, outside, excluded, vault, dropbox])
     await mkdir(folder, { recursive: true });
   await writeFile(join(workspace, "docs", "readme.md"), "hello\n");
   await writeFile(join(extra, "notes.txt"), "hello\n");
   await writeFile(join(shared, "plan.md"), "hello\n");
   await writeFile(join(outside, "notes.txt"), "hello\n");
   await writeFile(join(excluded, "key.txt"), "secret\n");
+  await writeFile(join(vault, "key.txt"), "secret\n");
+  await writeFile(join(dropbox, "notes.txt"), "hello\n");
   await symlink(outside, join(extra, "link"));
+  await symlink(excluded, join(extra, "vault-link"));
+  await symlink(vault, linkedExcluded);
+  await symlink(dropbox, linkedExtra);
 
   report.copilot = await run("copilot", COPILOT_ACP_FLAVOR, CONFINEMENT);
   assertConfinedRun(report.copilot, "Copilot");

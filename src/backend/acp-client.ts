@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { realpathSync } from "node:fs";
-import { readFile, rm, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile, realpath, rm, stat } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import {
   CLIENT_METHODS,
   type ClientSideConnection,
@@ -5744,6 +5743,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ? "file-change"
           : "permissions";
     const namedToolCall = { ...toolCall, title: toolCall.title ?? turn?.toolNames.get(toolCallId) ?? null };
+    const confinement = this.options.confine ? this.options.confinement : undefined;
+    const readsOwnFolders =
+      thread && turn && confinement && kind === "permissions"
+        ? yield* Effect.tryPromise(() => readsConfinedPaths(params, thread.cwd, confinement)).pipe(
+            Effect.orElseSucceed(() => false),
+          )
+        : false;
     if (
       thread &&
       turn &&
@@ -5752,9 +5758,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       (((this.options.confine || this.#flavor.bridgeToolsWithoutCard) &&
         callsBridgeTool(thread, namedToolCall, kind, this.#flavor)) ||
         (this.options.confine && runsConfinedCommand(toolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
-        (this.options.confine &&
-          this.options.confinement &&
-          readsConfinedPaths(params, thread.cwd, this.options.confinement)) ||
+        readsOwnFolders ||
         (this.options.confine &&
           this.#flavor.toolNameInTitle &&
           kind === "permissions" &&
@@ -6287,23 +6291,42 @@ function namesBridgeTool(title: string, namespace: string, tool: string, serverT
 
 const UNTRUSTED_PATHS_TITLE = "Access paths outside trusted directories";
 
-function readsConfinedPaths(request: RequestPermissionRequest, cwd: string, confinement: ProcessConfinement): boolean {
+async function readsConfinedPaths(
+  request: RequestPermissionRequest,
+  cwd: string,
+  confinement: ProcessConfinement,
+): Promise<boolean> {
   const { toolCall, options } = request;
   if (toolCall.kind !== "read" || toolCall.title !== UNTRUSTED_PATHS_TITLE) return false;
   if (!options.some((option) => option.kind === "allow_always")) return false;
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
-  const listed = input && typeof input.path === "string" ? input.path.split(", ") : [];
-  const paths = listed.map((entry) => confinedReadPath(entry.trim(), cwd));
-  return paths.every(isString) && pathsInsideConfinement(confinement, paths);
+  const entries = input && typeof input.path === "string" ? input.path.split(", ").map((entry) => entry.trim()) : [];
+  if (entries.length === 0 || !entries.every(plainPathEntry)) return false;
+  const bases = [cwd, ...entries.filter((entry) => isAbsolute(entry))];
+  const paths = entries.flatMap((entry) => (isAbsolute(entry) ? [entry] : bases.map((base) => resolve(base, entry))));
+  const excluded = confinement.excludedFolders ?? [];
+  const [realPaths, realRoots, realExcluded] = await Promise.all([
+    Promise.all(paths.map(nearestRealPath)),
+    Promise.all(confinement.writableRoots.map(nearestRealPath)),
+    Promise.all(excluded.map(nearestRealPath)),
+  ]);
+  return pathsInsideConfinement(
+    { writableRoots: realRoots, excludedFolders: [...excluded, ...realExcluded] },
+    realPaths,
+  );
 }
 
-function confinedReadPath(entry: string, cwd: string): string | null {
-  if (!entry || /[~$`*?{}[\]]/u.test(entry) || entry.split(/[\\/]/u).includes("..")) return null;
-  const path = resolve(cwd, entry);
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return path;
+function plainPathEntry(entry: string): boolean {
+  return entry !== "" && !/[~$`*?{}[\]]/u.test(entry) && !entry.split(/[\\/]/u).includes("..");
+}
+
+async function nearestRealPath(path: string): Promise<string> {
+  const missing: string[] = [];
+  for (let current = path; ; current = dirname(current)) {
+    const real = await realpath(current).catch(() => null);
+    if (real !== null) return join(real, ...missing);
+    if (dirname(current) === current) return path;
+    missing.unshift(basename(current));
   }
 }
 
