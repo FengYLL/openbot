@@ -1036,7 +1036,7 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   started) that ends with `quiet` on `turn-completed`, such as a teammate result after a
   `routine_no_update` call, ends like a `NO_REPLY` answer. A person's own request keeps its status or
   no-answer text. The bridge never takes a quiet answer
-  (`routine_quiet_answer`) as the text to post (`isPostedAnswer`), so text that OpenBot folds in its own
+  (`routine_quiet_answer`) as the text to post (`isAgentAnswer`), so text that OpenBot folds in its own
   chat does not reach the chat app (#35580).
 - **Quiet end.** On a personal WhatsApp number, a post in another person's chat shows as the
   owner's own message (`WhatsAppConnect.postsAsOwner`). There OpenBot posts no waiting or

@@ -11,9 +11,9 @@ import type {
 import {
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  isAgentAnswer,
   MESSAGING_LIMITS,
   NO_ANSWER_NOTICE_ITEM_TYPE,
-  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
@@ -1064,7 +1064,7 @@ export class MessagingThreads {
     }
     const answer =
       status === "completed" && turnId
-        ? ([...this.#turnMessages(link, turnId)].reverse().find(isPostedAnswer)?.text ?? null)
+        ? ([...this.#turnMessages(link, turnId)].reverse().find(isAgentAnswer)?.text ?? null)
         : null;
     this.#publish({
       type: "finished",
@@ -1171,7 +1171,7 @@ export class MessagingThreads {
     quiet: boolean,
   ): Effect.fn.Return<void, MessagingThreadFailed> {
     const messages = yield* threadsStep(() => this.#turnMessages(link, turnId));
-    const answer = [...messages].reverse().find(isPostedAnswer)?.text ?? null;
+    const answer = [...messages].reverse().find(isAgentAnswer)?.text ?? null;
     const files: MessagingAnswerFile[] = [];
     for (const message of messages) {
       if (message.author === "user") continue;
@@ -1223,10 +1223,6 @@ export function isAnswer(message: ConversationMessage): boolean {
     message.itemType !== CONVERSATION_SUBAGENTS_ITEM_TYPE &&
     Boolean(message.text.trim())
   );
-}
-
-function isPostedAnswer(message: ConversationMessage): boolean {
-  return message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE && isAnswer(message);
 }
 
 export class MessagingThreadFailed extends Schema.TaggedError<MessagingThreadFailed>()("MessagingThreadFailed", {
