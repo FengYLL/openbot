@@ -1,4 +1,4 @@
-import { open, writeFileSync } from "node:fs";
+import { open, read, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { app } from "electron";
@@ -23,11 +23,21 @@ void app.whenReady().then(() => {
     return;
   }
   createInterface({ input: process.stdin }).on("line", (line) => {
-    if (line === "stall") {
-      for (let thread = 0; thread < LIBUV_THREADS; thread++) open(argument("fifo"), "r", () => undefined);
-    }
+    if (line === "stall") stallFileRequests(argument("fifo"));
     if (line === "quit") app.quit();
     if (line === "exit") app.exit(0);
     if (line === "process-exit") process.exit(0);
   });
 });
+
+function stallFileRequests(path: string): void {
+  for (let thread = 0; thread < LIBUV_THREADS; thread++) {
+    if (process.platform !== "win32") {
+      open(path, "r", () => undefined);
+      continue;
+    }
+    open(path, "r", (error, descriptor) => {
+      if (!error) read(descriptor, Buffer.alloc(1), 0, 1, null, () => undefined);
+    });
+  }
+}

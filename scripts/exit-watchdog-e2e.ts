@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -25,13 +26,11 @@ interface ExitResult {
 }
 
 await mkdir(OUT, { recursive: true });
-if (process.platform === "win32") {
-  process.stdout.write("SKIP: the exit watchdog does not run on Windows\n");
-  process.exit(0);
-}
 const root = await mkdtemp(join(tmpdir(), "openbot-exit-watchdog-"));
 const bundle = join(root, "exit-watchdog-electron.mjs");
-const fifo = join(root, "approval.fifo");
+const fifo =
+  process.platform === "win32" ? `\\\\.\\pipe\\openbot-exit-watchdog-${process.pid}` : join(root, "approval.fifo");
+let stallServer: Server | undefined;
 const children = new Set<ChildProcess>();
 let launches = 0;
 const results: { exits: ExitResult[]; relaunchHasLock?: boolean } = { exits: [] };
@@ -40,8 +39,7 @@ let error: string | undefined;
 
 try {
   buildDesktopProbe("exit-watchdog", bundle);
-  const fifoMade = spawnSync("mkfifo", [fifo]);
-  assert.equal(fifoMade.status, 0, `mkfifo failed: ${fifoMade.stderr.toString()}`);
+  stallServer = await startStallSource();
 
   for (const stalled of [false, true]) {
     for (const command of EXIT_COMMANDS) {
@@ -66,7 +64,9 @@ try {
       results.exits.push(result);
       assert.ok(ended, `${command} (${stalled ? "stalled" : "clean"}) did not end within ${limit} ms`);
       if (stalled) {
-        assert.equal(result.signal, "SIGKILL", `${command}: the watchdog stops a stuck exit`);
+        if (process.platform === "win32")
+          assert.ok(result.code !== 0 && result.code !== null, `${command}: the watchdog stops a stuck exit`);
+        else assert.equal(result.signal, "SIGKILL", `${command}: the watchdog stops a stuck exit`);
         result.watchdogLine = await until(
           () => existsSync(mainLog) && readFileSync(mainLog, "utf8").includes(WATCHDOG_LINE),
           `${command}: the watchdog line in the main log`,
@@ -95,8 +95,23 @@ try {
   for (const child of children) {
     if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
   }
+  stallServer?.close();
   await rm(root, { recursive: true, force: true });
   await reportDesktopProbe(OUT, { passed, results, error });
+}
+
+async function startStallSource(): Promise<Server | undefined> {
+  if (process.platform !== "win32") {
+    const fifoMade = spawnSync("mkfifo", [fifo]);
+    assert.equal(fifoMade.status, 0, `mkfifo failed: ${fifoMade.stderr.toString()}`);
+    return undefined;
+  }
+  const server = createServer(() => undefined);
+  await new Promise<void>((listening, failed) => {
+    server.once("error", failed);
+    server.listen(fifo, () => listening());
+  });
+  return server;
 }
 
 async function launch(userData: string) {
