@@ -4,7 +4,8 @@ import { CLIENT_COMPUTER_LIMITS, type ClientComputerResult } from "@openbot/cont
 import { Effect, Semaphore } from "effect";
 import { ClientComputerFailed } from "../backend/agent/client-computer-tools";
 import { HIDDEN_TOOLS } from "./cua-driver-action-tap";
-import { type CuaDriverAnswer, CuaDriverDaemonClient } from "./cua-driver-daemon-client";
+import { type CuaDriverAnswer, CuaDriverDaemonClient, CuaDriverNoAnswer } from "./cua-driver-daemon-client";
+import type { CuaDriverFailure } from "./cua-driver-effects";
 
 const REMOTE_TURN_ID = "shared-computer";
 const REMOTE_SESSION_IDLE_MS = 300_000;
@@ -16,6 +17,18 @@ const SCREENSHOT_SIDE = 1568;
 const SCREENSHOT_TOOLS = new Set(["get_window_state"]);
 const SCREENSHOT_SIZE_ARGUMENTS = ["max_image_dimension", "max_dimension"];
 const DESCRIPTION_LIMIT = 160;
+const READ_TOOLS: ReadonlySet<string> = new Set([
+  "list_apps",
+  "list_windows",
+  "get_window_state",
+  "get_desktop_state",
+  "get_screen_size",
+  "get_cursor_position",
+  "get_accessibility_tree",
+  "get_browser_state",
+  "health_report",
+]);
+const OUTCOME_UNKNOWN = "The action may have worked. Take a screenshot before you try it again.";
 
 const REMOTE_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   ...HIDDEN_TOOLS,
@@ -78,6 +91,12 @@ function driverSessionId(tapId: string): string {
 
 function failed(message: string): ClientComputerFailed {
   return new ClientComputerFailed({ code: "failed", message: message.slice(0, CLIENT_COMPUTER_LIMITS.error) });
+}
+
+function driverFailed(error: CuaDriverFailure, tool: string | null): ClientComputerFailed {
+  const reason = error.cause instanceof Error ? error.cause.message : String(error.cause);
+  const outcomeUnknown = tool !== null && !READ_TOOLS.has(tool) && error.cause instanceof CuaDriverNoAnswer;
+  return failed(outcomeUnknown ? `${reason} ${OUTCOME_UNKNOWN}` : reason);
 }
 
 function cappedText(value: string): string {
@@ -202,7 +221,7 @@ export class RemoteComputerUse {
       maxResponseBytes: MAX_ANSWER_BYTES,
     });
     return reader.listTools().pipe(
-      Effect.mapError((error) => failed(error.message)),
+      Effect.mapError((error) => driverFailed(error, null)),
       Effect.flatMap((result) => {
         const tools = listedTools(result).filter(
           (entry) => isString(entry.name) && !REMOTE_HIDDEN_TOOLS.has(entry.name),
@@ -250,7 +269,7 @@ export class RemoteComputerUse {
           ? Math.min(BROWSER_PREPARE_TIMEOUT_MS, CALL_TIMEOUT_MS + Math.max(0, approvalDeadline - Date.now()))
           : CALL_TIMEOUT_MS;
       return session.client.call(tool, withScreenshotSize(tool, args), timeoutMs).pipe(
-        Effect.mapError((error) => failed(error.message)),
+        Effect.mapError((error) => driverFailed(error, tool)),
         Effect.flatMap((answer) => this.#result(answer)),
       );
     });

@@ -29,6 +29,12 @@ export interface CuaDriverDaemonLimits {
   maxResponseBytes: number;
 }
 
+export class CuaDriverNoAnswer extends Error {}
+
+function noAnswer(cause: Error): CuaDriverNoAnswer {
+  return cause instanceof CuaDriverNoAnswer ? cause : new CuaDriverNoAnswer(cause.message, { cause });
+}
+
 function refusal(answer: DynamicRecord): string {
   return typeof answer.error === "string" ? answer.error : "the request was refused";
 }
@@ -124,7 +130,7 @@ export class CuaDriverDaemonClient {
     return yield* Effect.callback<DynamicRecord, CuaDriverFailure>((resume) => {
       const pending: PendingRequest = {
         resolve: (result) => resume(Effect.succeed(result)),
-        reject: (cause) => resume(Effect.fail(new CuaDriverFailure({ cause }))),
+        reject: (cause) => resume(Effect.fail(new CuaDriverFailure({ cause: noAnswer(cause) }))),
       };
       this.#pending.push(pending);
       try {
@@ -139,7 +145,9 @@ export class CuaDriverDaemonClient {
       Effect.timeoutOrElse({
         duration: timeoutMs,
         orElse: () =>
-          Effect.fail(new CuaDriverFailure({ cause: new Error("The Computer Use driver did not answer in time.") })),
+          Effect.fail(
+            new CuaDriverFailure({ cause: new CuaDriverNoAnswer("The Computer Use driver did not answer in time.") }),
+          ),
       }),
     );
   });
