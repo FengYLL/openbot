@@ -513,12 +513,15 @@ export function agentStepText(workflowTitle: string, task: string, input: string
   return input ? `${text}${AGENT_INPUT_BLOCK}${input}` : text;
 }
 
-export function agentHandoffText(text: string, files: number): string {
-  if (files === 0) return text;
-  const note =
-    files === 1
-      ? "The attached file comes from a step before this one. Use it as given: keep what it shows, and do not invent a substitute."
-      : `The ${files} attached files come from the steps before this one. Use them together as given: keep what they show, and do not invent a substitute.`;
+export function agentHandoffText(text: string, files: number, missingFiles = ""): string {
+  const fileNote =
+    files === 0
+      ? ""
+      : files === 1
+        ? "The attached file comes from a step before this one. Use it as given: keep what it shows, and do not invent a substitute."
+        : `The ${files} attached files come from the steps before this one. Use them together as given: keep what they show, and do not invent a substitute.`;
+  const note = [fileNote, missingFiles].filter(Boolean).join("\n\n");
+  if (!note) return text;
   const input = text.indexOf(AGENT_INPUT_BLOCK);
   return input < 0 ? `${text}\n\n${note}` : `${text.slice(0, input)}\n\n${note}${text.slice(input)}`;
 }

@@ -165,6 +165,7 @@ export interface MessagingOutbound {
   slackFiles(
     connectionId: string,
     files: readonly MessagingTriggerFile[],
+    reservedBytes: number,
   ): Effect.Effect<MessagingTriggerFiles, never, Scope.Scope>;
   changePost(
     connectionId: string,
@@ -475,10 +476,12 @@ export class MessagingThreads {
   slackFiles(
     connectionId: string,
     files: readonly MessagingTriggerFile[],
+    reservedBytes: number,
   ): Effect.Effect<MessagingTriggerFiles, never, Scope.Scope> {
     const record = this.store.connection(connectionId);
     const outbound = this.#outbound;
-    if (record?.enabled && record.platform === "slack" && outbound) return outbound.slackFiles(connectionId, files);
+    if (record?.enabled && record.platform === "slack" && outbound)
+      return outbound.slackFiles(connectionId, files, reservedBytes);
     return Effect.succeed({ paths: [], missing: files.map((file) => `${file.name} (Slack is not connected now)`) });
   }
 

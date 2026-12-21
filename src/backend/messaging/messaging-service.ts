@@ -338,7 +338,7 @@ export class MessagingService {
       discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
       telegram: (connectionId, send) => this.#outboundTelegram(connectionId, send),
       slack: (connectionId, send) => this.#outboundSlack(connectionId, send),
-      slackFiles: (connectionId, files) => this.#slackTriggerFiles(connectionId, files),
+      slackFiles: (connectionId, files, reservedBytes) => this.#slackTriggerFiles(connectionId, files, reservedBytes),
       changePost: (connectionId, placeId, change, askerIds) =>
         this.#outboundChangePost(connectionId, placeId, change, askerIds),
     });
@@ -1412,8 +1412,7 @@ export class MessagingService {
             : this.#setState(live, state),
         );
       },
-      message: (message) =>
-        this.#dispatch(this.#completeFiles(live, message).pipe(Effect.flatMap((full) => this.#receive(live, full)))),
+      message: (message) => this.#dispatch(this.#receive(live, message)),
       action: (action) => this.#dispatch(this.#action(live, action)),
       renamed: (workspaceName) => this.#dispatch(this.#renamed(live, workspaceName)),
       placeCreated: (platformChannelId) => {
@@ -1546,35 +1545,36 @@ export class MessagingService {
   readonly #receive = Effect.fn("MessagingService.receive")(function* (
     this: MessagingService,
     live: LiveConnection,
-    message: InboundMessage,
+    incoming: InboundMessage,
   ) {
     if (!live.identity) return;
-    if (!this.#authorAllowed(live.record.connectionId, message)) return;
+    if (!this.#authorAllowed(live.record.connectionId, incoming)) return;
     const store = this.#threads.store;
-    const existing = store.linkByKey(live.record.connectionId, message.platformChannelId, message.threadKey);
+    const existing = store.linkByKey(live.record.connectionId, incoming.platformChannelId, incoming.threadKey);
     const pings =
-      (live.record.platform === "slack" && !message.isDirect && (message.requiresLink || !existing)) ||
+      (live.record.platform === "slack" && !incoming.isDirect && (incoming.requiresLink || !existing)) ||
       (live.record.platform === "whatsapp" &&
-        message.isDirect &&
+        incoming.isDirect &&
         !existing &&
-        message.authorId !== live.identity.botUserId)
-        ? store.pings(live.record.connectionId, message.platformChannelId, message.threadKey)
+        incoming.authorId !== live.identity.botUserId)
+        ? store.pings(live.record.connectionId, incoming.platformChannelId, incoming.threadKey)
         : [];
-    const ping = pings.find((candidate) => candidate.userId === message.authorId) ?? null;
+    const ping = pings.find((candidate) => candidate.userId === incoming.authorId) ?? null;
     const poster =
       live.record.platform === "whatsapp" &&
       ping &&
       this.#agents.listAgents().some((agent) => agent.id === ping.agentId)
         ? ping.agentId
         : null;
-    if (message.requiresLink && (pings.length ? !ping : !existing)) return;
-    const dedupKey = `${live.record.connectionId}:${message.dedupKey}`;
+    if (incoming.requiresLink && (pings.length ? !ping : !existing)) return;
+    const dedupKey = `${live.record.connectionId}:${incoming.dedupKey}`;
     if (this.#recent.has(dedupKey)) return;
     this.#recent.add(dedupKey);
     if (this.#recent.size > RECENT_MESSAGES) {
       const oldest = this.#recent.values().next().value;
       if (oldest !== undefined) this.#recent.delete(oldest);
     }
+    const message = yield* this.#completeFiles(live, incoming);
     const chatter =
       !message.mentioned &&
       this.#whatsapp?.everyMessageGroup(live.record.connectionId, message.platformChannelId) === true;
@@ -1845,6 +1845,7 @@ export class MessagingService {
     this: MessagingService,
     connectionId: string,
     files: readonly MessagingTriggerFile[],
+    reservedBytes: number,
   ) {
     const live = this.#live.get(connectionId);
     if (!live?.identity || live.record.platform !== "slack" || !live.adapter.completeFiles)
@@ -1855,7 +1856,7 @@ export class MessagingService {
     const complete = yield* live.adapter.completeFiles(
       files.map((file) => ({ id: file.id, name: file.name, mimeType: "application/octet-stream", size: 0, url: "" })),
     );
-    const { paths, skipped } = yield* this.#download(live.adapter, complete, staging);
+    const { paths, skipped } = yield* this.#download(live.adapter, complete, staging, reservedBytes);
     return { paths, missing: [...skipped].map(([file, reason]) => `${file.name} (${reason})`) };
   });
 
@@ -1901,13 +1902,18 @@ export class MessagingService {
     adapter: MessagingAdapter,
     files: readonly InboundFile[],
     staging: string,
+    reservedBytes = 0,
   ) {
     const paths: string[] = [];
     const skipped = new Map<InboundFile, string>();
-    let total = 0;
+    let total = reservedBytes;
     for (const [index, file] of files.entries()) {
       if (paths.length >= INPUT_LIMITS.attachments) {
         skipped.set(file, `more than ${INPUT_LIMITS.attachments} files`);
+        continue;
+      }
+      if (!file.url) {
+        skipped.set(file, "the chat app did not give this file");
         continue;
       }
       if (file.size > ATTACHMENT_LIMITS.fileBytes || total + file.size > ATTACHMENT_LIMITS.totalBytes) {

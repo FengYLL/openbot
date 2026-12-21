@@ -105,8 +105,10 @@ function inboundFiles(value: unknown): InboundFile[] {
   });
 }
 
+const UNREADABLE_FILE_MODES = new Set(["tombstone", "hidden_by_limit", "external"]);
+
 export function slackInboundFile(file: DynamicRecord): InboundFile | null {
-  if (!isString(file.id)) return null;
+  if (!isString(file.id) || (isString(file.mode) && UNREADABLE_FILE_MODES.has(file.mode))) return null;
   const url = isString(file.url_private_download)
     ? file.url_private_download
     : isString(file.url_private)

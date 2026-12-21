@@ -270,7 +270,7 @@ const workflows = await Effect.runPromise(
         });
         return `delivery-${handoffs.length}`;
       }),
-    slackFiles: (connectionId, files) => agents.messaging.slackFiles(connectionId, files),
+    slackFiles: (connectionId, files, reservedBytes) => agents.messaging.slackFiles(connectionId, files, reservedBytes),
     stopDelivery: () => Effect.void,
     generateText: () => Effect.succeed(""),
     notify: () => {},
@@ -347,11 +347,37 @@ try {
     voiceMention("check this", GONE);
     const handoff = await waitFor("the second workflow handoff", () => handoffs[1]);
     assert.deepEqual(handoff.files, []);
-    assert.ok(
-      handoff.text.includes(`(Files of the Slack message that did not arrive: ${GONE} (`),
-      `The handoff does not name the missing file: ${handoff.text.slice(-200)}`,
-    );
-    return { note: handoff.text.slice(handoff.text.lastIndexOf("(Files of the Slack message")) };
+    const note = `(Files of the Slack message that did not arrive: ${GONE} (the chat app did not give this file))`;
+    const at = handoff.text.indexOf(note);
+    assert.ok(at >= 0, `The handoff does not name the missing file with its reason: ${handoff.text}`);
+    const input = handoff.text.indexOf("\n\n--- input ---\n");
+    assert.ok(input < 0 || at < input, "The missing-file note is inside the step input.");
+    return { note, beforeInput: input >= 0 };
+  });
+
+  await step("a deleted or hidden Slack file is still left out", async () => {
+    const parsed = (mode: string) =>
+      slackInboundMessage(
+        {
+          type: "event_callback",
+          team_id: WORKSPACE,
+          event: {
+            type: "app_mention",
+            subtype: "file_share",
+            channel: CHANNEL,
+            user: AUTHOR,
+            ts: "1766000999.000100",
+            text: `<@${BOT}> stop`,
+            files: [{ id: "F0DELETED", mode }],
+          },
+        },
+        WORKSPACE,
+        BOT,
+        BOT_ID,
+      )?.files.length;
+    const counts = { tombstone: parsed("tombstone"), hidden: parsed("hidden_by_limit"), external: parsed("external") };
+    assert.deepEqual(counts, { tombstone: 0, hidden: 0, external: 0 });
+    return counts;
   });
 
   await step("a voice clip with no download link reaches a chat agent as a file", async () => {

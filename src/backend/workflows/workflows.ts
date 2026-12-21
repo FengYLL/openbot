@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { isAgentProvider } from "@openbot/contracts/agent-providers";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -347,6 +348,7 @@ export interface WorkflowsDependencies {
   slackFiles?: (
     connectionId: string,
     files: readonly MessagingTriggerFile[],
+    reservedBytes: number,
   ) => Effect.Effect<MessagingTriggerFiles, never, Scope.Scope>;
   stopDelivery(agentId: string, deliveryId: string): Effect.Effect<void, { readonly cause: unknown }>;
   generateText(request: WorkflowTextRequest): Effect.Effect<string, { readonly message: string }>;
@@ -641,7 +643,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           }
           const work = Effect.scoped(
             Effect.gen(function* () {
-              const fetched = yield* slackFiles(slack.connectionId, slack.files);
+              const reserved = yield* Effect.tryPromise(() => Promise.all(sourcePaths.map((path) => stat(path)))).pipe(
+                Effect.map((stats) => stats.reduce((sum, file) => sum + file.size, 0)),
+                Effect.orElseSucceed(() => 0),
+              );
+              const fetched = yield* slackFiles(slack.connectionId, slack.files, reserved);
               const room = Math.max(0, INPUT_LIMITS.attachments - sourcePaths.length);
               const paths = [...sourcePaths, ...fetched.paths.slice(0, room)];
               const over = fetched.paths.length - Math.min(room, fetched.paths.length);
@@ -650,14 +656,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 ...(over ? [`${over} more (more than ${INPUT_LIMITS.attachments} files)`] : []),
               ];
               const note = missing.length
-                ? `\n\n(Files of the Slack message that did not arrive: ${missing.join(", ")})`
+                ? `(Files of the Slack message that did not arrive: ${missing.join(", ")})`
                 : "";
-              yield* handOffAgentStep(
-                step,
-                agentId,
-                run,
-                `${agentHandoffText(step.input, paths.length)}${note}`,
-                paths,
+              yield* Effect.uninterruptible(
+                handOffAgentStep(step, agentId, run, agentHandoffText(step.input, paths.length, note), paths),
               );
               yield* requestSweep();
             }),
