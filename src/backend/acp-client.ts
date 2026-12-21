@@ -6302,7 +6302,7 @@ async function readsConfinedPaths(
   if (!options.some((option) => option.kind === "allow_always")) return false;
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
   const entries = input && typeof input.path === "string" ? input.path.split(", ") : [];
-  if (entries.length === 0 || !entries.every(plainPathEntry)) return false;
+  if (entries.length === 0 || entries.length > PATH_ENTRY_LIMIT || !entries.every(plainPathEntry)) return false;
   const paths = reachablePaths(cwd, entries);
   if (!paths) return false;
   const excluded = confinement.excludedFolders ?? [];
@@ -6319,6 +6319,7 @@ async function readsConfinedPaths(
 }
 
 const REACHABLE_PATH_LIMIT = 256;
+const PATH_ENTRY_LIMIT = 16;
 
 function reachablePaths(cwd: string, entries: readonly string[]): string[] | null {
   const relative = entries.filter((entry) => !isAbsolute(entry));
@@ -6334,13 +6335,14 @@ function reachablePaths(cwd: string, entries: readonly string[]): string[] | nul
 }
 
 async function splitNameExists(entries: readonly string[], bases: readonly string[]): Promise<boolean> {
+  if (((entries.length * (entries.length - 1)) / 2) * bases.length > REACHABLE_PATH_LIMIT * PATH_ENTRY_LIMIT)
+    return true;
   const heads = entries.flatMap((_, first) =>
     entries
       .slice(first + 1)
       .map((last, index) => `${entries.slice(first, first + index + 1).join(", ")}, ${last.split(/[\\/]/u)[0]}`),
   );
   const joined = heads.flatMap((head) => (isAbsolute(head) ? [head] : bases.map((base) => resolve(base, head))));
-  if (joined.length > REACHABLE_PATH_LIMIT) return true;
   const found = await Promise.all(
     joined.map((path) =>
       lstat(path).then(

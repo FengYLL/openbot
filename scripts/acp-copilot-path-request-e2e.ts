@@ -95,6 +95,7 @@ const CARD_CALLS: Call[] = [
   },
   { toolCallId: "real-path-of-linked-excluded", command: `cat ${vault}/key.txt`, paths: `${vault}/key.txt` },
   { toolCallId: "comma-sibling", command: `cat "${commaSibling}/notes.txt"`, paths: `${commaSibling}/notes.txt` },
+  { toolCallId: "many-entries", command: `cat ${extra}/notes.txt`, paths: Array(40).fill(extra).join(", ") },
   {
     toolCallId: "two-comma-sibling",
     command: `cat "${twoCommaSibling}/notes.txt"`,
