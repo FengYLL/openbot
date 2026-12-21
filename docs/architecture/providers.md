@@ -1420,6 +1420,13 @@ shared launch start of all providers, waits for the same delay again and does no
 or a sign-out from OpenBot, resets this, so
 a user who is really signed out gets one series and no more. `scripts/antigravity-launch-sign-in-recheck-e2e.ts`
 proves the recovery and the end of the series.
+With a saved sign-in and no network, `session/new` can also succeed with no models. The reason is only in
+the CLI log, `acp-server-<time>-<pid>.log`, as `failed to get model config: ...` (seen with 1.6.1, #35704).
+So after an empty list at the start, `noModelsUnreachable` reads the log of that process. When each such
+line is a network failure, the start fails with `ProviderUnreachableError`: the user sees that Gemini
+cannot connect to its service, and OpenBot starts it again after 5, 10 and 20 s. These failures do not
+count toward the limit of 3. A refused account, or a log that OpenBot cannot read, keeps the sign-in text
+and gets no start retry. `scripts/antigravity-empty-models-e2e.ts` proves both.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no

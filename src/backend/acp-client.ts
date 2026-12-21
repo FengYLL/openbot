@@ -161,6 +161,7 @@ import {
 import {
   type ProviderClientOperationError,
   ProviderSignInError,
+  ProviderUnreachableError,
   providerCall,
   providerFailure,
   providerResult,
@@ -1794,6 +1795,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return;
       }
       if (this.#models.length === 0 && !this.options.allowNoModels) {
+        const pid = this.#transport.pid;
+        if (pid !== null && this.#flavor.noModelsUnreachable?.(this.options.argv, pid)) {
+          logger.warn("An ACP agent listed no models because it could not reach its service.", {
+            provider: this.provider,
+          });
+          throw new ProviderUnreachableError({
+            message: sourceText("error.provider.serviceUnreachableRefresh", { provider: this.#label }),
+          });
+        }
         throw new Error(noModelsAfterRetry?.() ?? sourceText("error.provider.acpNoModels"));
       }
       if (yield* this.options.savedSignInCheck?.refusedAtStart() ?? Effect.succeed(false)) {

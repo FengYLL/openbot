@@ -128,6 +128,7 @@ export interface AcpFlavor {
   keepModelsOnRefreshFailure?: true;
   partialModelsAtStart?: true;
   noModelsAfterRetry?(): string;
+  noModelsUnreachable?(argv: readonly string[], pid: number): boolean;
   processWideModel?: true;
   setsConfigOnlyOnChange?: true;
   modelSetUnsaved?(error: RequestError): boolean;

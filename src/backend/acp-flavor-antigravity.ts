@@ -6,6 +6,7 @@ import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
 import { type AcpFlavor, shownFailureDetail } from "./acp-flavor";
+import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import { stepListPlan } from "./agent/plan-updates";
 import {
   GEMINI_INVALID_ARGUMENT,
@@ -240,6 +241,11 @@ const GOOGLE_REFUSED_FIELD =
   /\bGenerateContentRequest\.tools\[(\d+\]\.function_declarations\[\d+)\]\.parameters((?:\.\w+(?:\[[^\]]*\])?)*): (missing field|cannot be empty|field predicate failed: \$type == Type\.\w+)/gu;
 const GOOGLE_FIELD_TYPE = /^field predicate failed: \$type == Type\.(\w+)$/u;
 const GOOGLE_FIELD_STEP = /\.(\w+)(?:\[([^\]]*)\])?/gu;
+const GEMINI_MODEL_LOAD_FAILURE = /\bfailed to get model config: [^\n]+/gu;
+const GEMINI_MODEL_LOAD_NETWORK_FAILURE = new RegExp(
+  `${NETWORK_FAILURE_TEXT.source}|${GEMINI_NETWORK_FAILURE.source}|${/\bTLS handshake timeout\b|: (?:EOF|context deadline exceeded)\s*$/u.source}`,
+  "iu",
+);
 const GEMINI_LOG_RECENT_MS = 10 * 60_000;
 const GEMINI_LOG_TAIL_BYTES = 256 * 1024;
 
@@ -254,7 +260,11 @@ function logTail(file: string, size: number): string {
   }
 }
 
-function* antigravityRecentLogs(argv: readonly string[], since: number): Generator<string> {
+function* antigravityRecentLogs(
+  argv: readonly string[],
+  since: number,
+  nameEnd = ".log",
+): Generator<string, undefined> {
   const home = flagValue(argv, GEMINI_DIR_FLAG);
   const appData = flagValue(argv, APP_DATA_DIR_FLAG);
   if (!home || !appData) return;
@@ -262,7 +272,7 @@ function* antigravityRecentLogs(argv: readonly string[], since: number): Generat
   let logs: { file: string; size: number; mtimeMs: number }[];
   try {
     logs = readdirSync(folder)
-      .filter((name) => name.endsWith(".log"))
+      .filter((name) => name.endsWith(nameEnd))
       .flatMap((name) => {
         const file = join(folder, name);
         try {
@@ -281,6 +291,12 @@ function* antigravityRecentLogs(argv: readonly string[], since: number): Generat
       yield logTail(file, size);
     } catch {}
   }
+}
+
+function antigravityModelsUnreachable(argv: readonly string[], pid: number): boolean {
+  const log = antigravityRecentLogs(argv, Date.now() - GEMINI_LOG_RECENT_MS, `-${pid}.log`).next().value;
+  const failures = log?.match(GEMINI_MODEL_LOAD_FAILURE) ?? [];
+  return failures.length > 0 && failures.every((failure) => GEMINI_MODEL_LOAD_NETWORK_FAILURE.test(failure));
 }
 
 function antigravityLastPromptLog(
@@ -530,4 +546,5 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   modelHearsAudio: (modelId) => modelId.startsWith("gemini-"),
   quietAnswerMarker: true,
   noModelsAfterRetry: () => sourceText("error.provider.geminiNoModels"),
+  noModelsUnreachable: antigravityModelsUnreachable,
 };

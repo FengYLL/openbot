@@ -89,7 +89,7 @@ import {
   getRecord,
   getString,
 } from "./../protocol";
-import { ProviderSignInError } from "../provider-client-effects";
+import { ProviderSignInError, ProviderUnreachableError } from "../provider-client-effects";
 import {
   antigravityTemp,
   BUILT_IN_PROVIDER_DRIVERS,
@@ -4260,7 +4260,9 @@ export class ProviderRuntime implements ProviderPort {
                 });
                 return message;
               }
-              const unreachable = provider === "codex" && stage === "account" && isCodexServiceUnreachable(error);
+              const unreachable =
+                error instanceof ProviderUnreachableError ||
+                (provider === "codex" && stage === "account" && isCodexServiceUnreachable(error));
               const retrying = unreachable && this.#scheduleStartRetry(provider, !disposed());
               const failed =
                 stage === "account" && classifyUserError(error) === "auth"
