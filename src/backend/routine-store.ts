@@ -197,6 +197,11 @@ export interface RoutineHoldWindow {
   restart?: boolean | undefined;
 }
 
+export interface RoutineOwnerScope {
+  only?: string;
+  excluded?: ReadonlySet<string>;
+}
+
 export const ROUTINE_HOLD_RESTART_LIMIT_MS = 30 * 60_000;
 
 export function routineHoldUntilStart(
@@ -915,8 +920,8 @@ export class RoutineStore {
     });
   }
 
-  skipMissed(now = new Date(), held?: RoutineHoldWindow): void {
-    for (const routine of this.#allActive()) {
+  skipMissed(now = new Date(), held?: RoutineHoldWindow, owners: RoutineOwnerScope = {}): void {
+    for (const routine of this.#allActive(owners)) {
       const { missedPolicy, trigger } = routine;
       const due = Date.parse(trigger.nextRunAt);
       if (held && due >= held.since.getTime() && due <= held.until.getTime()) continue;
@@ -1326,14 +1331,16 @@ export class RoutineStore {
     return isDynamicRecord(row) ? this.#run(row) : null;
   }
 
-  #allActive(): OwnedRoutine[] {
+  #allActive({ only, excluded }: RoutineOwnerScope = {}): OwnedRoutine[] {
     return databaseRows(
       this.database.connection
         .prepare(
           `SELECT ${this.routineColumns} FROM ${this.tables.routineTable} WHERE active = 1 AND ${this.#hasSchedule}`,
         )
         .all(),
-    ).map((row) => this.#routine(row));
+    )
+      .map((row) => this.#routine(row))
+      .filter((routine) => (only === undefined || routine.ownerId === only) && !excluded?.has(routine.ownerId));
   }
 
   #routine(row: DynamicRecord): OwnedRoutine {

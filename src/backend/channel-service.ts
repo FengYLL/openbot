@@ -133,6 +133,7 @@ export interface ChannelHooks {
   personAgentLevel?(personId: string, agentId: string): AgentAccessLevel;
   remotePerson?(personId: string): boolean;
   routines?: ChannelRoutineToolPort;
+  settleMissedRoutines?(channelId: string): void;
   error(error: unknown): void;
   routingFailed?(failure: { channelId: string; taskId: string; lead: AgentSummary | undefined; error: unknown }): void;
 }
@@ -781,8 +782,9 @@ export class ChannelService {
               .filter((task) => task.state === "paused" && !task.error)
               .map((task): ChannelTask => ({ ...task, error: sourceText("error.backend.channelTaskStopped") }))
           : [];
-      const result = yield* channelSync(() =>
-        this.store.update(
+      const result = yield* channelSync(() => {
+        if (command.type === "restore" && channel.archived) this.hooks.settleMissedRoutines?.(channel.id);
+        return this.store.update(
           { ...channel, archived: command.type === "archive" },
           {
             tasks: [
@@ -793,8 +795,8 @@ export class ChannelService {
             ],
           },
           operationId,
-        ),
-      );
+        );
+      });
       this.publish(channel.id);
       yield* this.interruptTasks(channel.id, tasks);
       return result;
