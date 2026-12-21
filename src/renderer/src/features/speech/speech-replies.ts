@@ -262,7 +262,7 @@ export function stopSpokenReply(): void {
   readingsGeneration += 1;
   forgetWaitingReadings();
   loading.clear();
-  answerFollows.clear();
+  if (spoken) answerFollows.delete(agentKey(spoken));
   spoken = undefined;
   stopSpeech();
 }
