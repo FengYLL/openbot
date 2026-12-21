@@ -271,9 +271,7 @@ export class RemoteComputerUse {
           ? Math.min(BROWSER_PREPARE_TIMEOUT_MS, CALL_TIMEOUT_MS + Math.max(0, approvalDeadline - Date.now()))
           : CALL_TIMEOUT_MS;
       return session.client.call(tool, withScreenshotSize(tool, args), timeoutMs).pipe(
-        Effect.mapError((error) =>
-          this.#ended(tapId, session) ? failed(STOPPED_BY_PERSON) : driverFailed(error, tool),
-        ),
+        Effect.mapError((error) => (this.#stopped.has(tapId) ? failed(STOPPED_BY_PERSON) : driverFailed(error, tool))),
         Effect.flatMap((answer) => this.#result(answer)),
       );
     });
@@ -314,10 +312,6 @@ export class RemoteComputerUse {
       text: cappedText([text, note].filter(Boolean).join("\n") || "Done."),
       image: image?.base64 ?? null,
     });
-  }
-
-  #ended(tapId: string, session: RemoteSession): boolean {
-    return this.#sessions.get(tapId) !== session || this.#stopped.has(tapId);
   }
 
   #touch(tapId: string, session: RemoteSession): void {
