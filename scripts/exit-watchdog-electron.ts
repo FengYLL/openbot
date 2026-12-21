@@ -1,4 +1,4 @@
-import { open, read, writeFileSync } from "node:fs";
+import { open, openSync, read, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { app } from "electron";
@@ -36,8 +36,6 @@ function stallFileRequests(path: string): void {
       open(path, "r", () => undefined);
       continue;
     }
-    open(path, "r", (error, descriptor) => {
-      if (!error) read(descriptor, Buffer.alloc(1), 0, 1, null, () => undefined);
-    });
+    read(openSync(path, "r"), Buffer.alloc(1), 0, 1, null, () => undefined);
   }
 }

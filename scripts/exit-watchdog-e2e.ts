@@ -106,7 +106,7 @@ async function startStallSource(): Promise<Server | undefined> {
     assert.equal(fifoMade.status, 0, `mkfifo failed: ${fifoMade.stderr.toString()}`);
     return undefined;
   }
-  const server = createServer(() => undefined);
+  const server = createServer((socket) => socket.on("error", () => undefined));
   await new Promise<void>((listening, failed) => {
     server.once("error", failed);
     server.listen(fifo, () => listening());

@@ -23,15 +23,16 @@ const WINDOWS_WATCHDOG_ENV = {
 
 const WINDOWS_WATCHDOG_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
-  `try { $process = Get-Process -Id ([int]$env:${WINDOWS_WATCHDOG_ENV.pid}); $null = $process.Handle } catch { exit 0 }`,
-  `$exitedAt = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$env:${WINDOWS_WATCHDOG_ENV.exitedAt}).UtcDateTime`,
-  "if ($process.StartTime.ToUniversalTime() -gt $exitedAt) { exit 0 }",
-  `if ($process.WaitForExit([int]$env:${WINDOWS_WATCHDOG_ENV.limit} * 1000)) { exit 0 }`,
-  "try { $process.Kill() } catch { exit 0 }",
+  `try { $process = Get-Process -Id $env:${WINDOWS_WATCHDOG_ENV.pid}; $null = $process.Handle } catch { exit 0 }`,
+  `if ($process.StartTime -gt (Get-Date $env:${WINDOWS_WATCHDOG_ENV.exitedAt})) { exit 0 }`,
+  `Wait-Process -InputObject $process -Timeout $env:${WINDOWS_WATCHDOG_ENV.limit} -ErrorAction SilentlyContinue`,
+  "if ($process.HasExited) { exit 0 }",
+  "try { Stop-Process -InputObject $process -Force } catch { exit 0 }",
+  "Wait-Process -InputObject $process -Timeout 5 -ErrorAction SilentlyContinue",
   `$log = $env:${WINDOWS_WATCHDOG_ENV.log}`,
-  "$null = New-Item -ItemType Directory -Force -Path ([IO.Path]::GetDirectoryName($log))",
-  `$line = '{0}Z WARN [main] OpenBot did not exit within {1} s with {2} open file requests and was stopped.' -f [DateTime]::UtcNow.ToString('s'), $env:${WINDOWS_WATCHDOG_ENV.limit}, $env:${WINDOWS_WATCHDOG_ENV.fileRequests}`,
-  "[IO.File]::AppendAllText($log, $line + [char]10)",
+  "$null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log)",
+  `$line = '{0}Z WARN [main] OpenBot did not exit within {1} s with {2} open file requests and was stopped.' -f (Get-Date).ToUniversalTime().ToString('s'), $env:${WINDOWS_WATCHDOG_ENV.limit}, $env:${WINDOWS_WATCHDOG_ENV.fileRequests}`,
+  "Add-Content -LiteralPath $log -Value $line",
 ].join("\n");
 
 export function stopStuckExitAfterLimit(logsDirectory: string): void {
@@ -60,7 +61,7 @@ function startWindowsWatchdog(mainLog: string, fileRequests: number): void {
     env: {
       ...process.env,
       [WINDOWS_WATCHDOG_ENV.pid]: String(process.pid),
-      [WINDOWS_WATCHDOG_ENV.exitedAt]: String(Date.now()),
+      [WINDOWS_WATCHDOG_ENV.exitedAt]: new Date().toISOString(),
       [WINDOWS_WATCHDOG_ENV.limit]: String(EXIT_LIMIT_SECONDS),
       [WINDOWS_WATCHDOG_ENV.log]: mainLog,
       [WINDOWS_WATCHDOG_ENV.fileRequests]: String(fileRequests),
