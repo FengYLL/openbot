@@ -4,7 +4,7 @@
     "slug": "openbot",
     "platforms": ["ios", "android"],
     "version": "1.4.17",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icons/app-icon.png",
     "scheme": "openbot",
     "userInterfaceStyle": "automatic",
@@ -38,6 +38,7 @@
         "monochromeImage": "./assets/icons/android-adaptive-eyes.png"
       },
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [{ "action": "ASSIST", "category": ["DEFAULT"] }],
       "permissions": ["android.permission.CAMERA"],
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",

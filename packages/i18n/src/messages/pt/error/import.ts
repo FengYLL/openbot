@@ -106,4 +106,6 @@ export const messages = {
   "error.import.transferSharedKept": "{number} arquivos da pasta Shared já estão aqui, então são mantidos como estão.",
   "error.import.transferPartSkipped":
     "Algumas partes do arquivo não puderam ser importadas. As outras partes estão neste servidor, então não importe o arquivo de novo.",
+  "error.import.transferStalled":
+    "O envio parou porque o servidor não respondeu. Verifique a conexão e tente novamente.",
 } as const satisfies PartialTranslation<typeof source>;

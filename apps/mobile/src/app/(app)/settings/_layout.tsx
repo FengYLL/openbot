@@ -1,6 +1,7 @@
 import { Stack } from "expo-router/stack";
 import { useCSSVariable } from "uniwind";
 import { CAR_NAME_KEY } from "@/features/car-play/car-play-native";
+import { assistant } from "@/features/shortcuts/assistant-native";
 import { sheetStackOptions } from "@/shared/components/sheet-page-stack";
 import { sheetBackHaptics } from "@/shared/lib/sheet-back-haptics";
 import { useText } from "@/shared/lib/text";
@@ -22,6 +23,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="appearance" options={{ title: t("mobile.settings.appearance.title") }} />
       <Stack.Screen name="app-icon" options={{ title: t("mobile.settings.appearance.appIcon") }} />
       <Stack.Screen name="animations" options={{ title: t("mobile.settings.animations.title") }} />
+      <Stack.Screen name="gestures" options={{ title: t("mobile.settings.gestures.title") }} />
       <Stack.Screen name="language" options={{ title: t("mobile.settings.language.title") }} />
       <Stack.Screen name="voice" options={{ title: t("mobile.settings.voice.title") }} />
       <Stack.Screen name="voice-models" options={{ title: t("mobile.settings.voice.recognition.title") }} />
@@ -35,7 +37,10 @@ export default function SettingsLayout() {
       <Stack.Screen name="elevenlabs-key" options={{ title: t("mobile.settings.voice.elevenLabs.key") }} />
       <Stack.Screen name="voice-server" options={{ title: t("mobile.settings.voice.server.title") }} />
       <Stack.Screen name="quick-actions" options={{ title: t("mobile.settings.quickActions.title") }} />
-      <Stack.Screen name="shortcuts" options={{ title: t("mobile.settings.shortcuts.title") }} />
+      <Stack.Screen
+        name="shortcuts"
+        options={{ title: assistant ? t("mobile.settings.assistant.title") : t("mobile.settings.shortcuts.title") }}
+      />
       <Stack.Screen name="shortcut-agent" options={{ title: t("mobile.settings.shortcuts.agent") }} />
       <Stack.Screen name="widgets" options={{ title: t("mobile.widget.custom.settings.title") }} />
       <Stack.Screen name="widget" options={{ title: t("mobile.widget.custom.settings.detailTitle") }} />

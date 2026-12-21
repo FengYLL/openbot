@@ -1132,8 +1132,22 @@ an image, the phone requests the link from its website and reads only the respon
 link is an image, the phone downloads it and attaches it in place of the link. It stops a download
 after 10 MB, and a larger image stays a link.
 
-Mobile dictation and voice conversations listen only after you press the microphone. They use the
-recognizer chosen under **Speech recognition** in **Settings → Voice**:
+If you select OpenBot as your Android digital assistant, the assistant button or gesture opens
+a panel over your current app. OpenBot does not listen for a wake word. You can start a voice
+conversation in the panel. If you turn on **Start voice automatically**, the same button or
+gesture can start the microphone for the agent you selected. Changing that agent turns this
+setting off. Closing the panel ends a voice conversation that you started in the panel.
+
+**Offer a screenshot** is off by default. If you turn it on and allow screen access in Android,
+Android can give OpenBot a screenshot and app data each time you open the panel. Android
+requires app data access for a screenshot. OpenBot ignores the separate app data and does
+not send it to the agent. An unsent screenshot stays in memory until you close the panel
+or remove the preview. If you attach the screenshot and press Send, OpenBot adds it to
+the chat outbox. The same rules as for other chat attachments then apply. Signing out turns
+off **Offer a screenshot**.
+
+Mobile dictation and voice conversations use the recognizer you select under
+**Speech recognition** in **Settings → Voice**:
 
 - Phone recognizer, the default. It is described below.
 - Parakeet v3. When you press Download, the phone downloads the pinned Parakeet TDT 0.6B v3 model
@@ -2724,14 +2738,15 @@ as a shared team inbox.
   instruction that you write go to the model provider that you chose in the composer gear menu (or to
   the default provider of the computer that runs OpenBot), with a request to write replies. Nothing
   goes before you press the button.
-- **Sender pictures.** When a sender's address is the email of a server member, the mail list shows
+- **Mail pictures.** The mail list uses the sender's address. In Sent, it uses the displayed
+  recipient's address when available. If the address belongs to a server member, the list can show
   that member's OpenBot avatar. While "Load remote content in chats" is on, the device that shows the
-  list also asks the main site of a sender's domain for its icon (`/apple-touch-icon.png`, then
-  `/favicon.ico`), with no referrer, so that site can learn that someone on that network shows mail
-  from it. For `news.example.com` it asks `example.com` only, so a sender cannot give each recipient
+  list can also ask the main site of that domain for its icon (`/apple-touch-icon.png`, then
+  `/favicon.ico`), with no referrer. The site can learn that someone on that network shows mail
+  to or from its domain. For `news.example.com` it asks `example.com` only, so a sender cannot give each recipient
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
-  the list shows initials only.
+  the list does not request site icons.
 - **Pictures in HTML mail.** OpenBot shows HTML mail with no scripts and does not load its remote
   pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
   message does the device that shows it load that message's pictures from the sender's servers, over

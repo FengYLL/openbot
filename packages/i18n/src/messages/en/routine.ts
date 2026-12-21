@@ -130,6 +130,7 @@ export const messages = defineMessages("routine", {
   "routine.card.ran": { one: "Ran {count} routine", other: "Ran {count} routines" },
   "routine.card.settings": "Routine settings",
   "routine.card.stopped": { one: "{count} stopped", other: "{count} stopped" },
+  "routine.card.showEarlier": { one: "Show {count} earlier run", other: "Show {count} earlier runs" },
   "routine.card.progressLabel": "Routines finished",
   "routine.card.actions": "More actions for {name}",
   "routine.runStatus.queued": "Queued",

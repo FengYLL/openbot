@@ -78,6 +78,7 @@ export const messages = defineMessages("workflow", {
   "workflow.node.place.choose": "Choose channel",
   "workflow.node.result.title": "Result",
   "workflow.node.result.copy": "Copy result",
+  "workflow.node.result.empty": "No output",
   "workflow.node.result.yes": "Yes",
   "workflow.node.result.no": "No",
   "workflow.node.result.list": "Results",

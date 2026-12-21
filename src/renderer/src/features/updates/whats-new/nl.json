@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Werk je aangesloten server bij naar 0.93.0 om de nieuwe serverfuncties te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Laat geselecteerde tekst voorlezen. Zet dit aan in Instellingen › Toetsenbord, selecteer tekst in een app en klik op het luidsprekerpictogram.",
+          "Agents kunnen deelnemen aan een Google Meet-gesprek. Ze beantwoorden gesproken vragen en slaan het transcript en een samenvatting op in een vergaderthread.",
+          "Bewerk de cellen van een Excel-werkmap in het zijpaneel van een chat.",
+          "Geef een routine een eindtijd. De routine stopt op dat tijdstip, of wanneer de agent het antwoord krijgt waarop hij wacht.",
+          "Herinneringen van agents hebben een archief. Heeft een agent te veel herinneringen, dan archiveert hij de minst gebruikte. Je kunt die terugzetten in Instellingen › Herinneringen.",
+          "Voeg Outlook Mail en Outlook Calendar toe vanuit Marktplaats, en meer dan één OpenCode-account in Instellingen › Aanbieders."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Je kunt chatten terwijl een agent routines uitvoert. Elke routine-uitvoering heeft zijn eigen thread.",
+          "Een thread zonder activiteit van 14 dagen gaat naar Gearchiveerd. Je kunt hem op elk moment terugzetten.",
+          "Agents met computerbesturing kunnen je aangemelde Chrome-profielen gebruiken. Om dit te stoppen, zet je “Aangemelde browserprofielen gebruiken” uit in Instellingen › PC-besturing.",
+          "OpenBot werkt de Kimi CLI 1.x die het installeerde bij naar Kimi Code 2.x. Je chats blijven behouden. Je moet je misschien opnieuw aanmelden."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Lange antwoorden worden sneller opgeslagen. Bij een lange geschiedenis bevriest de app minder vaak even.",
+          "De Bibliotheek opent veel sneller.",
+          "Stoppen beëindigt ook de opdrachten die een gestopte Codex-beurt heeft gestart.",
+          "De app maakt betrouwbaarder opnieuw verbinding wanneer de accountservice traag is of een toegangstoken verloopt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

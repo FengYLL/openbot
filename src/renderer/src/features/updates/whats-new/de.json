@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.93.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lies markierten Text vor. Schalte das unter Einstellungen › Tastatur ein, markiere Text in einer App und klicke auf das Lautsprechersymbol.",
+          "Agenten können einem Google-Meet-Anruf beitreten. Sie beantworten gesprochene Fragen und speichern das Transkript und eine Zusammenfassung in einem Meeting-Thread.",
+          "Bearbeite die Zellen einer Excel-Arbeitsmappe im Seitenbereich eines Chats.",
+          "Gib einer Routine eine Endzeit. Die Routine stoppt zu dieser Zeit oder wenn der Agent die Antwort erhält, auf die er wartet.",
+          "Agenten-Erinnerungen haben ein Archiv. Hat ein Agent zu viele Erinnerungen, archiviert er die am wenigsten genutzte. Du kannst sie unter Einstellungen › Erinnerungen wiederherstellen.",
+          "Füge Outlook Mail und Outlook Calendar aus dem Marketplace hinzu und mehr als ein OpenCode-Konto unter Einstellungen › Anbieter."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Du kannst chatten, während ein Agent Routinen ausführt. Jeder Lauf einer Routine hat seinen eigenen Thread.",
+          "Ein Thread ohne Aktivität seit 14 Tagen wird nach „Archiviert“ verschoben. Du kannst ihn jederzeit wiederherstellen.",
+          "Agenten mit Computersteuerung können deine angemeldeten Chrome-Profile verwenden. Um das zu stoppen, schalte „Angemeldete Browserprofile verwenden“ unter Einstellungen › PC-Steuerung aus.",
+          "OpenBot aktualisiert die Kimi CLI 1.x, die es installiert hat, auf Kimi Code 2.x. Deine Chats bleiben erhalten. Du musst dich eventuell erneut anmelden."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Lange Antworten werden schneller gespeichert, und die App stockt seltener kurz, wenn du einen langen Verlauf hast.",
+          "Die Bibliothek öffnet sich viel schneller.",
+          "Stoppen beendet auch die Befehle, die ein gestoppter Codex-Durchlauf gestartet hat.",
+          "Die App verbindet sich zuverlässiger neu, wenn der Kontodienst langsam ist oder ein Zugriffstoken abläuft."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Aggiorna alla versione 0.93.0 il server a cui ti sei unito per usare le nuove funzioni del server."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Leggi ad alta voce il testo selezionato. Attivalo in Impostazioni › Tastiera, seleziona il testo in un’app e clicca sull’altoparlante.",
+          "Gli agenti possono unirsi a una chiamata di Google Meet. Rispondono alle domande dette a voce e salvano la trascrizione e un riepilogo in un thread della riunione.",
+          "Modifica le celle di una cartella di lavoro di Excel nel pannello laterale di una chat.",
+          "Imposta un orario di fine per una routine. La routine si ferma a quell’orario o quando l’agente riceve la risposta che sta aspettando.",
+          "Le memorie degli agenti hanno un archivio. Quando un agente ha troppe memorie, archivia quella usata meno. Puoi ripristinarla in Impostazioni › Memorie.",
+          "Aggiungi Outlook Mail e Outlook Calendar dal Marketplace, e più di un account OpenCode in Impostazioni › Provider."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Puoi usare la chat mentre un agente esegue delle routine. Ogni esecuzione ha il proprio thread.",
+          "Un thread senza attività per 14 giorni passa in Archiviati. Puoi ripristinarlo in qualsiasi momento.",
+          "Gli agenti con Controllo del computer possono usare i tuoi profili Chrome con accesso effettuato. Per fermarlo, disattiva “Usa i profili del browser con accesso effettuato” in Impostazioni › Controllo PC.",
+          "OpenBot aggiorna la Kimi CLI 1.x che ha installato a Kimi Code 2.x. Le tue chat restano. Potrebbe essere necessario accedere di nuovo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Le risposte lunghe si salvano più in fretta, e l’app si blocca per pochi istanti meno spesso se hai una cronologia lunga.",
+          "La Libreria si apre molto più velocemente.",
+          "Interrompi termina anche i comandi avviati da un turno di Codex interrotto.",
+          "L’app si ricollega in modo più affidabile quando il servizio account è lento o un token di accesso scade."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

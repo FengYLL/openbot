@@ -106,4 +106,6 @@ export const messages = {
     "{number} file della cartella condivisa sono già presenti qui, quindi restano come sono.",
   "error.import.transferPartSkipped":
     "Alcune parti del file non sono state importate. Le altre parti sono su questo server, quindi non importare di nuovo il file.",
+  "error.import.transferStalled":
+    "Il caricamento si è interrotto perché il server non ha risposto. Controlla la connessione e riprova.",
 } as const satisfies PartialTranslation<typeof source>;

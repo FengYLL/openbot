@@ -10,6 +10,7 @@ export class UsageReadGate {
   #observedAt = 0;
   #failures = 0;
   #generation = 0;
+  #failureGeneration = 0;
   readonly #lock = Semaphore.makeUnsafe(1);
 
   get readAt(): number {
@@ -35,6 +36,7 @@ export class UsageReadGate {
         const due = Date.now() >= this.#nextReadAt || (this.#failures === 0 && options.stale?.(this.#readAt) === true);
         if (!due) return Effect.succeed(options.kept());
         const generation = this.#generation;
+        const failureGeneration = this.#failureGeneration;
         const startedAt = Date.now();
         return options.read.pipe(
           Effect.tap(() =>
@@ -42,7 +44,7 @@ export class UsageReadGate {
               if (generation === this.#generation) this.succeeded(startedAt);
             }),
           ),
-          Effect.tapError(() => Effect.sync(() => this.#failed(generation))),
+          Effect.tapError(() => Effect.sync(() => this.#failed(generation, failureGeneration))),
         );
       }),
     );
@@ -52,19 +54,27 @@ export class UsageReadGate {
     return Effect.suspend(() => {
       if (this.#failures > 0 && Date.now() < this.#nextReadAt) return Effect.succeed(options.waiting());
       const generation = this.#generation;
+      const failureGeneration = this.#failureGeneration;
       return options.read.pipe(
         Effect.tap(() =>
           Effect.sync(() => {
             if (generation === this.#generation) this.#failures = 0;
           }),
         ),
-        Effect.tapError(() => Effect.sync(() => this.#failed(generation))),
+        Effect.tapError(() => Effect.sync(() => this.#failed(generation, failureGeneration))),
       );
     });
   }
 
-  #failed(generation: number): void {
-    if (generation !== this.#generation) return;
+  endFailureWait(): void {
+    this.#failureGeneration += 1;
+    if (this.#failures === 0) return;
+    this.#failures = 0;
+    this.#nextReadAt = 0;
+  }
+
+  #failed(generation: number, failureGeneration: number): void {
+    if (generation !== this.#generation || failureGeneration !== this.#failureGeneration) return;
     this.#failures += 1;
     this.#nextReadAt = Date.now() + Math.min(USAGE_RETRY_MS * 2 ** (this.#failures - 1), USAGE_RETRY_MAX_MS);
   }

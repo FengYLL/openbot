@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { type ReactNode, useRef, useState } from "react";
-import { ScrollView, View, type ViewInstance } from "react-native";
+import { View, type ViewInstance } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
@@ -187,6 +189,7 @@ function Overview({
   onOpen: (listing: MarketplaceListing) => void;
   onShowAll: (kind: MarketplaceKind) => void;
 }) {
+  const { openingGesture } = useAppDrawer();
   const { t } = useText();
   const agents = listings.filter((item) => item.kind === "agent").sort(byPopularity);
   const apps = listings.filter((item) => item.kind === "app").sort(byPopularity);
@@ -210,7 +213,12 @@ function Overview({
       {shelf.length > 0 ? (
         <View className="gap-3">
           <SectionHeader title={t("mobile.marketplace.overview.agents")} onShowAll={() => onShowAll("agent")} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-4">
+          <ScrollView
+            horizontal
+            block={openingGesture}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
+          >
             {shelf.slice(0, OVERVIEW_ROWS).map((item) => (
               <AgentCard
                 key={item.id}

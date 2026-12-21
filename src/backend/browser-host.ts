@@ -840,7 +840,7 @@ export class BrowserHost {
     this.#syncAttachedView();
     this.#emitChanged();
 
-    for (const tab of tabs) tab.pendingRestore = () => loadSavedPage(tab);
+    for (const tab of tabs) tab.pendingRestore = loadSavedPage;
     const activeTab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
     if (activeTab && this.#visible) yield* this.#wake(activeTab);
   }).bind(this);
@@ -1164,7 +1164,8 @@ export class BrowserHost {
     const sleeping: NonNullable<BrowserHostTab["sleeping"]> = { title: tab.contents.getTitle(), preview: null };
     let unloaded = false;
     tab.sleeping = sleeping;
-    tab.pendingRestore = () => (unloaded ? loadSavedPage(tab) : Effect.void);
+    tab.pendingRestore = (restored, keepQueueBlocked) =>
+      unloaded ? loadSavedPage(restored, keepQueueBlocked) : Effect.void;
     yield* Effect.forkIn(
       enqueueTabOperation(
         tab,
@@ -5664,6 +5665,12 @@ function showsCurrentPage(tab: BrowserHostTab, page: BrowserPreviewPage): boolea
 }
 const CRASH_RELOAD_TIMEOUT_MS = 30_000;
 
+const SAVED_PAGE_BLANK_TIMEOUT_MS = 10_000;
+
+const SAVED_PAGE_ENVIRONMENT_TIMEOUT_MS = 10_000;
+
+const SAVED_PAGE_NAVIGATE_TIMEOUT_MS = 45_000;
+
 const SILENT_PAGE_EXIT_WAIT_MS = 5_000;
 
 const STOPPED_PAGE_ERROR =
@@ -5680,12 +5687,31 @@ const reloadCrashedPage = Effect.fn("BrowserHost.reloadCrashedPage")(function* (
   yield* tab.engine.setEnvironment(tab.environment);
 });
 
-const loadSavedPage = Effect.fn("BrowserHost.loadSavedPage")(function* (tab: BrowserHostTab) {
-  yield* browserCall(() => tab.contents.loadURL("about:blank"));
-  yield* tab.engine.setEnvironment(tab.environment);
-  yield* tab.engine.navigate(tab.requestedUrl);
+const loadSavedPage = Effect.fn("BrowserHost.loadSavedPage")(function* (
+  tab: BrowserHostTab,
+  keepQueueBlocked: KeepQueueBlocked,
+) {
+  yield* browserCall(() => tab.contents.loadURL("about:blank")).pipe(Effect.timeoutOption(SAVED_PAGE_BLANK_TIMEOUT_MS));
+  yield* boundEngineOperation(
+    tab,
+    tab.engine.setEnvironment(tab.environment),
+    SAVED_PAGE_ENVIRONMENT_TIMEOUT_MS,
+    "Browser environment change timed out.",
+    keepQueueBlocked,
+  );
+  yield* boundEngineOperation(
+    tab,
+    tab.engine.navigate(tab.requestedUrl),
+    SAVED_PAGE_NAVIGATE_TIMEOUT_MS,
+    "Browser navigate timed out.",
+    keepQueueBlocked,
+  ).pipe(Effect.tapError(() => browserSync(() => stopUnfinishedLoad(tab.contents))));
   yield* browserSync(() => tab.contents.navigationHistory.clear());
 });
+
+function stopUnfinishedLoad(contents: WebContents): void {
+  if (!contents.isDestroyed() && contents.isLoading()) contents.stop();
+}
 
 function savedPreview(tab: BrowserHostTab): BrowserPreview | null {
   return tab.preview && showsCurrentPage(tab, tab.preview) ? tab.preview.frame : null;

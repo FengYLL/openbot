@@ -307,11 +307,11 @@ try {
           SHORT_SERIES_WAIT_MS,
         );
         signedOut.afterSeries = { state: stateOf(runtime), starts: await starts() };
-        runtime.recheckSignInsAfterWake();
+        runtime.recheckAfterWake();
         signedOut.wakeWithoutSavedSignIn = { recheckPending: runtime.signInRecheckPending("antigravity") };
         await writeFile(signedInFile, "");
         await saveSignIn();
-        runtime.recheckSignInsAfterWake();
+        runtime.recheckAfterWake();
         signedOut.wakeWithSavedSignIn = { recheckPending: runtime.signInRecheckPending("antigravity") };
       },
       (runtime) => stateOf(runtime) === "available",

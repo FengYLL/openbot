@@ -1983,7 +1983,10 @@ still uses the sandbox. The downtime is the export, the copy, the import and the
    `archived` and stops when the stop becomes `failing`. Do not start the sandbox again while the VPS
    runs: two hosts would have one ID.
 8. On the VPS: `move-from-boat.sh start`. It refuses when the import is not complete or when
-   `openbot.db` changed after the import, then enables and starts `openbot.service`. A machine with
+   `openbot.db` changed after the import. It writes the imported files to the disk (`sync`) first:
+   after a large import, the `sync` in the keyring step of `openbot.service` took more than the 90 s
+   start limit, systemd stopped the start, and the server was offline 5 more minutes (2026-12-21).
+   Then it enables and starts `openbot.service`. A machine with
    no display manager does not wait for the boat desktop: OpenBot uses two virtual displays at once.
    Confirm in the web client that the server is online and that an agent answers. Set the Leaseweb
    reference.

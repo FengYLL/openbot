@@ -781,6 +781,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       access.account,
       page.messages,
       preferences.get().tags,
+      rolePath(input.accountId, ["sent"]),
     );
     return { threads: summaries.slice(0, EMAIL_LIMITS.page), next: page.next } satisfies EmailListPage;
   });

@@ -25,11 +25,13 @@ import { readFully, sha256Hex, writeFully } from "./instance-transfer-chunks";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 import { AGENT_IMPORT_UPLOAD_TIMEOUT_MS, type RemoteServerManager } from "./remote-server-manager";
 import { RemoteWorkflowError } from "./remote-service-effects";
+import { TeamFileStalledError } from "./team-webrtc-file-transfer";
 
 type Remote = Pick<RemoteServerManager, "request" | "sendInstanceTransferPart" | "readInstanceTransferPart">;
 type TransferError = ArchiveOperationError | RemoteWorkflowError;
 
 const PART_RETRIES = 3;
+const STALLED_PART_RETRIES = 1;
 const PROGRESS_INTERVAL_MS = 200;
 
 interface UploadState {
@@ -92,14 +94,30 @@ function isRefusal(error: TransferError): boolean {
   );
 }
 
-function retryPart<A>(part: Effect.Effect<A, TransferError>): Effect.Effect<A, TransferError> {
+function isStall(error: TransferError): boolean {
+  if (!(error instanceof RemoteWorkflowError)) return false;
+  const { cause } = error;
+  return (
+    cause instanceof TeamFileStalledError || (cause instanceof RemoteRequestError && cause.code === "remote_timeout")
+  );
+}
+
+function retryPart<A>(
+  part: Effect.Effect<A, TransferError>,
+  stallRetries = PART_RETRIES,
+): Effect.Effect<A, TransferError> {
+  let stalls = 0;
   return part.pipe(
     Effect.retry({
       times: PART_RETRIES,
       schedule: Schedule.exponential("1 second"),
-      while: (error) => !isRefusal(error),
+      while: (error) => !isRefusal(error) && (!isStall(error) || stalls++ < stallRetries),
     }),
   );
+}
+
+function stalledUpload(error: TransferError): TransferError {
+  return isStall(error) ? archiveFailure(new Error(sourceText("error.import.transferStalled"))) : error;
 }
 
 function invalidPart(): ArchiveOperationError {
@@ -165,7 +183,8 @@ export const uploadTransferInParts = Effect.fn("RemoteInstanceTransfer.upload")(
       const before = done;
       yield* retryPart(
         remote.sendInstanceTransferPart(serverId, part, bytes, (sent) => report(before + Math.min(sent, bytes.length))),
-      );
+        STALLED_PART_RETRIES,
+      ).pipe(Effect.mapError(stalledUpload));
       done += bytes.length;
       report(done, true);
     }

@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.93.0 para usar os novos recursos do servidor."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Leia o texto selecionado em voz alta. Ative em Configurações › Teclado, selecione um texto em um app e clique no ícone de alto-falante.",
+          "Os agentes podem entrar em uma reunião do Google Meet. Eles respondem a perguntas faladas e salvam a transcrição e um resumo em um tópico da reunião.",
+          "Edite as células de uma planilha do Excel no painel lateral de um chat.",
+          "Defina um horário de término para uma rotina. A rotina para nesse horário ou quando o agente recebe a resposta que espera.",
+          "As memórias dos agentes têm um arquivo. Quando um agente tem memórias demais, ele arquiva a memória menos usada. Você pode restaurá-la em Configurações › Memórias.",
+          "Adicione Outlook Mail e Outlook Calendar pelo Marketplace, e mais de uma conta do OpenCode em Configurações › Provedores."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Você pode conversar no chat enquanto um agente executa rotinas. Cada execução de rotina tem o seu próprio tópico.",
+          "Um tópico sem atividade por 14 dias vai para Arquivados. Você pode restaurá-lo a qualquer momento.",
+          "Agentes com Uso do computador podem usar seus perfis do Chrome com sessão iniciada. Para impedir isso, desative “Usar perfis do navegador com sessão iniciada” em Configurações › Uso do computador.",
+          "O OpenBot atualiza o Kimi CLI 1.x que ele instalou para o Kimi Code 2.x. Seus chats continuam. Talvez seja preciso entrar de novo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Respostas longas são salvas mais rápido, e o app trava por pouco tempo com menos frequência quando você tem um histórico longo.",
+          "A Biblioteca abre bem mais rápido.",
+          "Parar também encerra os comandos que um turno do Codex interrompido iniciou.",
+          "O app se reconecta com mais confiabilidade quando o serviço de conta está lento ou um token de acesso expira."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

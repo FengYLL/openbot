@@ -115,6 +115,7 @@ const READER_BOTTOM_MARGIN = 80;
 const handledSettingsRequests = new WeakSet<AgentSettingsRequest>();
 
 const handledMessageFocusRequests = new WeakSet<NonNullable<ConversationProps["messageFocusRequest"]>>();
+const unreadJumpFocusRequests = new WeakSet<NonNullable<ConversationProps["messageFocusRequest"]>>();
 const MESSAGE_FOCUS_ROW_FRAMES = 4;
 
 function builtInBrowserPage(url: string): boolean {
@@ -1069,7 +1070,7 @@ export function createConversationViewScope(props: ConversationProps) {
     elements: {
       scrollElement: () => scrollElement,
       virtualRoot: () => virtualRoot,
-      unreadMessagesDivider: () => unreadMessagesDivider,
+      unreadMessagesDivider: () => (unreadMessagesDivider?.isConnected ? unreadMessagesDivider : undefined),
     },
     sticky: {
       getStickToLatest: () => stickToLatest,
@@ -1100,6 +1101,7 @@ export function createConversationViewScope(props: ConversationProps) {
     scheduleUnreadDividerVisibilityUpdate,
     markUnreadMessages,
     jumpToUnreadMessages,
+    takeUnreadJump,
     jumpToLatestMessage,
   } = scroll;
   const selectedMeet = createMemo(() => {
@@ -2174,6 +2176,7 @@ export function createConversationViewScope(props: ConversationProps) {
     }),
     ({ request, agentId, loaded }) => {
       if (!request || request.agentId !== agentId || !loaded || handledMessageFocusRequests.has(request)) return;
+      if (takeUnreadJump(request.messageId)) unreadJumpFocusRequests.add(request);
       const focus = (frame: number) =>
         requestAnimationFrame(() => {
           if (handledMessageFocusRequests.has(request)) return;
@@ -2197,6 +2200,11 @@ export function createConversationViewScope(props: ConversationProps) {
             return;
           }
           handledMessageFocusRequests.add(request);
+          const place = () => {
+            const divider = unreadJumpFocusRequests.has(request) ? unreadMessagesDivider : undefined;
+            if (divider?.isConnected && scrollElement) scrollToUnreadDivider(scrollElement);
+            else target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+          };
           unreadOpening = { ...unreadOpening, pending: false, holding: false };
           stickToLatest = false;
           if (latestScrollFrame !== undefined) cancelAnimationFrame(latestScrollFrame);
@@ -2205,13 +2213,14 @@ export function createConversationViewScope(props: ConversationProps) {
           latestScrollSettleFrame = undefined;
           stopChatGlides();
           updateVirtualScrollMargin();
-          target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+          place();
           updateScrollFade();
           updateUnreadDividerVisibility();
           requestAnimationFrame(() => {
             if (stickToLatest || !target.isConnected) return;
-            target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+            place();
             updateScrollFade();
+            updateUnreadDividerVisibility();
           });
         });
       focus(0);

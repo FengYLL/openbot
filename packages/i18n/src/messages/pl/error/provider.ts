@@ -456,7 +456,7 @@ export const messages = {
   "error.provider.hermesRequestInvalid":
     "Model odrzucił format żądania z Hermes. Rozpocznij nowy czat lub wybierz inny model.",
   "error.provider.hermesTurnFailed":
-    "Hermes nie mógł dokończyć tej tury. Jeśli odpowiedź podaje powód, postępuj zgodnie z nią. Jeśli nie, serwer MCP tego agenta może być niedostępny: sprawdź go w Marketplace, Aplikacje, a potem wyślij wiadomość ponownie.",
+    "Hermes nie mógł dokończyć tej tury. Jeśli odpowiedź powyżej podaje powód, postępuj zgodnie z nią. Jeśli nie, wyślij wiadomość ponownie albo wybierz inny model dla tego agenta.",
   "error.provider.hermesProviderFailed":
     "Hermes nie mógł dokończyć tej tury, bo dostawca modelu zwrócił błąd. Postępuj zgodnie z komunikatem dostawcy poniżej albo wybierz inny model dla tego agenta, a potem wyślij wiadomość ponownie.\n{detail}",
   "error.provider.hermesRefused":

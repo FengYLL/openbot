@@ -208,26 +208,27 @@ Object.defineProperty(OldHostState.prototype, "readTruthHostSessions", { value: 
 
 const MISSING_JOINED_READ = 'The RPC receiver does not implement the method "readTruthHostSessions".';
 const objectCalls: string[] = [];
+const accountCalls: string[] = [];
 const countedNamespaces = new Map<string, DurableObjectNamespace<SourceHostState>>();
 
 interface StubMethods {
   readonly [method: string]: unknown;
 }
 
-function countedStub<T extends StubMethods>(stub: T, hidden: boolean): T {
+function countedStub<T extends StubMethods>(stub: T, hidden: boolean, calls = objectCalls): T {
   return new Proxy(stub, {
     get(target, property) {
       if (typeof property !== "string") return undefined;
       if (hidden && property === "readTruthHostSessions") {
         return () => {
-          objectCalls.push(property);
+          calls.push(property);
           return Promise.reject(new TypeError(MISSING_JOINED_READ));
         };
       }
       const value = target[property];
       if (property === "then" || typeof value !== "function") return value;
       return (...args: unknown[]) => {
-        objectCalls.push(property);
+        calls.push(property);
         return Function.prototype.apply.call(value, target, args);
       };
     },
@@ -237,14 +238,15 @@ function countedStub<T extends StubMethods>(stub: T, hidden: boolean): T {
 function countedNamespace<T extends Rpc.DurableObjectBranded | undefined>(
   namespace: DurableObjectNamespace<T>,
   hidden: boolean,
+  calls = objectCalls,
 ): DurableObjectNamespace<T> {
   return {
     newUniqueId: (options) => namespace.newUniqueId(options),
     idFromName: (name) => namespace.idFromName(name),
     idFromString: (id) => namespace.idFromString(id),
-    get: (id, options) => countedStub(namespace.get(id, options), hidden),
-    getByName: (name, options) => countedStub(namespace.getByName(name, options), hidden),
-    jurisdiction: (jurisdiction) => countedNamespace(namespace.jurisdiction(jurisdiction), hidden),
+    get: (id, options) => countedStub(namespace.get(id, options), hidden, calls),
+    getByName: (name, options) => countedStub(namespace.getByName(name, options), hidden, calls),
+    jurisdiction: (jurisdiction) => countedNamespace(namespace.jurisdiction(jurisdiction), hidden, calls),
   };
 }
 
@@ -358,6 +360,7 @@ export type ProbeRequest =
   | { op: "use-source"; hostId: string; source: HostTruthSource }
   | { op: "d1-sessions"; hostId: string }
   | { op: "revoke-sign-in"; userId: string }
+  | { op: "expire-sign-in"; userId: string; expiresAt: number }
   | { op: "remove-member"; hostId: string; membershipId: string }
   | { op: "delete-host"; hostId: string }
   | { op: "d1-events"; hostId: string }
@@ -743,6 +746,12 @@ async function run(
         .bind(Date.now(), request.userId)
         .run();
       return { ok: true };
+    case "expire-sign-in":
+      await env.DB.prepare("UPDATE auth_sessions SET expires_at = ? WHERE user_id = ?")
+        .bind(request.expiresAt, request.userId)
+        .run();
+      await Effect.runPromise(syncSessionTruthUsers(context.bindings, [request.userId]));
+      return { ok: true };
     case "remove-member": {
       const result = await outcome(
         plane.changeMembership("owner", { hostId: request.hostId, membershipId: request.membershipId, revoke: true }),
@@ -881,6 +890,7 @@ export default {
   async fetch(request: Request, env: ProbeEnv): Promise<Response> {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
     objectCalls.splice(0);
+    accountCalls.splice(0);
     const calls: D1Call[] = [];
     const count: D1Count = { rowsRead: 0 };
     const race = body.request.op === "register" ? (body.request.race ?? []) : [];
@@ -911,7 +921,7 @@ export default {
       HOST_TRUTH_MODE: "read",
       HOST_TRUTH_SOURCE: body.options.source,
       HOST_TRUTH_SAMPLE: "1000000",
-      ACCOUNT_LIVE: env.ACCOUNT_LIVE,
+      ACCOUNT_LIVE: countedNamespace(env.ACCOUNT_LIVE, false, accountCalls),
       SESSION_TRUTH_MODE: "read",
       SESSION_TRUTH_COMPARE_SAMPLE: "1000000",
       TICKET_TRUTH_MODE: "read",
@@ -952,6 +962,7 @@ export default {
       backgroundD1: calls,
       signal: signalCalls,
       objectCalls: objectCalls.splice(0),
+      accountCalls: accountCalls.splice(0),
     });
   },
 };

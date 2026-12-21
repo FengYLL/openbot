@@ -97,4 +97,5 @@ export const messages = {
   "error.import.transferValuesCleared": "{name}：它的参数或地址中可能含有机密的值已被移除。请在“设置”中重新输入。",
   "error.import.transferSharedKept": "共享文件夹中有 {number} 个文件在这里已经存在，因此保持原样。",
   "error.import.transferPartSkipped": "文件的部分内容无法导入。其他部分已在此服务器上，请不要再次导入该文件。",
+  "error.import.transferStalled": "服务器没有响应，上传已停止。检查网络连接，然后重试。",
 } as const satisfies PartialTranslation<typeof source>;

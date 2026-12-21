@@ -777,6 +777,10 @@ export function parseBunVersion(output: string): string {
   return `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}`;
 }
 
+export function claudeRestoresUsageTotals(version: string): boolean {
+  return isMinimumVersion(version, [2, 1, 280]);
+}
+
 export function claudeTakesPromptSnapshotFlag(version: string): boolean {
   return isMinimumVersion(version, [2, 1, 263]);
 }
