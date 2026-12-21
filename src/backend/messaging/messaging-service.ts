@@ -73,6 +73,7 @@ import {
   type MessagingStopReason,
   type MessagingTelegramSend,
   type MessagingThreads,
+  type MessagingTriggerFile,
   TELEGRAM_LINKED_CHATS,
 } from "./messaging-threads";
 import {
@@ -337,6 +338,7 @@ export class MessagingService {
       discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
       telegram: (connectionId, send) => this.#outboundTelegram(connectionId, send),
       slack: (connectionId, send) => this.#outboundSlack(connectionId, send),
+      slackFiles: (connectionId, files) => this.#slackTriggerFiles(connectionId, files),
       changePost: (connectionId, placeId, change, askerIds) =>
         this.#outboundChangePost(connectionId, placeId, change, askerIds),
     });
@@ -1410,7 +1412,8 @@ export class MessagingService {
             : this.#setState(live, state),
         );
       },
-      message: (message) => this.#dispatch(this.#receive(live, message)),
+      message: (message) =>
+        this.#dispatch(this.#completeFiles(live, message).pipe(Effect.flatMap((full) => this.#receive(live, full)))),
       action: (action) => this.#dispatch(this.#action(live, action)),
       renamed: (workspaceName) => this.#dispatch(this.#renamed(live, workspaceName)),
       placeCreated: (platformChannelId) => {
@@ -1832,6 +1835,29 @@ export class MessagingService {
       () => messagingIo(() => rm(staging, { recursive: true, force: true })).pipe(Effect.orDie),
     );
   }, Effect.uninterruptible);
+
+  #completeFiles(live: LiveConnection, message: InboundMessage): Effect.Effect<InboundMessage> {
+    if (!live.adapter.completeFiles || message.files.every((file) => file.url)) return Effect.succeed(message);
+    return live.adapter.completeFiles(message.files).pipe(Effect.map((files) => ({ ...message, files })));
+  }
+
+  readonly #slackTriggerFiles = Effect.fn("MessagingService.slackTriggerFiles")(function* (
+    this: MessagingService,
+    connectionId: string,
+    files: readonly MessagingTriggerFile[],
+  ) {
+    const live = this.#live.get(connectionId);
+    if (!live?.identity || live.record.platform !== "slack" || !live.adapter.completeFiles)
+      return { paths: [], missing: files.map((file) => `${file.name} (Slack is not connected now)`) };
+    const staging = yield* Effect.acquireRelease(Effect.succeed(join(this.#downloadsRoot, randomUUID())), (folder) =>
+      messagingIo(() => rm(folder, { recursive: true, force: true })).pipe(Effect.ignore),
+    );
+    const complete = yield* live.adapter.completeFiles(
+      files.map((file) => ({ id: file.id, name: file.name, mimeType: "application/octet-stream", size: 0, url: "" })),
+    );
+    const { paths, skipped } = yield* this.#download(live.adapter, complete, staging);
+    return { paths, missing: [...skipped].map(([file, reason]) => `${file.name} (${reason})`) };
+  });
 
   #authorAllowed(connectionId: string, message: InboundMessage): boolean {
     const allowed = this.#threads.store.allowedRoles(connectionId);

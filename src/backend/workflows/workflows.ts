@@ -97,6 +97,8 @@ import type {
   MessagingSlackSend,
   MessagingTelegramMention,
   MessagingTelegramSend,
+  MessagingTriggerFile,
+  MessagingTriggerFiles,
 } from "../messaging/messaging-threads";
 import { resultText } from "../routine-results/routine-results";
 import type { ReceivedWebhookEvent } from "../routine-store";
@@ -141,6 +143,7 @@ import {
 import {
   type SlackOutputPlan,
   slackOutputPlan,
+  slackTriggerFiles,
   slackTriggerMatches,
   slackTriggerMessage,
   workflowSlackPayload,
@@ -341,6 +344,10 @@ export interface WorkflowsDependencies {
     idempotencyKey: string;
   }): Effect.Effect<string, { readonly cause: unknown }>;
   filePath?: (attachmentId: string) => Effect.Effect<string | null, { readonly cause: unknown }>;
+  slackFiles?: (
+    connectionId: string,
+    files: readonly MessagingTriggerFile[],
+  ) => Effect.Effect<MessagingTriggerFiles, never, Scope.Scope>;
   stopDelivery(agentId: string, deliveryId: string): Effect.Effect<void, { readonly cause: unknown }>;
   generateText(request: WorkflowTextRequest): Effect.Effect<string, { readonly message: string }>;
   chooseTextModel?: (
@@ -569,8 +576,49 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return Result.succeed(paths);
         });
 
+        const handOffAgentStep = Effect.fn("Workflows.handOffAgentStep")(function* (
+          step: StoredWorkflowStep,
+          agentId: string,
+          run: StoredWorkflowRun | null,
+          text: string,
+          sourcePaths: readonly string[],
+        ) {
+          const sent = yield* dependencies
+            .sendHandoff({
+              run: {
+                id: step.runId ?? step.id,
+                routineId: step.workflowId,
+                routineName: titleOf(step.workflowId),
+                scheduledFor: run?.scheduledFor ?? run?.startedAt ?? step.createdAt,
+              },
+              agentId,
+              text,
+              sourcePaths,
+              idempotencyKey: `workflow-step:${step.id}`,
+            })
+            .pipe(Effect.exit);
+          if (Exit.isSuccess(sent)) {
+            runs.attachDelivery(step.id, sent.value, now());
+            return;
+          }
+          logger.warn("A workflow could not send a step to its agent.", {
+            stepId: step.id,
+            agentId,
+            cause: String(sent.cause),
+          });
+          settle(step, { status: "failed", error: sourceText("error.workflow.handoffFailed") });
+        });
+
+        const slackFilesFor = (step: StoredWorkflowStep, run: StoredWorkflowRun | null, graph?: WorkflowGraph) => {
+          if (run?.source !== "slack" || !run.triggerNodeId || !dependencies.slackFiles) return null;
+          const fed = graph?.edges.some((edge) => edge.from === run.triggerNodeId && edge.to === step.nodeId);
+          return fed ? slackTriggerFiles(run.payload) : null;
+        };
+
         const sendAgentStep = Effect.fn("Workflows.sendAgentStep")(function* (step: StoredWorkflowStep) {
-          if (!step.agentId) {
+          if (working.has(step.id)) return;
+          const agentId = step.agentId;
+          if (!agentId) {
             settle(step, { status: "failed", error: sourceText("error.workflow.agentMissing") });
             return;
           }
@@ -585,30 +633,36 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             return;
           }
           const sourcePaths = resolved.success;
-          const sent = yield* dependencies
-            .sendHandoff({
-              run: {
-                id: step.runId ?? step.id,
-                routineId: step.workflowId,
-                routineName: titleOf(step.workflowId),
-                scheduledFor: run?.scheduledFor ?? run?.startedAt ?? step.createdAt,
-              },
-              agentId: step.agentId,
-              text: agentHandoffText(step.input, sourcePaths.length),
-              sourcePaths,
-              idempotencyKey: `workflow-step:${step.id}`,
-            })
-            .pipe(Effect.exit);
-          if (Exit.isSuccess(sent)) {
-            runs.attachDelivery(step.id, sent.value, now());
+          const slack = slackFilesFor(step, run, graph);
+          const slackFiles = dependencies.slackFiles;
+          if (!slack || !slackFiles) {
+            yield* handOffAgentStep(step, agentId, run, agentHandoffText(step.input, sourcePaths.length), sourcePaths);
             return;
           }
-          logger.warn("A workflow could not send a step to its agent.", {
-            stepId: step.id,
-            agentId: step.agentId,
-            cause: String(sent.cause),
-          });
-          settle(step, { status: "failed", error: sourceText("error.workflow.handoffFailed") });
+          const work = Effect.scoped(
+            Effect.gen(function* () {
+              const fetched = yield* slackFiles(slack.connectionId, slack.files);
+              const room = Math.max(0, INPUT_LIMITS.attachments - sourcePaths.length);
+              const paths = [...sourcePaths, ...fetched.paths.slice(0, room)];
+              const over = fetched.paths.length - Math.min(room, fetched.paths.length);
+              const missing = [
+                ...fetched.missing,
+                ...(over ? [`${over} more (more than ${INPUT_LIMITS.attachments} files)`] : []),
+              ];
+              const note = missing.length
+                ? `\n\n(Files of the Slack message that did not arrive: ${missing.join(", ")})`
+                : "";
+              yield* handOffAgentStep(
+                step,
+                agentId,
+                run,
+                `${agentHandoffText(step.input, paths.length)}${note}`,
+                paths,
+              );
+              yield* requestSweep();
+            }),
+          ).pipe(Effect.ensuring(Effect.sync(() => working.delete(step.id))));
+          yield* Effect.forkIn(work, scope).pipe(Effect.tap((fiber) => Effect.sync(() => working.set(step.id, fiber))));
         });
 
         const askAnswerFix = Effect.fn("Workflows.askAnswerFix")(function* (

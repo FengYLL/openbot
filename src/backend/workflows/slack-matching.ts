@@ -9,7 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import type { MessagingSlackMention, MessagingSlackSend } from "../messaging/messaging-threads";
+import type { MessagingSlackMention, MessagingSlackSend, MessagingTriggerFile } from "../messaging/messaging-threads";
 import { EXTERNAL_EVENT_END, EXTERNAL_EVENT_START } from "../webhook-trigger";
 import { withoutEvents } from "./github-output";
 
@@ -62,7 +62,12 @@ export function workflowSlackPayload(nodeId: string, mention: MessagingSlackMent
         authorId: mention.authorId,
         author: mention.authorName,
         text: mention.text,
-        attachments: mention.files.map((file) => ({ name: file.name, contentType: file.mimeType, size: file.size })),
+        attachments: mention.files.map((file) => ({
+          name: file.name,
+          contentType: file.mimeType,
+          size: file.size,
+          id: file.id,
+        })),
       },
     }),
     EXTERNAL_EVENT_END,
@@ -88,6 +93,17 @@ export function slackTriggerMessage(payload: string | null): SlackTriggerMessage
   return isString(connectionId) && isString(channelId) && isString(messageId) && isString(threadId)
     ? { connectionId, channelId, messageId, threadId }
     : null;
+}
+
+export function slackTriggerFiles(
+  payload: string | null,
+): { connectionId: string; files: MessagingTriggerFile[] } | null {
+  const data = slackEventData(payload);
+  if (!data || !isString(data.connectionId) || !Array.isArray(data.attachments)) return null;
+  const files = data.attachments
+    .filter(isDynamicRecord)
+    .flatMap((file) => (isString(file.id) && isString(file.name) ? [{ id: file.id, name: file.name }] : []));
+  return files.length ? { connectionId: data.connectionId, files } : null;
 }
 
 export type SlackOutputPlan = { connectionId: string; send: MessagingSlackSend } | { error: string };

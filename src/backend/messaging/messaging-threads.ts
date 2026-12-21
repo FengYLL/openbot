@@ -162,6 +162,10 @@ export interface MessagingOutbound {
     connectionId: string,
     send: MessagingSlackSend,
   ): Effect.Effect<{ posted: true } | { failure: Exclude<MessagingPostFailure, "gone"> }>;
+  slackFiles(
+    connectionId: string,
+    files: readonly MessagingTriggerFile[],
+  ): Effect.Effect<MessagingTriggerFiles, never, Scope.Scope>;
   changePost(
     connectionId: string,
     placeId: string,
@@ -191,6 +195,16 @@ export type MessagingSlackSend =
   | { action: "reply"; channelId: string; threadId: string; text: string }
   | { action: "post"; channelId: string; text: string }
   | { action: "react"; channelId: string; messageId: string; emoji: string };
+
+export interface MessagingTriggerFile {
+  id: string;
+  name: string;
+}
+
+export interface MessagingTriggerFiles {
+  paths: string[];
+  missing: string[];
+}
 
 export interface MessagingSlackMention {
   connectionId: string;
@@ -457,6 +471,16 @@ export class MessagingThreads {
     if (!outbound) return { failure: "not-running" };
     return yield* outbound.slack(connectionId, send);
   });
+
+  slackFiles(
+    connectionId: string,
+    files: readonly MessagingTriggerFile[],
+  ): Effect.Effect<MessagingTriggerFiles, never, Scope.Scope> {
+    const record = this.store.connection(connectionId);
+    const outbound = this.#outbound;
+    if (record?.enabled && record.platform === "slack" && outbound) return outbound.slackFiles(connectionId, files);
+    return Effect.succeed({ paths: [], missing: files.map((file) => `${file.name} (Slack is not connected now)`) });
+  }
 
   readonly outboundTool = Effect.fn("MessagingThreads.outboundTool")(function* (
     this: MessagingThreads,

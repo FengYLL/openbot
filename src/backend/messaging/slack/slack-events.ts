@@ -99,19 +99,26 @@ export function slackInboundAction(payload: unknown, workspaceId: string): Inbou
 
 function inboundFiles(value: unknown): InboundFile[] {
   if (!Array.isArray(value)) return [];
-  return value.filter(isDynamicRecord).flatMap((file: DynamicRecord) =>
-    isString(file.id) && isString(file.url_private_download)
-      ? [
-          {
-            id: file.id,
-            name: isString(file.name) ? file.name : file.id,
-            mimeType: isString(file.mimetype) ? file.mimetype : "application/octet-stream",
-            size: isNumber(file.size) ? file.size : 0,
-            url: file.url_private_download,
-          },
-        ]
-      : [],
-  );
+  return value.filter(isDynamicRecord).flatMap((file) => {
+    const inbound = slackInboundFile(file);
+    return inbound ? [inbound] : [];
+  });
+}
+
+export function slackInboundFile(file: DynamicRecord): InboundFile | null {
+  if (!isString(file.id)) return null;
+  const url = isString(file.url_private_download)
+    ? file.url_private_download
+    : isString(file.url_private)
+      ? file.url_private
+      : "";
+  return {
+    id: file.id,
+    name: isString(file.name) ? file.name : file.id,
+    mimeType: isString(file.mimetype) ? file.mimetype : "application/octet-stream",
+    size: isNumber(file.size) ? file.size : 0,
+    url,
+  };
 }
 
 function addressesBotId(event: DynamicRecord, text: string, botUserId: string, botId: string): boolean {

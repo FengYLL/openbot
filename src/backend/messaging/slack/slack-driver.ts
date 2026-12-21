@@ -22,7 +22,7 @@ import type {
   StatusReaction,
 } from "../messaging-types";
 import { MessagingAdapterError, MessagingConnectionError } from "../messaging-types";
-import { plainText, SLACK_ACTION_IDS, slackMentionIds } from "./slack-events";
+import { plainText, SLACK_ACTION_IDS, slackInboundFile, slackMentionIds } from "./slack-events";
 import { SlackEventsTransport } from "./slack-events-transport";
 import { slackChunks, slackMrkdwn } from "./slack-render";
 import { SlackApiError, SlackWebApi } from "./slack-web-api";
@@ -418,6 +418,20 @@ class SlackAdapter implements MessagingAdapter {
 
   download(file: InboundFile, destination: string, maxBytes: number): Effect.Effect<void, MessagingAdapterError> {
     return this.#api.download(file.url, destination, maxBytes);
+  }
+
+  completeFiles(files: readonly InboundFile[]): Effect.Effect<InboundFile[]> {
+    return Effect.forEach(files, (file) =>
+      file.url
+        ? Effect.succeed(file)
+        : this.#api.call("files.info", { file: file.id }).pipe(
+            Effect.map((payload) => {
+              const fresh = isDynamicRecord(payload.file) ? slackInboundFile(payload.file) : null;
+              return fresh?.id === file.id && fresh.url ? fresh : file;
+            }),
+            Effect.orElseSucceed(() => file),
+          ),
+    );
   }
 
   authorName(userId: string): Effect.Effect<string> {
