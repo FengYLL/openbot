@@ -13,6 +13,7 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/history-sent-note-e2e");
 const AGENT_ID = "lead";
 const MATE_ID = "mate";
+const HELPER_ID = "helper";
 const THREAD_ID = `openbot-thread-${AGENT_ID}`;
 const WORD = "sentnoteword";
 
@@ -76,6 +77,27 @@ const messages: ConversationMessage[] = [
     },
   },
   {
+    id: "outbox-sent-two",
+    turnId: "turn-user",
+    author: "system",
+    source: "system",
+    text: `The ${WORD} plan for two teammates.`,
+    createdAt: at(4),
+    status: "completed",
+    itemType: AGENT_EXCHANGE_ITEM_TYPE,
+    exchange: {
+      direction: "outgoing",
+      messageId: "sent-two",
+      senderAgentId: AGENT_ID,
+      recipientAgentIds: [MATE_ID, HELPER_ID],
+      replyToMessageId: null,
+      deliveries: [
+        { id: "delivery-two-mate", recipientAgentId: MATE_ID, status: "completed", position: null, error: null },
+        { id: "delivery-two-helper", recipientAgentId: HELPER_ID, status: "completed", position: null, error: null },
+      ],
+    },
+  },
+  {
     id: "inbox-answer",
     turnId: "turn-answer",
     author: "agent",
@@ -97,6 +119,11 @@ const messages: ConversationMessage[] = [
     },
   },
 ];
+
+const sentRecipients = new Map([
+  ["outbox-sent", [MATE_ID]],
+  ["outbox-sent-two", [MATE_ID, HELPER_ID]],
+]);
 
 interface Entry {
   messageId: string | null;
@@ -124,7 +151,7 @@ mkdirSync(home, { recursive: true });
 const database = new OpenBotDatabase(userData);
 try {
   await runCauseEffect(database.initialize());
-  database.replaceAgents("history-sent-note", [agent(AGENT_ID), agent(MATE_ID)], "agents.imported");
+  database.replaceAgents("history-sent-note", [agent(AGENT_ID), agent(MATE_ID), agent(HELPER_ID)], "agents.imported");
   database.persistConversation(
     { agentId: AGENT_ID, threadId: THREAD_ID, activeTurnId: null, revision: 0, messages },
     "conversation.seeded",
@@ -163,15 +190,16 @@ try {
     ["search across chats", report.searchAll],
   ] as const) {
     const ids = list.map((entry) => entry.messageId);
-    for (const id of ["user-request", "assistant-reply", "outbox-sent", "inbox-answer"]) {
+    for (const id of ["user-request", "assistant-reply", "outbox-sent", "outbox-sent-two", "inbox-answer"]) {
       if (!ids.includes(id)) report.failures.push(`${name} did not return ${id}.`);
     }
     for (const entry of list) {
-      const sent = entry.messageId === "outbox-sent";
-      if (sent && !entry.shown?.includes("closed row"))
-        report.failures.push(`${name} gave the message to a teammate no closed-row note.`);
-      if (sent && JSON.stringify(entry.sentTo) !== JSON.stringify([MATE_ID]))
-        report.failures.push(`${name} lost sentTo on the message to a teammate.`);
+      const recipients = entry.messageId ? sentRecipients.get(entry.messageId) : undefined;
+      const sent = recipients !== undefined;
+      if (sent && !(entry.shown?.includes("closed row") && entry.shown.includes("agent count")))
+        report.failures.push(`${name} gave ${entry.messageId} no note for a name or an agent count.`);
+      if (sent && JSON.stringify(entry.sentTo) !== JSON.stringify(recipients))
+        report.failures.push(`${name} lost sentTo on ${entry.messageId}.`);
       if (!sent && entry.shown !== null) report.failures.push(`${name} gave ${entry.messageId} a note.`);
     }
   }

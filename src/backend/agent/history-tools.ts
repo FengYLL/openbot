@@ -57,7 +57,7 @@ const SEARCH_ALL_CHARACTERS = 8_000;
 const SEARCH_SCAN_ROWS = 200;
 const SEARCH_TERMS = /"([^"]+)"|(\S+)/gu;
 const SENT_TO_TEAMMATE_SHOWN =
-  "A message to a teammate, not a reply to the user. The chat shows it only as a closed row with the teammate's name, not as a reply.";
+  "A message to a teammate, not a reply to the user. The chat shows it only as a closed row with the teammate's name or an agent count, not as a reply.";
 
 function searchTerms(query: string): string[] {
   return [...query.toLowerCase().matchAll(SEARCH_TERMS)].flatMap((match) => {
