@@ -163,6 +163,7 @@ const decide = (text, model) => {
     const run = nextRun(mode);
     if (mode === "channel-narration-only" || mode === "channel-narration-after-step") return { kind: "narration", mode, after: true, only: mode === "channel-narration-only", calls: [], empty: false, reply: "" };
     if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet" || mode === "chat-late-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
+    if (mode === "chat-late-quiet-answer") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, before: "Beta found a second leak in the east wing.", reply: "" };
     if (mode === "chat-late-quiet-text") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: false, reply: "Turn ended without posting anything." };
     const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || ((mode === "empty-on-primary" || mode === "channel-retry-backup") && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
@@ -170,7 +171,7 @@ const decide = (text, model) => {
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
   if (named) return { kind: "calls", calls: JSON.parse(named[1]), empty: false, reply: "Asked." };
   const question = /TEAM-QUESTION mode:([a-z-]+)/.exec(text);
-  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user", "chat-late-quiet", "chat-late-quiet-text"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
+  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user", "chat-late-quiet", "chat-late-quiet-text", "chat-late-quiet-answer"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
   if (text.includes("ended its turn without a reply")) return { kind: "empty", calls: [], empty: true, reply: "" };
@@ -212,6 +213,11 @@ const answer = (message) => {
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", aggregatedOutput: "", exitCode: 0 } } });
         return setTimeout(() => process.exit(1), 50);
       }
+      if (turn.before) {
+        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: { type: "agentMessage", id: "before-" + turnId, text: turn.before, phase: "final_answer" } } });
+        turn.toolItem = { type: "dynamicToolCall", id: "dynamic-" + turnId, namespace: "openbot", tool: "routine_no_update", arguments: {}, status: "inProgress" };
+        write({ method: "item/started", params: { threadId: params.threadId, turnId, item: turn.toolItem } });
+      }
       return callNext(turn);
     }
     case "turn/interrupt": {
@@ -235,6 +241,10 @@ process.stdin.on("data", (chunk) => {
       else if (!message.method && waiting.has(message.id)) {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
+        if (turn.toolItem) {
+          write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: { ...turn.toolItem, status: "completed" } } });
+          turn.toolItem = null;
+        }
         callNext(turn);
       }
     }
@@ -1301,6 +1311,32 @@ try {
         outcome.lateMessages,
         [{ text: "Turn ended without posting anything.", itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE }],
         "OpenBot keeps the text, folded under the quiet turn.",
+      );
+      assert.deepEqual(outcome.errors, []);
+      return outcome;
+    },
+  );
+
+  await check(
+    "in a WhatsApp group, an answer written before routine_no_update for a late result stays shown and posted",
+    async () => {
+      const outcome = await lateResultFromWhatsAppGroup(lead.id, alpha.id, beta.id, "chat-late-quiet-answer");
+      assert.equal(outcome.turns.length, 1, `The late result runs once: ${JSON.stringify(outcome)}`);
+      assert.deepEqual(
+        outcome.ends.filter((end) => end.followUp).map(({ answer, quiet }) => ({ answer, quiet })),
+        [
+          { answer: "Team done.", quiet: false },
+          { answer: "Beta found a second leak in the east wing.", quiet: false },
+        ],
+        "The group gets both answers.",
+      );
+      assert.deepEqual(
+        outcome.lateMessages,
+        [
+          { text: "Beta found a second leak in the east wing.", itemType: "final_answer" },
+          { text: "Reading the results.", itemType: "commentary" },
+        ],
+        "OpenBot shows the answer as a reply.",
       );
       assert.deepEqual(outcome.errors, []);
       return outcome;
