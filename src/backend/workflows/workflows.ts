@@ -1529,8 +1529,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
 
         const stopNow = Effect.fn("Workflows.stopNow")(function* (step: StoredWorkflowStep) {
           if (paidMedia.has(step.id) || (!working.has(step.id) && resumesPaidMedia(step))) return;
-          if (step.deliveryId && step.agentId)
-            yield* dependencies.stopDelivery(step.agentId, step.deliveryId).pipe(
+          const fiber = working.get(step.id);
+          if (fiber) yield* Fiber.interrupt(fiber);
+          const current = runs.step(step.id) ?? step;
+          if (current.deliveryId && current.agentId)
+            yield* dependencies.stopDelivery(current.agentId, current.deliveryId).pipe(
               Effect.catch((failure) =>
                 Effect.sync(() =>
                   logger.warn("A workflow step's delivery did not stop.", {
@@ -1540,8 +1543,6 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 ),
               ),
             );
-          const fiber = working.get(step.id);
-          if (fiber) yield* Fiber.interrupt(fiber);
           settle(step, { status: "stopped" });
           working.delete(step.id);
         });

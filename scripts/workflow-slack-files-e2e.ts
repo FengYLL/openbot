@@ -254,6 +254,16 @@ const messaging = new MessagingService({
 });
 
 const handoffs: { text: string; files: { name: string; content: string }[] }[] = [];
+const stoppedDeliveries: string[] = [];
+let handoffGate: { entered: boolean; release: () => void; done: Promise<void> } | null = null;
+function holdNextHandoff() {
+  let release = () => {};
+  const done = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  handoffGate = { entered: false, release, done };
+  return handoffGate;
+}
 const workflows = await Effect.runPromise(
   createWorkflows({
     store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
@@ -263,7 +273,13 @@ const workflows = await Effect.runPromise(
     delivery: () => null,
     turnAnswer: () => null,
     sendHandoff: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        const gate = handoffGate;
+        if (gate) {
+          handoffGate = null;
+          gate.entered = true;
+          yield* Effect.promise(() => gate.done);
+        }
         handoffs.push({
           text: input.text,
           files: input.sourcePaths.map((path) => ({ name: basename(path), content: readFileSync(path, "utf8") })),
@@ -271,7 +287,7 @@ const workflows = await Effect.runPromise(
         return `delivery-${handoffs.length}`;
       }),
     slackFiles: (connectionId, files, reservedBytes) => agents.messaging.slackFiles(connectionId, files, reservedBytes),
-    stopDelivery: () => Effect.void,
+    stopDelivery: (_agentId, deliveryId) => Effect.sync(() => void stoppedDeliveries.push(deliveryId)),
     generateText: () => Effect.succeed(""),
     notify: () => {},
     connectionOn: () => true,
@@ -328,6 +344,7 @@ try {
   );
   await workflowFor("Transcribe", "transcribe", transcriber.id);
   await workflowFor("Check", "check this", transcriber.id);
+  const held = await workflowFor("Hold", "hold this", transcriber.id);
 
   await step("a voice clip with no download link reaches the workflow agent as a file (#35490)", async () => {
     voiceMention("transcribe", CLIP);
@@ -353,6 +370,23 @@ try {
     const input = handoff.text.indexOf("\n\n--- input ---\n");
     assert.ok(input < 0 || at < input, "The missing-file note is inside the step input.");
     return { note, beforeInput: input >= 0 };
+  });
+
+  await step("Stop during the Slack handoff also stops the agent's new delivery", async () => {
+    const gate = holdNextHandoff();
+    voiceMention("hold this", CLIP);
+    await waitFor("the held handoff", () => (gate.entered ? true : null));
+    const run = (await runCauseEffect(workflows.runs({ workflowId: held, limit: 1 }))).runs[0];
+    assert.ok(run, "The held workflow has no run.");
+    const stopping = runCauseEffect(workflows.stopRun(run.run.id));
+    gate.release();
+    await stopping;
+    const delivery = `delivery-${handoffs.length}`;
+    await waitFor("the stop of the new delivery", () => (stoppedDeliveries.includes(delivery) ? true : null));
+    const after = (await runCauseEffect(workflows.runs({ workflowId: held, limit: 1 }))).runs[0];
+    const agentStep = after?.steps.find((item) => item.nodeId === "transcribe");
+    assert.equal(agentStep?.status, "stopped", "The agent step is not stopped.");
+    return { stopped: delivery, step: agentStep?.status };
   });
 
   await step("a deleted or hidden Slack file is still left out", async () => {
