@@ -49,6 +49,8 @@ const dropbox = join(root, "dropbox");
 const linkedExtra = join(root, "linked-extra");
 const commaSibling = join(root, "extra, archive");
 const commaExcluded = join(extra, "tax, private");
+const twoCommaSibling = join(root, "extra, b, c");
+const spacedCommaSibling = join(root, "extra,  b");
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
@@ -93,6 +95,16 @@ const CARD_CALLS: Call[] = [
   },
   { toolCallId: "real-path-of-linked-excluded", command: `cat ${vault}/key.txt`, paths: `${vault}/key.txt` },
   { toolCallId: "comma-sibling", command: `cat "${commaSibling}/notes.txt"`, paths: `${commaSibling}/notes.txt` },
+  {
+    toolCallId: "two-comma-sibling",
+    command: `cat "${twoCommaSibling}/notes.txt"`,
+    paths: `${twoCommaSibling}/notes.txt`,
+  },
+  {
+    toolCallId: "spaced-comma-sibling",
+    command: `cat "${spacedCommaSibling}/notes.txt"`,
+    paths: `${spacedCommaSibling}/notes.txt`,
+  },
   { toolCallId: "comma-excluded", command: `cat "${commaExcluded}/key.txt"`, paths: `${commaExcluded}/key.txt` },
   {
     toolCallId: "chained-cd-link",
@@ -203,6 +215,8 @@ try {
     dropbox,
     commaSibling,
     commaExcluded,
+    twoCommaSibling,
+    spacedCommaSibling,
   ])
     await mkdir(folder, { recursive: true });
   await writeFile(join(workspace, "docs", "readme.md"), "hello\n");
@@ -218,6 +232,8 @@ try {
   await symlink(dropbox, linkedExtra);
   await symlink(outside, join(extra, "docs", "link"));
   await writeFile(join(commaSibling, "notes.txt"), "hello\n");
+  await writeFile(join(twoCommaSibling, "notes.txt"), "hello\n");
+  await writeFile(join(spacedCommaSibling, "notes.txt"), "hello\n");
   await writeFile(join(commaExcluded, "key.txt"), "secret\n");
 
   report.copilot = await run("copilot", COPILOT_ACP_FLAVOR, CONFINEMENT);

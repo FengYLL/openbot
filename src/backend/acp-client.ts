@@ -6301,7 +6301,7 @@ async function readsConfinedPaths(
   if (toolCall.kind !== "read" || toolCall.title !== UNTRUSTED_PATHS_TITLE) return false;
   if (!options.some((option) => option.kind === "allow_always")) return false;
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
-  const entries = input && typeof input.path === "string" ? input.path.split(", ").map((entry) => entry.trim()) : [];
+  const entries = input && typeof input.path === "string" ? input.path.split(", ") : [];
   if (entries.length === 0 || !entries.every(plainPathEntry)) return false;
   const paths = reachablePaths(cwd, entries);
   if (!paths) return false;
@@ -6334,10 +6334,13 @@ function reachablePaths(cwd: string, entries: readonly string[]): string[] | nul
 }
 
 async function splitNameExists(entries: readonly string[], bases: readonly string[]): Promise<boolean> {
-  const heads = entries
-    .slice(0, -1)
-    .map((entry, index) => `${entry}, ${(entries[index + 1] ?? "").split(/[\\/]/u)[0]}`);
+  const heads = entries.flatMap((_, first) =>
+    entries
+      .slice(first + 1)
+      .map((last, index) => `${entries.slice(first, first + index + 1).join(", ")}, ${last.split(/[\\/]/u)[0]}`),
+  );
   const joined = heads.flatMap((head) => (isAbsolute(head) ? [head] : bases.map((base) => resolve(base, head))));
+  if (joined.length > REACHABLE_PATH_LIMIT) return true;
   const found = await Promise.all(
     joined.map((path) =>
       lstat(path).then(
@@ -6350,7 +6353,9 @@ async function splitNameExists(entries: readonly string[], bases: readonly strin
 }
 
 function plainPathEntry(entry: string): boolean {
-  return entry !== "" && !/[~$`*?{}[\]]/u.test(entry) && !entry.split(/[\\/]/u).includes("..");
+  return (
+    entry !== "" && entry.trim() === entry && !/[~$`*?{}[\]]/u.test(entry) && !entry.split(/[\\/]/u).includes("..")
+  );
 }
 
 async function nearestRealPath(path: string): Promise<string> {
