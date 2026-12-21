@@ -104,8 +104,8 @@ async function verify() {
       afterStart.skipRows === 0 && afterStart.catchUpRows === 0 && afterStart.nextRunAt === before,
     );
 
-    await command("restore");
     const restoredAt = Date.now();
+    await command("restore");
     const skipRows = routines.listRuns(channelId, skip.id, 50, true);
     const skipNext = Date.parse(routines.get(channelId, skip.id)?.trigger.nextRunAt ?? "");
     const restored = {

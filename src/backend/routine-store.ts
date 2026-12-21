@@ -1332,15 +1332,13 @@ export class RoutineStore {
   }
 
   #allActive({ only, excluded }: RoutineOwnerScope = {}): OwnedRoutine[] {
-    return databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT ${this.routineColumns} FROM ${this.tables.routineTable} WHERE active = 1 AND ${this.#hasSchedule}`,
-        )
-        .all(),
-    )
+    const owner = only === undefined ? "" : ` AND ${this.tables.ownerColumn} = ?`;
+    const statement = this.database.connection.prepare(
+      `SELECT ${this.routineColumns} FROM ${this.tables.routineTable} WHERE active = 1 AND ${this.#hasSchedule}${owner}`,
+    );
+    return databaseRows(only === undefined ? statement.all() : statement.all(only))
       .map((row) => this.#routine(row))
-      .filter((routine) => (only === undefined || routine.ownerId === only) && !excluded?.has(routine.ownerId));
+      .filter((routine) => !excluded?.has(routine.ownerId));
   }
 
   #routine(row: DynamicRecord): OwnedRoutine {

@@ -182,7 +182,11 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   }
 
   settleMissedOnRestore(channelId: string, now = new Date()): void {
-    this.#routines.skipMissed(now, undefined, { only: channelId });
+    try {
+      this.#routines.skipMissed(now, undefined, { only: channelId, excluded: this.#hooks.excludedChannels() });
+    } catch (error) {
+      this.#hooks.emitError("routine_scheduler_failed", error);
+    }
     this.#changed(channelId);
   }
 

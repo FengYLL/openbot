@@ -783,8 +783,7 @@ export class ChannelService {
               .map((task): ChannelTask => ({ ...task, error: sourceText("error.backend.channelTaskStopped") }))
           : [];
       const result = yield* channelSync(() => {
-        if (command.type === "restore" && channel.archived) this.hooks.settleMissedRoutines?.(channel.id);
-        return this.store.update(
+        const updated = this.store.update(
           { ...channel, archived: command.type === "archive" },
           {
             tasks: [
@@ -796,6 +795,9 @@ export class ChannelService {
           },
           operationId,
         );
+        if (command.type === "restore" && channel.archived && !this.store.get(channel.id).archived)
+          this.hooks.settleMissedRoutines?.(channel.id);
+        return updated;
       });
       this.publish(channel.id);
       yield* this.interruptTasks(channel.id, tasks);
