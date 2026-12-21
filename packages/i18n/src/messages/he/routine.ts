@@ -133,6 +133,11 @@ export const messages = {
   "routine.card.ran": { one: "שגרה אחת הופעלה", two: "שתי שגרות הופעלו", other: "{count} שגרות הופעלו" },
   "routine.card.settings": "הגדרות השגרה",
   "routine.card.stopped": { one: "אחת הופסקה", two: "שתיים הופסקו", other: "{count} הופסקו" },
+  "routine.card.showEarlier": {
+    one: "הצגת {count} ריצה קודמת",
+    two: "הצגת {count} ריצות קודמות",
+    other: "הצגת {count} ריצות קודמות",
+  },
   "routine.card.progressLabel": "שגרות שהסתיימו",
   "routine.card.actions": "פעולות נוספות עבור {name}",
   "routine.runStatus.queued": "בתור",

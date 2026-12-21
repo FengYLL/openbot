@@ -117,6 +117,7 @@ export const messages = {
   "routine.card.ran": { one: "{count} routine uitgevoerd", other: "{count} routines uitgevoerd" },
   "routine.card.settings": "Routine-instellingen",
   "routine.card.stopped": { one: "{count} gestopt", other: "{count} gestopt" },
+  "routine.card.showEarlier": { one: "{count} eerdere run tonen", other: "{count} eerdere runs tonen" },
   "routine.card.progressLabel": "Voltooide routines",
   "routine.card.actions": "Meer acties voor {name}",
   "routine.runStatus.queued": "In de wachtrij",

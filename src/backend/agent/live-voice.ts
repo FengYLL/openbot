@@ -3,6 +3,7 @@ import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import type {
   AgentEvent,
+  AgentPromptQuestion,
   AgentProviderId,
   AgentReasoningEffort,
   AgentSummary,
@@ -167,6 +168,7 @@ export interface LiveVoiceHooks {
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   turn(deliveryId: string): string | null;
+  questions(agentId: string, turnId: string, requestId: string | number): readonly AgentPromptQuestion[] | null;
   busy(agentId: string): boolean;
   answer(agentId: string, threadId: string, turnId: string): string | null;
   summarize(agentId: string, prompt: string): Effect.Effect<string, { readonly cause: unknown }>;
@@ -191,6 +193,15 @@ interface SpokenLine {
 
 function speechInput({ label, text }: SpokenLine): string {
   return label ? `${label}: ${JSON.stringify(text)}` : text;
+}
+
+function spokenCard(questions: readonly AgentPromptQuestion[]): string {
+  return questions
+    .map(({ question, options }) => {
+      const labels = (options ?? []).map((option) => option.label.trim()).filter(Boolean);
+      return labels.length ? `${question.trim()} ${labels.join(", ")}.` : question.trim();
+    })
+    .join(" ");
 }
 
 interface DeliveryUpdates {
@@ -224,6 +235,7 @@ interface LiveSession {
   readonly tasks: Set<Fiber.Fiber<void>>;
   readonly updates: Map<string, DeliveryUpdates>;
   readonly readUpdates: Set<string>;
+  readonly askedCards: Set<string>;
 }
 
 interface SentAsk {
@@ -290,6 +302,7 @@ export class LiveVoice {
       tasks: new Set(),
       updates: new Map(),
       readUpdates: new Set(),
+      askedCards: new Set(),
     };
     this.#sessions.set(session.id, session);
     relay.client.on("notification", session.onNotification);
@@ -365,6 +378,7 @@ export class LiveVoice {
   observe(event: AgentEvent): void {
     if (this.#sessions.size === 0) return;
     if (event.type === "conversation") this.#sayUpdates(event.snapshot);
+    if (event.type === "prompt") this.#sayCard(event.agentId, event.turnId, event.requestId);
     if (event.type === "queue-changed" || event.type === "turn-completed") {
       const agentId = event.type === "queue-changed" ? event.snapshot.agentId : event.agentId;
       for (const session of this.#sessions.values()) if (session.agentId === agentId) this.#answerSettled(session);
@@ -545,6 +559,22 @@ export class LiveVoice {
           fiber.addObserver(() => updates.speech.delete(fiber));
         }
       }
+    }
+  }
+
+  #sayCard(agentId: string, turnId: string, requestId: string | number): void {
+    for (const session of this.#sessions.values()) {
+      const card = `${turnId}:${requestId}`;
+      if (session.agentId !== agentId || session.askedCards.has(card)) continue;
+      if (![...session.updates.keys()].some((deliveryId) => this.#hooks.turn(deliveryId) === turnId)) continue;
+      session.askedCards.add(card);
+      this.#say(
+        session,
+        Effect.sync((): SpokenLine => {
+          const questions = this.#hooks.questions(agentId, turnId, requestId);
+          return { label: "Final answer", text: questions ? spokenCard(questions) : "" };
+        }),
+      );
     }
   }
 

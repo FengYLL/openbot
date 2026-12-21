@@ -111,6 +111,7 @@ export const messages = {
   "routine.card.ran": { other: "{count} rutinitas dijalankan" },
   "routine.card.settings": "Pengaturan rutinitas",
   "routine.card.stopped": { other: "{count} berhenti" },
+  "routine.card.showEarlier": { other: "Tampilkan {count} pelaksanaan sebelumnya" },
   "routine.card.progressLabel": "Rutinitas selesai",
   "routine.card.actions": "Tindakan lainnya untuk {name}",
   "routine.runStatus.queued": "Dalam antrean",

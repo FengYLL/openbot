@@ -39,6 +39,8 @@ import { FollowUpSync } from "@/features/servers/model/use-follow-ups";
 import { useMcpSignInReturns } from "@/features/servers/model/use-mcp-sign-in-returns";
 import { watchAndroidShares } from "@/features/share/model/android-share-watch";
 import { setShareSheetOpener } from "@/features/share/model/share-sheet-opener";
+import { AssistantLauncher } from "@/features/shortcuts/assistant-launcher";
+import { AssistantPanelHost } from "@/features/shortcuts/assistant-panel-controller";
 import type { ShortcutOpenTarget } from "@/features/shortcuts/model/shortcut-target";
 import { ShortcutVoiceCallStarter, startShortcutVoiceCall } from "@/features/shortcuts/shortcut-voice-call";
 import { logShortcutVoice, setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
@@ -311,7 +313,7 @@ function AuthenticatedStack() {
       }
       if (target.screen === "voice") {
         logShortcutVoice("Shortcut voice open reached the app");
-        whenUnlocked(() => startShortcutVoiceCall(target.agentId, target.serverId));
+        whenUnlocked(() => startShortcutVoiceCall(target.agentId, target.serverId, target.background));
         return;
       }
       whenUnlocked(() => {
@@ -473,6 +475,7 @@ function AuthenticatedStack() {
     <>
       <ShownScreenTracker onChange={setShown} />
       <ShortcutVoiceCallStarter openChat={openFromOutside} />
+      {isAndroid ? <AssistantLauncher openChat={openFromOutside} /> : null}
       <ExtensionSignInOpener />
       <Stack
         screenOptions={(props) => ({
@@ -665,6 +668,7 @@ export default function AuthenticatedLayout() {
       <FollowUpSync />
       <HomeOnboardingProvider>
         <OutboxProvider>
+          {isAndroid ? <AssistantPanelHost /> : null}
           <AppDrawerShell>
             <QueuedMessagesProvider>
               <AuthenticatedSplit>

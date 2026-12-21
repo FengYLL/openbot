@@ -3,7 +3,7 @@ import { EventEmitter, on, once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
-import type { AgentSummary, VoiceLiveEvent } from "@openbot/contracts/ipc";
+import type { AgentPromptQuestion, AgentSummary, VoiceLiveEvent } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
 import { Deferred, Effect, Schema } from "effect";
@@ -173,6 +173,8 @@ let busy = false;
 let sendError: Error | null = null;
 let sendGate: Deferred.Deferred<void> | null = null;
 let signedOut = false;
+const pendingCards = new Map<string | number, readonly AgentPromptQuestion[]>();
+const cardsSpoken: string[] = [];
 const voice = new LiveVoice({
   agent: () => agent,
   relay: () => Effect.succeed({ client: server, model: agent.model, effort: agent.reasoningEffort }),
@@ -192,6 +194,8 @@ const voice = new LiveVoice({
     }),
   reply: () => answer,
   turn: () => "agent-turn",
+  questions: (agentId, turnId, requestId) =>
+    agentId === agent.id && turnId === "agent-turn" ? (pendingCards.get(requestId) ?? null) : null,
   busy: () => busy,
   answer: (_agentId, _threadId, turnId) => (turnId === "typed-turn" ? "Typed **private**-value." : "Already spoken."),
   summarize: (_agentId, prompt) =>
@@ -328,6 +332,43 @@ try {
   );
   assert.equal(progress, "Checking redacted.");
   assert.ok(!server.answers.includes(progress));
+  const cardQuestion = (id: string, question: string, labels: string[] = []): AgentPromptQuestion => ({
+    id,
+    header: "",
+    question,
+    isSecret: false,
+    options: labels.length ? labels.map((label) => ({ label, description: "" })) : null,
+  });
+  const card = [
+    cardQuestion("day", "Which day suits you?", ["Monday", "Friday"]),
+    cardQuestion("seat", "Do you want a seat near private-value?"),
+  ];
+  const showCard = (requestId: string, turnId = "agent-turn") =>
+    voice.observe({ type: "prompt", requestId, agentId: agent.id, threadId: agent.threadId, turnId, questions: card });
+  pendingCards.set("card", card);
+  const asked = await server.speechAfter(() => showCard("card"));
+  assert.equal(asked, "Which day suits you? Monday, Friday. Do you want a seat near redacted?");
+  assert.equal(server.answers.at(-1), asked);
+  cardsSpoken.push(asked);
+  showCard("card");
+  showCard("closed-card");
+  pendingCards.set("typed-card", card);
+  showCard("typed-card", "typed-turn");
+  const second = [cardQuestion("meal", "Do you want a meal?")];
+  pendingCards.set("second-card", second);
+  const secondAsked = await server.speechAfter(() =>
+    voice.observe({
+      type: "prompt",
+      requestId: "second-card",
+      agentId: agent.id,
+      threadId: agent.threadId,
+      turnId: "agent-turn",
+      questions: second,
+    }),
+  );
+  assert.equal(secondAsked, "Do you want a meal?");
+  assert.equal(server.spoken.filter((text) => text === asked).length, 1);
+  cardsSpoken.push(secondAsked);
   const next = once(server, "delivery", { signal: AbortSignal.timeout(5_000) });
   server.voiceSays(progress);
   server.handoff("seat", "Check the booking.");
@@ -572,6 +613,7 @@ const report = {
   interrupted: server.interrupted,
   delivered: delivered.map(({ shown, request }) => ({ shown, request })),
   spoken: server.spoken,
+  cardsSpoken,
   summaries: summaries.length,
   stopped: !server.running,
   routes: routes.map(({ provider, model }) => ({ provider, model })),

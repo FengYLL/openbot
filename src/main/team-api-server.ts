@@ -419,6 +419,7 @@ import {
   REMOTE_CHAT_CONTENT_EVENT,
   type RemoteChatContentEvent,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import { ROUTINE_CALENDAR_PAGE_ROUTE } from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
 import { ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
@@ -1753,6 +1754,7 @@ export class TeamApiServer {
         ((method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) ||
           (method === "POST" &&
             (url.pathname === ROUTINE_CALENDAR_ROUTES.calendar ||
+              url.pathname === ROUTINE_CALENDAR_PAGE_ROUTE ||
               url.pathname === ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows))) &&
         this.#options.agentsReady
       ) {

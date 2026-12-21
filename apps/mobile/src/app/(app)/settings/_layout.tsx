@@ -1,6 +1,7 @@
 import { Stack } from "expo-router/stack";
 import { useCSSVariable } from "uniwind";
 import { CAR_NAME_KEY } from "@/features/car-play/car-play-native";
+import { assistant } from "@/features/shortcuts/assistant-native";
 import { sheetStackOptions } from "@/shared/components/sheet-page-stack";
 import { sheetBackHaptics } from "@/shared/lib/sheet-back-haptics";
 import { useText } from "@/shared/lib/text";
@@ -36,7 +37,10 @@ export default function SettingsLayout() {
       <Stack.Screen name="elevenlabs-key" options={{ title: t("mobile.settings.voice.elevenLabs.key") }} />
       <Stack.Screen name="voice-server" options={{ title: t("mobile.settings.voice.server.title") }} />
       <Stack.Screen name="quick-actions" options={{ title: t("mobile.settings.quickActions.title") }} />
-      <Stack.Screen name="shortcuts" options={{ title: t("mobile.settings.shortcuts.title") }} />
+      <Stack.Screen
+        name="shortcuts"
+        options={{ title: assistant ? t("mobile.settings.assistant.title") : t("mobile.settings.shortcuts.title") }}
+      />
       <Stack.Screen name="shortcut-agent" options={{ title: t("mobile.settings.shortcuts.agent") }} />
       <Stack.Screen name="widgets" options={{ title: t("mobile.widget.custom.settings.title") }} />
       <Stack.Screen name="widget" options={{ title: t("mobile.widget.custom.settings.detailTitle") }} />

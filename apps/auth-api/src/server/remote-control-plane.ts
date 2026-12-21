@@ -228,6 +228,7 @@ import {
 } from "./ticket-truth";
 import { liveTokenOwners, tokenOwnerReadsOn } from "./token-owner-reads";
 import { type TruthAddBackCut, truthAddBackCuts } from "./truth-add-back-cuts";
+import { truthLocalCache } from "./truth-local-cache";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const TICKET_TTL_SECONDS = 180;
@@ -2288,6 +2289,7 @@ export class RemoteControlPlane {
               hostSessions: addBackCuts.has("ticket-host")
                 ? { cached: hostTruth.cachedSession, keep: hostTruth.keepSession }
                 : undefined,
+              accountAnswers: addBackCuts.has("ticket-account") ? (truthLocalCache(bindings) ?? undefined) : undefined,
             })
           : null;
     const truthSource =

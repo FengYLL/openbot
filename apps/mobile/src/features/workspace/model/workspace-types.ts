@@ -265,6 +265,7 @@ import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-app
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { AssistanceChange, AssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
+import type { RoutineCalendarPage } from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
 import type { CompactRoutineCalendar } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { RoutineCheckScriptEntry } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import type { RoutineEndTimeEntry } from "@openbot/contracts/team-protocol/routine-end-times-v1";
@@ -778,8 +779,13 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
     upcomingRunLimit?: number,
+    preview?: "drawer" | "widget",
   ) => Promise<RoutineCalendar>;
-  loadCompactRoutineCalendar: (input: RoutineCalendarInput, serverId: string) => Promise<CompactRoutineCalendar>;
+  loadCompactRoutineCalendar: (
+    input: RoutineCalendarInput,
+    serverId: string,
+    day?: { cursor: string | null },
+  ) => Promise<CompactRoutineCalendar & Partial<Pick<RoutineCalendarPage, "days" | "total" | "next">>>;
   loadAgentAnalytics: (input: AgentAnalyticsInput, serverId: string) => Promise<AgentAnalytics | null>;
   loadHostAnalytics: (input: HostAnalyticsInput, serverId: string) => Promise<HostAnalytics | null>;
   loadAgentSkills: (agentId: string, serverId: string, manage?: boolean) => Promise<InstalledSkill[] | null>;

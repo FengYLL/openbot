@@ -1132,8 +1132,22 @@ an image, the phone requests the link from its website and reads only the respon
 link is an image, the phone downloads it and attaches it in place of the link. It stops a download
 after 10 MB, and a larger image stays a link.
 
-Mobile dictation and voice conversations listen only after you press the microphone. They use the
-recognizer chosen under **Speech recognition** in **Settings → Voice**:
+If you select OpenBot as your Android digital assistant, the assistant button or gesture opens
+a panel over your current app. OpenBot does not listen for a wake word. You can start a voice
+conversation in the panel. If you turn on **Start voice automatically**, the same button or
+gesture can start the microphone for the agent you selected. Changing that agent turns this
+setting off. Closing the panel ends a voice conversation that you started in the panel.
+
+**Offer a screenshot** is off by default. If you turn it on and allow screen access in Android,
+Android can give OpenBot a screenshot and app data each time you open the panel. Android
+requires app data access for a screenshot. OpenBot ignores the separate app data and does
+not send it to the agent. An unsent screenshot stays in memory until you close the panel
+or remove the preview. If you attach the screenshot and press Send, OpenBot adds it to
+the chat outbox. The same rules as for other chat attachments then apply. Signing out turns
+off **Offer a screenshot**.
+
+Mobile dictation and voice conversations use the recognizer you select under
+**Speech recognition** in **Settings → Voice**:
 
 - Phone recognizer, the default. It is described below.
 - Parakeet v3. When you press Download, the phone downloads the pinned Parakeet TDT 0.6B v3 model

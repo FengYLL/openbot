@@ -744,16 +744,22 @@ function compactSettings(saved: WorkflowStepSettings | undefined) {
 
 type SavedSettings = ReadonlyMap<string, WorkflowStepSettings>;
 
+function stepOutput(step: WorkflowStep, node: WorkflowNode | undefined) {
+  if (step.output) return { output: cut(step.output) };
+  return step.status === "done" && node?.kind === "agent" ? { output: "", noOutput: true } : {};
+}
+
 function compactStep(step: WorkflowStep, nodes: ReadonlyMap<string, WorkflowNode>, saved: SavedSettings) {
+  const node = nodes.get(step.nodeId);
   return {
     stepId: step.id,
     nodeId: step.nodeId,
-    ...stepLabel(nodes.get(step.nodeId)),
+    ...stepLabel(node),
     status: step.status,
     ...(step.waiting ? { waitsInAgentQueue: true } : {}),
     ...(step.branch ? { branch: step.branch } : {}),
     ...(step.error ? { error: step.error } : {}),
-    ...(step.output ? { output: cut(step.output) } : {}),
+    ...stepOutput(step, node),
     ...compactSettings(saved.get(step.id)),
   };
 }

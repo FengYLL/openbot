@@ -125,6 +125,7 @@ export const messages = {
   "routine.card.ran": { other: "ルーティン {count} 件を実行" },
   "routine.card.settings": "ルーティン設定",
   "routine.card.stopped": { other: "{count} 件停止" },
+  "routine.card.showEarlier": { other: "以前の実行を {count} 件表示" },
   "routine.card.progressLabel": "終了したルーティン",
   "routine.card.actions": "{name} のその他の操作",
   "routine.runStatus.queued": "待機中",
