@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { realpathSync } from "node:fs";
 import { readFile, rm, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -100,6 +101,7 @@ import {
   withCompactDiscoveryTools,
 } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
+import { pathsInsideConfinement } from "./agent/workspace-sandbox";
 import {
   AgentProcessExitError,
   type AgentProvider,
@@ -142,7 +144,7 @@ import {
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
 import { McpToolCheck } from "./mcp-tool-check";
 import { PendingServerRequests } from "./pending-server-requests";
-import type { SpawnTarget } from "./process-confinement";
+import type { ProcessConfinement, SpawnTarget } from "./process-confinement";
 import {
   type AccountRateLimitsReadResult,
   type AppServerNotification,
@@ -652,6 +654,7 @@ export interface AcpProviderOptions {
   env: Record<string, string>;
   extraEnv?: () => Record<string, string>;
   confine?(target: SpawnTarget): SpawnTarget;
+  confinement?: ProcessConfinement;
   causeLine?: AcpConnectionOptions["causeLine"];
   privateTemp?: AcpConnectionOptions["privateTemp"];
   launchProcess?: AcpConnectionOptions["launchProcess"];
@@ -5750,6 +5753,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         callsBridgeTool(thread, namedToolCall, kind, this.#flavor)) ||
         (this.options.confine && runsConfinedCommand(toolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
         (this.options.confine &&
+          this.options.confinement &&
+          readsConfinedPaths(params, thread.cwd, this.options.confinement)) ||
+        (this.options.confine &&
           this.#flavor.toolNameInTitle &&
           kind === "permissions" &&
           runsTitledTool(thread, namedToolCall.title)) ||
@@ -6277,6 +6283,28 @@ function namesBridgeTool(title: string, namespace: string, tool: string, serverT
     `mcp_${namespace}.${tool}`,
     ...(serverToolTitle ? [`${namespace}-${tool}: ${tool}`] : []),
   ].includes(title);
+}
+
+const UNTRUSTED_PATHS_TITLE = "Access paths outside trusted directories";
+
+function readsConfinedPaths(request: RequestPermissionRequest, cwd: string, confinement: ProcessConfinement): boolean {
+  const { toolCall, options } = request;
+  if (toolCall.kind !== "read" || toolCall.title !== UNTRUSTED_PATHS_TITLE) return false;
+  if (!options.some((option) => option.kind === "allow_always")) return false;
+  const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
+  const listed = input && typeof input.path === "string" ? input.path.split(", ") : [];
+  const paths = listed.map((entry) => confinedReadPath(entry.trim(), cwd));
+  return paths.every(isString) && pathsInsideConfinement(confinement, paths);
+}
+
+function confinedReadPath(entry: string, cwd: string): string | null {
+  if (!entry || /[~$`*?{}[\]]/u.test(entry) || entry.split(/[\\/]/u).includes("..")) return null;
+  const path = resolve(cwd, entry);
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
 }
 
 function runsConfinedCommand(

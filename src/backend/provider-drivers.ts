@@ -1574,6 +1574,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ? {
               confine: (target) =>
                 confineWithState(target, confinement, copilotStatePaths, context.agentEnvironment?.()),
+              confinement,
             }
           : {}),
         extraEnv: () => ({ ...context.agentEnvironment?.(), ...(confinement ? COPILOT_CONFINED_ENV : {}) }),
@@ -1799,6 +1800,7 @@ function customAgentChild(
     ...(confinement
       ? {
           confine: (target) => confineSpawnTarget(target, confinement, customAgentStatePaths()),
+          confinement,
           causeLine: isDeniedWriteLine,
         }
       : {}),

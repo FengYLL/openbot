@@ -6,6 +6,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { isMissingFileError } from "../file-errors";
 import { isPathInside } from "../path-containment";
+import type { ProcessConfinement } from "../process-confinement";
 
 type SandboxedAgent = Pick<AgentSummary, "id" | "access" | "additionalFolders" | "provider" | "workspacePath">;
 
@@ -86,14 +87,25 @@ export function confinedWritesAllowed(
   sharedRoot: string,
   paths: readonly string[],
 ): boolean {
-  if (!workspaceAccessEnforced(agent) || paths.length === 0) return false;
-  const roots = workspaceWritableRoots(agent, sharedRoot);
-  const excluded = workspaceExcludedFolders(agent);
-  return paths.every(
-    (path) =>
-      isAbsolute(path) &&
-      roots.some((root) => isPathInside(root, path)) &&
-      !excluded.some((folder) => isPathInside(folder, path)),
+  return (
+    workspaceAccessEnforced(agent) &&
+    pathsInsideConfinement(
+      { writableRoots: workspaceWritableRoots(agent, sharedRoot), excludedFolders: workspaceExcludedFolders(agent) },
+      paths,
+    )
+  );
+}
+
+export function pathsInsideConfinement(confinement: ProcessConfinement, paths: readonly string[]): boolean {
+  const excluded = confinement.excludedFolders ?? [];
+  return (
+    paths.length > 0 &&
+    paths.every(
+      (path) =>
+        isAbsolute(path) &&
+        confinement.writableRoots.some((root) => isPathInside(root, path)) &&
+        !excluded.some((folder) => isPathInside(folder, path)),
+    )
   );
 }
 
