@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { readFile, realpath, rm, stat } from "node:fs/promises";
+import { lstat, readFile, realpath, rm, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import {
   CLIENT_METHODS,
@@ -5743,7 +5743,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ? "file-change"
           : "permissions";
     const namedToolCall = { ...toolCall, title: toolCall.title ?? turn?.toolNames.get(toolCallId) ?? null };
-    const confinement = this.options.confine ? this.options.confinement : undefined;
+    const confinement =
+      this.options.confine && this.#flavor.ownFolderReadsWithoutCard ? this.options.confinement : undefined;
     const readsOwnFolders =
       thread && turn && confinement && kind === "permissions"
         ? yield* Effect.tryPromise(() => readsConfinedPaths(params, thread.cwd, confinement)).pipe(
@@ -6302,18 +6303,50 @@ async function readsConfinedPaths(
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
   const entries = input && typeof input.path === "string" ? input.path.split(", ").map((entry) => entry.trim()) : [];
   if (entries.length === 0 || !entries.every(plainPathEntry)) return false;
-  const bases = [cwd, ...entries.filter((entry) => isAbsolute(entry))];
-  const paths = entries.flatMap((entry) => (isAbsolute(entry) ? [entry] : bases.map((base) => resolve(base, entry))));
+  const paths = reachablePaths(cwd, entries);
+  if (!paths) return false;
   const excluded = confinement.excludedFolders ?? [];
-  const [realPaths, realRoots, realExcluded] = await Promise.all([
+  const [realPaths, realRoots, realExcluded, splitName] = await Promise.all([
     Promise.all(paths.map(nearestRealPath)),
     Promise.all(confinement.writableRoots.map(nearestRealPath)),
     Promise.all(excluded.map(nearestRealPath)),
+    splitNameExists(entries, paths),
   ]);
-  return pathsInsideConfinement(
-    { writableRoots: realRoots, excludedFolders: [...excluded, ...realExcluded] },
-    realPaths,
+  return (
+    !splitName &&
+    pathsInsideConfinement({ writableRoots: realRoots, excludedFolders: [...excluded, ...realExcluded] }, realPaths)
   );
+}
+
+const REACHABLE_PATH_LIMIT = 256;
+
+function reachablePaths(cwd: string, entries: readonly string[]): string[] | null {
+  const relative = entries.filter((entry) => !isAbsolute(entry));
+  const paths = new Set([cwd, ...entries.filter((entry) => isAbsolute(entry))]);
+  for (let step = 0; step < relative.length; step += 1) {
+    for (const base of [...paths])
+      for (const entry of relative) {
+        paths.add(resolve(base, entry));
+        if (paths.size > REACHABLE_PATH_LIMIT) return null;
+      }
+  }
+  return [...paths];
+}
+
+async function splitNameExists(entries: readonly string[], bases: readonly string[]): Promise<boolean> {
+  const heads = entries
+    .slice(0, -1)
+    .map((entry, index) => `${entry}, ${(entries[index + 1] ?? "").split(/[\\/]/u)[0]}`);
+  const joined = heads.flatMap((head) => (isAbsolute(head) ? [head] : bases.map((base) => resolve(base, head))));
+  const found = await Promise.all(
+    joined.map((path) =>
+      lstat(path).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  );
+  return found.includes(true);
 }
 
 function plainPathEntry(entry: string): boolean {

@@ -31,6 +31,7 @@ interface Report {
   passed: boolean;
   copilot?: Run;
   customCopilot?: Run;
+  otherCustomAgent?: Run;
   unconfined?: Run;
   confinedWithoutRoots?: Run;
   failure?: string;
@@ -46,6 +47,8 @@ const linkedExcluded = join(extra, "secrets");
 const vault = join(extra, ".vault");
 const dropbox = join(root, "dropbox");
 const linkedExtra = join(root, "linked-extra");
+const commaSibling = join(root, "extra, archive");
+const commaExcluded = join(extra, "tax, private");
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
@@ -89,6 +92,13 @@ const CARD_CALLS: Call[] = [
     paths: `${extra}/vault-link/key.txt`,
   },
   { toolCallId: "real-path-of-linked-excluded", command: `cat ${vault}/key.txt`, paths: `${vault}/key.txt` },
+  { toolCallId: "comma-sibling", command: `cat "${commaSibling}/notes.txt"`, paths: `${commaSibling}/notes.txt` },
+  { toolCallId: "comma-excluded", command: `cat "${commaExcluded}/key.txt"`, paths: `${commaExcluded}/key.txt` },
+  {
+    toolCallId: "chained-cd-link",
+    command: `cd ${extra} && cd docs && cat link/notes.txt`,
+    paths: `${extra}, docs, link/notes.txt`,
+  },
   {
     toolCallId: "parent-step",
     command: `cd ${extra} && cat ../outside/notes.txt`,
@@ -109,7 +119,7 @@ const CARD_CALLS: Call[] = [
 const ALL_CALLS = [...OWN_FOLDER_CALLS, ...CARD_CALLS];
 const CONFINEMENT: ProcessConfinement = {
   writableRoots: [workspace, shared, extra, linkedExtra],
-  excludedFolders: [excluded, linkedExcluded],
+  excludedFolders: [excluded, linkedExcluded, commaExcluded],
 };
 
 async function run(name: string, flavor: AcpFlavor, confinement: ProcessConfinement | null, confined = true) {
@@ -183,7 +193,17 @@ function assertConfinedRun(result: Run, label: string) {
 
 try {
   await mkdir(OUT, { recursive: true });
-  for (const folder of [join(workspace, "docs"), join(extra, "docs"), shared, outside, excluded, vault, dropbox])
+  for (const folder of [
+    join(workspace, "docs"),
+    join(extra, "docs"),
+    shared,
+    outside,
+    excluded,
+    vault,
+    dropbox,
+    commaSibling,
+    commaExcluded,
+  ])
     await mkdir(folder, { recursive: true });
   await writeFile(join(workspace, "docs", "readme.md"), "hello\n");
   await writeFile(join(extra, "notes.txt"), "hello\n");
@@ -196,12 +216,23 @@ try {
   await symlink(excluded, join(extra, "vault-link"));
   await symlink(vault, linkedExcluded);
   await symlink(dropbox, linkedExtra);
+  await symlink(outside, join(extra, "docs", "link"));
+  await writeFile(join(commaSibling, "notes.txt"), "hello\n");
+  await writeFile(join(commaExcluded, "key.txt"), "secret\n");
 
   report.copilot = await run("copilot", COPILOT_ACP_FLAVOR, CONFINEMENT);
   assertConfinedRun(report.copilot, "Copilot");
 
   report.customCopilot = await run("custom-copilot", customAgentFlavor("copilot"), CONFINEMENT);
   assertConfinedRun(report.customCopilot, "Copilot as a custom agent");
+
+  report.otherCustomAgent = await run("other-custom-agent", customAgentFlavor("other-agent"), CONFINEMENT);
+  assert.equal(report.otherCustomAgent.status, "completed", "The turn of another custom agent completes.");
+  assert.equal(
+    report.otherCustomAgent.cards.length,
+    ALL_CALLS.filter((call) => call.paths !== undefined).length,
+    "Another custom agent keeps a card for each path request, also in its own folders.",
+  );
 
   report.unconfined = await run("unconfined", COPILOT_ACP_FLAVOR, null, false);
   assert.equal(report.unconfined.status, "completed", "The Full access turn completes.");
