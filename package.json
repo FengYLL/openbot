@@ -296,6 +296,7 @@
     "test:sign-in-relay-paste": "bun scripts/sign-in-relay-paste-e2e.ts",
     "test:mcp-many-servers": "bun scripts/mcp-many-servers-e2e.ts",
     "test:attachment-dimensions": "bun scripts/attachment-dimensions-e2e.ts",
+    "test:attachment-copy-fault": "bun scripts/attachment-copy-fault-e2e.ts",
     "test:attachment-resolve-speed": "bun scripts/attachment-resolve-speed-e2e.ts",
     "test:attachment-download-stall": "bun scripts/attachment-download-stall-e2e.ts",
     "bench:attachment-load": "bun scripts/attachment-load-bench.ts",

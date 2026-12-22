@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type BigIntStats, constants, realpath as realpathByPathParts } from "node:fs";
 import {
+  chmod,
   copyFile,
   type FileHandle,
   lstat,
@@ -220,7 +221,7 @@ export class AttachmentFiles {
             Effect.uninterruptible,
           );
           yield* retryHeldFile(() => copyFile(source.path, targetPath));
-          const copied = yield* attachmentCall(() => stat(targetPath));
+          const copied = yield* repairedCopyEffect(source.path, targetPath, name);
           if (copied.size === 0 || copied.size > MAX_FILE_BYTES) {
             yield* attachmentCall(() => rm(targetDirectory, { recursive: true, force: true })).pipe(
               Effect.uninterruptible,
@@ -244,9 +245,7 @@ export class AttachmentFiles {
               name,
               copied.size,
               targetPath,
-              yield* sha256File(targetPath, copied.size).pipe(
-                Effect.mapError((error) => attachmentFailure(error.cause)),
-              ),
+              copied.sha256,
               yield* heifSafeFileMimeType(name, targetPath),
             ),
             createdAt: new Date().toISOString(),
@@ -332,7 +331,7 @@ export class AttachmentFiles {
           );
           const id = randomUUID();
           const targetPath = join(temporaryRoot, name);
-          const copied = yield* attachmentCall(() => stat(targetPath));
+          const copied = yield* repairedCopyEffect(source.path, targetPath, name);
           if (copied.size > MAX_FILE_BYTES) throw new Error(sourceText("error.attachment.namedFileTooLarge", { name }));
           total += copied.size;
           if (total > MAX_TOTAL_BYTES) throw new Error(sourceText("error.attachment.totalTooLarge"));
@@ -342,9 +341,7 @@ export class AttachmentFiles {
               name,
               copied.size,
               join(finalRoot, name),
-              yield* sha256File(targetPath, copied.size).pipe(
-                Effect.mapError((error) => attachmentFailure(error.cause)),
-              ),
+              copied.sha256,
               yield* heifSafeFileMimeType(name, targetPath),
             ),
           );
@@ -502,17 +499,12 @@ export class AttachmentFiles {
         else if (bytes)
           yield* attachmentCall(() => writeFile(targetPath, bytes, { mode: 0o600 })).pipe(Effect.uninterruptible);
         else throw new Error("Generated image bytes are missing.");
-        const stored = yield* attachmentCall(() => stat(targetPath));
+        const stored = source
+          ? yield* repairedCopyEffect(source.path, targetPath, name)
+          : yield* storedFileEffect(targetPath);
         if (stored.size > MAX_FILE_BYTES) throw new Error(tooLargeText);
         const generatedAttachment: StoredGeneratedAttachment = {
-          ...attachmentRecord(
-            id,
-            name,
-            stored.size,
-            targetPath,
-            yield* sha256File(targetPath, stored.size).pipe(Effect.mapError((error) => attachmentFailure(error.cause))),
-            input.mimeType,
-          ),
+          ...attachmentRecord(id, name, stored.size, targetPath, stored.sha256, input.mimeType),
           ...(input.ownerAgentId ? { ownerAgentId: input.ownerAgentId } : {}),
           ...(input.ownerThreadId !== undefined ? { ownerThreadId: input.ownerThreadId } : {}),
         };
@@ -856,6 +848,42 @@ function generatedRootForPath(root: string, path: string): string | null {
   return join(root, "generated", segments[1]);
 }
 
+interface StoredFile {
+  size: number;
+  sha256: string;
+}
+
+const storedFileEffect = Effect.fn("Attachments.storedFile")(function* (
+  path: string,
+): Effect.fn.Return<StoredFile, AttachmentOperationError> {
+  const { size } = yield* attachmentCall(() => stat(path));
+  const sha256 = yield* sha256File(path, size).pipe(Effect.mapError((error) => attachmentFailure(error.cause)));
+  return { size, sha256 };
+});
+
+const repairedCopyEffect = Effect.fn("Attachments.repairedCopy")(function* (
+  sourcePath: string,
+  targetPath: string,
+  name: string,
+): Effect.fn.Return<StoredFile, AttachmentOperationError> {
+  const [expected, copied] = yield* Effect.all([storedFileEffect(sourcePath), storedFileEffect(targetPath)], {
+    concurrency: "unbounded",
+  });
+  if (copied.sha256 === expected.sha256) return copied;
+  const { mode } = yield* attachmentCall(() => stat(sourcePath));
+  yield* attachmentCall(() => rm(targetPath, { force: true })).pipe(Effect.uninterruptible);
+  const rewritten = yield* Effect.acquireUseRelease(
+    attachmentCall(() => open(sourcePath, "r")),
+    (source) => copyOpenedFileEffect(source, targetPath, name, MAX_TOTAL_BYTES),
+    (source) => attachmentCall(() => source.close()).pipe(Effect.orDie),
+  );
+  yield* attachmentCall(() => chmod(targetPath, mode));
+  const stored = yield* storedFileEffect(targetPath);
+  if (stored.sha256 !== rewritten.sha256)
+    return yield* attachmentFailure(new Error(sourceText("error.backend.attachmentCopyFailed", { name })));
+  return stored;
+});
+
 const copyOpenedFileEffect = Effect.fn("Attachments.copyOpenedFile")(
   (source: FileHandle, targetPath: string, name: string, remainingTotalBytes: number) =>
     Effect.acquireUseRelease(
@@ -863,15 +891,17 @@ const copyOpenedFileEffect = Effect.fn("Attachments.copyOpenedFile")(
       (target) =>
         Effect.gen(function* () {
           const buffer = Buffer.allocUnsafe(64 * 1024);
+          const hash = createHash("sha256");
           let position = 0;
           for (;;) {
             const { bytesRead } = yield* attachmentCall(() => source.read(buffer, 0, buffer.byteLength, position));
-            if (bytesRead === 0) return;
+            if (bytesRead === 0) return { size: position, sha256: hash.digest("hex") };
             const nextPosition = position + bytesRead;
             if (nextPosition > MAX_FILE_BYTES)
               return yield* attachmentFailure(new Error(`${name} exceeds the 100 MB limit.`));
             if (nextPosition > remainingTotalBytes)
               return yield* attachmentFailure(new Error(sourceText("error.attachment.totalTooLarge")));
+            hash.update(buffer.subarray(0, bytesRead));
             let written = 0;
             while (written < bytesRead) {
               const result = yield* attachmentCall(() =>
