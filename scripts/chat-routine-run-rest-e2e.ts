@@ -359,6 +359,7 @@ async function run(): Promise<void> {
       undefined,
       { polling: 100, timeout: WAIT_MS },
     );
+    await page.evaluate("window.__restSample()");
     const upFrames = (await recordedFrames(page)).filter((frame) => frame.phase === "scrolled-up");
     check(
       "the reader scrolls up to the oldest loaded message",
