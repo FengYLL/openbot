@@ -13,13 +13,18 @@ import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 const NAME = "chat-routine-run-rest-e2e";
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build", NAME);
-const SEED_FILE = join(OUT, "seed.json");
+const ROUTINES = Number(argument("routines") ?? "1");
+const SEED_FILE = join(OUT, `seed-${ROUTINES}.json`);
 const WAIT_MS = 60_000;
 const RUNS = 150;
 const ROUTINE_ID = "e2e-rest-routine";
 const ROUTINE_NAME = "E2E rest routine";
 const REPLIES = 6;
 const REPLY_LINES = 24;
+const GROUP_BUTTON =
+  ROUTINES === 1
+    ? ".chat-action-marker-routine-run-group .chat-action-history-toggle"
+    : ".chat-action-marker-activity-group .chat-action-marker-summary button[aria-expanded]";
 
 const SeedSchema = Schema.Struct({ agentId: Schema.String, agentName: Schema.String, messages: Schema.Number });
 type Seed = typeof SeedSchema.Type;
@@ -77,13 +82,18 @@ function runMessage(
     author: "system",
     source: "system",
     text: ROUTINE_NAME,
-    itemType: routineRunConversationEventItemType(status, ROUTINE_ID, `${ROUTINE_ID}-${start}-${run}`),
+    itemType: routineRunConversationEventItemType(
+      status,
+      `${ROUTINE_ID}-${run % ROUTINES}`,
+      `${ROUTINE_ID}-${start}-${run}`,
+    ),
     createdAt: new Date(createdAt).toISOString(),
     status: "completed",
   };
 }
 
 async function seed(): Promise<void> {
+  assert.ok(Number.isInteger(ROUTINES) && ROUTINES > 0, "--routines takes a whole number of routines.");
   const profile = hostProfile();
   assert.ok(existsSync(profile), `No host profile at ${profile}. Start the dev stack one time, then stop it.`);
   const { isDevelopmentProfileActive } = await import("./seed-dev-state");
@@ -159,6 +169,14 @@ const RECORDER = `(() => {
   const observer = new MutationObserver(sample);
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
   document.addEventListener("scroll", sample, true);
+  window.__restSample = sample;
+  window.__restSettled = () => new Promise((resolve) => {
+    const check = () => {
+      if (performance.now() - start - (frames.at(-1)?.t ?? 0) > 400) resolve();
+      else setTimeout(check, 100);
+    };
+    check();
+  });
   window.__restStop = () => {
     observer.disconnect();
     document.removeEventListener("scroll", sample, true);
@@ -229,6 +247,21 @@ async function scrollChat(page: Page, to: "top" | "bottom"): Promise<void> {
     },
     to,
     { polling: 100, timeout: WAIT_MS },
+  );
+}
+
+async function openLatestGroup(page: Page): Promise<void> {
+  const button = page.locator(`.conversation-scroll ${GROUP_BUTTON}`).last();
+  assert.equal(
+    await button.getAttribute("aria-expanded"),
+    "false",
+    "The latest group is open before the test opens it.",
+  );
+  await button.dispatchEvent("click");
+  await page.waitForFunction(
+    (selector) => document.querySelector(`.conversation-scroll ${selector}[aria-expanded="true"]`) !== null,
+    GROUP_BUTTON,
+    { polling: 50, timeout: WAIT_MS },
   );
 }
 
@@ -336,12 +369,21 @@ async function run(): Promise<void> {
     await scrollChat(page, "bottom");
     await page.waitForTimeout(seconds * 1000);
     await page.screenshot({ path: join(OUT, `${service}-returned.png`) });
+    await setPhase(page, "opening-group");
+    await openLatestGroup(page);
+    await scrollChat(page, "bottom");
+    await page.evaluate("window.__restSettled()");
+    await setPhase(page, "group-open");
+    await page.evaluate("window.__restSample()");
+    await page.waitForTimeout(seconds * 1000);
+    await page.screenshot({ path: join(OUT, `${service}-group-open-${ROUTINES}.png`) });
     frames = await recordedFrames(page);
-    checkRest(
-      check,
-      "returned",
-      frames.filter((frame) => frame.phase === "returned"),
-    );
+    for (const phase of ["returned", "group-open"])
+      checkRest(
+        check,
+        phase,
+        frames.filter((frame) => frame.phase === phase),
+      );
     check(
       "no older page fails to load",
       !frames.some((frame) => frame.olderError),
@@ -353,7 +395,7 @@ async function run(): Promise<void> {
   } finally {
     const passed = checks.every((entry) => entry.passed);
     mkdirSync(OUT, { recursive: true });
-    const report = join(OUT, `${service}-report.json`);
+    const report = join(OUT, `${service}-report-${ROUTINES}.json`);
     writeFileSync(report, `${JSON.stringify({ passed, service, server, seed: seedData, checks, frames }, null, 2)}\n`);
     await session.close();
     process.stdout.write(`${passed ? "PASSED" : "FAILED"}: ${report}\n`);

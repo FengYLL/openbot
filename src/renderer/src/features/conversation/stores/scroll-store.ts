@@ -26,7 +26,7 @@ import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, mapArray, onCleanup, untrack } from "solid-js";
 import { useShowAcpNotes } from "../../../acp-notes-preference";
-import { foldActivityRows } from "../activity-group-timeline";
+import { foldActivityRows, topRowIndex } from "../activity-group-timeline";
 import {
   groupAgentMessageMarkers,
   groupMeetTranscripts,
@@ -503,7 +503,8 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       const index = Number(row.dataset.index);
       if (Number.isInteger(index) && index < first && row.getBoundingClientRect().bottom > keepFrom) first = index;
     }
-    return rows.slice(first).find((message) => storedIds.has(message.id))?.id;
+    return rows.slice(topRowIndex(rows, first, untrack(routineRunTurns))).find((message) => storedIds.has(message.id))
+      ?.id;
   }
 
   function updateScrollFade(element = deps.elements.scrollElement()) {

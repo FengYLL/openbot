@@ -72,6 +72,33 @@ export function foldActivityRows(
   return rows;
 }
 
+export function topRowIndex(
+  rows: readonly AgentMessage[],
+  index: number,
+  routineRunTurns: ReadonlyMap<string, readonly AgentMessage[]>,
+): number {
+  let top = 0;
+  while (top < index) {
+    const last = lastRowIndex(rows, top, routineRunTurns);
+    if (index <= last) return top;
+    top = last + 1;
+  }
+  return index;
+}
+
+function lastRowIndex(
+  rows: readonly AgentMessage[],
+  index: number,
+  routineRunTurns: ReadonlyMap<string, readonly AgentMessage[]>,
+): number {
+  const marker = rows[index]?.actionMarker;
+  if (marker?.kind === "routine-run-group" && marker.expanded)
+    return marker.runs.reduce((last, run) => last + 1 + (routineRunTurns.get(run.marker.runId)?.length ?? 0), index);
+  if (marker?.kind === "activity-group" && marker.expanded)
+    return marker.entries.reduce((last) => lastRowIndex(rows, last + 1, routineRunTurns), index);
+  return index;
+}
+
 function activityMarker(message: AgentMessage): ChatActionMarkerModel | null {
   const marker = message.actionMarker;
   if (!marker) return null;
