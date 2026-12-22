@@ -420,21 +420,17 @@ export class AttachmentFiles {
           yield* attachmentCall(() => mkdir(entry.generatedRoot, { recursive: true, mode: 0o700 })).pipe(
             Effect.uninterruptible,
           );
-          yield* copyOpenedFileEffect(entry.source.handle, entry.targetPath, entry.name, MAX_TOTAL_BYTES - copiedTotal);
-          const copied = yield* attachmentCall(() => stat(entry.targetPath));
+          const copied = yield* verifiedCopyEffect(
+            entry.source.handle,
+            entry.targetPath,
+            entry.name,
+            MAX_TOTAL_BYTES - copiedTotal,
+          );
           if (copied.size > MAX_FILE_BYTES) throw new Error(`${entry.name} exceeds the 100 MB limit.`);
           copiedTotal += copied.size;
           if (copiedTotal > MAX_TOTAL_BYTES) throw new Error(sourceText("error.attachment.totalTooLarge"));
           const attachment: StoredGeneratedAttachment = {
-            ...attachmentRecord(
-              entry.id,
-              entry.name,
-              copied.size,
-              entry.targetPath,
-              yield* sha256File(entry.targetPath, copied.size).pipe(
-                Effect.mapError((error) => attachmentFailure(error.cause)),
-              ),
-            ),
+            ...attachmentRecord(entry.id, entry.name, copied.size, entry.targetPath, copied.sha256),
             ...(input.ownerAgentId ? { ownerAgentId: input.ownerAgentId } : {}),
             ...(input.ownerThreadId !== undefined ? { ownerThreadId: input.ownerThreadId } : {}),
           };
@@ -874,12 +870,22 @@ const repairedCopyEffect = Effect.fn("Attachments.repairedCopy")(function* (
   yield* attachmentCall(() => rm(targetPath, { force: true })).pipe(Effect.uninterruptible);
   const rewritten = yield* Effect.acquireUseRelease(
     attachmentCall(() => open(sourcePath, "r")),
-    (source) => copyOpenedFileEffect(source, targetPath, name, MAX_TOTAL_BYTES),
+    (source) => verifiedCopyEffect(source, targetPath, name, MAX_TOTAL_BYTES),
     (source) => attachmentCall(() => source.close()).pipe(Effect.orDie),
   );
   yield* attachmentCall(() => chmod(targetPath, mode));
+  return rewritten;
+});
+
+const verifiedCopyEffect = Effect.fn("Attachments.verifiedCopy")(function* (
+  source: FileHandle,
+  targetPath: string,
+  name: string,
+  remainingTotalBytes: number,
+): Effect.fn.Return<StoredFile, AttachmentOperationError> {
+  const expectedSha256 = yield* copyOpenedFileEffect(source, targetPath, name, remainingTotalBytes);
   const stored = yield* storedFileEffect(targetPath);
-  if (stored.sha256 !== rewritten.sha256)
+  if (stored.sha256 !== expectedSha256)
     return yield* attachmentFailure(new Error(sourceText("error.backend.attachmentCopyFailed", { name })));
   return stored;
 });
@@ -895,7 +901,7 @@ const copyOpenedFileEffect = Effect.fn("Attachments.copyOpenedFile")(
           let position = 0;
           for (;;) {
             const { bytesRead } = yield* attachmentCall(() => source.read(buffer, 0, buffer.byteLength, position));
-            if (bytesRead === 0) return { size: position, sha256: hash.digest("hex") };
+            if (bytesRead === 0) return hash.digest("hex");
             const nextPosition = position + bytesRead;
             if (nextPosition > MAX_FILE_BYTES)
               return yield* attachmentFailure(new Error(`${name} exceeds the 100 MB limit.`));

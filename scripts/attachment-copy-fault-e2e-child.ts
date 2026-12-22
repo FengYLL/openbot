@@ -107,21 +107,39 @@ async function run(root: string) {
   prototype.write = function (this: FileHandle, buffer: Uint8Array, ...rest: unknown[]) {
     return realWrite.call(this, Buffer.alloc(buffer.byteLength), ...rest);
   };
+  const attach = async () => {
+    const opened = await fsPromises.open(source, "r");
+    return runCauseEffect(files.stageGenerated({ sources: [{ path: source, handle: opened }] })).finally(() =>
+      opened.close(),
+    );
+  };
+  const refusalOf = (operation: Promise<unknown>) =>
+    operation.then(
+      () => "",
+      (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)),
+    );
+  const generatedRoot = join(sharedRoot, "Transfers", "generated");
+  const generatedBefore = await readdir(generatedRoot);
   const refusedId = randomUUID();
   fault = faults.zeroFirstHalf ?? null;
-  let refusal = "";
-  try {
-    await send(source, refusedId);
-  } catch (cause) {
-    refusal = cause instanceof Error ? cause.message : String(cause);
-  } finally {
-    fault = null;
-    prototype.write = realWrite;
-  }
-  assert.match(refusal, /attachmentCopyFailed|could not copy/u);
+  const refusals = [await refusalOf(send(source, refusedId)), await refusalOf(attach())];
+  fault = null;
+  prototype.write = realWrite;
+  for (const refusal of refusals) assert.match(refusal, /attachmentCopyFailed|could not copy/u);
   const left = (await readdir(join(sharedRoot, "Transfers"))).filter((name) => name.includes(refusedId));
   assert.deepEqual(left, []);
-  return { status: "pass", cases, largeFileRepaired: true, secondDamagedCopyRefused: true };
+  assert.deepEqual(await readdir(generatedRoot), generatedBefore);
+  const [attached] = await attach();
+  assert.ok(attached);
+  assert.ok((await readFile(attached.path)).equals(await readFile(source)));
+  assert.equal(attached.sha256, digest(await readFile(source)));
+  return {
+    status: "pass",
+    cases,
+    largeFileRepaired: true,
+    secondDamagedCopyRefused: true,
+    damagedAgentFileRefused: true,
+  };
 }
 
 const [root, reportPath] = process.argv.slice(2);
