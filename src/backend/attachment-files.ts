@@ -426,9 +426,7 @@ export class AttachmentFiles {
             entry.name,
             MAX_TOTAL_BYTES - copiedTotal,
           );
-          if (copied.size > MAX_FILE_BYTES) throw new Error(`${entry.name} exceeds the 100 MB limit.`);
           copiedTotal += copied.size;
-          if (copiedTotal > MAX_TOTAL_BYTES) throw new Error(sourceText("error.attachment.totalTooLarge"));
           const attachment: StoredGeneratedAttachment = {
             ...attachmentRecord(entry.id, entry.name, copied.size, entry.targetPath, copied.sha256),
             ...(input.ownerAgentId ? { ownerAgentId: input.ownerAgentId } : {}),
