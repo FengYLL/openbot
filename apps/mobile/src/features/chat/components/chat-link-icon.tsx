@@ -1,9 +1,17 @@
+import { GITHUB_MARK_PATH } from "@openbot/brand/connector-mark-shape";
 import { Image } from "expo-image";
 import { memo, useState } from "react";
 import { type ColorValue, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { Link as LinkIcon, Phone as PhoneIcon } from "@/shared/ui/icons";
 
 const missingFavicons = new Set<string>();
+const GITHUB_MARK_HOSTS = new Set(["github.com", "www.github.com", "gist.github.com"]);
+
+function showsGitHubMark(url: string): boolean {
+  const { protocol, hostname } = new URL(url);
+  return (protocol === "https:" || protocol === "http:") && GITHUB_MARK_HOSTS.has(hostname);
+}
 
 function faviconUrl(url: string): string | null {
   const { protocol, origin } = new URL(url);
@@ -22,7 +30,8 @@ export const ChatLinkIcon = memo(function ChatLinkIcon({
   compact: boolean;
 }) {
   const size = compact ? 12 : 14;
-  const favicon = showFavicon ? faviconUrl(url) : null;
+  const githubMark = showFavicon && showsGitHubMark(url);
+  const favicon = showFavicon && !githubMark ? faviconUrl(url) : null;
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const shown = favicon !== null && favicon !== failed && !missingFavicons.has(favicon);
@@ -35,7 +44,11 @@ export const ChatLinkIcon = memo(function ChatLinkIcon({
       pointerEvents="none"
       style={{ width: size, height: size }}
     >
-      {shown && loaded === favicon ? null : url.startsWith("tel:") ? (
+      {githubMark ? (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path d={GITHUB_MARK_PATH} fill={String(color)} />
+        </Svg>
+      ) : shown && loaded === favicon ? null : url.startsWith("tel:") ? (
         <PhoneIcon color={String(color)} size={size} />
       ) : (
         <LinkIcon color={String(color)} size={size} />
