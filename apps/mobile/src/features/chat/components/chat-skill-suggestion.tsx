@@ -3,10 +3,10 @@ import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { createContext, useContext, useEffect, useRef } from "react";
 import { View } from "react-native";
-import { create } from "zustand";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import { dismissAppSuggestion, useAppSuggestionDismissals } from "@/features/chat/model/app-suggestion-dismissals";
+import { setSkillSuggestionPress, useSkillSuggestionPresses } from "@/features/chat/model/skill-suggestion-presses";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -14,19 +14,6 @@ import { Check, Puzzle } from "@/shared/ui/icons";
 
 const BUTTON_SHAPE = "rounded-[8px]";
 const ICON_SIZE = 44;
-
-type SkillSuggestionPress = "pending" | "sent" | "saved";
-
-const useSkillSuggestionPresses = create<{ presses: ReadonlyMap<string, SkillSuggestionPress> }>(() => ({
-  presses: new Map(),
-}));
-
-function setSkillSuggestionPress(key: string, press: SkillSuggestionPress | null): void {
-  const presses = new Map(useSkillSuggestionPresses.getState().presses);
-  if (press) presses.set(key, press);
-  else presses.delete(key);
-  useSkillSuggestionPresses.setState({ presses });
-}
 
 export interface SkillSuggestionReply {
   agentId: string | null;
@@ -87,24 +74,22 @@ export function ChatSkillSuggestion({
       failure = error;
       return null;
     });
+    const signedOut = !useSkillSuggestionPresses.getState().presses.has(key);
+    if (signedOut) return;
     if (result?.saved) {
       setSkillSuggestionPress(key, "saved");
       return;
     }
-    if (
-      !mounted.current ||
-      !latestReply.current.focused ||
-      latestReply.current.agentId !== agentId ||
-      useAppSuggestionDismissals.getState().ids.includes(messageId)
-    ) {
+    if (useAppSuggestionDismissals.getState().ids.includes(messageId)) {
       setSkillSuggestionPress(key, null);
       return;
     }
-    const { sendReply, turnActive } = latestReply.current;
+    const { sendReply, turnActive, focused, agentId: shownAgentId } = latestReply.current;
+    const inView = mounted.current && focused && shownAgentId === agentId;
     const replyText = creates
       ? t("mobile.chat.skillSuggestion.saveReply")
       : t("mobile.chat.skillSuggestion.updateReply");
-    if (result && sendReply && !turnActive && sendReply(replyText)) {
+    if (inView && result && sendReply && !turnActive && sendReply(replyText)) {
       setSkillSuggestionPress(key, "sent");
       return;
     }

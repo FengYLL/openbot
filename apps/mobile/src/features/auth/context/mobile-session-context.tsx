@@ -43,6 +43,7 @@ import { deleteSavedComposerDrafts, openAccountComposerDrafts } from "@/features
 import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
+import { clearSkillSuggestionPresses } from "@/features/chat/model/skill-suggestion-presses";
 import { deleteDashboardViews } from "@/features/dashboard/model/dashboard-selection";
 import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
 import { perfMarks } from "@/features/screen-metrics/perf-marks";
@@ -119,6 +120,7 @@ function deletePhoneCopy() {
     deleteMcpSignInReturns,
     deleteSavedPlanLimits,
     deleteDashboardViews,
+    clearSkillSuggestionPresses,
   ])
     clear();
   clearStateLayer();
