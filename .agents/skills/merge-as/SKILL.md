@@ -71,7 +71,9 @@ T="$(gh auth token --user <account>)" && GH_TOKEN="$T"
 
 When an item fails, stop and tell the user why. Change nothing, and do not start a
 sign-in. When the list has no second account, or its token or scope is not good,
-say that `gh` cannot use an account that is signed in only in the browser. Give
+say that `gh` cannot use an account that is signed in only in the browser. When
+`~/.config/gh-merge-as/` exists, also say that an older version kept a token
+there, and that `/merge-as logout` deletes it. Give
 the user this command. They run it one time for each computer, in their own
 terminal, with the second account active in the browser. GitHub shows a one-time
 code for this step only:
@@ -235,15 +237,16 @@ immediately after it.
 Do this only for `/merge-as logout`, or when the user asks to sign out:
 
 1. Write down `<default>`. Select the account: the one in the command, or the only
-   other account in `gh`. When there is more than one, ask. When it is
-   `<default>`, stop: other sessions use it.
-2. Run `gh auth logout --hostname github.com --user <account>`. Always give
-   `--user`.
+   other account in `gh` and in the folder names of `~/.config/gh-merge-as/`. When
+   there is more than one, ask. When it is `<default>`, stop: other sessions use
+   it.
+2. When `gh auth status` lists the account, run
+   `gh auth logout --hostname github.com --user <account>`. Always give `--user`.
 3. `gh api user --jq .login` must still print `<default>`, and
    `gh auth token --user <account>` must fail. Do not print its output. If not,
    tell the user.
-4. Delete the account line in `TASKS.md` when it names this account, and the two
-   folders of Step 3, item 3.
+4. Delete the account line in `TASKS.md` when it names this account. Always delete
+   the two folders of Step 3, item 3, also when `gh` did not list the account.
 5. Tell the user that the next `/merge-as` needs the command of Step 1 again, and
    that the token stays valid on GitHub. To end it there, the owner revokes
    "GitHub CLI" at https://github.com/settings/applications. This also ends the
