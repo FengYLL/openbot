@@ -68,7 +68,7 @@ export function AppAccessGate() {
   const updateRequired = () => updates.status().requiredVersion !== undefined && !requiredUpdateDismissed();
   const languageLoaded = createMemo<boolean>((was) => was === true || i18n.ready());
   const started = () => setup.setupLoaded() && platform.appInfo() !== null && languageLoaded();
-  const splashShownAtMount = !platform.landingPreview && !startsAfterRestart();
+  const splashShownAtMount = !startupSplashPlayed && !platform.landingPreview && !startsAfterRestart();
   if (!splashShownAtMount) startupSplashPlayed = true;
   const [splashShown, setSplashShown] = createSignal(splashShownAtMount);
   createEffect(
@@ -79,7 +79,6 @@ export function AppAccessGate() {
   );
   const splashExit = () => {
     if (platform.secondaryWindow) return undefined;
-    if (startupSplashPlayed) return "fade";
     return setup.setupState()?.completed === true ? "holdThenFade" : "playToEnd";
   };
   const [splashOpen, setSplashOpen] = createSignal(false);

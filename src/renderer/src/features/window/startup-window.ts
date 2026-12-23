@@ -1,5 +1,6 @@
 import type { AppWindowView } from "@openbot/ui/features/account/window-drawing";
 import { createEffect } from "solid-js";
+import { nextStartupLook } from "./startup-look";
 import {
   drawWindowPictures,
   missesPictures,
@@ -23,6 +24,7 @@ export function startupWindow(serverId?: string): AppWindowView {
   const fits = saved !== null && (serverId === undefined || saved.serverId === serverId);
   return {
     drawing: fits ? saved.drawing : null,
+    nextLook: nextStartupLook,
     shows: showsSheet,
     showsPage,
     read: readAppWindow,

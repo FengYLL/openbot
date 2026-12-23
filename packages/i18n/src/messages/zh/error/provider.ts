@@ -16,6 +16,7 @@ export const messages = {
   "error.provider.acpServerLost": "{provider} 的连接已断开。请重新发送消息。",
   "error.provider.acpServerLostEnded": "{provider} 的连接已断开，OpenBot 已结束其进程。",
   "error.provider.acpModelLimited": "{provider} 目前无法运行此模型。请稍后再试，或选择其他模型。",
+  "error.provider.acpStopUnfinished": "{provider} 没有结束已停止的轮次，OpenBot 已结束其进程。",
   "error.provider.acpSettingsTimedOut": "{provider} 未及时响应。请稍后重试。",
   "error.provider.acpPlanUsedUp": "{provider} 提示你的套餐额度已用完。请选择其他模型，或升级你的 {provider} 套餐。",
   "error.provider.acpMcpNotLoaded":
@@ -201,6 +202,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "此电脑上的 Codex 使用其他模型提供方，该提供方不使用 ChatGPT 登录或 OpenAI API 密钥。ChatGPT 智能体现在可以使用该提供方。要使用你的 ChatGPT 账号，请将 Codex 的模型提供方改回 OpenAI。",
   "error.provider.signInExpired": "你的 {provider} 登录已过期。请重新登录后继续。",
+  "error.provider.claudeFolderUnavailable":
+    "Claude 无法续期登录，因为它的文件夹 {path} 不可用。请连接存放此文件夹的磁盘，或重命名该链接，让 Claude 可以新建文件夹。然后重试。",
+  "error.provider.claudeFolderReadOnly":
+    "Claude 无法续期登录，因为它无法写入它的文件夹 {path}。请为你的用户账户授予此文件夹的写入权限，然后重新发送消息。",
   "error.provider.cliActivateFailed": "OpenBot 无法启用托管 CLI。",
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
   "error.provider.cliNewVersionNotStarted": "新版本未能启动。",
@@ -282,6 +287,8 @@ export const messages = {
   "error.provider.opencodeReasoningOverlap":
     "OpenCode 无法在此推理强度下读取该模型的推理内容。请选择更低的推理强度或其他模型，然后重新发送消息。",
   "error.provider.opencodeModelNotServed": "模型服务商目前不向你的账号提供此模型。请选择其他模型，然后重新发送消息。",
+  "error.provider.opencodeToolFormatRefused":
+    "此模型无法读取你某个应用中一个工具的输入格式，因此此智能体没有回答。请选择其他模型，或在“市场”的“应用”中一次关闭一个应用，然后重新发送消息。该工具也可能来自你自己的 OpenCode 设置中的 MCP 服务器。",
   "error.provider.opencodeSafetyBlocked":
     "模型服务商因其安全规则拦截了此消息。请换一种说法重新发送你的请求。如果后续消息也被拦截，请开始新的聊天或选择其他模型。",
   "error.provider.opencodeNetwork":
@@ -315,9 +322,13 @@ export const messages = {
   "error.provider.noAnswerAfterSteps":
     "{provider} 执行了一些步骤后结束了本轮对话，但没有给出回答。再次发送相同请求之前，请先问问助手做了什么。",
   "error.provider.stepsWithoutAnswer": "{provider} 执行了一些步骤，但没有给出回答。重试之前，请先问问助手做了什么。",
+  "error.provider.routineNoReport":
+    "{provider} 执行了一些步骤，但没有发送报告。再次运行该自动化任务之前，请打开这次运行，查看智能体做了什么。",
   "error.provider.acpRefusedNoReason": "{provider} 已停止，没有给出回答。请重新发送消息。",
   "error.provider.channelNoAnswer":
     "{provider} 结束本轮对话时没有给出回答。请在频道中点击“继续”再次运行任务，或点击“重新分配”将它交给其他成员。",
+  "error.provider.channelStepsWithoutAnswer":
+    "{provider} 执行了一些步骤，但没有给出回答。点击“继续”可能会重复这些步骤。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。请重新发送消息。",
   "error.provider.acpProcessStoppedWithOutput": "{provider} 在回答前停止了。请重新发送消息。它输出了：{detail}",
   "error.provider.lowMemoryStopped":
@@ -389,6 +400,10 @@ export const messages = {
     "Cursor 没有发送模型列表。请选择“连接”，重新登录 Cursor。如果此消息仍然存在，请确认你的 Cursor 套餐包含模型。",
   "error.provider.geminiNoModels":
     "Gemini 没有发送模型列表。请选择“连接”，重新使用 Google 登录。如果此消息仍然存在，请确认你的 Google 账号可以使用 Gemini。",
+  "error.provider.geminiModelsVerifyAccount":
+    "Gemini 使用该 Google 账号前，Google 需要验证该账号。使用该账号登录 Google Antigravity 应用，并完成验证步骤。然后选择“连接”。",
+  "error.provider.geminiModelsAccountRefused":
+    "Google 不允许该 Google 账号使用 Gemini。使用该账号重新登录无法解决问题。请选择“连接”，然后使用其他 Google 账号登录。",
   "error.provider.clineArchivePath": "Cline 压缩包的路径不符合预期。",
   "error.provider.clinePackageMismatch": "Cline 软件包与运行环境目录不匹配。",
   "error.provider.clineChecksum": "Cline 运行环境的校验和不匹配。",
@@ -433,10 +448,16 @@ export const messages = {
   "error.provider.usageLimitReached": "该账户已达到使用上限。",
   "error.provider.claudeContextFull":
     "此聊天对 Claude 来说已经太长。OpenBot 已带着聊天记录开启新的 Claude Code 会话，请重试。",
+  "error.provider.claudeCompactionStopped":
+    "Claude 反复压缩此聊天，但聊天仍然太满。你的下一条消息会在此开启新的 Claude 会话。智能体可能会忘记部分细节，请重复重要的内容。如果再次发生且模型支持，请在“服务器设置 > 服务商”中为“压缩聊天的大小”选择更大的值。",
   "error.provider.codexContextFull":
     "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话。请重新发送你的消息。如果此提示再次出现，请打开智能体设置并开始新聊天。",
   "error.provider.codexContextRestarted":
     "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话，并重新发送了你的消息。",
+  "error.provider.codexCompactionRefused":
+    "{provider} 拒绝压缩此聊天。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话。智能体可能会忘记较早的细节。请重新发送你的消息。如果此提示再次出现，请开始新聊天。",
+  "error.provider.codexCompactionRestarted":
+    "{provider} 拒绝压缩此聊天。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话，并重新发送了你的消息。智能体可能会忘记较早的细节。",
   "error.provider.claudeApiKeyNoCredit":
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":
@@ -457,6 +478,8 @@ export const messages = {
     "Claude 服务拦截了这个请求。这通常是 Claude 方面的短暂问题，不是你的账号问题。请过几分钟再发送一次消息。",
   "error.provider.foreignReasoning":
     "{provider} 不接受该对话中之前的推理内容，因为它是由另一个账户或 API 密钥收到的。OpenBot 已带着对话历史开启了新的 {provider} 会话。请重试。",
+  "error.provider.pinnedReasoning":
+    "{provider} 无法将该对话发送到你的 {provider} 设置所允许的模型服务商，因为该对话中之前的推理内容只有生成它的服务商才能读取。请重新发送消息，以带着对话历史开启新的 {provider} 会话。",
   "error.provider.blankHistoryText":
     "已保存的历史记录中有一条空消息，因此模型未接受此聊天。OpenBot 已带着聊天记录开启新的 {provider} 会话，请重试。",
   "error.provider.duplicateToolResult":
@@ -513,6 +536,8 @@ export const messages = {
     "OpenCode 拒绝了该请求，但没有说明原因。长对话中或更换模型后可能出现这种情况。OpenBot 已带着对话历史开启了新的 OpenCode 会话。请重试。如果错误仍然出现，请选择其他模型或降低强度。",
   "error.provider.opencodeInputRefused":
     "模型拒绝了这个聊天的内容，但没有给出原因。聊天中的文件（例如 PDF 或图片）可能导致这种情况。OpenBot 已带着聊天记录开启新的 OpenCode 会话。请去掉该文件后重新发送消息，或换一个模型。",
+  "error.provider.opencodeImageRequestCancelled":
+    "模型提供商停止了包含你的图片的请求，但没有给出原因。OpenBot 将在不带图片的情况下继续这个聊天。请去掉图片后重新发送消息，或换一个能读取图片的模型。",
   "error.provider.opencodeCompactionFailed":
     "模型无法总结这段长对话，因此无法在上下文窗口中腾出空间。OpenBot 已带着聊天记录开启新的 OpenCode 会话，请重试。如果仍然报错，请选择更强的模型。",
   "error.provider.museMcpStartupFault":
@@ -620,6 +645,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "此 {provider} 账户已连接。",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google 使用了已连接的 {provider} 账户登录。Google 会使用你在网页浏览器中登录的账户。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
+  "error.provider.accountNeedsSignIn":
+    "此 {provider} 账户已在列表中（{account}），但需要重新登录。请在服务器设置 → 服务商中为该账户选择“再次登录”。",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google 使用了已在列表中的 {provider} 账户（{account}）登录，但该账户需要重新登录。请为该账户选择“再次登录”。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
   "error.provider.accountDefault": "无法移除第一个 {provider} 账户。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",
@@ -631,6 +660,16 @@ export const messages = {
   "error.provider.accountInUse": "使用此账户的助手正在工作。请在该助手停止后重试。",
   "error.provider.accountsReadOnly": "无法读取已保存的服务商账户。请先更新 OpenBot，再更改它们。",
   "error.provider.accountSignedOut": "此 {provider} 账户已登出。请重新登录。",
+  "error.provider.poolSignedOut": "{provider} 的账户 1 已登出。{reason}",
+  "error.provider.poolSignedOutNamed": "{provider} 账户“{account}”已登出。{reason}",
+  "error.provider.poolLeftOut": "其他账户都已移出账号池。请在“服务器选项 > 提供商”中再次登录，或将一个账户放回账号池。",
+  "error.provider.poolLimited":
+    "其他账户都已达到使用上限。请在“服务器选项 > 提供商”中再次登录，或在上限重置后重新发送消息。",
+  "error.provider.poolLimitedUntil":
+    "其他账户都已达到使用上限。请在“服务器选项 > 提供商”中再次登录，或在 {time} 之后重新发送消息。",
+  "error.provider.poolLeftOutOrLimited":
+    "其他账户已移出账号池或已达到使用上限。请在“服务器选项 > 提供商”中再次登录，或将一个账户放回账号池。",
+  "error.provider.poolNoneReady": "账号池中没有其他可用的账户。请在“服务器选项 > 提供商”中再次登录，或检查这些账户。",
   "error.provider.sessionSettingUnavailable": "当前服务商会话中无法使用此设置。",
   "error.provider.sessionSettingInvalid": "此设置不能使用这个值。",
   "error.provider.sessionSettingsBusy": "请等当前轮次结束后，再更改会话设置。",

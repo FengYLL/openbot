@@ -327,6 +327,12 @@
       "detailSha256": "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff"
     },
     {
+      "slug": "plugent",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e2ef252c126913d8022fbff2584a9a8dc65f1d0d1ebeb8096f349f5c870df9bc"
+    },
+    {
       "slug": "clickup",
       "version": "1.0.0",
       "featured": false,
@@ -1105,6 +1111,12 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "d2aece992ac04b73ed82f7ad8bf318a30b4ff1829d835987dce81af836f6ec6f"
+    },
+    {
+      "slug": "monid",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "be7c9f1d4496d4820bdd4b5cea1472fad4b15266626ff9c509ed1ed0680465a5"
     },
     {
       "slug": "moomoo",

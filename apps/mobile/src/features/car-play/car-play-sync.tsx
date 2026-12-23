@@ -360,7 +360,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
   const matching = sameTarget(callsTarget(flow), voice.request);
   const live = matching ? voice.live : null;
   const liveOpen = live?.open ?? false;
-  const livePhase = live?.phase ?? "starting";
+  const livePhase = live?.betweenUpdates ? "speaking" : (live?.phase ?? "starting");
   const liveMuted = live?.muted ?? false;
   const call: CarCallView | null = live ? { open: liveOpen, phase: livePhase, muted: liveMuted } : null;
   const screen = carScreen(flow, call, text, pictureOf);

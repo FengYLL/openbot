@@ -498,7 +498,7 @@ try {
     const messages: string[] = [];
     for (const [refusal, key] of [
       ["limit", "error.backend.googleAppsLimitReached"],
-      ["credits", "error.backend.googleAppsNoCredits"],
+      ["credits", "error.backend.googleAppsBuyOnComputer"],
       ["unavailable", "error.backend.googleAppsCreditsUnavailable"],
     ] as const) {
       appsRefusal = refusal;

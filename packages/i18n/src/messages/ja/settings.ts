@@ -205,6 +205,10 @@ export const messages = {
   "settings.agentModels.changeOnModel": "{model} のエージェントを変更",
   "settings.agentModels.change": { other: "{count} 個のエージェントを変更" },
   "settings.agentModels.newModel": "新しいモデル",
+  "settings.agentModels.keepEffort": "現在の設定を維持",
+  "settings.agentModels.effortReplaced": {
+    other: "{model} には現在の推論の強さがないため、{count} 個のエージェントは{effort}になります。",
+  },
   "settings.agentModels.alreadyUse": { other: "{count} 個のエージェントはすでに使用しています。" },
   "settings.agentModels.cannotUse": {
     other: "{count} 個のエージェントは自分のフォルダー内でのみ動作するため、使用できません。",
@@ -943,6 +947,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "元に戻す",
   "settings.tab.keyboard.title": "キーボード",
   "settings.tab.keyboard.description": "このデバイスのキーボードショートカットを変更します。",
+  "settings.tab.readAloud.title": "読み上げ",
+  "settings.tab.readAloud.description": "このコンピューターのアプリで選択したテキストを音声で聞けます。",
+  "settings.readAloud.voice.title": "読み上げの声",
+  "settings.readAloud.cloudNotice":
+    "OpenBot は読み上げるテキストを {provider} に送信します。認識したパスワードと API キーは送信前に取り除きます。",
+  "settings.readAloud.checkKey": "「設定」>「読み上げ」で {provider} の API キーを確認してください。",
+  "settings.readAloud.keepLoaded.title": "モデルを読み込んだままにする",
+  "settings.readAloud.keepLoaded.description": "読み上げが早く始まりますが、OpenBot のメモリ使用量が増えます。",
   "settings.shortcuts.section": "ショートカット",
   "settings.shortcuts.fixed.section": "固定ショートカット",
   "settings.shortcuts.command.readSelection": "選択したテキストを読み上げる",
@@ -986,6 +998,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "自動",
   "settings.voice.live.accountDescription":
     "ライブ音声が使う ChatGPT アカウントです。プランに音声が含まれるアカウントを選んでください。",
+  "settings.voice.live.model": "モデル",
+  "settings.voice.live.modelAutomatic": "自動",
+  "settings.voice.live.modelDescription":
+    "次の音声会話から適用されます。「自動」では標準モデルのままです。古いバージョンの OpenBot のサーバーも標準モデルを使います。",
   "settings.voice.recognition.title": "音声認識",
   "settings.voice.recognition.changeLabel": "音声認識モデルを変更",
   "settings.voice.replyVoice.title": "返信の声",

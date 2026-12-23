@@ -20,6 +20,7 @@ import { promptMessage } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
 import { type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
 import { decodeRecordResponse } from "../protocol";
+import { isSlashCommand } from "../slash-command";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { CustomEndpoints } from "./custom-endpoints";
 import {
@@ -335,6 +336,12 @@ export class QueueControls {
         publicThreadId !== null &&
         this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId, context.delivery.messageId)
       );
+    const forgottenWaits =
+      context.delivery.sender.kind === "user" &&
+      !isSlashCommand(context.delivery.text) &&
+      this.#mailbox.messagingOrigin(input.deliveryId) === null
+        ? this.#routines.forgottenWaits(agent.id, this.#mailbox.taskIdForDelivery(input.deliveryId))
+        : [];
     yield* client
       .request(
         "turn/steer",
@@ -365,6 +372,7 @@ export class QueueControls {
               wokenWaits: context.delivery.sender.kind === "routine" ? this.#routines.wokenWaits(input.deliveryId) : [],
               continuesWait:
                 context.delivery.sender.kind === "routine" && this.#routines.continuesWait(input.deliveryId),
+              forgottenWaits,
               routineTimezone:
                 context.delivery.sender.kind === "routine"
                   ? this.#routines.timezoneForDelivery(input.deliveryId)
@@ -413,6 +421,7 @@ export class QueueControls {
           ),
         ),
       );
+    if (forgottenWaits.length > 0) yield* this.#routines.rememberForgottenWaits(input.deliveryId, forgottenWaits);
     const steering = this.#mailbox.getDelivery(input.deliveryId)?.delivery;
     const joinedTurn = steering?.status === "starting" && steering.turnId === turnId;
     if (joinedTurn) yield* this.#mailbox.markRunning(input.deliveryId, turnId).pipe(toQueueOperationFailed);

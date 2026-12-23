@@ -2,6 +2,7 @@ language js(typescript)
 
 or {
   JsxText() as $text where {
+    not $text <: r"[ \n]*",
     $text <: r"(?s).*\p{L}.*",
     register_diagnostic(span=$text, message="[no-hardcoded-ui-text] Render user-facing text through a catalog key with t() from useText(). See docs/i18n.md.", severity="error")
   },
@@ -16,7 +17,7 @@ or {
     },
     register_diagnostic(span=$attr, message="[no-hardcoded-ui-text] Render user-facing text through a catalog key with t() from useText(). See docs/i18n.md.", severity="error")
   },
-  JsxExpressionChild() as $child where {
+  JsxExpressionChild(expression=JsStringLiteralExpression()) as $child where {
     $child <: r"(?s)\{\s*(?:\"[^\"]*\p{L}[^\"]*\"|'[^']*\p{L}[^']*')\s*\}",
     register_diagnostic(span=$child, message="[no-hardcoded-ui-text] Render user-facing text through a catalog key with t() from useText(). See docs/i18n.md.", severity="error")
   },

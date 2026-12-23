@@ -87,12 +87,26 @@ export const messages = {
     "Penyedia gagal memadatkan obrolan ini dan sedang mencoba lagi. Pesan baru di obrolan ini menunggu hingga pemadatan selesai. Jika tidak segera selesai, OpenBot akan menghentikan pemadatan dan mengirim pesan Anda.",
   "error.backend.contextCompactionFailed":
     "Gagal memadatkan obrolan ini. Obrolan tidak berubah. Pesan yang menunggu kini dikirim ke agen.",
+  "error.backend.contextCompactionRefused":
+    "{provider} menolak memadatkan obrolan ini. Obrolan tidak berubah. Pesan yang menunggu kini dikirim ke agen. Pilih Padatkan sekarang untuk mencoba lagi, atau mulai obrolan baru.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} menolak memadatkan obrolan ini. Pemadatan obrolan ini gagal dua kali berturut-turut sehingga OpenBot menghentikan pemadatan otomatis. Pilih Padatkan sekarang untuk mencoba lagi, atau mulai obrolan baru.",
   "error.backend.contextCompactionTimedOut":
     "Waktu pemadatan obrolan ini habis sehingga OpenBot menghentikannya. Obrolan tidak berubah. Pesan yang menunggu kini dikirim ke agen.",
   "error.backend.providerModelAtCapacity":
     "Kapasitas model sudah penuh. Penyedia akan mencoba lagi dalam beberapa menit. Untuk langsung melanjutkan, hentikan giliran dan pilih model lain.",
   "error.backend.providerRetrying":
     "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Jika agen tidak melanjutkan, hentikan giliran.",
+  "error.backend.providerRetryingNetwork":
+    "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Terakhir kali, koneksi ke penyedia gagal. Jika agen tidak melanjutkan, hentikan giliran.",
+  "error.backend.providerRetryingTimeout":
+    "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Terakhir kali, penyedia tidak menjawab tepat waktu. Jika agen tidak melanjutkan, hentikan giliran.",
+  "error.backend.providerRetryingRateLimited":
+    "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Penyedia sedang membatasi permintaan, jadi ini bisa memakan waktu beberapa menit. Untuk langsung melanjutkan, hentikan giliran dan pilih model lain.",
+  "error.backend.providerRetryingServerError":
+    "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Terakhir kali, server penyedia sedang sibuk atau mengalami kesalahan. Jika agen tidak melanjutkan, hentikan giliran.",
+  "error.backend.providerRetryingSignIn":
+    "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Terakhir kali, penyedia tidak menerima proses masuk. Jika agen tidak melanjutkan, hentikan giliran.",
   "error.backend.providerRetryingLargeContext":
     "Penyedia sudah {attempts} kali gagal memproses permintaan ini dan sedang mencoba lagi. Obrolan ini menggunakan {percent}% jendela konteks model. Jika agen tidak melanjutkan, hentikan giliran. OpenBot akan memadatkan obrolan sebelum pesan berikutnya.",
   "error.backend.sharedDataUnavailable": "Data bersama tidak tersedia.",
@@ -340,7 +354,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} berhenti karena server ini mencapai batas kredit bulanan untuk aplikasi Google. Pemilik atau admin dapat mengubah batas di Pengaturan server > Aplikasi Google.",
   "error.backend.googleAppsNoCredits":
-    "{service} berhenti karena server ini sudah memakai panggilan gratis aplikasi Google untuk bulan ini dan kreditnya tidak cukup untuk panggilan berikutnya. Panggilan gratis baru tersedia bulan depan. Pemilik atau admin dapat membeli kredit di Pengaturan server > Aplikasi Google.",
+    "{service} berhenti karena kredit server ini tidak cukup untuk panggilan aplikasi Google berikutnya. Pemilik atau admin dapat membeli kredit di Pengaturan server > Aplikasi Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} berhenti karena server ini sudah memakai panggilan gratis aplikasi Google untuk bulan ini dan kreditnya tidak cukup untuk panggilan berikutnya. Panggilan gratis baru tersedia bulan depan. Di komputer, pemilik atau admin dapat membeli kredit di Pengaturan server > Aplikasi Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "OpenBot belum dapat memperoleh kredit untuk panggilan {service}. Coba lagi nanti.",
   "error.backend.googleAppsMonthlyLimit":
@@ -407,6 +423,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "Server MCP berhenti sebelum menjawab panggilan ini.",
   "error.backend.mcpToolSchemaRefused":
     "Format masukan alat {tool} tidak dapat dibaca penyedia ini. Agen dengan penyedia lain tetap mendapatkan akses ke server.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "Model agen OpenCode tidak dapat membaca format masukan alat {tool} dari {name} sehingga agen bekerja tanpa {name} di obrolan itu. Untuk menggunakan {name}, pilih model lain dan mulai obrolan baru.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} gagal menggunakan server MCP {name} karena server meminta Anda masuk. Buka {name} di Marketplace > Aplikasi, lalu pilih Masuk.",
   "error.backend.mcpServerKeyForProvider":

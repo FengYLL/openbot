@@ -44,7 +44,8 @@ import {
   isSelectAllShortcut,
   isToggleDevToolsShortcut,
 } from "../backend/browser-shortcuts";
-import { allowPinchZoom } from "../backend/pinch-zoom";
+import { allowPinchZoom, resetPinchZoom } from "../backend/pinch-zoom";
+import { keepOnlyCopiedPicture } from "./chat-image-clipboard";
 import type { HighlightDisplay } from "./computer-use-highlight-window";
 import type { PermissionGuide } from "./computer-use-permission-help-window";
 import { shouldShowDevelopmentWindow } from "./development-profile";
@@ -734,6 +735,7 @@ function attachAppInput(
     const sizeKeyInMenu = !input.shift && input.key !== "+";
     if (!(frameFocused && sizeKeyInMenu) && sizeStep && interfaceSize) {
       event.preventDefault();
+      if (sizeStep === "default") resetPinchZoom(window.webContents);
       Effect.runFork(interfaceSize.step(sizeStep));
       return;
     }
@@ -809,7 +811,9 @@ function attachAppInput(
           return {
             label: t("menu.copyImage"),
             click: () => {
-              if (!window.isDestroyed()) window.webContents.copyImageAt(params.x, params.y);
+              if (window.isDestroyed()) return;
+              window.webContents.copyImageAt(params.x, params.y);
+              void Effect.runPromise(keepOnlyCopiedPicture(window.webContents.session, params.srcURL));
             },
           };
         if (item.kind === "spelling")
@@ -1328,6 +1332,7 @@ function closeFocusedDevTools(): void {
 
 function zoomFocusedContents(interfaceSize: InterfaceSizeService, step: InterfaceSizeStep): void {
   const focused = webContents.getFocusedWebContents();
+  if (focused && step === "default") resetPinchZoom(focused);
   if (!focused || focused.session === session.defaultSession) {
     Effect.runFork(interfaceSize.step(step));
     return;

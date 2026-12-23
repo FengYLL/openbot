@@ -218,17 +218,20 @@ function configHasMediaSetup(text: string, paysForMedia: (provider: string) => b
   );
 }
 
+export function openCodeUserConfigFiles(env: NodeJS.ProcessEnv, home = homedir()): string[] {
+  const userFile = env.OPENCODE_CONFIG?.trim();
+  return [
+    ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
+    ...(userFile ? [userFile] : []),
+  ];
+}
+
 export function openCodeUserConfigHasMediaSetup(
   env: NodeJS.ProcessEnv,
   paysForMedia: (provider: string) => boolean,
   home = homedir(),
 ): boolean {
-  const userFile = env.OPENCODE_CONFIG?.trim();
-  const files = [
-    ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
-    ...(userFile ? [userFile] : []),
-  ];
-  return files.some((file) => {
+  return openCodeUserConfigFiles(env, home).some((file) => {
     const text = readTextOrNull(file);
     return text !== null && configHasMediaSetup(text, paysForMedia);
   });

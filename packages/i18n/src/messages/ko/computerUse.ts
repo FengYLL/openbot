@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "스위치가 이미 켜져 있으면 '손쉬운 사용'에서 −로 OpenBot을 제거하고 다시 추가하세요.",
   "computerUse.permission.accessibility.pane": "손쉬운 사용",
+  "computerUse.permission.accessibility.newName":
+    "macOS 27에서는 ‘손쉬운 사용’의 이름이 ‘시스템 및 앱 보호 기능 오버라이드’입니다.",
   "computerUse.error.check": "OpenBot이 컴퓨터 제어를 확인하지 못했어요.",
   "computerUse.error.openSettings": "OpenBot이 시스템 설정을 열지 못했어요.",
   "computerUse.error.startDriver": "OpenBot이 컴퓨터 제어 드라이버를 시작하지 못했어요.",

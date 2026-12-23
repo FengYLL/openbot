@@ -4,6 +4,7 @@ import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/m
 import type { AppTextKey } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, Show, untrack } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { Button } from "../../button";
 import type { AgentProfile } from "../../data";
 import { ChevronDown } from "../../icons";
@@ -132,11 +133,17 @@ export function AgentActivityIndicator(props: {
   const avatarActivity = () => (props.plain && !providerWait() ? (props.activity ?? null) : undefined);
   const shownSteps = () => props.steps;
   const elapsedMs = createElapsed(() => (props.phase === "exiting" ? undefined : props.since));
+  const ambientMotion = useAmbientMotion();
+  const shownEarlySince = createMemo<number | undefined>((shownFor) => {
+    const since = props.since;
+    if (!props.plain || since === undefined || elapsedMs() < ELAPSED_VISIBLE_AFTER_MS) return undefined;
+    return shownFor === since || !ambientMotion() ? since : undefined;
+  });
   const elapsed = createMemo(() => {
     const retrying = retryElapsed();
     if (retrying) return retrying;
     const ms = elapsedMs();
-    const plainDelay = props.plain && !props.thinkingAfterStep;
+    const plainDelay = props.plain && !props.thinkingAfterStep && shownEarlySince() === undefined;
     if (ms < (plainDelay ? PLAIN_ELAPSED_VISIBLE_AFTER_MS : ELAPSED_VISIBLE_AFTER_MS)) return null;
     if (props.plain && !props.waitingFor && !thinking() && detail() !== props.detail) return null;
     const total = Math.floor(ms / 1_000);

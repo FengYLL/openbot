@@ -1,7 +1,7 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
-import { restartReasonKey } from "@openbot/ui/features/updates/restart-reasons";
+import { restartReasonKeys } from "@openbot/ui/features/updates/restart-reasons";
 import { currentText } from "@openbot/ui/text";
 import { type Accessor, createEffect, onCleanup } from "solid-js";
 
@@ -32,7 +32,7 @@ export function createIdleRestartToast(options: {
         restart.waitingFor.length === 0
           ? ""
           : ` ${t("update.idleRestart.waitingFor", {
-              reasons: format.list(restart.waitingFor.map((reason) => t(restartReasonKey(reason)))),
+              reasons: format.list(restartReasonKeys(restart.waitingFor).map((key) => t(key))),
             })}`;
       return {
         failed: false,

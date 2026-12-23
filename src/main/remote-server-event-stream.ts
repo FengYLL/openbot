@@ -23,6 +23,10 @@ import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice
 import type { MachineAlertEvent } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import {
+  addPromptCloseReasons,
+  TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
+} from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
+import {
   addPromptQuestionDetails,
   TEAM_PROMPT_DETAIL_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-detail-v1";
@@ -732,6 +736,7 @@ export class RemoteEventStream {
             const event = queueWelcome ? withQueueEventWelcome(decoded.event, value) : decoded.event;
             if (this.#advertises(serverId, SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(event, value);
             if (this.#advertises(serverId, TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(event, value);
+            if (this.#advertises(serverId, TEAM_PROMPT_CLOSE_REASON_CAPABILITY)) addPromptCloseReasons(event, value);
             if (this.#advertises(serverId, TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY))
               addUiBlockAdminActions(event, value);
             if (this.#advertises(serverId, TEAM_REPLY_STEPS_CAPABILITY)) addReplySteps(event, value);

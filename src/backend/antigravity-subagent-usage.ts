@@ -7,10 +7,20 @@ import { createOpenBotLogger } from "@openbot/logging";
 const logger = createOpenBotLogger("antigravity-subagent-usage");
 const BUSY_TIMEOUT_MS = 100;
 const MAX_CHILDREN = 200;
+const MAX_REMEMBERED_CHILDREN = 10_000;
+const UNREADABLE = "unreadable";
 const IDLE_STATUS = "CASCADE_RUN_STATUS_IDLE";
 const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-const recordedChildren = new Map<string, string>();
-const unreadableChildren = new Set<string>();
+const childStates = new Map<string, string>();
+
+function rememberChild(key: string, state: string): void {
+  childStates.delete(key);
+  childStates.set(key, state);
+  for (const oldest of childStates.keys()) {
+    if (childStates.size <= MAX_REMEMBERED_CHILDREN) break;
+    childStates.delete(oldest);
+  }
+}
 
 export interface AntigravitySubagentUsage {
   conversationId: string;
@@ -173,16 +183,18 @@ export function readAntigravitySubagentUsage(root: string, sessionId: string): A
   }
   return children.flatMap((child) => {
     const seenKey = `${root}\n${child.id}`;
-    if (!child.finished || recordedChildren.get(seenKey) === child.modifiedAt) return [];
+    const state = childStates.get(seenKey);
+    if (state !== undefined) rememberChild(seenKey, state);
+    if (!child.finished || state === child.modifiedAt) return [];
     try {
       const usage = childUsage(join(root, "conversations", `${child.id}.db`));
-      recordedChildren.set(seenKey, child.modifiedAt);
+      rememberChild(seenKey, child.modifiedAt);
       const parsed = Date.parse(child.modifiedAt);
       const modifiedAt = Number.isFinite(parsed) ? parsed : null;
       return [...usage].map(([model, tokens]) => ({ conversationId: child.id, model, tokens, modifiedAt }));
     } catch (error) {
-      if (!unreadableChildren.has(seenKey)) logger.warn("Antigravity subagent usage could not be read.", { error });
-      unreadableChildren.add(seenKey);
+      if (state !== UNREADABLE) logger.warn("Antigravity subagent usage could not be read.", { error });
+      rememberChild(seenKey, UNREADABLE);
       return [];
     }
   });

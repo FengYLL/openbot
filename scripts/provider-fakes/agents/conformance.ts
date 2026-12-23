@@ -1,3 +1,4 @@
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import {
   type AcpError,
   type AcpParams,
@@ -7,6 +8,7 @@ import {
   serveFakeAcpAgent,
 } from "../acp-agent";
 
+const SEND_STEPS = "send steps: ";
 const MODELS = [
   { modelId: "fake-alpha", name: "Fake Alpha" },
   { modelId: "fake-beta", name: "Fake Beta" },
@@ -169,7 +171,13 @@ serveFakeAcpAgent(
         waiting.set(sessionId, () => peer.reply(request, { stopReason: "cancelled" }));
         return;
       }
-      peer.say(sessionId, `ok ${models.get(sessionId) ?? ""}`);
+      const steps: (string | SessionUpdate)[] = text.startsWith(SEND_STEPS)
+        ? JSON.parse(text.slice(SEND_STEPS.length))
+        : [`ok ${models.get(sessionId) ?? ""}`];
+      for (const step of steps) {
+        if (typeof step === "string") peer.say(sessionId, step);
+        else peer.update(sessionId, step);
+      }
       peer.reply(request, { stopReason: "end_turn" });
     },
   },

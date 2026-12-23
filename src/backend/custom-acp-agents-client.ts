@@ -356,6 +356,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     const held = this.#sessions.get(externalThreadId);
     const remove = held?.child.deleteThread?.bind(held.child);
     if (held && remove) yield* remove(held.sessionId).pipe(toProviderClientOperationError);
+    if (held && this.#sessions.get(externalThreadId) === held) this.#sessions.delete(externalThreadId);
   });
 
   readonly deleteSessionHistory = Effect.fn("CustomAcp.deleteSessionHistory")(function* (
@@ -703,6 +704,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
               return;
             }
             this.#running = false;
+            for (const session of this.#sessions.values()) session.child.handOverCutAnswers?.();
             this.emit("exit", error);
           }),
         ),

@@ -4,6 +4,7 @@ import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Schema } from "effect";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -679,23 +680,7 @@ async function scenario(app: string) {
   };
   try {
     for (const binding of ["DB", "BILLING_DB", "SIGNIN_DB"]) {
-      await run(
-        "bunx",
-        [
-          "wrangler",
-          "d1",
-          "migrations",
-          "apply",
-          binding,
-          "--local",
-          "--persist-to",
-          state,
-          "--config",
-          configs.config("off"),
-        ],
-        app,
-        { ...process.env, CI: "1" },
-      );
+      await applyLocalD1Migrations({ config: configs.config("off"), persistTo: state, database: binding });
     }
 
     const signInWorks = async (worker: Worker, label: string) => {

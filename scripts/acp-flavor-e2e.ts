@@ -217,6 +217,8 @@ interface RelayPlanContinuation {
   prompts: number;
   errors: string[];
   notes: string[];
+  unansweredErrors: string[];
+  teammateResult: { status: string; teammateWorks: boolean; errors: string[] } | null;
 }
 
 interface Report {
@@ -227,11 +229,14 @@ interface Report {
   noWorkNotices: { flavor: string; reply: string; status: string | null; cause: string | null; error: string | null }[];
   hermesReasoningBlocks: HermesBlockCase[];
   relayPlanContinuation: RelayPlanContinuation | null;
+  cursorPlanContinuation: RelayPlanContinuation | null;
 }
 
 const RELAY_AGENT_ID = "relay-agent";
 const RELAY_MODEL = `${RELAY_AGENT_ID}/relay`;
 const RELAY_REQUEST = "DISPATCH the report job";
+const UNANSWERED_REQUEST = "Stay silent";
+const CURSOR_VERSION = "2026.12.02-5c6ebdc";
 const SETTLED = ["completed", "failed", "interrupted", "cancelled"];
 
 const unusedBrowserCall = () => Effect.die(new Error("Not used by this check."));
@@ -256,24 +261,36 @@ const noBrowser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-async function runRelayPlanContinuation(root: string): Promise<RelayPlanContinuation> {
-  const executable = join(root, "relay", "bin", "relay");
+async function runRelayPlanContinuation(
+  parent: string,
+  provider: "acp" | "cursor",
+  model: string,
+): Promise<RelayPlanContinuation> {
+  const root = join(parent, `${provider}-relay`);
+  const executable = join(root, "bin", "relay");
   const log = join(root, "relay.jsonl");
-  const userData = join(root, "relay-user-data");
-  await installFakeAgent(executable, "acp-plan-relay", { FAKE_LOG: log });
-  const customAgents = new CustomAgentStore({ path: join(root, "relay-agents.json"), cipher: xorCipher });
+  const release = join(root, "release");
+  const userData = join(root, "user-data");
+  await installFakeAgent(executable, "acp-plan-relay", {
+    FAKE_LOG: log,
+    FAKE_RELEASE: release,
+    FAKE_VERSION: CURSOR_VERSION,
+  });
+  process.env.OPENBOT_CURSOR_PATH = executable;
+  process.env.CURSOR_DATA_DIR = join(root, "cursor-data");
+  const customAgents = new CustomAgentStore({ path: join(root, "agents.json"), cipher: xorCipher });
   await runCauseEffect(customAgents.load());
   await runCauseEffect(
     customAgents.save({ id: RELAY_AGENT_ID, name: "Relay", command: executable, args: [], env: [], usagePrompt: null }),
   );
   const database = new OpenBotDatabase(userData);
-  const store = new AgentStore(userData, join(root, "relay-home"), database);
+  const store = new AgentStore(userData, join(root, "home"), database);
   const agents = new AgentService({
     store,
     mailbox: new MailboxStore(userData, store.sharedRoot, store.database),
     browser: noBrowser,
-    preferredProvider: "acp",
-    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "acp"),
+    preferredProvider: provider,
+    offProviders: AGENT_PROVIDERS.filter((other) => other !== provider),
     credentials: {
       apiKey: () => null,
       customProviders: () => [],
@@ -294,36 +311,67 @@ async function runRelayPlanContinuation(root: string): Promise<RelayPlanContinua
     (await readJsonl<{ method: string; text?: string }>(log)).filter((entry) => entry.method === "session/prompt");
   try {
     await runCauseEffect(agents.initialize());
-    const agent = await runCauseEffect(
-      agents.createAgent({
-        name: "Relay",
-        description: "Sends work to a webhook.",
-        avatarSeed: "relay",
-        avatarHue: null,
-        initialMessage: "ANSWER the first message",
-        provider: "acp",
-        model: RELAY_MODEL,
-      }),
-    );
-    await waitForProvider(
-      "the first relay turn to end",
-      () => idle(agent.id) && agents.listQueue(agent.id).deliveries.length,
-    );
+    const createAgent = async (name: string) => {
+      const created = await runCauseEffect(
+        agents.createAgent({
+          name,
+          description: "Sends work to a webhook.",
+          avatarSeed: "relay",
+          avatarHue: null,
+          initialMessage: "ANSWER the first message",
+          provider,
+          model,
+        }),
+      );
+      await waitForProvider(
+        `the first turn of ${name} to end`,
+        () => idle(created.id) && agents.listQueue(created.id).deliveries.length,
+      );
+      return created;
+    };
+    const agent = await createAgent("Relay");
     const threadId = store.list().find((item) => item.id === agent.id)?.threadId;
     if (!threadId) throw new Error("The relay agent has no chat thread.");
     const promptsBefore = (await prompts()).length;
     const errorsBefore = errors.length;
     await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: RELAY_REQUEST }));
-    const delivery = await waitForProvider("the relay request to settle", () => {
-      const found = agents.listQueue(agent.id).deliveries.find((item) => item.text === RELAY_REQUEST);
-      return found && SETTLED.includes(found.status) && idle(agent.id) ? found : null;
-    });
+    const settle = (text: string) =>
+      waitForProvider(`the request "${text}" to settle`, () => {
+        const found = agents.listQueue(agent.id).deliveries.find((item) => item.text === text);
+        return found && SETTLED.includes(found.status) && idle(agent.id) ? found : null;
+      });
+    const delivery = await settle(RELAY_REQUEST);
     const shown = database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages;
     const turnStart = shown.findLastIndex((message) => message.author === "user" && message.text === RELAY_REQUEST);
+    const promptCount = (await prompts()).length - promptsBefore;
+    const errorsAfterPlan = errors.length;
+    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: UNANSWERED_REQUEST }));
+    await settle(UNANSWERED_REQUEST);
+    const unansweredErrors = errors.slice(errorsAfterPlan);
+    const readTeammateResult = async () => {
+      const [quick, slow] = [await createAgent("Quick"), await createAgent("Slow")];
+      const errorsBeforeTeam = errors.length;
+      await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: `TEAM ${quick.id} ${slow.id}` }));
+      const result = await waitForProvider("the turn for the first teammate result to settle", () => {
+        const found = agents.listQueue(agent.id).deliveries.find((item) => item.sender.kind === "agent");
+        return found && SETTLED.includes(found.status) && idle(agent.id) ? found : null;
+      });
+      const teammate = {
+        status: result.status,
+        teammateWorks: !idle(slow.id),
+        errors: errors.slice(errorsBeforeTeam),
+      };
+      await writeFile(release, "");
+      await waitForProvider("the slow teammate to end", () => idle(slow.id) && idle(agent.id));
+      return teammate;
+    };
+    const teammateResult = provider === "cursor" ? await readTeammateResult() : null;
     return {
       status: delivery.status,
-      prompts: (await prompts()).length - promptsBefore,
-      errors: errors.slice(errorsBefore),
+      prompts: promptCount,
+      errors: errors.slice(errorsBefore, errorsAfterPlan),
+      unansweredErrors,
+      teammateResult,
       notes: shown
         .slice(turnStart + 1)
         .filter(
@@ -347,6 +395,7 @@ const report: Report = {
   hermesReasoningBlocks: [],
   noWorkNotices: [],
   relayPlanContinuation: null,
+  cursorPlanContinuation: null,
 };
 const clients: AgentClient[] = [];
 
@@ -577,15 +626,31 @@ try {
     }
   }
 
-  const relay = await runRelayPlanContinuation(root);
-  report.relayPlanContinuation = relay;
-  assert.equal(relay.status, "completed", "Relay plan: the request ends as completed.");
-  assert.equal(relay.prompts, 2, "Relay plan: the relay gets the request and one automatic continuation.");
-  assert.deepEqual(relay.errors, [], "Relay plan: the empty automatic continuation shows no error.");
+  report.relayPlanContinuation = await runRelayPlanContinuation(root, "acp", RELAY_MODEL);
+  report.cursorPlanContinuation = await runRelayPlanContinuation(root, "cursor", "relay");
+  for (const [provider, plan] of [
+    ["Relay", report.relayPlanContinuation],
+    ["Cursor", report.cursorPlanContinuation],
+  ] as const) {
+    const name = `${provider} plan`;
+    assert.equal(plan.status, "completed", `${name}: the request ends as completed.`);
+    assert.equal(plan.prompts, 2, `${name}: the agent gets the request and one automatic continuation.`);
+    assert.deepEqual(plan.errors, [], `${name}: the empty automatic continuation shows no error.`);
+    assert.deepEqual(
+      plan.notes,
+      [sourceText("status.agent.planContinues", { current: 1, limit: 30 }), sourceText("status.agent.planStopped")],
+      `${name}: the chat shows the continuation and the plan stop, with no retry warning.`,
+    );
+    assert.deepEqual(
+      plan.unansweredErrors,
+      [sourceText("error.provider.acpNoAnswer", { provider })],
+      `${provider}: a user message with no answer shows the no-answer error.`,
+    );
+  }
   assert.deepEqual(
-    relay.notes,
-    [sourceText("status.agent.planContinues", { current: 1, limit: 30 }), sourceText("status.agent.planStopped")],
-    "Relay plan: the chat shows the continuation and the plan stop, with no retry warning.",
+    report.cursorPlanContinuation.teammateResult,
+    { status: "completed", teammateWorks: true, errors: [] },
+    "Cursor: an empty turn for a teammate result ends quietly while another teammate still works.",
   );
 
   report.passed = true;

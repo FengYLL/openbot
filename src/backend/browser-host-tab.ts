@@ -83,6 +83,7 @@ export interface BrowserHostTab {
   idleUnloadNoted?: Set<string>;
   unsentText?: boolean;
   lastUsedAt: number;
+  unseenSince?: number | undefined;
   lastToolChat?: { threadId: string; at: number } | undefined;
   activeToolTurns?: Map<string, string>;
   personPressedAt?: number | undefined;

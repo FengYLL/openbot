@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type AgentEvent, isAgentTasksSnapshot } from "@openbot/contracts/ipc";
+import { type AgentEvent, type AgentWait, isAgentTasksSnapshot } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -177,7 +177,7 @@ function deliveryTask(deliveryId: string | null | undefined): string | null {
   return mailbox.taskIdForDelivery(deliveryId);
 }
 
-function promptText(agentId: string, deliveryId: string): string {
+function promptText(agentId: string, deliveryId: string, forgottenWaits: readonly AgentWait[] = []): string {
   const context = mailbox.getDelivery(deliveryId);
   assert.ok(context, "The delivery is stored.");
   const input = deliveryPromptInput(context, {
@@ -186,6 +186,7 @@ function promptText(agentId: string, deliveryId: string): string {
     routineRun: scheduler.runForDelivery(deliveryId),
     wokenWaits: scheduler.wokenWaits(deliveryId),
     continuesWait: scheduler.continuesWait(deliveryId),
+    forgottenWaits,
     routineTimezone: "UTC",
   });
   return input.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n");
@@ -341,6 +342,100 @@ try {
     assert.ok(promptText(agent.id, handoff).includes("Perform the task below now"), "A handoff does its task.");
     await finish(agent.id, [run.deliveryId, wakeDeliveryId, handoff]);
     return { runDelivery: run.deliveryId, sideDelivery: wakeDeliveryId, handoff };
+  });
+
+  await step("A wait that stays open after its wake is named once in the next message of its chat", async () => {
+    const owner = await runCauseEffect(
+      store.createAgent({
+        name: "Deployer",
+        description: "Waits for deploys",
+        avatarSeed: "reminder",
+        avatarHue: null,
+      }),
+    );
+    const thread = tasks.create(owner.id, "Watch the nightly build", "user");
+    const deploy = scheduler.create(
+      parseCreateRoutine({
+        agentId: owner.id,
+        name: "Deploy finished",
+        instruction: "Check the deploy.",
+        active: false,
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "0 9 * * *" },
+      }),
+      { recordConversationEvent: false },
+    );
+    const chatTurn = await requestInTurn(owner.id, "Deploy the shop.");
+    const chatWait = String(awaitEvent(owner.id, owner.threadId ?? "", chatTurn, "Shop deploy runs").value.waitId);
+    const threadTurn = await requestInTurn(owner.id, "Tell me when the build ends.", thread.taskId);
+    const threadWait = String(awaitEvent(owner.id, thread.threadId, threadTurn, "Build runs").value.waitId);
+    const forgotten = (taskId: string | null) => scheduler.forgottenWaits(owner.id, taskId).map((wait) => wait.id);
+    const wake = async () => {
+      const run = await runCauseEffect(
+        scheduler.runWithPayload({ agentId: owner.id, routineId: deploy.id, payload: "exit 0", source: "script" }),
+      );
+      return [run.deliveryId, ...waits.list(owner.id).waits.map((wait) => wait.wakeDeliveryId)];
+    };
+    const endTurns = async (deliveryIds: readonly (string | null)[]) => {
+      for (const deliveryId of new Set(deliveryIds)) {
+        assert.ok(deliveryId);
+        await runCauseEffect(mailbox.markStarting(deliveryId));
+        await runCauseEffect(mailbox.markRunning(deliveryId, `reminder-turn-${++turn}`));
+        for (const taskId of [null, thread.taskId])
+          assert.ok(!scheduler.forgottenWaits(owner.id, taskId).some((wait) => wait.wakeDeliveryId === deliveryId));
+        await runCauseEffect(mailbox.markTerminal(deliveryId, "completed"));
+      }
+    };
+
+    assert.deepEqual([forgotten(null), forgotten(thread.taskId)], [[], []], "A wait that no run woke has no reminder.");
+    const firstWake = await wake();
+    assert.deepEqual([forgotten(null), forgotten(thread.taskId)], [[], []], "A pending wake has no reminder.");
+    const wakePrompt = promptText(owner.id, firstWake[1] ?? "");
+    assert.ok(
+      wakePrompt.indexOf("first call openbot.close_wait") < wakePrompt.indexOf("as your final answer"),
+      "The wake asks for close_wait before the answer.",
+    );
+    await endTurns(firstWake);
+    assert.deepEqual([forgotten(null), forgotten(thread.taskId)], [[chatWait], [threadWait]]);
+
+    const next = await runCauseEffect(
+      mailbox.enqueue({ sender: { kind: "user" }, recipientAgentIds: [owner.id], text: "What is next?" }),
+    );
+    const nextId = next.deliveries[0]?.id ?? "";
+    const reminded = promptText(owner.id, nextId, scheduler.forgottenWaits(owner.id, null));
+    assert.ok(reminded.includes(chatWait) && reminded.includes("Shop deploy runs"), "The next message names the wait.");
+    assert.ok(!reminded.includes(threadWait), "The wait of a side thread is not in the main chat.");
+    assert.ok(reminded.endsWith("What is next?"), "The user's message comes last.");
+    const remind = async () => {
+      await runCauseEffect(mailbox.markStarting(nextId));
+      const named = scheduler.forgottenWaits(owner.id, null);
+      await runCauseEffect(mailbox.markRunning(nextId, `reminder-turn-${++turn}`));
+      await runCauseEffect(scheduler.rememberForgottenWaits(nextId, named));
+      return named.map((wait) => wait.id);
+    };
+    assert.deepEqual(await remind(), [chatWait]);
+    await runCauseEffect(mailbox.requeueRefused(nextId));
+    assert.deepEqual(forgotten(null), [chatWait], "A message that goes back to the queue reminds again.");
+    assert.deepEqual(await remind(), [chatWait], "The message that runs again names the wait again.");
+    await runCauseEffect(mailbox.markTerminal(nextId, "completed"));
+    assert.deepEqual([forgotten(null), forgotten(thread.taskId)], [[], [threadWait]], "Each chat gets one reminder.");
+    assert.ok(!("waitReminders" in (mailbox.getDelivery(nextId)?.delivery ?? {})), "The queue does not show the mark.");
+
+    const restarted = new MailboxStore(join(root, "state"), store.sharedRoot, database);
+    await runCauseEffect(restarted.initialize());
+    assert.equal(restarted.sentWaitReminders(owner.id).size, 1, "A restart keeps which reminder was sent.");
+
+    await endTurns(await wake());
+    assert.deepEqual(forgotten(null), [chatWait], "A new wake gives a new reminder.");
+    const unseen = (await wake()).slice(1).find((id) => id && deliveryTask(id) === null) ?? "";
+    await runCauseEffect(mailbox.cancel(owner.id, unseen));
+    assert.deepEqual(forgotten(null), [], "A wake that never reached the agent gives no reminder.");
+    await endTurns((await wake()).filter((id) => id !== null && mailbox.getDelivery(id)?.delivery.status === "queued"));
+    assert.deepEqual(forgotten(null), [chatWait]);
+    waits.cancel(owner.id, chatWait);
+    assert.deepEqual(forgotten(null), [], "A closed wait has no reminder.");
+    await finish(owner.id, [nextId]);
+    return { reminder: reminded.split("\n\n")[0] };
   });
 
   await step("A thread that the agent started is not a side thread for waits", async () => {

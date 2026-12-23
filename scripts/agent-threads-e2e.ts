@@ -5,7 +5,15 @@ import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/age
 import type { AgentTask, AgentTasksSnapshot, QueueSnapshot } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
 import type { Locator } from "playwright-core";
-import { argument, connectChannelE2e, LONG_PROMPT, SHORT_PROMPT, waitFor, writeReport } from "./channel-e2e-support";
+import {
+  argument,
+  connectChannelE2e,
+  LONG_PROMPT,
+  SHORT_PROMPT,
+  threadMenuButton,
+  waitFor,
+  writeReport,
+} from "./channel-e2e-support";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-threads-e2e");
 mkdirSync(OUT, { recursive: true });
@@ -149,7 +157,7 @@ try {
 
   await menuItem(await openTabMenu(title), english("conversation.threads.closeTab")).click();
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  await button(english("conversation.threads.all")).click();
+  await threadMenuButton(page).click();
   const listed = page.getByRole("menuitem", { name: new RegExp(literal(title)) }).first();
   await listed.waitFor({ timeout: UI_WAIT_MS });
   const afterClose = await readTask();
@@ -161,7 +169,7 @@ try {
   await menuItem(await openTabMenu(title), english("conversation.threads.archive")).click();
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   const archived = await waitForTask("the archive", (current) => current?.state === "closed");
-  await button(english("conversation.threads.all")).click();
+  await threadMenuButton(page).click();
   await page.getByRole("menuitem", { name: english("conversation.threads.archived") }).click();
   const archivedItem = page
     .getByRole("menu", { name: english("conversation.threads.archived"), exact: true })
@@ -307,7 +315,7 @@ try {
   threadId = second.id;
   deleted = false;
   await waitForTask("the second thread's turn ends", (current) => current?.state === "idle");
-  await button(english("conversation.threads.all")).click();
+  await threadMenuButton(page).click();
   await page
     .getByRole("menuitem", { name: new RegExp(literal(second.title)) })
     .first()
@@ -319,7 +327,7 @@ try {
     .waitFor({ timeout: UI_WAIT_MS });
   await waitForTask("the archive of the delete", (current) => current?.state === "closed");
   await page.reload();
-  await button(english("conversation.threads.all"))
+  await threadMenuButton(page)
     .first()
     .waitFor({ timeout: UI_WAIT_MS * 2 });
   const hiddenAfterReload = (await tab(second.title).count()) === 0;

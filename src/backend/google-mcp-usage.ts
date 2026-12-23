@@ -70,7 +70,7 @@ export interface GoogleAppsMeter {
 
 const REFUSAL_MESSAGES = {
   limit: "error.backend.googleAppsLimitReached",
-  credits: "error.backend.googleAppsNoCredits",
+  credits: "error.backend.googleAppsBuyOnComputer",
   unavailable: "error.backend.googleAppsCreditsUnavailable",
 } as const;
 

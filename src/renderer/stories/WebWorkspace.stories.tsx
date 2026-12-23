@@ -747,6 +747,7 @@ const otherTabServersRuntime: WebRuntimeFactory = (...args) => {
 };
 
 const FOLDER_SERVERS_ACCOUNT = "folder-servers";
+const SLOW_SWITCH_ACCOUNT = "slow-server-switch";
 const SLOW_FOLDER_SAVE_MS = 6_000;
 
 const folderServersRuntime: WebRuntimeFactory = (_id, events) => {
@@ -791,6 +792,24 @@ const folderServersRuntime: WebRuntimeFactory = (_id, events) => {
 export const FolderServers: Story = {
   args: { accountId: FOLDER_SERVERS_ACCOUNT, createRuntime: folderServersRuntime },
   beforeEach: () => writeWebServerSelection(FOLDER_SERVERS_ACCOUNT, "folder-server-1"),
+};
+
+const SLOW_SWITCH_MS = 1_500;
+
+const slowServerSwitchRuntime: WebRuntimeFactory = (...args) => {
+  const runtime = folderServersRuntime(...args);
+  return {
+    ...runtime,
+    connect: async (host, options) => {
+      await new Promise((resolve) => setTimeout(resolve, SLOW_SWITCH_MS));
+      return runtime.connect(host, options);
+    },
+  };
+};
+
+export const SlowServerSwitch: Story = {
+  args: { accountId: SLOW_SWITCH_ACCOUNT, createRuntime: slowServerSwitchRuntime },
+  beforeEach: () => writeWebServerSelection(SLOW_SWITCH_ACCOUNT, "folder-server-1"),
 };
 
 export const OpenInAnotherTabWithServers: Story = {

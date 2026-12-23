@@ -14,7 +14,7 @@ import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } fr
 import { BROWSER_VIEW_MAX_CLIPBOARD_TEXT } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
-import { Deferred, Effect, Exit, Fiber, Option, Scope } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Result, Scope } from "effect";
 import { type NativeImage, nativeImage, type WebContents } from "electron";
 import { type CaptchaArea, findCaptchaArea, sameCaptchaArea } from "./browser-captcha-area";
 import {
@@ -35,12 +35,14 @@ import {
 } from "./browser-card-fill";
 import {
   buttonMask,
+  dispatchComposition,
   dispatchKeyedText,
   dispatchMouseClick,
   dispatchPointerMove,
   dispatchShortcut,
   dispatchText,
   dispatchTextKey,
+  focusedTextPieces,
   modifierMask,
   namedKey,
   type PointerPoint,
@@ -57,12 +59,17 @@ import {
   controlIdentity,
   cssObjectMatch,
   describeTargetCandidates,
+  ELEMENT_TEXT_EXPRESSION,
+  elementRules,
   fallbackRole,
+  type HiddenInputUse,
+  hiddenInputUse,
   MAX_SNAPSHOT_SCANNED_NODES,
   MAX_TARGET_CANDIDATES,
   pageContainsText,
   type SemanticMatch,
   SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE,
+  SNAPSHOT_EMPTY_PAGE_NOTE,
   type SnapshotTarget,
   semanticAxMatches,
   type TargetCandidateText,
@@ -115,7 +122,14 @@ import {
 import { BrowserPageRequests } from "./browser-page-requests";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
-import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
+import {
+  PAGE_SCRIPTS_DISABLED,
+  probeSettle,
+  SETTLE_BUSY_WAIT_MS,
+  SETTLE_RESERVE_MS,
+  waitForFirstDraw,
+  waitForSettle,
+} from "./browser-settle";
 import { elementBody } from "./browser-snapshot-delivery";
 import { CLICK_READ_TIMEOUT_MS, readClickTarget } from "./browser-user-click";
 import { BROWSER_VALUE_TOO_LARGE } from "./model-text-limit";
@@ -131,6 +145,14 @@ const SELECT_RELOAD_OUT_OF_REACH =
   "The page reloads after each change of this select, so select_option could not reach the requested selection. The select now shows another selection. Use evaluate to select the options and send one change event.";
 const SELECT_RELOAD_OTHER_OPTION =
   "The page reloaded after the select changed, and the select now shows another option. Call select_option again on the new page.";
+const FIND_REQUESTED_OPTION = `(select, requested) => {
+  const options = Array.from(select.options);
+  const samePlace = options.length === requested.optionCount ? options[requested.index] : undefined;
+  const matches = options.filter(option => option.value === requested.value &&
+    (requested.uniqueValue || (option.label || option.text) === requested.label));
+  if (matches.length === 0 || matches.includes(samePlace)) return samePlace;
+  return matches.find(option => option.selected) ?? matches[0];
+}`;
 const WAIT_TIMEOUT_MS = 30_000;
 const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
@@ -143,9 +165,14 @@ const DOM_QUIET_MS = 150;
 const REQUEST_QUIET_MS = 100;
 const REQUEST_BUSY_MS = 800;
 const REQUEST_POLL_MS = 25;
+const SNAPSHOT_REDIRECTS = 2;
+const SNAPSHOT_REDIRECT_WAIT_MS = 5_000;
 const CHOOSER_WAIT_MS = 5_000;
 const DROP_FRAME_WAIT_MS = 1_500;
 const SCALE_PROBE_SIZE = 100;
+const NEXT_FRAME_SCRIPT =
+  "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))))";
+const NEXT_FRAME_WAIT_MS = 500;
 const DROP_FRAME_SCRIPT = "new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))";
 const NEW_PAGE_MS = 1_500;
 const NEW_PAGE_FRAME_SCRIPT = `performance.now() - (performance.getEntriesByType("navigation")[0]?.responseStart ?? 0) < ${NEW_PAGE_MS} && ${DROP_FRAME_SCRIPT}`;
@@ -292,6 +319,7 @@ const SAVE_TYPED_TEXT_FUNCTION = `function() {
 }`;
 const PASTE_APPLY_WAIT_MS = 1000;
 const PASTE_HANDLER_WAIT_MS = 50;
+const COMPOSITION_APPLY_WAIT_MS = 50;
 const PASTE_TEXT_FUNCTION = `function(text) {
   if ('value' in this || !this.isContentEditable) return false;
   let host = this;
@@ -351,6 +379,10 @@ const FOCUSED_TEXT_FIELD_SCRIPT = `(() => {${FOCUSED_SELECTION}
   if (!isField || active.readOnly || active.disabled) return null;
   const types = ["text", "search", "tel", "url", "email", "password", "number"];
   return active.tagName === "TEXTAREA" || types.includes(active.type) ? active : null;
+})()`;
+
+const FOCUS_IS_RICH_TEXT_SCRIPT = `(() => {${FOCUSED_SELECTION}
+  return active?.isContentEditable === true;
 })()`;
 
 const MIN_VISIBLE_FIELD_SIZE = 8;
@@ -509,6 +541,25 @@ function selectKeyPath(plan: DynamicRecord, enabledIndices: number[], desiredInd
   return path.length > 1 && path[0] === startIndex ? path.slice(1) : path;
 }
 
+interface RequestedOption {
+  index: number;
+  value: string;
+  label: string;
+  uniqueValue: boolean;
+  optionCount: number;
+}
+
+function requestedOption(index: number, values: string[], labels: string[]): RequestedOption {
+  const value = values[index] ?? "";
+  return {
+    index,
+    value,
+    label: labels[index] ?? "",
+    uniqueValue: values.filter((candidate) => candidate === value).length === 1,
+    optionCount: values.length,
+  };
+}
+
 export class BrowserCdpEngine {
   readonly #contents: WebContents;
   #viewButton: "left" | "middle" | "right" | null = null;
@@ -521,6 +572,10 @@ export class BrowserCdpEngine {
   #location: BrowserLocation | null = null;
   #locationApplied = false;
   readonly #viewViewports: Array<{ width: number; height: number }> = [];
+  #userPanel: { width: number; height: number } | null = null;
+  #liveViews = 0;
+  #sentScale = 1;
+  #sentScaleDrawn = true;
   #navigationGeneration = 0;
   #documentGeneration = 0;
   #readyDocument = -1;
@@ -549,10 +604,11 @@ export class BrowserCdpEngine {
       enter: (
         values: readonly string[],
         vault: boolean,
-        onSubmitSent: () => void,
+        onValuesTyped: () => void,
       ) => Effect.Effect<void, BrowserOperationError>;
       clear: (secrets: readonly string[], keepPassword: boolean) => Effect.Effect<boolean, BrowserOperationError>;
       hide: (secret: string, shown: boolean) => void;
+      fieldsGone: () => Effect.Effect<boolean, BrowserOperationError>;
       kinds: Array<{ password: boolean; oneTimeCode: boolean }>;
       hiddenPasswordFill: boolean;
       keepsPassword: boolean;
@@ -573,7 +629,12 @@ export class BrowserCdpEngine {
         const nodes = [];
         for (const [index, target] of [...targets, ...(submitTarget ? [submitTarget] : [])].entries())
           nodes.push(
-            yield* this.#resolveElementEffect(send, target, Date.now() + 10_000).pipe(
+            yield* this.#resolveElementEffect(
+              send,
+              target,
+              Date.now() + 10_000,
+              index < targets.length ? "secret" : undefined,
+            ).pipe(
               Effect.mapError((error) =>
                 browserFailure(
                   new Error(
@@ -650,7 +711,10 @@ export class BrowserCdpEngine {
               const codeWord = /totp|\\b(?:otp|2fa|twofa|mfa)+(?:code|token|pin)?\\b|\\bauthenticator\\b|\\bauthentication ?(?:app|code)\\b|\\bone ?time ?(?:code|password|passcode|pin)\\b|\\bverification ?code\\b|\\btwo ?(?:factor|step)\\b|\\bmulti ?factor\\b/;
               const otherInput = (node) => [...node.querySelectorAll('input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="image"], [type="reset"])')].some((element) => element !== this && element.checkVisibility({ visibilityProperty: true }));
               const authenticatorText = () => { for (let node = this.form ?? this.parentElement; node && node !== this.ownerDocument.body && node !== this.ownerDocument.documentElement; node = node.parentElement) { if (node !== this.form && otherInput(node)) return false; const text = words(node.innerText ?? ''); if (/\\be ?mail(?:ed)?\\b|\\bsms\\b|\\btext (?:message|messaged)\\b|\\btexted\\b/.test(text)) return false; if (/\\bauthenticator\\b|\\bauthentication ?app\\b|\\btotp\\b/.test(text)) return true; if (node.matches('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]') || node.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]')) return false; } return false; };
-              const oneTimeCode = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/).includes('one-time-code') || (['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorText())) && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
+              const autocomplete = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/);
+              const passwordNamed = /pass(?!code)|pwd/.test(named.replace(/\\bone ?time ?password\\b/g, ' ')) || autocomplete.some((token) => token === 'current-password' || token === 'new-password');
+              const codeNamed = this.type === 'password' ? codeWord.test(named) && !passwordNamed : ['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorText()));
+              const oneTimeCode = autocomplete.includes('one-time-code') || (codeNamed && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
               const shown = (element) => element.checkVisibility({ visibilityProperty: true });
               const formInputs = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element !== this);
               const hiddenPassword = this.type === 'password' && !shown(this) && formInputs.some((element) => ['text', 'email', 'tel'].includes(element.type) && !element.disabled && !element.readOnly && shown(element)) && !formInputs.some((element) => element.type === 'password' && shown(element));
@@ -725,7 +789,7 @@ export class BrowserCdpEngine {
         node.sessionId,
         node.contextId,
       );
-    const enter = (values: readonly string[], vault: boolean, onSubmitSent: () => void) =>
+    const enter = (values: readonly string[], vault: boolean, onValuesTyped: () => void) =>
       Effect.gen({ self: this }, function* () {
         yield* Effect.gen({ self: this }, function* () {
           yield* this.#leaseEffect((send) =>
@@ -817,6 +881,7 @@ export class BrowserCdpEngine {
                     ...this.#typedKeyChecks(send, node.backendNodeId, 1, node.sessionId, node.contextId),
                     beforeNext: () => holdsFocus,
                   });
+                  if (index === nodes.inputs.length - 1) onValuesTyped();
                   const kept = yield* this.#callOnNode(
                     send,
                     node.backendNodeId,
@@ -840,6 +905,7 @@ export class BrowserCdpEngine {
                   ),
                 );
               }
+              onValuesTyped();
               if (submission === "on_input" || generation !== this.#documentGeneration) return;
               const { button } = nodes;
               if (submission === "click" && button) {
@@ -872,7 +938,6 @@ export class BrowserCdpEngine {
                 );
                 if (generation !== this.#documentGeneration)
                   return yield* browserFailure(new Error("Authentication page changed."));
-                onSubmitSent();
                 yield* dispatchMouseClick(send, point, "left", 1, 0, sessionId);
               } else if (submission === "enter") {
                 const last = nodes.inputs.at(-1);
@@ -889,7 +954,6 @@ export class BrowserCdpEngine {
                 )
                   return yield* browserFailure(new Error("Authentication target changed."));
                 yield* send("DOM.focus", { backendNodeId: last.backendNodeId }, last.sessionId);
-                onSubmitSent();
                 yield* dispatchShortcut(send, "Enter", last.sessionId);
               }
             }),
@@ -949,10 +1013,28 @@ export class BrowserCdpEngine {
         }),
       ).pipe(Effect.catch(() => Effect.succeed(false)));
     const hide = (secret: string, shown: boolean) => this.#cardScrub.addDocumentSecret(secret, shown);
+    const fieldsGone = () =>
+      this.#leaseEffect((send) =>
+        Effect.gen({ self: this }, function* () {
+          for (const [index, node] of nodes.inputs.entries()) {
+            const present = yield* this.#callOnNode(
+              send,
+              node.backendNodeId,
+              `function(startedHidden) { return this.isConnected && (startedHidden || this.checkVisibility({ visibilityProperty: true })); }`,
+              [nodes.hiddenPasswords[index] === true],
+              node.sessionId,
+              node.contextId,
+            ).pipe(Effect.catch(() => Effect.succeed(false)));
+            if (present !== false) return false;
+          }
+          return true;
+        }),
+      );
     return {
       enter,
       clear,
       hide,
+      fieldsGone,
       kinds: nodes.kinds,
       hiddenPasswordFill: nodes.companion !== undefined,
       keepsPassword: keptPasswordNodes().length > 0,
@@ -1204,6 +1286,25 @@ export class BrowserCdpEngine {
     this: BrowserCdpEngine,
     context: SnapshotContext,
   ): Effect.fn.Return<SnapshotReadResult, BrowserOperationError> {
+    for (let redirect = 0; redirect < SNAPSHOT_REDIRECTS; redirect += 1) {
+      const started = this.#documentGeneration;
+      const committed = this.#committedDocument;
+      const read = yield* Effect.result(this.#readSnapshot(context, true));
+      if (Result.isSuccess(read)) return read.success;
+      if (started === this.#documentGeneration && committed === this.#committedDocument)
+        return yield* Effect.fail(read.failure);
+      const waitMs = Math.min(SNAPSHOT_REDIRECT_WAIT_MS, context.deadline - Date.now() - 2 * SETTLE_RESERVE_MS);
+      const arrived = waitMs > 0 && (yield* waitForDocumentSignal(this.#contents, waitMs, () => this.#documentReady()));
+      if (!arrived) return yield* Effect.fail(read.failure);
+    }
+    return yield* this.#readSnapshot(context, false);
+  });
+
+  readonly #readSnapshot = Effect.fn("BrowserCdp.readSnapshot")(function* (
+    this: BrowserCdpEngine,
+    context: SnapshotContext,
+    waitsForDraw: boolean,
+  ): Effect.fn.Return<SnapshotReadResult, BrowserOperationError> {
     return yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
         let navigationGeneration = this.#navigationGeneration;
@@ -1213,7 +1314,15 @@ export class BrowserCdpEngine {
         const collect = () =>
           Effect.all(
             [
-              collectBoundedSnapshot(send, this.#snapshotTargets(), context.revision, true, undefined, controlDeadline),
+              collectBoundedSnapshot(
+                send,
+                this.#snapshotTargets(),
+                context.revision,
+                true,
+                undefined,
+                controlDeadline,
+                this.#cardScrub.documentSecretShown,
+              ),
               collectFocus(send).pipe(Effect.catch(() => Effect.succeed(null))),
             ],
             { concurrency: "unbounded" },
@@ -1227,11 +1336,44 @@ export class BrowserCdpEngine {
           ],
           { concurrency: "unbounded" },
         );
-        const busyWait = settle?.busy === true && this.#settleTimedOutDocument !== documentGeneration;
-        const emptyWait =
+        const isBlank = (page: typeof parsed) =>
+          page.pageElementCount === 0 &&
+          !page.text &&
+          page.hasRoot &&
+          !page.hasVisualSurface &&
+          !page.controlsIncomplete &&
+          /^https?:/u.test(this.#contents.getURL());
+        const blank = waitsForDraw && isBlank(parsed);
+        const loadsContent = () =>
+          settle !== null && this.#pageRequests.loadsContent(this.#contents.id, settle.document);
+        const drawWait =
+          blank &&
+          challenge === null &&
           settle !== null &&
           !settle.busy &&
-          (parsed.elements.length === 0 || parsed.fallback) &&
+          settle.document !== this.#emptyWaitedDocument &&
+          (settle.emptyWaitMs > 0 || loadsContent());
+        const drawBudget = context.deadline - Date.now() - SETTLE_RESERVE_MS;
+        if (drawWait && drawBudget > 0 && navigationGeneration === this.#navigationGeneration) {
+          this.#emptyWaitedDocument = settle.document;
+          const drawn = yield* waitForFirstDraw(send, settle, drawBudget, {
+            read: collect,
+            isBlank: ([page]) => isBlank(page),
+            loadsContent,
+            wasReplaced: () => documentGeneration !== this.#documentGeneration,
+          });
+          if (documentGeneration !== this.#documentGeneration)
+            return yield* browserFailure(new Error(SNAPSHOT_NAVIGATED_MESSAGE));
+          navigationGeneration = this.#navigationGeneration;
+          if (drawn) [parsed, focus] = drawn;
+          challenge = yield* detectChallenge(this.#contents, send, [...this.#targetSessions.keys()]);
+        }
+        const busyWait = settle?.busy === true && this.#settleTimedOutDocument !== documentGeneration;
+        const emptyWait =
+          !blank &&
+          settle !== null &&
+          !settle.busy &&
+          (parsed.pageElementCount === 0 || parsed.fallback) &&
           settle.emptyWaitMs > 0 &&
           settle.document !== this.#emptyWaitedDocument;
         const settleBudget = Math.min(
@@ -1258,17 +1400,20 @@ export class BrowserCdpEngine {
           return yield* browserFailure(new Error(SNAPSHOT_NAVIGATED_MESSAGE));
         }
         const viewport = readViewport(metrics, context.environment);
+        const loading = this.#contents.isLoading();
+        const emptyPage = !loading && isBlank(parsed);
         const snapshot: BrowserSnapshot = {
           tabId: context.tabId,
           revision: context.revision,
           title: this.#contents.getTitle().slice(0, 500),
           url: this.#contents.getURL(),
-          loading: this.#contents.isLoading(),
+          loading,
           viewport,
           text: parsed.text,
           elements: parsed.elements,
           truncated: parsed.truncated,
           ...(parsed.controlsIncomplete ? { elementsNote: SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE } : {}),
+          ...(emptyPage && challenge === null ? { emptyPageNote: SNAPSHOT_EMPTY_PAGE_NOTE } : {}),
           focus,
           diagnostics: context.diagnostics,
           actions: context.actions,
@@ -1290,14 +1435,8 @@ export class BrowserCdpEngine {
         );
         if (!this.#lastSnapshot) this.#referenceFloor = context.revision;
         this.#lastSnapshot = snapshot;
-        const emptyPage =
-          parsed.elements.length === 0 &&
-          !parsed.text &&
-          parsed.hasRoot &&
-          !snapshot.loading &&
-          /^https?:/u.test(snapshot.url);
         const lowCoverage =
-          !parsed.controlsIncomplete && ((parsed.elements.length < 3 && parsed.text.length > 200) || emptyPage);
+          !parsed.controlsIncomplete && ((parsed.pageElementCount < 3 && parsed.text.length > 200) || emptyPage);
         const recommendImage = parsed.hasVisualSurface || parsed.hasFrame || lowCoverage;
         const imageReason = parsed.hasVisualSurface
           ? "canvas-or-video"
@@ -1592,12 +1731,23 @@ export class BrowserCdpEngine {
         if (field) return yield* this.#insertAtFocus(send, field, typed, submit, deadline, onDispatch);
         onDispatch?.();
         let sent = 0;
-        for (const character of characters) {
-          yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
-          if (character === "\n") yield* dispatchShortcut(send, "Enter");
-          else if (character === "\t") yield* dispatchShortcut(send, "Tab");
-          else yield* dispatchTextKey(send, character);
-          sent += 1;
+        const pieces = focusedTextPieces(typed);
+        for (const [index, piece] of pieces.entries()) {
+          const richText = piece.combining ? yield* this.#focusedRichText(send) : undefined;
+          if (richText) {
+            yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
+            yield* dispatchComposition(send, piece.text, richText.sessionId);
+            if (/^(?:[\n\t]|$)/.test(pieces[index + 1]?.text ?? "")) yield* this.#compositionApplied(send, richText);
+            sent += [...piece.text].length;
+            continue;
+          }
+          for (const character of piece.text) {
+            yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
+            if (character === "\n") yield* dispatchShortcut(send, "Enter");
+            else if (character === "\t") yield* dispatchShortcut(send, "Tab");
+            else yield* dispatchTextKey(send, character);
+            sent += 1;
+          }
         }
         if (submit) {
           yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
@@ -1605,6 +1755,35 @@ export class BrowserCdpEngine {
         }
       }),
     );
+  });
+
+  readonly #focusedRichText = Effect.fn("BrowserCdp.focusedRichText")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+  ) {
+    const { contextId, sessionId } = yield* this.#focusedWorld(send);
+    const probe = yield* send(
+      "Runtime.evaluate",
+      { expression: FOCUS_IS_RICH_TEXT_SCRIPT, contextId, returnByValue: true },
+      sessionId,
+    );
+    return recordValue(probe.result)?.value === true ? { contextId, sessionId } : undefined;
+  });
+
+  readonly #compositionApplied = Effect.fn("BrowserCdp.compositionApplied")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    { contextId, sessionId }: { contextId: number; sessionId: string | undefined },
+  ) {
+    yield* send(
+      "Runtime.evaluate",
+      {
+        expression: `new Promise((resolve) => setTimeout(resolve, ${COMPOSITION_APPLY_WAIT_MS}))`,
+        contextId,
+        awaitPromise: true,
+      },
+      sessionId,
+    ).pipe(Effect.ignore);
   });
 
   readonly #visibleFocusedField = Effect.fn("BrowserCdp.visibleFocusedField")(function* (
@@ -1832,6 +2011,8 @@ export class BrowserCdpEngine {
         const documentGeneration = this.#documentGeneration;
         const frameDocumentGeneration = this.#frameDocumentGeneration;
         const optionValues = Array.isArray(plan.values) ? plan.values.filter(isString) : [];
+        const labels = Array.isArray(plan.labels) ? plan.labels.filter(isString) : [];
+        const requestedOptions = desiredIndices.map((index) => requestedOption(index, optionValues, labels));
         const inTopFrame = plan.topFrame === true && resolved.sessionId === undefined;
         let selectNodeId = resolved.backendNodeId;
         const selectGone = Effect.suspend(() =>
@@ -1896,15 +2077,16 @@ export class BrowserCdpEngine {
               resolved.sessionId,
             );
             yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
-            const labels = Array.isArray(plan.labels) ? plan.labels.filter(isString) : [];
             const center = recordValue(plan.center);
             let presses = 0;
             for (let reads = 0; reads <= 2 * cycleIndices.length + 1; reads++) {
               const state = yield* this.#callOnNode(
                 send,
                 selectNodeId,
-                "function() { return { connected: this.isConnected, selectedIndex: this.selectedIndex }; }",
-                [],
+                `function(requested) {
+                  return { connected: this.isConnected, reached: (${FIND_REQUESTED_OPTION})(this, requested)?.selected === true };
+                }`,
+                [requestedOptions[0]],
                 resolved.sessionId,
               );
               if (recordValue(state)?.connected !== true) {
@@ -1920,7 +2102,7 @@ export class BrowserCdpEngine {
                 yield* send("DOM.focus", { backendNodeId: selectNodeId }, resolved.sessionId);
                 continue;
               }
-              reachedRequested = recordValue(state)?.selectedIndex === firstDesiredIndex;
+              reachedRequested = recordValue(state)?.reached === true;
               if (reachedRequested || presses === cycleIndices.length) break;
               yield* browserSync(() => assertBeforeDeadline(deadline));
               yield* dispatchTextKey(send, initial, resolved.sessionId);
@@ -1935,11 +2117,11 @@ export class BrowserCdpEngine {
           }
         } else {
           const additiveModifiers = process.platform === "darwin" ? ["Meta"] : ["Control"];
-          for (const [index, desiredIndex] of desiredIndices.entries()) {
+          for (const [index, requested] of requestedOptions.entries()) {
             const optionNodeId = yield* this.#optionBackendNodeIdEffect(
               send,
               resolved.backendNodeId,
-              desiredIndex,
+              requested,
               resolved.sessionId,
             );
             const point = yield* this.#elementPointEffect(send, optionNodeId, false, resolved.sessionId);
@@ -1957,25 +2139,39 @@ export class BrowserCdpEngine {
             );
           }
         }
-        const selected = yield* this.#callOnNode(
-          send,
-          selectNodeId,
-          "function() { return Array.from(this.options, (option, index) => option.selected ? index : -1).filter(index => index >= 0); }",
-          [],
-          resolved.sessionId,
+        const selection = recordValue(
+          yield* this.#callOnNode(
+            send,
+            selectNodeId,
+            `function(requestedOptions) {
+            const find = ${FIND_REQUESTED_OPTION};
+            return {
+              selected: Array.from(this.options, (option, index) => option.selected ? index : -1).filter(index => index >= 0),
+              requested: requestedOptions.map(requested => find(this, requested)?.index ?? -1),
+            };
+          }`,
+            [requestedOptions],
+            resolved.sessionId,
+          ),
         );
-        const selectedIndices = Array.isArray(selected) ? selected.filter(isNumber) : [];
+        const selectedIndices = Array.isArray(selection?.selected) ? selection.selected.filter(isNumber) : [];
+        const requestedIndices = Array.isArray(selection?.requested) ? selection.requested.filter(isNumber) : [];
         if (
           selectedIndices.length !== desiredIndices.length ||
-          selectedIndices.some((index, position) => index !== desiredIndices[position])
+          requestedIndices.length !== desiredIndices.length ||
+          requestedIndices.some((index) => !selectedIndices.includes(index))
         ) {
+          const expectedIndices = desiredIndices.map((index, position) => {
+            const current = requestedIndices[position];
+            return current === undefined || current < 0 ? index : current;
+          });
           const unreachable =
             !plan.multiple && plan.desiredLabel === ""
               ? " An option with no label can only be reached by keyboard where a closed select honours arrow keys, which macOS does not."
               : "";
           return yield* browserFailure(
             new Error(
-              `Native select interaction did not produce the requested selection (expected ${desiredIndices.join(",")}, got ${selectedIndices.join(",")}).${unreachable}`,
+              `Native select interaction did not produce the requested selection (expected ${expectedIndices.join(",")}, got ${selectedIndices.join(",")}).${unreachable}`,
             ),
           );
         }
@@ -2234,7 +2430,7 @@ export class BrowserCdpEngine {
     }
     return yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const resolved = yield* this.#resolveElementEffect(send, target, deadline);
+        const resolved = yield* this.#resolveElementEffect(send, target, deadline, "upload");
         const assignment = yield* this.#identifyUploadTargetEffect(send, resolved);
         onTargetResolved?.(assignment);
         const isFileInput = yield* this.#callOnNode(
@@ -2853,9 +3049,10 @@ export class BrowserCdpEngine {
       cssSize = { width: Math.round(clip.width / zoom), height: Math.round(clip.height / zoom) };
     }
     return yield* Effect.gen({ self: this }, function* () {
+      yield* this.#waitForPageScale(send);
       let image = this.#tabRecording
         ? yield* this.#recordingCaptureEffect(send, clip)
-        : yield* browserCall(() => this.#contents.capturePage(clip));
+        : yield* browserCall(() => this.#contents.capturePage(clip ?? this.#fittedArea()));
       if (!cssPixels || !cssSize || cssSize.width < 1 || cssSize.height < 1) return image;
       const viewport = cssSize;
       if (environment && !fill && !clip && !this.#tabRecording && !sameShape(image.getSize(), viewport)) {
@@ -2941,6 +3138,14 @@ export class BrowserCdpEngine {
       this.#viewViewports.splice(this.#viewViewports.indexOf(viewport), 1);
       return true;
     };
+    this.#liveViews += 1;
+    let countsAsLiveView = true;
+    const releaseLiveView = () => {
+      if (!countsAsLiveView) return false;
+      countsAsLiveView = false;
+      this.#liveViews -= 1;
+      return this.pageScale !== 1;
+    };
     let watchesDialogs = options.watchDialogs === true;
     if (watchesDialogs) this.#viewDialogWatches += 1;
     const releaseDialogWatch = () => {
@@ -3001,7 +3206,8 @@ export class BrowserCdpEngine {
                         this.#contents.debugger.off("detach", onDetach);
                         if (!stopRequested) return;
                         yield* send("Page.stopScreencast").pipe(Effect.ignore);
-                        if (!releaseViewport()) return;
+                        const viewportReleased = releaseViewport();
+                        if (!releaseLiveView() && !viewportReleased) return;
                         const environment = this.#appliedEnvironment(this.#environment);
                         yield* (
                           environment
@@ -3020,6 +3226,7 @@ export class BrowserCdpEngine {
             Effect.sync(() => {
               pacer.stop();
               releaseViewport();
+              releaseLiveView();
               releaseDialogWatch();
             }),
           ),
@@ -3615,6 +3822,14 @@ export class BrowserCdpEngine {
     );
   });
 
+  get documentArrived(): boolean {
+    return this.#committedDocument === this.#documentGeneration;
+  }
+
+  get documentLoading(): boolean {
+    return !this.#contents.isDestroyed() && !this.#documentReady();
+  }
+
   #documentReady(): boolean {
     return this.#readyDocument === this.#documentGeneration || !this.#contents.isLoading();
   }
@@ -3702,8 +3917,9 @@ export class BrowserCdpEngine {
     send: SendCommand,
     target: BrowserTarget,
     deadline?: number,
+    allowedHiddenInput?: HiddenInputUse,
   ): Effect.fn.Return<{ backendNodeId: number; sessionId?: string | undefined }, BrowserOperationError> {
-    const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
+    const resolved = yield* this.#resolveTargetEffect(send, target, deadline, false, true, false, allowedHiddenInput);
     if (!resolved.backendNodeId)
       return yield* browserFailure(new Error("This operation requires an element target, not coordinates."));
     return {
@@ -3720,6 +3936,7 @@ export class BrowserCdpEngine {
     allowNonActionableRole = false,
     describeAmbiguity = true,
     plainTextFallback = false,
+    allowedHiddenInput?: HiddenInputUse,
   ): Effect.fn.Return<
     { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
     BrowserOperationError
@@ -3773,7 +3990,17 @@ export class BrowserCdpEngine {
                 Effect.catch(() => Effect.succeed(null)),
               );
         yield* browserSync(() => assertBeforeDeadline(deadline));
-        if (!current?.visible) return yield* browserFailure(new Error("Element reference is no longer visible."));
+        const concealedLater = current?.hiddenInput === "secret" && !record.hiddenSecretField;
+        if (concealedLater || (!current?.visible && !current?.hiddenInput))
+          return yield* browserFailure(new Error("Element reference is no longer visible."));
+        if (current.hiddenInput && current.hiddenInput !== allowedHiddenInput)
+          return yield* browserFailure(
+            new Error(
+              current.hiddenInput === "upload"
+                ? "This ref is a hidden file input. Use upload_files with it."
+                : "This ref is a hidden input. Use it only as a target of submit_secret.",
+            ),
+          );
         if (
           current.role !== record.element.role ||
           current.name !== record.element.name ||
@@ -4031,7 +4258,14 @@ export class BrowserCdpEngine {
     drawnOnly = false,
     contextId?: number,
   ): Effect.fn.Return<
-    { role: string; name: string; tag: string; visibleText: string; visible: boolean },
+    {
+      role: string;
+      name: string;
+      tag: string;
+      visibleText: string;
+      visible: boolean;
+      hiddenInput: HiddenInputUse | null;
+    },
     BrowserOperationError
   > {
     const [description, partialAxTree, pageState] = yield* Effect.all(
@@ -4041,23 +4275,16 @@ export class BrowserCdpEngine {
         this.#callOnNode(
           send,
           backendNodeId,
-          String.raw`function(drawnOnly) {
-          if (this.nodeType !== 1 || !this.isConnected || this.getClientRects().length === 0) return null;
-          let element = this;
-          while (element) {
-            if (Element.prototype.hasAttribute.call(element, 'hidden') || Element.prototype.hasAttribute.call(element, 'inert') || (!drawnOnly && String(element.getAttribute('aria-hidden')).toLowerCase() === 'true')) return null;
-            const style = getComputedStyle(element);
-            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.contentVisibility === 'hidden' || (!drawnOnly && style.opacity === '0')) return null;
-            const parent = element.parentElement;
-            if (parent) element = parent;
-            else {
-              const root = element.getRootNode();
-              element = root?.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? root.host : null;
-            }
-          }
-          return { visibleText: String(this.innerText ?? this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 500) };
+          `function() {
+          if (this.nodeType !== 1 || !this.isConnected) return null;
+          ${elementRules(!drawnOnly)}
+          if (hiddenInputUse(this) === 'secret') return { visibleText: ${ELEMENT_TEXT_EXPRESSION}, hiddenInput: 'secret' };
+          if (!ancestorsShown(this)) return null;
+          const visible = this.getClientRects().length > 0 && !hides(this);
+          if (!visible && (outsideModal(this) || this.localName !== 'input' || this.type !== 'file' || this.disabled)) return null;
+          return { visibleText: ${ELEMENT_TEXT_EXPRESSION}, hiddenInput: visible ? null : 'upload' };
         }`,
-          [drawnOnly],
+          [],
           sessionId,
           contextId,
         ),
@@ -4069,17 +4296,20 @@ export class BrowserCdpEngine {
     const ax = axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
     const state = recordValue(pageState);
     const visibleText = stringValue(state?.visibleText);
-    const identity = drawnOnly
-      ? controlIdentity(node ?? {}, ax, visibleText)
-      : {
-          role: ax ? axValue(ax.role).toLowerCase() || fallbackRole(node ?? {}) : fallbackRole(node ?? {}),
-          name: ax ? axValue(ax.name).slice(0, 500) : "",
-        };
+    const hiddenInput = hiddenInputUse(state?.hiddenInput);
+    const identity =
+      drawnOnly || hiddenInput
+        ? controlIdentity(node ?? {}, ax, visibleText)
+        : {
+            role: ax ? axValue(ax.role).toLowerCase() || fallbackRole(node ?? {}) : fallbackRole(node ?? {}),
+            name: ax ? axValue(ax.name).slice(0, 500) : "",
+          };
     return {
       ...identity,
       tag: (stringValue(node?.localName) || stringValue(node?.nodeName)).toLowerCase(),
       visibleText,
-      visible: state !== undefined,
+      visible: state !== undefined && !hiddenInput,
+      hiddenInput,
     };
   });
 
@@ -4341,7 +4571,7 @@ export class BrowserCdpEngine {
     this: BrowserCdpEngine,
     send: SendCommand,
     selectBackendNodeId: number,
-    optionIndex: number,
+    requested: RequestedOption,
     sessionId?: string,
   ): Effect.fn.Return<number, BrowserOperationError> {
     const executionContextId = yield* automationContextId(send, sessionId);
@@ -4359,8 +4589,8 @@ export class BrowserCdpEngine {
         "Runtime.callFunctionOn",
         {
           objectId: selectObjectId,
-          functionDeclaration: "function(index) { return this.options[index]; }",
-          arguments: [{ value: optionIndex }],
+          functionDeclaration: `function(requested) { return (${FIND_REQUESTED_OPTION})(this, requested); }`,
+          arguments: [{ value: requested }],
           returnByValue: false,
         },
         sessionId,
@@ -4511,6 +4741,11 @@ export class BrowserCdpEngine {
     send: SendCommand,
     environment: BrowserEnvironment,
   ): Effect.fn.Return<void, BrowserOperationError> {
+    const scale = this.#panelScale(environment);
+    if (scale !== this.#sentScale) {
+      this.#sentScale = scale;
+      this.#sentScaleDrawn = false;
+    }
     if (environment.viewport.mode === "fill") {
       yield* send("Emulation.clearDeviceMetricsOverride");
     } else {
@@ -4521,6 +4756,7 @@ export class BrowserCdpEngine {
         mobile: false,
         screenWidth: environment.viewport.width,
         screenHeight: environment.viewport.height,
+        scale,
       });
     }
     const features: Array<{ name: string; value: string }> = [];
@@ -4538,6 +4774,49 @@ export class BrowserCdpEngine {
     yield* send("Emulation.clearDeviceMetricsOverride");
     yield* send("Emulation.setEmulatedMedia", { features: [] });
   });
+
+  setUserPanel(panel: { width: number; height: number } | null): boolean {
+    const before = this.pageScale;
+    this.#userPanel = panel;
+    return this.pageScale !== before;
+  }
+
+  readonly refreshEnvironment = Effect.fn("BrowserCdp.refreshEnvironment")(function* (this: BrowserCdpEngine) {
+    yield* this.#leaseEffect(() => Effect.void, false);
+  });
+
+  readonly #waitForPageScale = Effect.fn("BrowserCdp.waitForPageScale")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+  ) {
+    if (this.#sentScaleDrawn) return;
+    yield* automationContextId(send).pipe(
+      Effect.flatMap((contextId) =>
+        send("Runtime.evaluate", { expression: NEXT_FRAME_SCRIPT, contextId, awaitPromise: true }),
+      ),
+      Effect.timeoutOption(NEXT_FRAME_WAIT_MS),
+      Effect.ignore,
+    );
+    this.#sentScaleDrawn = true;
+  });
+
+  #fittedArea(): Electron.Rectangle | undefined {
+    const scale = this.pageScale;
+    const viewport = this.#appliedEnvironment(this.#environment)?.viewport;
+    if (scale === 1 || !viewport) return undefined;
+    return { x: 0, y: 0, width: Math.floor(viewport.width * scale), height: Math.floor(viewport.height * scale) };
+  }
+
+  get pageScale(): number {
+    const environment = this.#appliedEnvironment(this.#environment);
+    return environment ? this.#panelScale(environment) : 1;
+  }
+
+  #panelScale({ viewport }: BrowserEnvironment): number {
+    const panel = this.#userPanel;
+    if (!panel || this.#liveViews > 0 || viewport.mode === "fill") return 1;
+    return Math.min(1, panel.width / viewport.width, panel.height / viewport.height);
+  }
 
   #appliedEnvironment(environment: BrowserEnvironment | null): BrowserEnvironment | null {
     const viewport = this.#viewViewports.at(-1);
@@ -4699,11 +4978,18 @@ function domQuietScript(mode: DomQuietMode, deadlineMs: number, floorMs: number)
     globalThis[key] = created;
     watch = created;
   }
+  const timersRun = !${PAGE_SCRIPTS_DISABLED};
   clearTimeout(watch.expiry);
-  watch.expiry = setTimeout(watch.stop, ${DOM_WATCH_LIFETIME_MS});
+  if (timersRun) watch.expiry = setTimeout(watch.stop, ${DOM_WATCH_LIFETIME_MS});
   if (${JSON.stringify(mode)} === 'watch') return true;
   if (${JSON.stringify(mode)} === 'fresh') watch.last = performance.now();
   const started = performance.now();
+  if (!timersRun) {
+    const left = Math.max(${DOM_QUIET_MS} - (started - watch.last), ${floorMs});
+    if (left > 0 && left <= ${deadlineMs}) return left;
+    watch.stop();
+    return left <= 0;
+  }
   return new Promise(resolve => {
     let quietTimer;
     let deadlineTimer;
@@ -4725,24 +5011,34 @@ function domQuietScript(mode: DomQuietMode, deadlineMs: number, floorMs: number)
 })()`;
 }
 
-const evaluateDomQuiet = (
+const evaluateDomQuiet = Effect.fn("Browser.evaluateDomQuiet")(function* (
   send: SendCommand,
   sessionId: string | undefined,
   contextId: number,
   mode: DomQuietMode,
   deadlineMs: number,
   floorMs = 0,
-) =>
-  send(
-    "Runtime.evaluate",
-    {
-      expression: domQuietScript(mode, deadlineMs, Math.max(0, Math.round(floorMs))),
-      contextId,
-      awaitPromise: mode !== "watch",
-      returnByValue: true,
-    },
-    sessionId,
-  );
+) {
+  const started = Date.now();
+  let nextMode = mode;
+  while (true) {
+    const elapsedMs = Date.now() - started;
+    const result = yield* send(
+      "Runtime.evaluate",
+      {
+        expression: domQuietScript(nextMode, deadlineMs - elapsedMs, Math.max(0, Math.round(floorMs - elapsedMs))),
+        contextId,
+        awaitPromise: nextMode !== "watch",
+        returnByValue: true,
+      },
+      sessionId,
+    );
+    const waitMs = recordValue(result.result)?.value;
+    if (!isNumber(waitMs)) return result;
+    yield* Effect.sleep(Math.ceil(waitMs));
+    nextMode = "wait";
+  }
+});
 
 const watchDomAcrossTargets = Effect.fn("Browser.watchDomAcrossTargets")(function* (
   send: SendCommand,

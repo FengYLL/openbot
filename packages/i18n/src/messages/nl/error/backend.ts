@@ -89,12 +89,26 @@ export const messages = {
     "De provider kon deze chat niet comprimeren en probeert het opnieuw. Nieuwe berichten in deze chat wachten tot het comprimeren klaar is. Als het niet snel klaar is, stopt OpenBot het en verstuurt je berichten.",
   "error.backend.contextCompactionFailed":
     "Het comprimeren van deze chat is mislukt. De chat is niet gewijzigd. Wachtende berichten gaan nu naar de agent.",
+  "error.backend.contextCompactionRefused":
+    "{provider} heeft geweigerd deze chat te comprimeren. De chat is niet gewijzigd. Wachtende berichten gaan nu naar de agent. Kies ‘Nu comprimeren’ om het opnieuw te proberen, of start een nieuwe chat.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} heeft geweigerd deze chat te comprimeren. Twee compressies van deze chat zijn na elkaar mislukt, dus OpenBot comprimeert hem niet meer automatisch. Kies ‘Nu comprimeren’ om het opnieuw te proberen, of start een nieuwe chat.",
   "error.backend.contextCompactionTimedOut":
     "Het comprimeren van deze chat duurde te lang, dus OpenBot heeft het gestopt. De chat is niet gewijzigd. Wachtende berichten gaan nu naar de agent.",
   "error.backend.providerModelAtCapacity":
     "Het model zit aan zijn capaciteit. De provider probeert het over een paar minuten opnieuw. Stop de beurt en kies een ander model om nu door te gaan.",
   "error.backend.providerRetrying":
     "De provider kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. Als de agent niet verdergaat, stop dan de beurt.",
+  "error.backend.providerRetryingNetwork":
+    "De aanbieder kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. De laatste keer mislukte de verbinding met de aanbieder. Als de agent niet verdergaat, stop dan de beurt.",
+  "error.backend.providerRetryingTimeout":
+    "De aanbieder kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. De laatste keer antwoordde de aanbieder niet op tijd. Als de agent niet verdergaat, stop dan de beurt.",
+  "error.backend.providerRetryingRateLimited":
+    "De aanbieder kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. De aanbieder beperkt nu het aantal verzoeken, dus dit kan een paar minuten duren. Stop de beurt en kies een ander model om nu door te gaan.",
+  "error.backend.providerRetryingServerError":
+    "De aanbieder kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. De laatste keer was de server van de aanbieder bezet of had die een fout. Als de agent niet verdergaat, stop dan de beurt.",
+  "error.backend.providerRetryingSignIn":
+    "De aanbieder kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. De laatste keer accepteerde de aanbieder de aanmelding niet. Als de agent niet verdergaat, stop dan de beurt.",
   "error.backend.providerRetryingLargeContext":
     "De provider kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. Deze chat gebruikt {percent}% van het contextvenster van het model. Als de agent niet verdergaat, stop dan de beurt: OpenBot comprimeert de chat dan voor het volgende bericht.",
   "error.backend.sharedDataUnavailable": "Gedeelde gegevens zijn niet beschikbaar.",
@@ -354,7 +368,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} is gestopt: deze server heeft zijn maandelijkse creditlimiet voor Google-apps gebruikt. Een eigenaar of beheerder kan de limiet wijzigen in Serverinstellingen > Google-apps.",
   "error.backend.googleAppsNoCredits":
-    "{service} is gestopt: deze server heeft zijn gratis aanroepen van Google-apps voor deze maand gebruikt en heeft niet genoeg credits voor meer. Volgende maand komen er nieuwe gratis aanroepen. Een eigenaar of beheerder kan credits kopen in Serverinstellingen > Google-apps.",
+    "{service} is gestopt: deze server heeft niet genoeg credits voor meer aanroepen van Google-apps. Een eigenaar of beheerder kan credits kopen in Serverinstellingen > Google-apps.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} is gestopt: deze server heeft zijn gratis aanroepen van Google-apps voor deze maand gebruikt en heeft niet genoeg credits voor meer. Volgende maand komen er nieuwe gratis aanroepen. Op een computer kan een eigenaar of beheerder credits kopen in Serverinstellingen > Google-apps.",
   "error.backend.googleAppsCreditsUnavailable":
     "OpenBot kan nu geen credits krijgen voor aanroepen van {service}. Probeer het later opnieuw.",
   "error.backend.googleAppsMonthlyLimit":
@@ -421,6 +437,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "De MCP-server stopte voordat hij op deze aanroep antwoordde.",
   "error.backend.mcpToolSchemaRefused":
     "De tool {tool} heeft een invoerformaat dat deze provider niet kan lezen. Agents met andere providers krijgen de server nog steeds.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "Het model van een OpenCode-agent kan het invoerformaat van de tool {tool} van {name} niet lezen, dus de agent werkt in die chat zonder {name}. Kies een ander model en start een nieuwe chat om {name} te gebruiken.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} kon de MCP-server {name} niet gebruiken, omdat de server om inloggen vraagt. Open {name} in Marktplaats, Apps, en kies Inloggen.",
   "error.backend.mcpServerKeyForProvider":

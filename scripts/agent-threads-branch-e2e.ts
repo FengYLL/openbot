@@ -10,7 +10,15 @@ import type {
   QueueSnapshot,
 } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
-import { argument, connectChannelE2e, LONG_PROMPT, SHORT_PROMPT, waitFor, writeReport } from "./channel-e2e-support";
+import {
+  argument,
+  connectChannelE2e,
+  LONG_PROMPT,
+  SHORT_PROMPT,
+  threadMenuButton,
+  waitFor,
+  writeReport,
+} from "./channel-e2e-support";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-threads-branch-e2e");
 mkdirSync(OUT, { recursive: true });
@@ -125,7 +133,7 @@ async function openAgent(name: string): Promise<void> {
 
 async function openThread(title: string): Promise<void> {
   if ((await tab(title).count()) === 0) {
-    await page.getByRole("button", { name: english("conversation.threads.all"), exact: true }).click();
+    await threadMenuButton(page).click();
     await page
       .getByRole("menuitem", { name: new RegExp(`${literal(title)}(?! #\\d)`) })
       .first()
@@ -242,7 +250,7 @@ try {
   assert.ok(report.retry.sameTask, "A retry with the same request id gives the same branch.");
   assert.equal(first.title, `${sourceTitle} #3`);
 
-  await page.getByRole("button", { name: english("conversation.threads.all"), exact: true }).click();
+  await threadMenuButton(page).click();
   const menu = page.getByRole("menu").last();
   await menu.getByRole("menuitem", { name: new RegExp(literal(`${sourceTitle} #3`)) }).waitFor({ timeout: UI_WAIT_MS });
   const titles = [sourceTitle, `${sourceTitle} #3`, `${sourceTitle} #2`];

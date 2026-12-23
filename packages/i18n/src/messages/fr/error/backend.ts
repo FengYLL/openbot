@@ -88,12 +88,26 @@ export const messages = {
     "Le fournisseur n’a pas pu compacter cette discussion et réessaie. Les nouveaux messages de cette discussion attendent la fin du compactage. S’il ne se termine pas bientôt, OpenBot l’arrête et envoie vos messages.",
   "error.backend.contextCompactionFailed":
     "Le compactage de cette discussion a échoué. La discussion n’a pas changé. Les messages en attente partent maintenant vers l’agent.",
+  "error.backend.contextCompactionRefused":
+    "{provider} a refusé de compacter cette discussion. La discussion n’a pas changé. Les messages en attente partent maintenant vers l’agent. Sélectionnez « Compacter » pour réessayer, ou démarrez une nouvelle discussion.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} a refusé de compacter cette discussion. Deux compactages de suite de cette discussion ont échoué, donc OpenBot ne la compacte plus automatiquement. Sélectionnez « Compacter » pour réessayer, ou démarrez une nouvelle discussion.",
   "error.backend.contextCompactionTimedOut":
     "Le compactage de cette discussion a pris trop de temps, donc OpenBot l’a arrêté. La discussion n’a pas changé. Les messages en attente partent maintenant vers l’agent.",
   "error.backend.providerModelAtCapacity":
     "Le modèle est saturé. Le fournisseur réessaiera dans quelques minutes. Pour continuer maintenant, arrête le tour et choisis un autre modèle.",
   "error.backend.providerRetrying":
     "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. Si l'agent ne continue pas, arrête le tour.",
+  "error.backend.providerRetryingNetwork":
+    "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. La dernière fois, la connexion au fournisseur a échoué. Si l'agent ne continue pas, arrêtez le tour.",
+  "error.backend.providerRetryingTimeout":
+    "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. La dernière fois, le fournisseur n'a pas répondu à temps. Si l'agent ne continue pas, arrêtez le tour.",
+  "error.backend.providerRetryingRateLimited":
+    "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. Le fournisseur limite les requêtes pour le moment, cela peut donc prendre quelques minutes. Pour continuer maintenant, arrêtez le tour et choisissez un autre modèle.",
+  "error.backend.providerRetryingServerError":
+    "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. La dernière fois, le serveur du fournisseur était occupé ou en erreur. Si l'agent ne continue pas, arrêtez le tour.",
+  "error.backend.providerRetryingSignIn":
+    "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. La dernière fois, le fournisseur n'a pas accepté la connexion au compte. Si l'agent ne continue pas, arrêtez le tour.",
   "error.backend.providerRetryingLargeContext":
     "Le fournisseur a échoué {attempts} fois sur cette requête et réessaie. Ce chat utilise {percent} % de la fenêtre de contexte du modèle. Si l'agent ne continue pas, arrête le tour : OpenBot compactera alors le chat avant le prochain message.",
   "error.backend.sharedDataUnavailable": "Les données partagées sont indisponibles.",
@@ -355,7 +369,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} est arrêté : ce serveur a utilisé sa limite mensuelle de crédits pour les apps Google. Un propriétaire ou un administrateur peut modifier la limite dans Paramètres du serveur > Apps Google.",
   "error.backend.googleAppsNoCredits":
-    "{service} est arrêté : ce serveur a utilisé ses appels gratuits aux apps Google pour ce mois et n'a pas assez de crédits pour d'autres appels. De nouveaux appels gratuits seront disponibles le mois prochain. Un propriétaire ou un administrateur peut acheter des crédits dans Paramètres du serveur > Apps Google.",
+    "{service} est arrêté : ce serveur n'a pas assez de crédits pour d'autres appels aux apps Google. Un propriétaire ou un administrateur peut acheter des crédits dans Paramètres du serveur > Apps Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} est arrêté : ce serveur a utilisé ses appels gratuits aux apps Google pour ce mois et n'a pas assez de crédits pour d'autres appels. De nouveaux appels gratuits seront disponibles le mois prochain. Sur un ordinateur, un propriétaire ou un administrateur peut acheter des crédits dans Paramètres du serveur > Apps Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "OpenBot ne peut pas obtenir de crédits pour les appels à {service} pour le moment. Réessayez plus tard.",
   "error.backend.googleAppsMonthlyLimit":
@@ -423,6 +439,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "Le serveur MCP s’est arrêté avant de répondre à cet appel.",
   "error.backend.mcpToolSchemaRefused":
     "Son outil {tool} a un format d’entrée que ce fournisseur ne peut pas lire. Les agents des autres fournisseurs reçoivent toujours le serveur.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "Le modèle d’un agent OpenCode ne peut pas lire le format d’entrée de l’outil {tool} de {name}, donc l’agent fonctionne sans {name} dans ce chat. Pour utiliser {name}, choisissez un autre modèle et démarrez un nouveau chat.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} n’a pas pu utiliser le serveur MCP {name}, car ce serveur demande une connexion. Ouvrez {name} dans Marketplace, Apps, et choisissez Se connecter.",
   "error.backend.mcpServerKeyForProvider":

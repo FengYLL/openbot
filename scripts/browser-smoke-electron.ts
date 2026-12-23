@@ -25,6 +25,8 @@ import { CONSENT_WORLD } from "../src/backend/browser-consent";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type DynamicToolResult, getString } from "../src/backend/protocol";
+import { hiddenCodeFieldPage, runHiddenCodeFieldScenario } from "./browser-hidden-code-field";
+import { answerLateDraw, runLateDrawScenario } from "./browser-late-draw";
 import { runSecretHandoffScenario } from "./browser-secret-smoke";
 import { waitForPresentedFrame } from "./browser-smoke-frames";
 import { parseBrowserToolText } from "./browser-snapshot-text";
@@ -54,6 +56,7 @@ const stalledResponses: ServerResponse[] = [];
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (answerLateDraw(url.pathname, response)) return;
   if (url.pathname === "/slow-script-page") {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<main></main><script src="/slow-script.js${url.search}"></script>`);
@@ -167,6 +170,36 @@ const server = createServer((request, response) => {
     );
     return;
   }
+  if (url.pathname === "/select-options-change") {
+    const labels = (url.searchParams.get("labels") ?? "").split(",");
+    const multiple = url.searchParams.has("multiple");
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<label>Color <select id="color"${multiple ? ' multiple size="6"' : ""}>${labels
+      .map((label, index) => `<option value="${index === 0 ? "" : label.toLowerCase()}">${label}</option>`)
+      .join("")}</select></label>
+      <script>
+        const select = document.querySelector('#color');
+        const removeFirst = () => { if (select.options[0].value === '') select.options[0].remove(); };
+        const reactions = {
+          keep: () => {},
+          remove: removeFirst,
+          rebuild: () => {
+            const value = select.value;
+            const rows = Array.from(select.options, option => [option.text, option.value]).filter(row => row[1] !== '');
+            select.replaceChildren(...rows.map(row => new Option(row[0], row[1], false, row[1] === value)));
+          },
+          'mark-text': () => { select.selectedOptions[0].text = 'Now ' + select.selectedOptions[0].text; },
+          'mark-value': () => { select.selectedOptions[0].value += '-now'; },
+          reset: () => { removeFirst(); select.selectedIndex = 2; },
+        };
+        window.changes = [];
+        select.addEventListener('change', event => {
+          window.changes.push(Array.from(select.selectedOptions, option => option.text).join('+') + ':' + event.isTrusted);
+          reactions[${JSON.stringify(url.searchParams.get("reaction") ?? "keep")}]();
+        });
+      </script>`);
+    return;
+  }
   if (url.pathname === "/select-postback") {
     let body = "";
     request.on("data", (chunk) => {
@@ -240,6 +273,34 @@ const server = createServer((request, response) => {
     });
     response.write("stalled download");
     setTimeout(() => response.destroy(), 30_000).unref();
+    return;
+  }
+  if (url.pathname === "/hidden-code-field" || url.pathname === "/hidden-code-done") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(
+      url.pathname === "/hidden-code-done" ? "<h1>Signed in</h1>" : hiddenCodeFieldPage(url.search.slice(1)),
+    );
+    return;
+  }
+  if (url.pathname === "/frame-without-scripts" || url.pathname === "/page-without-scripts") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    if (url.pathname === "/page-without-scripts") response.setHeader("content-security-policy", "sandbox");
+    response.end(
+      `<!doctype html><title>No scripts</title><h1>Report</h1>${url.pathname === "/frame-without-scripts" ? '<iframe sandbox="" srcdoc="<p>Static text</p>"></iframe>' : ""}`,
+    );
+    return;
+  }
+  if (url.pathname.startsWith("/file-input-")) {
+    const hidden = '<input type="file" hidden><input type="file" hidden>';
+    const pages: Record<string, string> = {
+      "/file-input-late": `<p>Loading</p>${hidden}<script>addEventListener('load', () => setTimeout(() => { document.querySelector('p').outerHTML = '<button>New order</button>'; }, 200));</script>`,
+      "/file-input-picture": `${hidden}<div style="width:300px;height:200px;background:#c33"></div>`,
+      "/file-input-article": `${hidden}<button>Read</button><p>${"Long article text. ".repeat(20)}</p>`,
+      "/file-input-long": `${hidden}${Array.from({ length: 200 }, (_, index) => `<p><button>Row ${index + 1}</button></p>`).join("")}`,
+      "/file-input-label": `<label for="file">Choose file</label><input id="file" type="file" aria-label="Report" onchange="document.querySelector('label').textContent = this.files[0].name; document.body.dataset.uploads = Number(document.body.dataset.uploads ?? 0) + 1">`,
+    };
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(pages[url.pathname]);
     return;
   }
   if (url.pathname === "/settle") {
@@ -328,6 +389,7 @@ const server = createServer((request, response) => {
     const acceptOnly = url.searchParams.has("accept-only");
     const manual = url.searchParams.has("manual");
     const shadow = url.searchParams.has("shadow");
+    const pageAction = url.searchParams.get("page-action");
     const banner = shadow
       ? `<div id="notice" style="position:fixed;bottom:0;left:0;right:0;padding:16px;background:#eee">
         <banner-text></banner-text><banner-actions></banner-actions>
@@ -337,6 +399,24 @@ const server = createServer((request, response) => {
         <button onclick="decide('accepted')">Accept all</button>
         ${acceptOnly ? "" : `<button onclick="decide('rejected')">Reject all</button>`}
       </div>`;
+    const rejectApplicant = `<output>banner</output>
+      <button onclick="document.querySelector('output').textContent = 'rejected'">Reject</button>`;
+    const pageActionBar = `<div style="position:sticky;bottom:0;padding:16px;background:#eee">${rejectApplicant}</div>`;
+    const pageActionPages: Record<string, string> = {
+      footer: `<div id="app">
+        <main>${pageActionBar}</main>
+        <footer><a href="/legal">Cookies, privacy and terms</a></footer>
+      </div>`,
+      shell: `<div id="app" style="position:fixed;inset:0;overflow:auto">
+        <main><h1>Candidate</h1>${pageActionBar}<button>Accept</button></main>
+        <footer><a href="/terms">Terms of use</a> <a href="/cookies">How we use cookies</a></footer>
+      </div>`,
+      drawer: `<div role="dialog" style="position:fixed;top:0;right:0;width:400px;height:500px">
+        <h2>Candidate</h2><p>Applied for: Engineer</p><h3>Resume</h3>
+        <p>Our site uses secure session cookies.</p>
+        ${rejectApplicant}<button>Accept</button>
+      </div>`,
+    };
     const components = `
         customElements.define("banner-text", class extends HTMLElement {
           connectedCallback() { this.attachShadow({ mode: "open" }).innerHTML = "<p>We use cookies to improve this site.</p>"; }
@@ -350,7 +430,7 @@ const server = createServer((request, response) => {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<!doctype html>
       <title>Cookie banner</title>
-      <main><output>banner</output></main>
+      ${(pageAction && pageActionPages[pageAction]) ?? "<main><output>banner</output></main>"}
       ${acceptOnly ? banner : ""}
       <script>
         function decide(value) {
@@ -358,7 +438,7 @@ const server = createServer((request, response) => {
           document.getElementById("notice").remove();
         }
         ${shadow ? components : ""}
-        ${acceptOnly || manual ? "" : `setTimeout(() => document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(banner)}), 300);`}
+        ${acceptOnly || manual || pageAction ? "" : `setTimeout(() => document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(banner)}), 300);`}
       </script>`);
     return;
   }
@@ -443,7 +523,7 @@ const server = createServer((request, response) => {
   }
   if (url.pathname === "/typing-at-focus") {
     response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(typingAtFocusPage(url.searchParams.has("framed")));
+    response.end(typingAtFocusPage(url.searchParams.get("frame"), request.socket.localPort));
     return;
   }
   if (url.pathname === "/keys") {
@@ -632,6 +712,10 @@ const SCENARIOS = [
   "takeover-stuck-page",
   "slow-script-page",
   "select-postback",
+  "file-input-pages",
+  "hidden-code-field",
+  "no-scripts",
+  "late-draw",
 ];
 
 void main().catch((error) => {
@@ -741,6 +825,14 @@ async function main(): Promise<void> {
           await runCookieBannerScenario(browser, origin);
         } else if (scenario === "select-postback") {
           await runSelectPostbackScenario(browser, origin);
+        } else if (scenario === "file-input-pages") {
+          await runFileInputPagesScenario(browser, origin, temporaryRoot);
+        } else if (scenario === "hidden-code-field") {
+          await runHiddenCodeFieldScenario(browser, origin);
+        } else if (scenario === "late-draw") {
+          await runLateDrawScenario(browser, origin);
+        } else if (scenario === "no-scripts") {
+          await runNoScriptsScenario(browser, origin);
         } else {
           const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`, "smoke-thread", "smoke-bot");
           try {
@@ -772,6 +864,8 @@ async function main(): Promise<void> {
     await runTypingFocusScenario(browser, origin);
     await runTypingAtFocusScenario(browser, origin);
     await runStuckPageTakeoverScenario(browser, origin);
+    await runNoScriptsScenario(browser, origin);
+    await runLateDrawScenario(browser, origin);
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
     browser.onDocumentChanged((tabId, documentIds) => {
@@ -834,6 +928,8 @@ async function main(): Promise<void> {
     await runDoubleClickScenario(browser, origin);
     await runRedirectNavigationScenario(browser, origin);
     await runSelectPostbackScenario(browser, origin);
+    await runFileInputPagesScenario(browser, origin, temporaryRoot);
+    await runHiddenCodeFieldScenario(browser, origin);
     await runStalledOpenScenario(browser, origin);
     const v2Tab = await runCauseEffect(browser.open(`${origin}/v2`, "smoke-thread", "smoke-bot"));
     const v2Contents = webContents
@@ -2229,7 +2325,7 @@ async function main(): Promise<void> {
     await runToolBoundaryScenario(browser, origin);
     await runPopupScenario(browser, origin);
     await runAgentTabBackgroundScenario(browser, origin);
-    await runSecretHandoffScenario(browser, origin);
+    if (!process.argv.includes("--skip-secret-handoff")) await runSecretHandoffScenario(browser, origin);
     if (!controlPhases.includes("open:acting") || !controlPhases.includes("open:waiting")) {
       throw new Error(`Browser control lifecycle was not reported: ${controlPhases.join(", ")}`);
     }
@@ -2675,8 +2771,12 @@ const receiverObservation = z.object({
   events: z.array(z.boolean()),
 });
 
-function typingAtFocusPage(framed: boolean): string {
-  if (framed) return `<!doctype html><iframe id="frame" src="/typing-at-focus" width="700" height="500"></iframe>`;
+const suggestedWords = ["ติดขัด", "ที่นี่", "น้ำผึ้ง", "สำเร็จ", "हिन्दी", "مُحَمَّد"];
+
+function typingAtFocusPage(frame: string | null, port: number | undefined): string {
+  const frameOrigin = frame === "cross-origin" ? `http://localhost:${port}` : "";
+  if (frame)
+    return `<!doctype html><iframe id="frame" src="${frameOrigin}/typing-at-focus" width="700" height="500"></iframe>`;
   return `<!doctype html><style>
       [contenteditable], textarea, input { display: block; width: 300px; min-height: 30px; white-space: pre-wrap }
       .offscreen { position: absolute; top: -10000px; width: 0 }
@@ -2693,10 +2793,31 @@ function typingAtFocusPage(framed: boolean): string {
     <div id="reversed"><div class="spacer"></div><textarea id="edited"></textarea></div>
     <div id="sheet" class="offscreen" contenteditable></div>
     <textarea id="terminal" class="helper"></textarea>
+    <div id="suggesting" contenteditable></div>
+    <div id="suggestingSheet" class="offscreen" contenteditable></div>
+    <div id="late" contenteditable></div>
     <script>
+      const words = ${JSON.stringify(suggestedWords)};
+      let composed = false;
+      let enterWhileComposing = false;
+      window.addEventListener('compositionstart', () => { composed = true; }, true);
+      window.addEventListener('keydown', (event) => { enterWhileComposing ||= event.key === 'Enter' && event.isComposing; }, true);
+      for (const id of ['suggesting', 'suggestingSheet']) document.querySelector('#' + id).addEventListener('input', (event) => {
+        const cell = event.currentTarget;
+        const typed = cell.textContent;
+        const word = words.find((candidate) => candidate.length > typed.length && candidate.startsWith(typed));
+        if (event.isComposing || !typed || !word) return;
+        cell.textContent = word;
+        getSelection().setBaseAndExtent(cell.firstChild, typed.length, cell.firstChild, word.length);
+      });
       document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<textarea id="shadow"></textarea>';
       const find = (id) => document.getElementById(id) ?? document.querySelector('#host').shadowRoot.getElementById(id);
-      const read = (field) => 'value' in field ? field.value : field.innerText;
+      let applied = '';
+      const late = document.querySelector('#late');
+      const apply = () => { applied = late.innerText; };
+      late.addEventListener('input', (event) => { if (!event.isComposing) apply(); });
+      late.addEventListener('compositionend', () => setTimeout(apply, 20));
+      const read = (field) => field === late ? applied : 'value' in field ? field.value : field.innerText;
       let sent = [];
       let field;
       window.addEventListener('keydown', (event) => {
@@ -2704,6 +2825,7 @@ function typingAtFocusPage(framed: boolean): string {
         event.preventDefault();
         sent.push(read(field));
         if ('value' in field) field.value = ''; else field.textContent = '';
+        applied = '';
       }, true);
       document.querySelector('#editor').addEventListener('paste', (event) => {
         event.preventDefault();
@@ -2715,6 +2837,9 @@ function typingAtFocusPage(framed: boolean): string {
       });
       window.prepare = (id, text, caret) => {
         sent = [];
+        composed = false;
+        enterWhileComposing = false;
+        applied = text;
         field = find(id);
         if ('value' in field) field.value = text; else field.textContent = text;
         field.focus();
@@ -2722,20 +2847,28 @@ function typingAtFocusPage(framed: boolean): string {
         if (id === 'scrolled') document.querySelector('#scroller').scrollTop = 400;
         return true;
       };
-      window.observe = () => ({ sent, text: read(field) });
+      window.observe = () => ({ sent, text: read(field), composed, enterWhileComposing });
     </script>`;
 }
 
-const typingAtFocusObservation = z.object({ sent: z.array(z.string()), text: z.string() });
+const typingAtFocusObservation = z.object({
+  sent: z.array(z.string()),
+  text: z.string(),
+  composed: z.boolean(),
+  enterWhileComposing: z.boolean(),
+});
+
+const typingAtFocusFrames = ["none", "same-origin", "cross-origin"] as const;
 
 const typingAtFocusTrials: ReadonlyArray<{
   name: string;
   field: string;
-  framed?: boolean;
+  frame?: (typeof typingAtFocusFrames)[number];
   before?: string;
   caret?: number;
   text: string;
   submit?: boolean;
+  composed?: boolean;
   sent: string[];
   left: string;
 }> = [
@@ -2753,39 +2886,99 @@ const typingAtFocusTrials: ReadonlyArray<{
   { name: "plain editable", field: "editable", text: "one\ntwo", sent: [], left: "one\ntwo" },
   { name: "editor with a paste handler", field: "editor", text: "one\ntwo", sent: [], left: "one\ntwo" },
   { name: "shadow root", field: "shadow", text: "one\ntwo", sent: [], left: "one\ntwo" },
-  { name: "frame", field: "textarea", framed: true, text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "frame", field: "textarea", frame: "same-origin", text: "one\ntwo", sent: [], left: "one\ntwo" },
   { name: "scrolled out of view", field: "scrolled", text: "one\ntwo", sent: [], left: "one\ntwo" },
   { name: "reversed chat list", field: "edited", text: "one\ntwo", sent: [], left: "one\ntwo" },
   { name: "single-line input", field: "input", text: "one\n", sent: [], left: "one" },
   { name: "single line keeps keys", field: "textarea", text: "one", submit: true, sent: ["one"], left: "" },
   { name: "sheet cell editor", field: "sheet", text: "one\ntwo\n", sent: ["one", "two"], left: "" },
   { name: "terminal input", field: "terminal", text: "one\ntwo\n", sent: ["one", "two"], left: "" },
+  {
+    name: "suggested words in a sheet cell",
+    field: "suggestingSheet",
+    text: `${[...suggestedWords, "สวย", "ID ติดขัด 2026"].join("\n")}\n`,
+    composed: true,
+    sent: [...suggestedWords, "สวย", "ID ติดขัด 2026"],
+    left: "",
+  },
+  {
+    name: "suggested word in a visible field",
+    field: "suggesting",
+    text: "ติดขัด",
+    composed: true,
+    sent: [],
+    left: "ติดขัด",
+  },
+  {
+    name: "submit after a composition",
+    field: "editable",
+    text: "สวัสดี ok ครับ",
+    submit: true,
+    composed: true,
+    sent: ["สวัสดี ok ครับ"],
+    left: "",
+  },
+  {
+    name: "submit in an editor that applies a composition late",
+    field: "late",
+    text: "สวัสดี ok ครับ",
+    submit: true,
+    composed: true,
+    sent: ["สวัสดี ok ครับ"],
+    left: "",
+  },
+  ...(["same-origin", "cross-origin"] as const).map((frame) => ({
+    name: `suggested words in a ${frame} frame`,
+    field: "suggestingSheet",
+    frame,
+    text: "ติดขัด\nहिन्दी\n",
+    composed: true,
+    sent: ["ติดขัด", "हिन्दी"],
+    left: "",
+  })),
+  {
+    name: "other scripts keep keys",
+    field: "editable",
+    text: "日本語 한국어 résumé n.º 1ª ❤️ 1️⃣ 👨‍👩‍👧",
+    sent: [],
+    left: "日本語 한국어 résumé n.º 1ª ❤️ 1️⃣ 👨‍👩‍👧",
+  },
+  { name: "Thai in a textarea keeps keys", field: "textarea", text: "ติดขัด ok", sent: [], left: "ติดขัด ok" },
+  { name: "Thai in a terminal keeps keys", field: "terminal", text: "ติดขัด\nok\n", sent: ["ติดขัด", "ok"], left: "" },
 ];
 
 async function runTypingAtFocusScenario(browser: BrowserHost, origin: string): Promise<void> {
   const cases = [];
-  for (const framed of [false, true]) {
+  for (const frame of typingAtFocusFrames) {
     const { tab, contents } = await openTabWithContents(
       browser,
-      new URL(`/typing-at-focus${framed ? "?framed" : ""}`, origin).href,
+      new URL(`/typing-at-focus${frame === "none" ? "" : `?frame=${frame}`}`, origin).href,
       "smoke-thread",
       "smoke-bot",
     );
-    const page = framed ? "document.querySelector('#frame').contentWindow" : "window";
     try {
       await waitForKeyInput(browser, tab.id, contents);
-      for (const trial of typingAtFocusTrials.filter((candidate) => (candidate.framed === true) === framed)) {
+      const page = frame === "none" ? contents.mainFrame : contents.mainFrame.frames[0];
+      assert.ok(page, `No ${frame} frame`);
+      for (const trial of typingAtFocusTrials.filter((candidate) => (candidate.frame ?? "none") === frame)) {
         const prepared = [trial.field, trial.before ?? "", trial.caret ?? 0].map((value) => JSON.stringify(value));
-        await contents.executeJavaScript(`${page}.prepare(${prepared.join(",")})`, true);
+        await page.executeJavaScript(`window.prepare(${prepared.join(",")})`, true);
         const result = await callBrowserTool(browser, "type", {
           tabId: tab.id,
           text: trial.text,
           submit: trial.submit ?? false,
         });
-        const observed = typingAtFocusObservation.parse(await contents.executeJavaScript(`${page}.observe()`, true));
+        const observed = typingAtFocusObservation.parse(await page.executeJavaScript("window.observe()", true));
         cases.push({
           name: trial.name,
-          safe: result.success && isDeepStrictEqual(observed, { sent: trial.sent, text: trial.left }),
+          safe:
+            result.success &&
+            isDeepStrictEqual(observed, {
+              sent: trial.sent,
+              text: trial.left,
+              composed: trial.composed === true,
+              enterWhileComposing: false,
+            }),
           observed,
           error: result.success ? "" : toolError(result),
         });
@@ -3158,7 +3351,61 @@ async function runSelectPostbackScenario(browser: BrowserHost, origin: string): 
     await writeFile(".openbot-build/browser-select-postback-report.json", JSON.stringify(steps, null, 2));
   }
   await runSelectNavigationKinds(browser, origin);
+  await runSelectOptionChanges(browser, origin);
   process.stdout.write("BrowserHost: postback selects followed the reload.\n");
+}
+
+async function runSelectOptionChanges(browser: BrowserHost, origin: string): Promise<void> {
+  const distinct = "Choose,Red,Green,Blue";
+  const shared = "Choose,Red,Rose,Blue";
+  const cases = [
+    { reaction: "keep", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "remove", labels: distinct, values: ["red"], selected: "Red", error: null },
+    { reaction: "remove", labels: distinct, values: ["Blue"], selected: "Blue", error: null },
+    { reaction: "remove", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "remove", labels: shared, values: ["rose"], selected: "Rose", error: null },
+    { reaction: "rebuild", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "mark-text", labels: shared, values: ["red"], selected: "Now Red", error: null },
+    { reaction: "mark-value", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "reset", labels: distinct, values: ["red"], selected: "Blue", error: "expected 0, got 2" },
+    { reaction: "remove", labels: distinct, values: ["red", "blue"], selected: "Red,Blue", error: null },
+  ];
+  const outcomes: DynamicRecord[] = [];
+  let failed = false;
+  try {
+    for (const { reaction, labels, values, selected, error } of cases) {
+      const query = new URLSearchParams({ reaction, labels, ...(values.length > 1 ? { multiple: "" } : {}) });
+      const { tab, contents } = await openTabWithContents(
+        browser,
+        `${origin}/select-options-change?${query}`,
+        "smoke-thread",
+        "smoke-bot",
+      );
+      try {
+        await waitForPresentedFrame(contents);
+        const result = await callBrowserTool(browser, "select_option", {
+          tabId: tab.id,
+          target: { kind: "css", selector: "#color" },
+          values,
+        });
+        const page: DynamicRecord = await contents.executeJavaScript(
+          "({ selected: Array.from(document.querySelector('#color').selectedOptions, option => option.text).join(','), changes: window.changes })",
+          true,
+        );
+        const answer = result.success ? null : toolError(result);
+        const passed = page.selected === selected && (error === null ? answer === null : !!answer?.includes(error));
+        failed ||= !passed;
+        outcomes.push({ reaction, labels, values, passed, answer, ...page });
+      } finally {
+        await runCauseEffect(browser.close(tab.id));
+      }
+    }
+  } finally {
+    await writeFile(".openbot-build/browser-select-option-changes-report.json", JSON.stringify(outcomes, null, 2));
+  }
+  if (failed) {
+    throw new Error(`A select that changes its options got a wrong answer: ${JSON.stringify(outcomes)}`);
+  }
 }
 
 async function runSelectNavigationKinds(browser: BrowserHost, origin: string): Promise<void> {
@@ -3937,6 +4184,41 @@ async function waitForKeyInput(browser: BrowserHost, tabId: string, contents: We
   }
   await contents.executeJavaScript("document.getElementById('smoke-key-probe').remove()", true);
   if (!landed) throw new Error("The view never delivered a native key event to the page.");
+}
+
+async function runFileInputPagesScenario(browser: BrowserHost, origin: string, temporaryRoot: string): Promise<void> {
+  const report: Record<string, boolean> = {};
+  const read = async (page: string) => {
+    const { tab, contents } = await openTabWithContents(browser, `${origin}/${page}`, "smoke-thread", "smoke-bot");
+    const result = await callBrowserTool(browser, "snapshot", { tabId: tab.id, image: "auto" });
+    return { tab, contents, result, hasImage: result.contentItems.some((item) => item.type === "inputImage") };
+  };
+  const late = await read("file-input-late");
+  report.lateContentRead = JSON.stringify(toolTextPayload(late.result)).includes("New order");
+  await runCauseEffect(browser.close(late.tab.id));
+  for (const page of ["file-input-picture", "file-input-article"]) {
+    const { tab, hasImage } = await read(page);
+    report[`${page}-image`] = hasImage;
+    await runCauseEffect(browser.close(tab.id));
+  }
+  const long = await read("file-input-long");
+  const rows = (await runCauseEffect(browser.snapshot(long.tab.id))).elements;
+  report.longPageListsAllControls = rows.some((element) => element.name === "Row 200");
+  report.longPageListsFileInput = rows.some((element) => element.tag === "input");
+  await runCauseEffect(browser.close(long.tab.id));
+  const { tab, contents } = await read("file-input-label");
+  const { elements, revision } = await runCauseEffect(browser.snapshot(tab.id));
+  const target = { kind: "ref", ref: elements.find((element) => element.name === "Report")?.ref, revision };
+  const path = join(temporaryRoot, "report.txt");
+  await writeFile(path, "report fixture");
+  await callBrowserTool(browser, "upload_files", { tabId: tab.id, target, paths: [path] });
+  await callBrowserTool(browser, "upload_files", { tabId: tab.id, target, paths: [path] });
+  report.sameRefUploadsTwice = (await contents.executeJavaScript("document.body.dataset.uploads", true)) === "2";
+  await runCauseEffect(browser.close(tab.id));
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(".openbot-build/browser-file-input-pages.json", JSON.stringify(report, null, 2));
+  if (Object.values(report).includes(false))
+    throw new Error(`A file input changed how a page is read: ${JSON.stringify(report)}`);
 }
 
 async function runDoubleClickScenario(browser: BrowserHost, origin: string): Promise<void> {
@@ -4888,6 +5170,11 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
   const shadow = await openBanner("?shadow", true);
   const acceptOnly = await openBanner("?accept-only", true);
   const takeover = await openBanner("?manual", true);
+  const pageActions = [
+    { name: "footer", ...(await openBanner("?page-action=footer", true)) },
+    { name: "shell", ...(await openBanner("?page-action=shell", true)) },
+    { name: "drawer", ...(await openBanner("?page-action=drawer", true)) },
+  ];
   const { tab: personTab, contents: person } = await openBanner("", false);
   try {
     const output = (contents: WebContents) =>
@@ -4898,6 +5185,11 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await waitFor(async () => (await output(shadow.contents)) === "rejected", "the shadow banner to be refused");
     await waitFor(async () => (await consentScript(acceptOnly.contents)) !== null, "the script in the accept-only tab");
     const acceptOnlyOutput = await trackStep("read the accept-only output", () => output(acceptOnly.contents));
+    const pageActionTabs: Record<string, string> = {};
+    for (const { name, contents } of pageActions) {
+      await waitFor(async () => (await consentScript(contents)) !== null, `the script in the page action ${name} tab`);
+      pageActionTabs[name] = await trackStep(`read the page action ${name} output`, () => output(contents));
+    }
     await waitFor(async () => (await consentScript(takeover.contents)) === true, "the script in the takeover tab");
     await trackStep("begin the takeover", () => runCauseEffect(browser.beginTakeover(takeover.tab.id)));
     await waitFor(
@@ -4909,10 +5201,16 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     const personOutput = await trackStep("read the person's output", () => output(person));
     const report = {
       status:
-        acceptOnlyOutput === "banner" && personScript === null && personOutput === "banner" ? "passed" : "issues_found",
+        acceptOnlyOutput === "banner" &&
+        Object.values(pageActionTabs).every((value) => value === "banner") &&
+        personScript === null &&
+        personOutput === "banner"
+          ? "passed"
+          : "issues_found",
       agentTab: "rejected",
       shadowTab: "rejected",
       acceptOnlyTab: acceptOnlyOutput,
+      pageActionTabs,
       takeoverTab: "stopped",
       personTab: { output: personOutput, consentScript: personScript },
     };
@@ -4924,6 +5222,8 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await trackStep("close the shadow cookie banner tab", () => runCauseEffect(browser.close(shadow.tab.id)));
     await trackStep("close the accept-only cookie banner tab", () => runCauseEffect(browser.close(acceptOnly.tab.id)));
     await trackStep("close the takeover cookie banner tab", () => runCauseEffect(browser.close(takeover.tab.id)));
+    for (const { name, tab } of pageActions)
+      await trackStep(`close the page action ${name} tab`, () => runCauseEffect(browser.close(tab.id)));
     await trackStep("close the person's cookie banner tab", () => runCauseEffect(browser.close(personTab.id)));
   }
 }
@@ -4981,6 +5281,24 @@ function toolTextPayload(result: DynamicToolResult): DynamicRecord | undefined {
 function toolError(result: DynamicToolResult): string {
   const item = result.contentItems.find((candidate) => candidate.type === "inputText");
   return item?.type === "inputText" ? item.text : "unknown browser tool error";
+}
+
+async function runNoScriptsScenario(browser: BrowserHost, origin: string): Promise<void> {
+  for (const path of ["/frame-without-scripts", "/page-without-scripts"]) {
+    const tab = await runCauseEffect(browser.open(`${origin}${path}`, "smoke-thread", "smoke-bot"));
+    try {
+      const evaluated = await callBrowserTool(browser, "evaluate", { tabId: tab.id, expression: "document.title" });
+      if (!evaluated.success) throw new Error(`Evaluate failed on ${path}: ${toolError(evaluated)}`);
+      const quiet = await callBrowserTool(browser, "wait_for", { tabId: tab.id, state: "dom-quiet", timeoutMs: 5_000 });
+      if (!quiet.success) throw new Error(`DOM-quiet wait failed on ${path}: ${toolError(quiet)}`);
+      const output = JSON.stringify([evaluated.contentItems, quiet.contentItems]);
+      if (path === "/frame-without-scripts" && output.includes("Blocked script execution")) {
+        throw new Error("The browser reported its own blocked timer as a page error.");
+      }
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  }
 }
 
 async function runIdentityScenario(browser: BrowserHost, origin: string): Promise<void> {

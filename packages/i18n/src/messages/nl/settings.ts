@@ -206,6 +206,11 @@ export const messages = {
   "settings.agentModels.changeOnModel": "Agents op {model} wijzigen",
   "settings.agentModels.change": { one: "{count} agent wijzigen", other: "{count} agents wijzigen" },
   "settings.agentModels.newModel": "Nieuw model",
+  "settings.agentModels.keepEffort": "Huidig behouden",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} agent krijgt {effort}, omdat {model} het huidige denkniveau niet heeft.",
+    other: "{count} agents krijgen {effort}, omdat {model} hun huidige denkniveau niet heeft.",
+  },
   "settings.agentModels.alreadyUse": {
     one: "{count} agent gebruikt het al.",
     other: "{count} agents gebruiken het al.",
@@ -960,6 +965,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "Opnieuw instellen",
   "settings.tab.keyboard.title": "Toetsenbord",
   "settings.tab.keyboard.description": "Wijzig de sneltoetsen op dit apparaat.",
+  "settings.tab.readAloud.title": "Voorlezen",
+  "settings.tab.readAloud.description": "Luister naar tekst die je selecteert in een app op deze computer.",
+  "settings.readAloud.voice.title": "Voorleesstem",
+  "settings.readAloud.cloudNotice":
+    "OpenBot stuurt de tekst waarnaar je luistert naar {provider}. Herkende wachtwoorden en API-sleutels worden eerst verwijderd.",
+  "settings.readAloud.checkKey": "Controleer de API-sleutel van {provider} in Instellingen > Voorlezen.",
+  "settings.readAloud.keepLoaded.title": "Model geladen houden",
+  "settings.readAloud.keepLoaded.description": "Het voorlezen begint sneller, maar OpenBot gebruikt meer geheugen.",
   "settings.shortcuts.section": "Sneltoetsen",
   "settings.shortcuts.fixed.section": "Vaste sneltoetsen",
   "settings.shortcuts.command.readSelection": "Geselecteerde tekst voorlezen",
@@ -1003,6 +1016,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automatisch",
   "settings.voice.live.accountDescription":
     "Het ChatGPT-account dat live spraak gebruikt. Kies een account waarvan het abonnement spraak bevat.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Automatisch",
+  "settings.voice.live.modelDescription":
+    "Geldt voor je volgende spraakgesprek. Automatisch behoudt het standaardmodel. Een server met een oudere OpenBot-versie gebruikt ook het standaardmodel.",
   "settings.voice.recognition.title": "Spraakherkenning",
   "settings.voice.recognition.changeLabel": "Spraakherkenningsmodel wijzigen",
   "settings.voice.replyVoice.title": "Antwoordstem",

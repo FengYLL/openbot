@@ -15,6 +15,11 @@
   padding: var(--openbot-space-0-5);
 }
 
+.ui-bubble:is(.message-bubble-member, .message-bubble-colored) .message-preview-switch {
+  --openbot-tabs-bar-bg: color-mix(in srgb, var(--openbot-text-primary) 8%, transparent);
+  --openbot-tabs-pill-bg: color-mix(in srgb, var(--openbot-text-primary) 16%, transparent);
+}
+
 .message-preview-switch .ui-sliding-tabs-trigger {
   height: 22px;
   padding: 0 var(--openbot-space-2);
@@ -27,8 +32,9 @@
   height: 22px;
 }
 
-.message-preview[data-preview-kind="chart"] .message-code-header {
+.message-preview .message-code-header {
   container: preview-header / inline-size;
+  contain-intrinsic-inline-size: 400px;
   flex-wrap: wrap;
   row-gap: 0;
 }
@@ -59,12 +65,14 @@
     white-space: nowrap;
   }
 
-  .message-code-heading:has(.message-preview-title) {
+  .message-code-heading:has(.message-preview-title),
+  .message-code-header:has(.message-preview-switch) .message-code-heading:has(.message-code-filename) {
     flex-basis: 100%;
     padding-block: var(--openbot-space-1);
   }
 
-  .message-code-heading:not(:has(.message-preview-title)) {
+  .message-code-header:has(.message-preview-switch)
+    .message-code-heading:not(:has(.message-preview-title, .message-code-filename)) {
     display: none;
   }
 
@@ -80,6 +88,19 @@
 
 .message-preview-resize {
   overflow: hidden;
+}
+
+.ui-bubble:not(.ui-bubble-variant-ghost) .message-preview-resize {
+  position: relative;
+}
+
+.ui-bubble:not(.ui-bubble-variant-ghost) .message-preview-resize::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
 }
 
 .message-preview-views {
@@ -157,7 +178,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--openbot-space-2);
-  padding: var(--openbot-space-2) var(--openbot-space-3);
+  padding: var(--openbot-space-2) var(--message-block-text-inset, var(--openbot-space-3));
   border-bottom: 1px solid var(--openbot-border);
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-xs);

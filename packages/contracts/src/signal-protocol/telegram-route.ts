@@ -109,6 +109,7 @@ export interface TelegramCallFailure {
   errorCode: number;
   description: string;
   retryAfter?: number;
+  migratedTo?: string;
 }
 
 export type TelegramUploadAnswer = { ok: true; messageId: number } | ({ ok: false } & TelegramCallFailure);

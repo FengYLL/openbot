@@ -138,6 +138,7 @@ interface LiveConversationState {
   exit: "cancel" | null;
   speakerId: string | null;
   spoke: boolean;
+  betweenUpdates?: boolean;
 }
 
 const CLOSED: LiveConversationState = {
@@ -149,6 +150,7 @@ const CLOSED: LiveConversationState = {
   exit: null,
   speakerId: null,
   spoke: false,
+  betweenUpdates: false,
 };
 
 export interface LiveConversation extends LiveConversationState {
@@ -262,6 +264,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
 
   return {
     ...state,
+    phase: state.betweenUpdates ? "thinking" : state.phase,
     available,
     micOpen: dictation.phase === "listening",
     level: state.phase === "speaking" ? speechLevel : dictation.level,
@@ -323,6 +326,7 @@ function createController({
   let pending: PendingReply | null = null;
   let reading: ReplyReading | null = null;
   let held = false;
+  let betweenUpdates = false;
   let heardPart: string | null = null;
   let readIds: string[] = [];
   let speakerId: string | null = null;
@@ -347,7 +351,8 @@ function createController({
   const update = (change: Partial<LiveConversationState>) => setState((current) => ({ ...current, ...change }));
   const setPhase = (next: LiveConversationPhase) => {
     phase = next;
-    update({ phase: next });
+    betweenUpdates = false;
+    update({ phase: next, betweenUpdates });
   };
   const setMuted = (next: boolean) => {
     muted = next;
@@ -401,7 +406,7 @@ function createController({
 
   function continuePlayback(): void {
     speechNative?.resumePlayback?.();
-    speakingPulse(speechLevel);
+    if (!betweenUpdates) speakingPulse(speechLevel);
     watchForInterruption();
   }
 
@@ -415,6 +420,14 @@ function createController({
     speechLevel.set(0);
     speechNative?.pausePlayback?.();
     setHeld(true);
+  }
+
+  function waitForNextUpdate(): void {
+    if (phase !== "speaking" || held) return;
+    cancelAnimation(speechLevel);
+    speechLevel.set(0);
+    betweenUpdates = true;
+    update({ betweenUpdates, caption: "" });
   }
 
   function continueHeldReply(messages: readonly ConversationMessage[]): void {
@@ -553,17 +566,20 @@ function createController({
           if (own !== generation) return;
           heardPart = part;
           if (held) return;
-          if (phase !== "speaking") {
+          if (phase !== "speaking" || betweenUpdates) {
             if (pauseTimer) clearTimeout(pauseTimer);
             pauseTimer = null;
             setPhase("speaking");
-            speakingPulse(speechLevel);
+            if (!interruption) speakingPulse(speechLevel);
             watchForInterruption();
           }
           if (!interruption) setCaption(part);
         },
         onPartDone: () => {
           if (own === generation && held) stopSpeaking();
+        },
+        onCaughtUp: () => {
+          if (own === generation) waitForNextUpdate();
         },
         onDone: () => {
           if (own !== generation || !open) return;

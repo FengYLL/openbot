@@ -35,13 +35,16 @@ import { ChatRunDock, createChatRunDock } from "@openbot/ui/features/conversatio
 import { ChatScrollRail, createChatScrollRail } from "@openbot/ui/features/conversation/ChatScrollRail";
 import { ChatSearch } from "@openbot/ui/features/conversation/ChatSearch";
 import { ContextCompactionMarker, type ContextCompactionView } from "@openbot/ui/features/conversation/ContextUsage";
-import { dayMarkerLabel } from "@openbot/ui/features/conversation/chat-day-markers";
 import {
-  CHAT_TIME_GAP_MS,
   continuesSenderRun,
   groupedMessageIds,
+  timeMarkerLabel,
 } from "@openbot/ui/features/conversation/chat-grouping";
-import { type MessageImageFile, markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
+import {
+  type MessageImageFile,
+  type MessagePages,
+  markdownPlainText,
+} from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { MeetTranscript } from "@openbot/ui/features/conversation/MeetTranscript";
 import { ReplyReturnButton, ScrollToLatestButton } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
@@ -93,12 +96,13 @@ import {
 import { cycleSpeechSpeed, speechSpeed } from "../speech/speech-speed";
 import { AgentFirstTasks } from "./AgentFirstTasks";
 import { createApprovalProgress } from "./approval-progress";
-import { ChatVisualReply, shownVisualReply } from "./ChatVisualReply";
+import { ChatVisualReply } from "./ChatVisualReply";
 import { ConversationBrowserLocation } from "./ConversationBrowserLocation";
 import { ConversationBrowserTakeover } from "./ConversationBrowserTakeover";
 import { ConversationQuestionPrompt } from "./ConversationQuestionPrompt";
 import { answerShownApproval, useCardPaymentApproval } from "./card-payment-approval";
 import { chatSearchCanOpen, chatSearchOpensMessage } from "./chat-search";
+import { shownVisualReply } from "./chat-visual-url";
 import {
   ApprovalCard,
   CardPaymentCard,
@@ -108,6 +112,7 @@ import {
   UiBlockPrompt,
 } from "./conversation-cards";
 import { useConversationController } from "./conversation-controller-context";
+import { promptRequestKey } from "./conversation-keys";
 import { conversationPort } from "./conversation-port";
 import { isIncomingAgentMessage } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
@@ -204,6 +209,7 @@ export function ConversationTimeline() {
     messageVirtualizer,
     newMessageCount,
     timelineMessages,
+    placedPages,
     openMeetTranscript,
     toggleRoutineRun,
     toggleActivityGroup,
@@ -270,6 +276,7 @@ export function ConversationTimeline() {
     toggleSubagentPanel,
     sideThreadOpen,
     messagePins,
+    typedPromptAnswersOf,
   } = useConversationViewScope();
   const ChannelMessageStatus = channel?.MessageStatus;
   function promptHistory(
@@ -293,6 +300,7 @@ export function ConversationTimeline() {
                     onOpenLink={open}
                     resolution={value}
                     questions={question.questions}
+                    drafts={typedPromptAnswersOf(promptRequestKey(message()?.turnId, question.requestId))}
                     onSubmit={async () => false}
                   />
                 )}
@@ -319,6 +327,24 @@ export function ConversationTimeline() {
   const waitingProviderName = () => {
     const waiting = providerSilentMinutes() !== null || providerOffline();
     return waiting ? agentProviderName() : undefined;
+  };
+  const placedPage = (messageId: string, replyId: string) => {
+    const page = untrack(() => props.messages.find((message) => message.id === messageId));
+    const visual = page && shownVisualReply(page, runtime.visualPage);
+    if (!visual) return null;
+    const current = () => props.messages.find((message) => message.id === messageId) ?? page;
+    return (
+      <div data-chat-search-group={messageId}>
+        <ChatVisualReply
+          message={current()}
+          initial={visual}
+          onMessage={addPageText}
+          onContext={(text) => setPageContext(current(), text)}
+          onUse={() => keepPageDrawn(replyId)}
+          onQuote={quoteSelection}
+        />
+      </div>
+    );
   };
   const readAloudAction = (message: AgentMessage) => {
     const agentId = props.agent?.id;
@@ -845,6 +871,7 @@ export function ConversationTimeline() {
     lines: () => props.turnStepLines,
     activeTurnId: () => props.activeTurnId,
     answerShown: (messageId) => timelineIndexById().has(messageId),
+    pagePlaced: (messageId) => placedPages().replyByPage.has(messageId),
   });
   const showAgentSteps = useShowAgentSteps();
   const historyLine = createMemo<{ chat: string; kept: boolean }>((previous) => {
@@ -855,22 +882,11 @@ export function ConversationTimeline() {
     return { chat, kept };
   });
   const compactActions = useCompactMessageActions();
-  const rowDayMarker = (current: AgentMessage, previous: AgentMessage | undefined) => {
-    if (current.createdAt) {
-      const previousAt =
-        previous?.actionMarker?.kind === "activity-group" && !previous.actionMarker.expanded
-          ? previous.actionMarker.timestamp
-          : previous?.createdAt;
-      return dayMarkerLabel(previousAt, current.createdAt, {
-        t,
-        format,
-        ...(channel || !compactActions() ? {} : { gapMs: CHAT_TIME_GAP_MS }),
-      });
-    }
-    return previous === undefined ? (current.time ?? t("chat.day.now")) : null;
-  };
+  const rowDayMarker = (current: AgentMessage, previous: AgentMessage | undefined) =>
+    timeMarkerLabel(previous, current, { t, format, showGaps: compactActions() });
   const rowContinuesRun = (current: AgentMessage, previous: AgentMessage | undefined, startsDay: boolean) => {
     if (current.id === unreadBoundaryMessageId() || current.actionMarker) return false;
+    if (channel && (current.replyToMessageId || current.channelHandoff)) return false;
     return continuesSenderRun(previous && senderRunRow(previous), senderRunRow(current), {
       previousDrawsTime: previous !== undefined && rowDrawsTime(previous),
       startsDay,
@@ -1217,8 +1233,23 @@ export function ConversationTimeline() {
                   messageId: message()?.id ?? initialMessage.id,
                   agentId: workspaceAgentId(),
                 });
+                const attachedElsewhereInTurn = (path: string) => {
+                  const turnId = message()?.turnId;
+                  const name = linkedFileName(path);
+                  return (
+                    Boolean(turnId) &&
+                    timelineMessages().some(
+                      (candidate) =>
+                        candidate.turnId === turnId &&
+                        candidate.id !== message()?.id &&
+                        candidate.author === "agent" &&
+                        !candidate.exchange &&
+                        (candidate.attachments ?? []).some((attachment) => attachment.name === name),
+                    )
+                  );
+                };
                 const loadImageFile = (file: MessageImageFile) =>
-                  turnAttachmentsNamed(decodedPath(file.path)).length > 0
+                  turnAttachmentsNamed(decodedPath(file.path)).length > 0 || attachedElsewhereInTurn(file.path)
                     ? Promise.resolve(null)
                     : (messageImageFiles?.load(file, imageScope()) ?? Promise.resolve(null));
                 const writtenFile = (asWritten: string | undefined, path: string) => {
@@ -1768,6 +1799,11 @@ export function ConversationTimeline() {
                     </div>
                   );
                 }
+                const pages = createMemo((): MessagePages | undefined => {
+                  const replyId = message()?.id;
+                  const ids = replyId === undefined ? undefined : placedPages().pagesByReply.get(replyId);
+                  return replyId !== undefined && ids ? { ids, render: (id) => placedPage(id, replyId) } : undefined;
+                });
                 const displayedReactions = createMemo(() => {
                   const currentMessage = message();
                   if (currentMessage?.reactions?.length) return currentMessage.reactions;
@@ -1944,6 +1980,7 @@ export function ConversationTimeline() {
                             downloads={attachmentDownloads}
                             macWindowControls={props.platform === "darwin"}
                             remoteContent={remoteContentShown()}
+                            pages={pages()}
                             loadImageFile={messageImageFiles && loadImageFile}
                             onDownloadImageFile={
                               messageImageFiles &&

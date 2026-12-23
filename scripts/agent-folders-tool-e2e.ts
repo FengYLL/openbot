@@ -9,6 +9,12 @@ import { Effect } from "effect";
 import type { z } from "zod";
 import type { AgentFolderGrants, addAgentFoldersToolSchema } from "../src/backend/agent/agent-folders-tool";
 import type { createAgentToolSchema } from "../src/backend/agent/profile-tools";
+import type {
+  assignAgentSectionToolSchema,
+  createSectionToolSchema,
+  deleteSectionToolSchema,
+  moveSectionToolSchema,
+} from "../src/backend/agent/sidebar-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
 
@@ -248,7 +254,11 @@ async function logged(name: string, before: number) {
 
 type ToolCall =
   | ({ __tool: "add_agent_folders" } & z.input<typeof addAgentFoldersToolSchema>)
-  | ({ __tool: "create_agent" } & z.input<typeof createAgentToolSchema>);
+  | ({ __tool: "create_agent" } & z.input<typeof createAgentToolSchema>)
+  | ({ __tool: "create_section" } & z.input<typeof createSectionToolSchema>)
+  | ({ __tool: "move_section" } & z.input<typeof moveSectionToolSchema>)
+  | ({ __tool: "delete_section" } & z.input<typeof deleteSectionToolSchema>)
+  | ({ __tool: "assign_agent_section" } & z.input<typeof assignAgentSectionToolSchema>);
 
 const callText = (call: ToolCall) => `${CALL_MARK} <<ARGS${JSON.stringify(call)}ARGS>>`;
 
@@ -520,6 +530,112 @@ try {
     fromAdmin.success && foldersOf(editor.id).includes(await realpath(adminNotes)),
     fromAdmin.text,
   );
+
+  const sectionId = (name: string) => {
+    const id = sidebar.getSnapshot().sections.find((section) => section.name === name)?.id;
+    assert.ok(id, `The sidebar has no folder ${name}.`);
+    return id;
+  };
+  const parentName = (name: string) => {
+    const { sections } = sidebar.getSnapshot();
+    const parentId = sections.find((section) => section.name === name)?.parentId;
+    return sections.find((section) => section.id === parentId)?.name ?? null;
+  };
+  const sidebarCall = (name: string, call: ToolCall) => callFromChat(name, chief.id, call);
+
+  const clients = await sidebarCall("create a top folder", {
+    __tool: "create_section",
+    name: "Clients",
+    parentId: null,
+  });
+  pass("A null parentId makes a top-level folder", clients.success && parentName("Clients") === null, clients.text);
+  const acme = await sidebarCall("create a folder in a folder", {
+    __tool: "create_section",
+    name: "Acme",
+    parentId: sectionId("Clients"),
+  });
+  pass("An agent makes a folder in a folder", acme.success && parentName("Acme") === "Clients", acme.text);
+  await sidebarCall("create a second top folder", { __tool: "create_section", name: "Launch" });
+  await sidebarCall("put an agent in the folder", {
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: sectionId("Launch"),
+  });
+  const moved = await sidebarCall("move a folder into a folder", {
+    __tool: "move_section",
+    sectionId: sectionId("Launch"),
+    parentId: sectionId("Acme"),
+  });
+  pass(
+    "An agent moves a folder into a folder, and its agent stays in it",
+    moved.success &&
+      parentName("Launch") === "Acme" &&
+      sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Launch"),
+    moved.text,
+  );
+
+  await sidebarCall("create a sibling folder", {
+    __tool: "create_section",
+    name: "Support",
+    parentId: sectionId("Clients"),
+  });
+  const beforeRefusals = sidebar.getSnapshot();
+  const repeated = await sidebarCall("move a folder to its own parent", {
+    __tool: "move_section",
+    sectionId: sectionId("Acme"),
+    parentId: sectionId("Clients"),
+  });
+  pass("A repeated move succeeds", repeated.success, repeated.text);
+  const loop = await sidebarCall("move a folder into its own folder", {
+    __tool: "move_section",
+    sectionId: sectionId("Clients"),
+    parentId: sectionId("Launch"),
+  });
+  pass("A folder cannot go into a folder that it holds", !loop.success && loop.text.includes("into itself"), loop.text);
+  const tooDeep = await sidebarCall("create a fourth level", {
+    __tool: "create_section",
+    name: "Fourth",
+    parentId: sectionId("Launch"),
+  });
+  pass(
+    "A fourth level is refused with the limit",
+    !tooDeep.success && tooDeep.text.includes(sourceText("error.backend.sidebarFolderTooDeep")),
+    tooDeep.text,
+  );
+  const byName = await sidebarCall("use a folder name as the parent", {
+    __tool: "move_section",
+    sectionId: sectionId("Support"),
+    parentId: "Acme",
+  });
+  pass(
+    "A folder name in place of an id is refused, and the agent is told where ids come from",
+    !byName.success &&
+      JSON.parse(byName.text).error.includes('"Acme"') &&
+      byName.text.includes("openbot.list_sections"),
+    byName.text,
+  );
+  assert.deepEqual(sidebar.getSnapshot(), beforeRefusals);
+  pass("The repeated and refused calls changed nothing", true);
+
+  const toTop = await sidebarCall("move a folder to the top level", {
+    __tool: "move_section",
+    sectionId: sectionId("Acme"),
+    parentId: null,
+  });
+  pass(
+    "An agent moves a folder back to the top level with its folders",
+    toTop.success && parentName("Acme") === null && parentName("Launch") === "Acme",
+    toTop.text,
+  );
+  await sidebarCall("delete a folder with a folder", { __tool: "delete_section", sectionId: sectionId("Launch") });
+  pass(
+    "The agent of a deleted folder moves up one level",
+    sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Acme"),
+  );
+  const reopened = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
+  await runCauseEffect(reopened.initialize());
+  assert.deepEqual(reopened.getSnapshot(), sidebar.getSnapshot());
+  pass("The folders are the same after a restart", parentName("Support") === "Clients");
 
   report.passed = true;
 } catch (error) {

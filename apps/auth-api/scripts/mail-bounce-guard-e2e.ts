@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { getPlatformProxy } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { pruneExpiredAuthData } from "../src/server/auth-data-retention";
 import { AuthService, AuthServiceError } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
@@ -21,7 +22,6 @@ const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const SOURCE = join(ROOT, "apps", "auth-api");
 const OUT_DIR = join(ROOT, ".openbot-build", "mail-bounce-guard");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const DAY_MS = 24 * 60 * 60_000;
 const START = Date.UTC(2026, 11, 9, 1, 0, 0);
 const SES_TOPIC = "arn:aws:sns:us-east-1:123456789012:openbot-ses-events";
@@ -160,11 +160,7 @@ await writeFile(
     ],
   }),
 );
-await run(
-  WRANGLER,
-  ["d1", "migrations", "apply", "openbot-auth-mail-bounce", "--local", "--persist-to", state, "-c", config],
-  { cwd: work, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, maxBuffer: 64 * 1024 * 1024 },
-);
+await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth-mail-bounce" });
 const proxy = await getPlatformProxy<{ DB: D1Database }>({
   configPath: config,
   persist: { path: join(state, "v3") },

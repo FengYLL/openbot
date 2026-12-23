@@ -10,7 +10,7 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { withAlpha } from "@/features/settings/model/credit-pack-look";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion, useReducedMotion } from "@/shared/lib/motion";
 
 const GLOW = 44;
 const GLOW_BLUR = 18;
@@ -43,6 +43,7 @@ export function GlowFrame({
   radius: number;
 }) {
   const still = useReducedMotion();
+  const loops = useLoopingMotion();
   const tier = useSharedValue(step);
   const drift = useSharedValue(0.5);
   const flash = useSharedValue(0);
@@ -57,12 +58,12 @@ export function GlowFrame({
   }, [flash, step, still, tier]);
 
   useEffect(() => {
-    if (still) {
+    if (!loops) {
       drift.value = 0.5;
       return;
     }
     drift.value = withRepeat(withTiming(1, { duration: DRIFT_MS, easing: DRIFT_EASING }), -1, true);
-  }, [drift, still]);
+  }, [drift, loops]);
 
   const stops = useMemo(
     () => ({

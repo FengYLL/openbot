@@ -207,6 +207,11 @@ export const messages = {
   "settings.agentModels.changeOnModel": "Agenten mit {model} ändern",
   "settings.agentModels.change": { one: "{count} Agent ändern", other: "{count} Agenten ändern" },
   "settings.agentModels.newModel": "Neues Modell",
+  "settings.agentModels.keepEffort": "Aktuellen beibehalten",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} Agent erhält {effort}, weil {model} seinen aktuellen Aufwand nicht hat.",
+    other: "{count} Agenten erhalten {effort}, weil {model} ihren aktuellen Aufwand nicht hat.",
+  },
   "settings.agentModels.alreadyUse": {
     one: "{count} Agent verwendet es bereits.",
     other: "{count} Agenten verwenden es bereits.",
@@ -981,6 +986,15 @@ export const messages = {
   "settings.voice.talkKey.reset": "Zurücksetzen",
   "settings.tab.keyboard.title": "Tastatur",
   "settings.tab.keyboard.description": "Ändere die Tastenkürzel auf diesem Gerät.",
+  "settings.tab.readAloud.title": "Vorlesen",
+  "settings.tab.readAloud.description": "Lass dir markierten Text aus jeder App auf diesem Computer vorlesen.",
+  "settings.readAloud.voice.title": "Vorlesestimme",
+  "settings.readAloud.cloudNotice":
+    "OpenBot sendet den vorgelesenen Text an {provider}. Erkannte Passwörter und API-Schlüssel werden vorher entfernt.",
+  "settings.readAloud.checkKey": "Prüfe den API-Schlüssel für {provider} unter Einstellungen > Vorlesen.",
+  "settings.readAloud.keepLoaded.title": "Modell geladen lassen",
+  "settings.readAloud.keepLoaded.description":
+    "Das Vorlesen beginnt schneller, aber OpenBot braucht mehr Arbeitsspeicher.",
   "settings.shortcuts.section": "Tastenkürzel",
   "settings.shortcuts.fixed.section": "Feste Tastenkürzel",
   "settings.shortcuts.command.readSelection": "Ausgewählten Text vorlesen",
@@ -1024,6 +1038,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automatisch",
   "settings.voice.live.accountDescription":
     "Das ChatGPT-Konto, das Live-Sprache nutzt. Wähle ein Konto, dessen Abo Sprache enthält.",
+  "settings.voice.live.model": "Modell",
+  "settings.voice.live.modelAutomatic": "Automatisch",
+  "settings.voice.live.modelDescription":
+    "Gilt ab dem nächsten Sprachgespräch. „Automatisch“ behält das Standardmodell bei. Ein Server mit einer älteren OpenBot-Version nutzt ebenfalls das Standardmodell.",
   "settings.voice.recognition.title": "Spracherkennung",
   "settings.voice.recognition.changeLabel": "Spracherkennungsmodell ändern",
   "settings.voice.replyVoice.title": "Antwortstimme",

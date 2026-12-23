@@ -3,6 +3,7 @@ import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 
 interface MeetMessage {
   id: string;
+  createdAt?: string | undefined;
   itemType?: string | undefined;
   replyToMessageId?: string | null | undefined;
 }
@@ -15,6 +16,7 @@ export interface MeetTranscript<Line> {
   id?: string | undefined;
   guest?: string | undefined;
   ids: string[];
+  lastMessageAt?: string | undefined;
   lines: Line[];
   phase: "joining" | "live" | "leaving" | "ended" | "failed" | "partial";
   partial: boolean;
@@ -216,6 +218,7 @@ export function appendMeetMessage<Line extends MeetMessage>(
     guest: joining ? event.guest : undefined,
   };
   call.ids.push(message.id);
+  call.lastMessageAt = message.createdAt ?? call.lastMessageAt;
   if (typeof event === "object" && event.kind !== "joining") {
     if (event.kind === "thread") call.taskId = event.taskId;
     else if (event.kind === "model") {

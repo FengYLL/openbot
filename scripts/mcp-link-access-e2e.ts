@@ -21,6 +21,7 @@ async function checkLinkAccess(root: string) {
       agents: {
         listAgents: () => [],
         listQueue: unexpected,
+        isDeletingAgent: unexpected,
         startTask: unexpected,
         sendMessage: unexpected,
         stopTask: unexpected,

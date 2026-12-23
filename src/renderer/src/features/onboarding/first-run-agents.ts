@@ -2,6 +2,7 @@ import { OPENBOT_MARK } from "@norbert_bodziony/bloub/openbot/appearance";
 import {
   agentProviderDescriptor,
   isFreeOpencodeModel,
+  isKnownAgentProvider,
   OPENCODE_RECOMMENDED_FREE_MODELS,
 } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -17,6 +18,7 @@ import { appLanguageOption } from "@openbot/i18n/languages";
 import { avatarSeedForFace } from "@openbot/ui/bloub-avatar";
 import { useText } from "@openbot/ui/text";
 import { z } from "zod";
+import { desktopAnalytics } from "../../analytics";
 import { createScopeGuard } from "../../scope-lifetime";
 import { agentsPort } from "../agents/agents-port";
 import { agentInstructionsCalls } from "../conversation/agent-folders-port";
@@ -158,9 +160,28 @@ export function createFirstRunAgents(serverId: string, options: FirstRunAgentsOp
     if (answers?.goals.length || answers?.task) return t("onboarding.chat.goals.start");
   }
 
-  function create(input: CreateAgentInput) {
+  async function create(input: CreateAgentInput) {
     if (!current()) throw new Error(t("onboarding.error.finish"));
-    return api.createAgent(input, serverId);
+    const analytics = desktopAnalytics.scope();
+    const setupProperties = {
+      action: "create",
+      in_setup: true,
+      server_kind: ownComputer ? "local" : "remote",
+    } as const;
+    try {
+      const agent = await api.createAgent(input, serverId);
+      analytics.track("agent_action", {
+        ...setupProperties,
+        result: "succeeded",
+        ...(isKnownAgentProvider(agent.provider) ? { provider: agent.provider } : {}),
+        model: agent.model,
+        reasoning_effort: agent.reasoningEffort,
+      });
+      return agent;
+    } catch (error) {
+      analytics.track("agent_action", { ...setupProperties, result: "failed", failure_code: "create_failed" });
+      throw error;
+    }
   }
 
   return async (preference: FirstRunProvider, answers?: FirstRunAnswers) => {

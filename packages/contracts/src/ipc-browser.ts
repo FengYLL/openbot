@@ -232,6 +232,7 @@ export interface BrowserSnapshot {
   elements: BrowserElement[];
   truncated: boolean;
   elementsNote?: string;
+  emptyPageNote?: string;
   focus: BrowserFocus | null;
   diagnostics: BrowserDiagnosticEntry[];
   actions: BrowserActionHistoryEntry[];

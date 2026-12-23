@@ -430,6 +430,8 @@ while this computer has no Signal connection is lost, except for a hosted server
 - In a basic Telegram group (not a supergroup), OpenBot finds the reply chain in memory. After a
   restart, a reply to an older message starts a new conversation.
 - When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed.
+  When OpenBot misses that update, it shows the chat as removed after Telegram refuses the first call
+  to the old ID.
   Link the group again with "Link a chat". The old chat keeps its saved history until you disconnect
   it. Agents see a chat that does not run in `messaging_list_places` with a `stopped` text that says
   why and what the user must do.

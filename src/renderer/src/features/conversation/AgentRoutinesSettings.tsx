@@ -93,6 +93,7 @@ import {
   routineEndLabel,
   routineEndTimePassed,
   routineListSummary,
+  routineListTimeZone,
   routinePausedByRunLabel,
   routineScheduleOf,
 } from "./routine-summary";
@@ -1216,8 +1217,11 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                               <span>
                                 <strong>{routine().name}</strong>
                                 <small>{listSummary(routine())}</small>
+                                <Show when={routineListTimeZone(routine(), text)}>
+                                  {(zone) => <small class="agent-routine-wrapped-line">{zone()}</small>}
+                                </Show>
                                 <Show when={routinePausedByRunLabel(routine(), text)}>
-                                  {(reason) => <small>{reason()}</small>}
+                                  {(reason) => <small class="agent-routine-wrapped-line">{reason()}</small>}
                                 </Show>
                                 <Show when={routineEndLabel(routine(), text)}>
                                   {(ending) => <small>{ending()}</small>}

@@ -162,11 +162,14 @@ the run's instruction and the wait. That message continues the wait; it does not
 gone, or no more side threads can be open, the wait continues in the run's place. A channel or
 messaging conversation cannot open a wait.
 
-Answer: `202 { "runId": string, "deliveryId": string | null }`.
+Answer: `202 { "runId": string, "deliveryId": string | null, "status"?: "cancelled", "reason"?: string }`.
 
 `202` means that the run is in the queue, not that it ran. When the agent's provider account is at
 its usage limit, the run waits in the queue, with its payload, and starts after the reset. A routine
-set to skip at the limit drops the run instead, and its run history shows it as cancelled.
+set to skip at the limit drops the run instead: the answer has `"status": "cancelled"` and
+`"reason": "Skipped: usage limit reached"`, and the run history shows the run as cancelled with that
+reason. A run that OpenBot cancels before it is in the queue for another cause also has
+`"status": "cancelled"`. A run in the queue has no `status` and no `reason`.
 
 | Status | Reason |
 | --- | --- |
@@ -178,6 +181,11 @@ set to skip at the limit drops the run instead, and its run history shows it as 
 | 413 | The body is larger than 32 KiB, or the payload is longer than 4,000 characters. |
 | 415 | `Content-Type` is not `application/json`. |
 | 429 | The agent got its limit of messages and runs from local scripts in the last hour (30 by default). |
+
+OpenBot does not close a wait itself. The wake asks the agent to close the wait when the request is
+done. When the wait is still open after that turn, the next user message in its chat reminds the agent
+one time for each wake. The main chat reminds the agent of a wait whose request came from a routine
+thread or is gone.
 
 An agent can have at most 20 open waits. `openbot.list_waits` shows an agent's open waits with their
 IDs, and `openbot.close_wait` closes one by ID. With `agentId`, both tools act on another local
@@ -200,6 +208,14 @@ from a bridge, read the question with [`pending`](#get-v1agentsagentidpending) a
 [`prompts/:requestId/answer`](#post-v1agentsagentidpromptsrequestidanswer). The response is
 `202 { "messageId": string, "deliveries": [{ "id": string, "recipientAgentId": string,
 "status": string, "position": number | null }] }`.
+
+`202` means that the message is in the queue, not that the agent got it. When the agent's provider
+needs a sign-in, the message waits in the queue, the user's phone gets one notice, and the message
+starts after the sign-in. To see if it ended, read its
+[delivery](#get-v1agentsagentiddeliveriesdeliveryid). When the provider does not start for another
+reason, OpenBot does not store the message and returns `500 { "error": string }` with the reason,
+with secrets masked. Send it again with the same `clientMessageId`. An `error` of `internal error`
+means that OpenBot has no reason to show; its log has the details.
 
 Keep `clientMessageId` (1–128 characters) stable when you retry the same message. The normal queue
 returns the first receipt for that agent and key for 24 hours, including after a restart. Use a new

@@ -6,7 +6,16 @@ import {
   decodeSelectionMeterActive,
   decodeSelectionPopup,
   decodeSelectionSpeech,
+  decodeSelectionSpeechKeys,
 } from "./shortcut-decoding";
+
+const controls = {
+  modelId: "elevenlabs-v3",
+  speed: 1.25,
+  voice: "M2",
+  elevenLabsVoice: "alice",
+  xaiVoice: "eve",
+};
 
 describe("desktop shortcuts", () => {
   it("refuses an unknown shortcut status", () => {
@@ -28,7 +37,7 @@ describe("desktop shortcuts", () => {
     expect(() => decodeSelectionMeterActive("yes")).toThrow();
   });
 
-  it("only exposes offsets inside the expanded player and a close signal during playback", () => {
+  it("only exposes offsets inside the expanded player and a close signal", () => {
     const state = { id: 8, reading: true };
     const origin = { x: SELECTION_POPUP_GROWTH.width, y: SELECTION_POPUP_GROWTH.height };
     expect(decodeSelectionPopup({ ...state, origin: { ...origin, text: "private" } })).toEqual({ ...state, origin });
@@ -36,6 +45,9 @@ describe("desktop shortcuts", () => {
     for (const patch of [
       { reading: false, origin },
       { reading: false, closing: true },
+    ])
+      expect(decodeSelectionPopup({ ...state, ...patch, text: "private" })).toEqual({ ...state, ...patch });
+    for (const patch of [
       { closing: "true" },
       { closing: true, origin },
       { closing: true, level: 0.3 },
@@ -51,18 +63,26 @@ describe("desktop shortcuts", () => {
       expect(() => decodeSelectionPopup({ ...state, ...patch })).toThrow();
   });
 
-  it("drops unrelated values from local speech changes and rejects invalid settings", () => {
-    const value = { id: 3, speed: 1.25, voice: "M2" };
+  it("drops unrelated values from speech changes and rejects invalid settings", () => {
+    const value = { id: 3, ...controls };
     expect(decodeSelectionChange({ ...value, text: "private" })).toEqual(value);
     expect(() => decodeSelectionChange({ ...value, id: null })).toThrow();
-    for (const patch of [{ id: 0 }, { voice: "eve" }, { speed: 1.75 }])
+    for (const patch of [
+      { id: 0 },
+      { voice: "eve" },
+      { elevenLabsVoice: "eve" },
+      { xaiVoice: "alice" },
+      { modelId: "invalid" },
+      { speed: 1.75 },
+    ])
       expect(() => decodeSelectionChange({ ...value, ...patch })).toThrow();
   });
 
   it("only exposes a stop or a bounded reading with a positive request id", () => {
     expect(decodeSelectionSpeech(null)).toBeNull();
-    const reading = { id: 1, text: "Selected text", language: "en", voice: "M1", speed: 1.5 };
+    const reading = { id: 1, text: "Selected text", language: "en", ...controls };
     expect(decodeSelectionSpeech({ ...reading, other: "private" })).toEqual(reading);
+    expect(decodeSelectionSpeech({ ...reading, language: null })).toEqual({ ...reading, language: null });
     for (const patch of [
       { id: -1 },
       { id: 0 },
@@ -77,5 +97,12 @@ describe("desktop shortcuts", () => {
     ])
       expect(() => decodeSelectionSpeech({ ...reading, ...patch })).toThrow();
     expect(() => decodeSelectionSpeech("stop")).toThrow();
+  });
+
+  it("only exposes if a provider key is saved, never the key", () => {
+    const keys = { elevenlabs: true, xai: false };
+    expect(decodeSelectionSpeechKeys({ ...keys, other: "private" })).toEqual(keys);
+    for (const patch of [{ elevenlabs: "private" }, { xai: undefined }])
+      expect(() => decodeSelectionSpeechKeys({ ...keys, ...patch })).toThrow();
   });
 });

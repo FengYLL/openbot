@@ -44,6 +44,8 @@ export const messages = {
   "error.team.avatarUrlInvalid": "L’URL dell’avatar dell’account non è valido.",
   "error.team.serverNameLength": "Il nome del server deve avere tra {min} e {max} caratteri.",
   "error.team.serverNameHostname": "Il nome del server deve produrre un hostname pubblico valido.",
+  "error.team.serverNameControlCharacters":
+    "Rimuovi le interruzioni di riga e i caratteri di controllo dal nome del server.",
   "error.team.usernameInvalid":
     "Il nome utente deve contenere da 3 a 32 lettere, numeri, punti, trattini o trattini bassi.",
   "error.team.passwordLength": "La password deve avere tra 12 e 256 caratteri.",
@@ -53,6 +55,10 @@ export const messages = {
   "error.team.agentNotFound": "Nessun agente trovato.",
   "error.team.routeNotFound": "Route non trovata.",
   "error.team.requestFailed": "La richiesta è fallita.",
+  "error.team.browserPageNotOpened":
+    "Il browser sul server non è riuscito ad aprire questa pagina. Controlla che l’indirizzo funzioni sul server.",
+  "error.team.browserProfileProxyFailed":
+    "La pagina non si è aperta perché il proxy di questo profilo del browser non risponde o ha rifiutato l’accesso. Un proprietario o un amministratore può controllare il proxy.",
   "error.team.tooManySignInAttempts": "Hai fatto troppi tentativi di accesso. Riprova più tardi.",
   "error.team.newAddressSignInLimit":
     "Questo indirizzo email non ha ancora un account OpenBot, quindi riceve solo pochi codici di accesso. Riprova più tardi.",
@@ -168,6 +174,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Questa connessione non supporta i server su questo computer.",
   "error.team.routineResultsUnsupported": "Questa connessione non supporta le destinazioni delle routine.",
   "error.team.agentMemoryLimitUnsupported": "Questa connessione non supporta il limite di memorie degli agenti.",
+  "error.team.retentionUnsupported": "Questa connessione non supporta le impostazioni di conservazione dei dati.",
   "error.team.agentMemoryArchiveUnsupported": "Questo server non può archiviare le memorie. Aggiorna il server.",
   "error.team.agentFoldersUnsupported": "Questa connessione non supporta le cartelle degli agenti.",
   "error.team.channelFoldersUnsupported": "Questa connessione non supporta le cartelle dei canali.",

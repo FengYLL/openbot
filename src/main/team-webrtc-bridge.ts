@@ -523,8 +523,10 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
         localFingerprint: message.localFingerprint,
         remoteFingerprint: message.remoteFingerprint,
       });
-    else if (message.type === "peer-disconnected") this.emit("disconnected", message.peerId);
-    else if (message.type === "peer-path-lost") this.emit("pathLost", message.peerId);
+    else if (message.type === "peer-disconnected") {
+      this.#iceServers.delete(message.peerId);
+      this.emit("disconnected", message.peerId);
+    } else if (message.type === "peer-path-lost") this.emit("pathLost", message.peerId);
     else if (message.type === "peer-path-restored") this.emit("pathRestored", message.peerId);
     else if (message.type === "ice-path" && message.path) {
       logger.info(

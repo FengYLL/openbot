@@ -21,7 +21,7 @@ function versionParts(version: string): number[] | null {
   return match ? match.slice(1).map(Number) : null;
 }
 
-export function withoutElicitation(body: Buffer, contentType: string | undefined): Buffer {
+export function withoutElicitation(body: Buffer<ArrayBuffer>, contentType: string | undefined): Buffer<ArrayBuffer> {
   if (!contentType?.toLowerCase().includes("json") || !body.includes('"elicitation"')) return body;
   let parsed: unknown;
   try {

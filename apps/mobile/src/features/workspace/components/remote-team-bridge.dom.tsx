@@ -30,6 +30,7 @@ export type RemoteTeamBridgeHandle = {
   setActive: (active: BridgeJson) => void;
   networkChanged: (value: BridgeJson) => void;
   cancelUpload: (value: BridgeJson) => void;
+  cancelDownload: (file: BridgeJson) => void;
   sendSync: (message: BridgeJson) => void;
 };
 
@@ -220,6 +221,9 @@ export default function RemoteTeamBridge({
   const cancelUpload = useRef(() => {
     void peer.cancelUpload().catch(() => undefined);
   }).current;
+  const cancelDownload = useRef((file: BridgeJson) => {
+    if (typeof file === "string") void peer.cancelDownload(file).catch(() => undefined);
+  }).current;
   const sendSync = useRef((value: unknown) => {
     let message: SyncClientMessage | null;
     try {
@@ -239,9 +243,10 @@ export default function RemoteTeamBridge({
       setActive,
       networkChanged,
       cancelUpload,
+      cancelDownload,
       sendSync,
     }),
-    [views, desktopStreams, teamCommands, setActive, networkChanged, cancelUpload, sendSync],
+    [views, desktopStreams, teamCommands, setActive, networkChanged, cancelUpload, cancelDownload, sendSync],
   );
 
   const readySent = useRef(false);

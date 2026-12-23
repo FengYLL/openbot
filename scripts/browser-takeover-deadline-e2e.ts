@@ -2313,7 +2313,7 @@ try {
         item("Starts with", `${site}/login`, 2),
         item("Exact", `${site}/login`, 3),
         item("Expression", `${site}/login`, 4),
-        item("Plain http", "http://accounts.example.test/login", null),
+        item("Plain http", "http://admin.example.test/login", null),
         item("Never", `${site}/login`, 5),
         item("Other site", "https://other.test/login", 2),
         item("Regex text", "^https://accounts\\.example\\.test/.*$", 4),

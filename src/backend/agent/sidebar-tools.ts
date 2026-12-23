@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { SidebarLayoutAction } from "@openbot/contracts/ipc";
+import { type SidebarLayoutAction, sidebarFolderAncestors, sidebarFolderParents } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { SidebarLayoutStore } from "../sidebar-layout-store";
@@ -8,7 +8,8 @@ import { ToolOperationFailed, toolStep, toToolOperationFailed } from "./tool-ope
 
 const sectionId = z.string().min(1).max(INPUT_LIMITS.identifier);
 const name = z.string().trim().min(1).max(INPUT_LIMITS.sidebarSectionName);
-export const createSectionToolSchema = z.object({ name }).strict();
+export const createSectionToolSchema = z.object({ name, parentId: sectionId.nullish() }).strict();
+export const moveSectionToolSchema = z.object({ sectionId, parentId: sectionId.nullable() }).strict();
 export const renameSectionToolSchema = z.object({ sectionId, name }).strict();
 export const deleteSectionToolSchema = z.object({ sectionId }).strict();
 export const assignAgentSectionToolSchema = z
@@ -24,12 +25,20 @@ export const assignAgentSectionToolSchema = z
 export const SIDEBAR_TOOL_NAMES: ReadonlySet<string> = new Set([
   "list_sections",
   "create_section",
+  "move_section",
   "rename_section",
   "delete_section",
   "assign_agent_section",
 ]);
 
 export type AgentSidebar = Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "withProfileAssignment" | "removeAgent">;
+
+function targetSectionIds(action: SidebarLayoutAction | null): string[] {
+  if (!action) return [];
+  const sectionId = "sectionId" in action ? action.sectionId : null;
+  const parentId = "parentId" in action ? action.parentId : null;
+  return [sectionId, parentId].filter((id) => id !== null && id !== undefined);
+}
 
 export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
   tool: string,
@@ -43,8 +52,17 @@ export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
     case "list_sections":
       action = null;
       break;
-    case "create_section":
-      action = { type: "create", ...(yield* toolStep(() => createSectionToolSchema.parse(args))) };
+    case "create_section": {
+      const { name, parentId } = yield* toolStep(() => createSectionToolSchema.parse(args));
+      action = { type: "create", name, ...(parentId ? { parentId } : {}) };
+      break;
+    }
+    case "move_section":
+      action = {
+        type: "nest",
+        ...(yield* toolStep(() => moveSectionToolSchema.parse(args))),
+        beforeSectionId: null,
+      };
       break;
     case "rename_section":
       action = { type: "rename", ...(yield* toolStep(() => renameSectionToolSchema.parse(args))) };
@@ -65,13 +83,25 @@ export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
       return null;
   }
   if (!sidebar) return yield* new ToolOperationFailed({ cause: new Error("Sidebar sections are unavailable.") });
-  const targetSectionId = action && "sectionId" in action ? action.sectionId : null;
-  if (targetSectionId !== null && !sidebar.getSnapshot().sections.some((section) => section.id === targetSectionId))
+  const current = sidebar.getSnapshot();
+  const unknownSectionId = targetSectionIds(action).find(
+    (targetId) => !current.sections.some((section) => section.id === targetId),
+  );
+  if (unknownSectionId !== undefined)
     return openBotToolFailure(
-      `Unknown sidebar section "${targetSectionId}". Use a sectionId from openbot.list_sections, not a section name.`,
+      `Unknown sidebar section "${unknownSectionId}". Use a sectionId from openbot.list_sections, not a section name.`,
     );
+  if (action?.type === "nest") {
+    const parents = sidebarFolderParents(current);
+    if ((parents.get(action.sectionId) ?? null) === action.parentId) return openBotToolResult(current);
+    if (
+      action.parentId !== null &&
+      [action.parentId, ...sidebarFolderAncestors(parents, action.parentId)].includes(action.sectionId)
+    )
+      return openBotToolFailure("A section cannot move into itself or into a section that it holds.");
+  }
   const layout = action
     ? yield* sidebar.mutate(action, new Set([...agentIds(), ...channelIds()])).pipe(toToolOperationFailed)
-    : sidebar.getSnapshot();
+    : current;
   return openBotToolResult(layout);
 });

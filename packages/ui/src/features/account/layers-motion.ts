@@ -1,35 +1,58 @@
+import { BLUEPRINT } from "./layers-blueprint";
+import { CONTOUR } from "./layers-contour";
+import {
+  type Aim,
+  type Angle,
+  type Block,
+  type Corners,
+  clamp,
+  cornerSize,
+  easeOut,
+  easeSmooth,
+  type Frame,
+  type Inks,
+  type LayersPicture,
+  type LookPlan,
+  mix,
+  RISE_MS,
+  type Spot,
+  span,
+  spot,
+  viewOf,
+} from "./layers-frame";
+import type { LayersLook } from "./layers-looks";
 import type { LayersSeat } from "./layers-run";
-import type { DrawingBox, DrawingMark, DrawingSheet, FoundMark, FoundWindow, WindowDrawing } from "./window-drawing";
+import { SIGNAL } from "./layers-signal";
+import { SKETCH } from "./layers-sketch";
+import type { DrawingBox, DrawingMark, FoundWindow, WindowDrawing } from "./window-drawing";
 
-export const RISE_MS = 1150;
-export const LAND_MS = 860;
+const TRAVEL_MS = 840;
+const VANISH_MS = 400;
+const SWAP_MS = 520;
+const GONE_DELAY_MS = 780;
+const GONE_MS = 300;
+const APPEAR_MS = 360;
+const SWAY_MS = 7000;
+const STILL_AT_MS = 4300;
+const SHARPEST = 2;
+const STEADY_GAP_MS = 34;
+const STEADY_FRAMES = 2;
+const STEADY_LIMIT_MS = 250;
+const FLAT: Aim = { tip: 0, turn: 0, scale: 1, x: 0, y: 0 };
+const PLANS: Record<LayersLook, LookPlan> = {
+  blueprint: BLUEPRINT,
+  signal: SIGNAL,
+  sketch: SKETCH,
+  contour: CONTOUR,
+};
 
-const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
-const EASE_TRAVEL = "cubic-bezier(0.7, 0, 0.16, 1)";
-const FLAT = "translateY(0%) scale3d(1, 1, 1) rotateX(0deg) rotateZ(0deg)";
-const LARGEST_FIT = 1.4;
-const SCALE = 0.6;
-const TIP = 52;
-const TURN = 34;
-const WIDTH_SHARE = 0.69;
-const HEIGHT_SHARE = 0.61;
-const PERSPECTIVE_SHARE = 1.676;
-const EDGES = 5;
-const EDGE_STEP = 3;
-const GLOW_REACH = 14;
-const SHINE_STEP_S = 0.6;
-
-interface BuiltSheet {
-  sheet: DrawingSheet;
-  element: HTMLElement;
-  marks: HTMLElement;
-  nth: number;
-}
+export { RISE_MS };
+export const LAND_MS = GONE_DELAY_MS + GONE_MS;
 
 export interface LayersStage {
   root: HTMLElement;
   room: HTMLElement;
-  world: HTMLElement;
+  canvas: HTMLCanvasElement;
 }
 
 export interface LayersMotion {
@@ -38,52 +61,14 @@ export interface LayersMotion {
   stop: () => void;
 }
 
-function pose(down: number, scale: number, tip: number, turn: number): string {
-  return `translateY(${down}%) scale3d(${scale}, ${scale}, ${scale / SCALE}) rotateX(${tip}deg) rotateZ(${turn}deg)`;
+interface Landing {
+  at: number;
+  from: Aim;
 }
 
-function fitTilted(room: HTMLElement, drawing: WindowDrawing): { fit: number; perspective: number } {
-  const across = Math.cos((TURN * Math.PI) / 180);
-  const along = Math.sin((TURN * Math.PI) / 180);
-  const width = drawing.width * across + drawing.height * along;
-  const depth = drawing.width * along + drawing.height * across;
-  const height = depth * Math.cos((TIP * Math.PI) / 180);
-  const fit = Math.min(
-    LARGEST_FIT,
-    (room.clientWidth * WIDTH_SHARE) / (width * SCALE),
-    (room.clientHeight * HEIGHT_SHARE) / (height * SCALE),
-  );
-  return { fit, perspective: depth * fit * PERSPECTIVE_SHARE };
-}
-
-function css(box: DrawingBox): { left: string; top: string; width: string; height: string } {
-  return { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` };
-}
-
-function piece(parent: HTMLElement, name: string, className: string, box?: DrawingBox): HTMLElement {
-  const element = document.createElement("div");
-  element.className = className;
-  element.dataset.name = name;
-  if (box) Object.assign(element.style, css(box));
-  parent.appendChild(element);
-  return element;
-}
-
-function shownBox(mark: FoundMark): DrawingBox {
-  return mark.picture ? mark.box : (mark.bare ?? mark.box);
-}
-
-function addMarks(layer: HTMLElement, name: string, marks: readonly FoundMark[]): HTMLElement {
-  const group = piece(layer, name, "app-loading-layer-marks");
-  for (const mark of marks) {
-    const element = piece(group, mark.name, "app-loading-layer-mark", shownBox(mark));
-    element.dataset.tint = String(mark.tint ?? 0);
-    if (!mark.picture) continue;
-    element.dataset.picture = "";
-    element.style.backgroundImage = `url("${mark.picture}")`;
-    if (mark.corner) element.style.borderRadius = mark.corner;
-  }
-  return group;
+interface WantedLanding {
+  found: FoundWindow;
+  since: number;
 }
 
 export function sameMarks(one: readonly DrawingMark[], two: readonly DrawingMark[]): boolean {
@@ -99,171 +84,278 @@ export function sameMarks(one: readonly DrawingMark[], two: readonly DrawingMark
   });
 }
 
-function buildSheets(world: HTMLElement, drawing: WindowDrawing): BuiltSheet[] {
-  const left = (world.clientWidth - drawing.width) / 2;
-  const top = (world.clientHeight - drawing.height) / 2;
-  const built: BuiltSheet[] = [];
-  for (const sheet of drawing.sheets) {
-    const { name, box, corner, above } = sheet;
-    const under = above === undefined ? undefined : built[above];
-    if (under) {
-      piece(under.element, name, "app-loading-layer-glow", {
-        x: box.x - under.sheet.box.x - GLOW_REACH,
-        y: box.y - under.sheet.box.y - GLOW_REACH,
-        width: box.width + GLOW_REACH * 2,
-        height: box.height + GLOW_REACH * 2,
-      });
-    }
-    const element = piece(world, name, "app-loading-layer", { ...box, x: box.x + left, y: box.y + top });
-    element.style.borderRadius = corner;
-    const nth = built.filter((other) => other.sheet.name === name).length;
-    element.style.setProperty("--app-loading-turn", `${-nth * SHINE_STEP_S}s`);
-    for (let step = 1; step <= EDGES; step += 1) {
-      piece(element, "edge", "app-loading-layer-edge").style.translate = `0 0 ${-step * EDGE_STEP}px`;
-    }
-    piece(element, "face", "app-loading-layer-face");
-    built.push({ sheet, element, marks: addMarks(element, "first", sheet.marks), nth });
-  }
-  return built;
+function readCorners(corner: string, box: DrawingBox): Corners {
+  const size = Math.min(box.width, box.height);
+  const sizes = (corner.split("/")[0] ?? "").trim().split(/\s+/);
+  const topLeft = cornerSize(sizes[0], size);
+  const topRight = sizes[1] ? cornerSize(sizes[1], size) : topLeft;
+  const bottomRight = sizes[2] ? cornerSize(sizes[2], size) : topLeft;
+  const bottomLeft = sizes[3] ? cornerSize(sizes[3], size) : topRight;
+  return [topLeft, topRight, bottomRight, bottomLeft];
 }
 
-function whenDone(animation: Animation): Promise<void> {
-  return animation.finished.then(
-    () => undefined,
-    () => undefined,
-  );
-}
-
-export function startLayers(stage: LayersStage, seat: LayersSeat, still: boolean): LayersMotion {
-  const { root, room, world } = stage;
-  const { drawing } = seat;
-  const running = new Set<Animation>();
-  const { fit, perspective } = fitTilted(room, drawing);
-  const tilted = pose(6, SCALE * fit, TIP, -TURN);
-  const sheets = buildSheets(world, drawing);
-  room.style.perspective = `${perspective}px`;
-  root.dataset.shown = "";
-
-  function play(element: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation {
-    const animation = element.animate(keyframes, { fill: "both", easing: EASE_OUT, ...options });
-    running.add(animation);
-    return animation;
-  }
-
-  function loop(element: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): void {
-    play(element, keyframes, {
-      fill: "none",
-      easing: "ease-in-out",
-      direction: "alternate",
-      iterations: Number.POSITIVE_INFINITY,
-      ...options,
+function planBlocks(plan: LookPlan, drawing: WindowDrawing): Block[] {
+  const blocks: Block[] = [];
+  for (const [index, sheet] of drawing.sheets.entries()) {
+    const board = sheet.name === "window";
+    const parent = sheet.above === undefined ? undefined : blocks[sheet.above];
+    const stretch = plan.stretch * (sheet.name === "composer" ? plan.composer : 1);
+    const from = { ...sheet.box, x: sheet.box.x - drawing.width / 2, y: sheet.box.y - drawing.height / 2 };
+    const corners = readCorners(sheet.corner, sheet.box);
+    blocks.push({
+      sheet,
+      nth: blocks.filter((other) => other.sheet.name === sheet.name).length,
+      index,
+      parent: board ? undefined : (parent ?? blocks.find((other) => other.sheet.name === "window")),
+      from,
+      to: undefined,
+      fromCorners: corners,
+      toCorners: corners,
+      height: board ? 0 : Math.max(sheet.height * stretch, (parent?.height ?? 0) + 24),
+      realMarks: undefined,
+      swapped: 0,
+      shown: 1,
+      box: from,
+      corners,
+      floor: 0,
+      top: 0,
     });
   }
+  return blocks;
+}
+
+function aimAt(plan: LookPlan, angle: Angle, room: HTMLElement, blocks: readonly Block[]): Aim {
+  const flat = viewOf({ ...FLAT, ...angle }, { x: 0, y: 0 });
+  const seen = blocks.flatMap(({ from, height, sheet }) =>
+    [from.x, from.x + from.width].flatMap((x) =>
+      [from.y, from.y + from.height].flatMap((y) => [
+        spot(flat, x, y, height),
+        spot(flat, x, y, sheet.name === "window" ? -plan.slab : height),
+      ]),
+    ),
+  );
+  const left = Math.min(...seen.map((point) => point.x));
+  const right = Math.max(...seen.map((point) => point.x));
+  const top = Math.min(...seen.map((point) => point.y));
+  const bottom = Math.max(...seen.map((point) => point.y));
+  const scale = Math.min(
+    (room.clientWidth * plan.share.width) / (right - left),
+    (room.clientHeight * plan.share.height) / (bottom - top),
+  );
+  return { ...angle, scale, x: (-(left + right) / 2) * scale, y: (-(top + bottom) / 2) * scale };
+}
+
+function mixAim(one: Aim, two: Aim, progress: number): Aim {
+  return {
+    tip: mix(one.tip, two.tip, progress),
+    turn: mix(one.turn, two.turn, progress),
+    scale: mix(one.scale, two.scale, progress),
+    x: mix(one.x, two.x, progress),
+    y: mix(one.y, two.y, progress),
+  };
+}
+
+function mixBox(one: DrawingBox, two: DrawingBox, progress: number): DrawingBox {
+  return {
+    x: mix(one.x, two.x, progress),
+    y: mix(one.y, two.y, progress),
+    width: mix(one.width, two.width, progress),
+    height: mix(one.height, two.height, progress),
+  };
+}
+
+function mixCorners(one: Corners, two: Corners, progress: number): Corners {
+  return [
+    mix(one[0], two[0], progress),
+    mix(one[1], two[1], progress),
+    mix(one[2], two[2], progress),
+    mix(one[3], two[3], progress),
+  ];
+}
+
+function readInks(root: HTMLElement): Inks {
+  const probe = document.createElement("span");
+  root.appendChild(probe);
+  const read = (token: string, deeper = 0): string => {
+    probe.style.color = `color-mix(in srgb, var(--openbot-text-primary) ${deeper}%, var(${token}))`;
+    return getComputedStyle(probe).color;
+  };
+  const inks = {
+    text: read("--openbot-text-primary"),
+    paper: read("--openbot-bg-frame"),
+    lilac: read("--openbot-splash-lilac", 18),
+    asked: read("--openbot-splash-asked"),
+    askedTop: read("--openbot-splash-asked-top", 18),
+    indigo: read("--openbot-splash-indigo-top", 18),
+    mint: read("--openbot-splash-mint-top", 32),
+    violet: read("--openbot-splash-violet-top", 18),
+  };
+  probe.remove();
+  return inks;
+}
+
+function loadPictures(pictures: Map<string, LayersPicture>, marks: readonly DrawingMark[]): Promise<void> {
+  const loads = marks.map(({ picture: source }) => {
+    if (!source) return undefined;
+    const known = pictures.get(source);
+    if (known) return known.decoded;
+    const image = new Image();
+    image.src = source;
+    const decoded = image.decode();
+    pictures.set(source, { image, decoded, shownAt: undefined });
+    return decoded;
+  });
+  return Promise.allSettled(loads).then(() => undefined);
+}
+
+function showLoaded(pictures: ReadonlyMap<string, LayersPicture>, time: number): void {
+  for (const picture of pictures.values()) {
+    if (picture.shownAt === undefined && picture.image.complete && picture.image.naturalWidth > 0) {
+      picture.shownAt = time;
+    }
+  }
+}
+
+function moment(): { reached: Promise<void>; reach: () => void } {
+  let reach = (): void => {};
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  return { reached, reach };
+}
+
+export function startLayers({ root, room, canvas }: LayersStage, seat: LayersSeat, still: boolean): LayersMotion {
+  const { drawing, pictures } = seat;
+  const plan = PLANS[seat.look];
+  const pen = canvas.getContext("2d");
+  const blocks = planBlocks(plan, drawing);
+  const middle = { x: room.clientWidth / 2, y: room.clientHeight / 2 };
+  const rest = aimAt(plan, plan.rest, room, blocks);
+  const sway = aimAt(plan, plan.sway, room, blocks);
+  const start = { ...aimAt(plan, plan.start, room, blocks), scale: rest.scale * 0.94 };
+  const risen = moment();
+  const landed = moment();
+  let inks = readInks(root);
+  let landing: Landing | undefined;
+  let wanted: WantedLanding | undefined;
+  let steady = 0;
+  let last = performance.now();
+  let request = 0;
+  let stopped = false;
+
+  function aimNow(time: number): Aim {
+    if (time < RISE_MS) return mixAim(start, rest, easeSmooth(time / RISE_MS));
+    return mixAim(rest, sway, (1 - Math.cos((Math.PI * (time - RISE_MS)) / SWAY_MS)) / 2);
+  }
+
+  function moveBlocks(time: number, calm: number): void {
+    const since = landing ? time - landing.at : 0;
+    for (const block of blocks) {
+      const grown = plan.raised(block.index, time) * (1 - calm);
+      block.box = block.to ? mixBox(block.from, block.to, calm) : block.from;
+      block.corners = mixCorners(block.fromCorners, block.toCorners, calm);
+      block.top = block.height * grown;
+      block.floor = block.sheet.name === "window" ? -plan.slab * grown : (block.parent?.top ?? 0);
+      block.swapped = span(since, 0, SWAP_MS);
+      block.shown = landing && !block.to ? 1 - span(since, 0, VANISH_MS) : 1;
+    }
+  }
+
+  function sizeCanvas(): number {
+    const density = Math.min(SHARPEST, window.devicePixelRatio || 1);
+    const width = Math.round(room.clientWidth * density);
+    const height = Math.round(room.clientHeight * density);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    return density;
+  }
+
+  function paint(time: number): void {
+    if (!pen) return;
+    const density = sizeCanvas();
+    const calm = landing ? easeSmooth(span(time, landing.at, TRAVEL_MS)) : 0;
+    moveBlocks(time, calm);
+    showLoaded(pictures, still ? Number.NEGATIVE_INFINITY : time);
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.globalAlpha = 1;
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.setTransform(density, 0, 0, density, 0, 0);
+    const view = viewOf(landing ? mixAim(landing.from, FLAT, calm) : aimNow(time), middle);
+    const frame: Frame = { pen, density, view, blocks, time, calm, slab: plan.slab, veil: 1, inks, pictures };
+    plan.draw(frame);
+  }
+
+  function run(now: number): void {
+    const time = seat.animationTime(now);
+    steady = now - last <= STEADY_GAP_MS ? steady + 1 : 0;
+    last = now;
+    if (wanted && (steady >= STEADY_FRAMES || now - wanted.since >= STEADY_LIMIT_MS)) startLanding(wanted.found, time);
+    paint(time);
+    room.style.opacity = String(easeOut(clamp(time / APPEAR_MS)));
+    if (time >= RISE_MS) risen.reach();
+    if (landing) {
+      const gone = span(time, landing.at + GONE_DELAY_MS, GONE_MS);
+      root.style.opacity = String(1 - easeSmooth(gone));
+      if (gone === 1) {
+        landed.reach();
+        return;
+      }
+    }
+    request = requestAnimationFrame(run);
+  }
+
+  function goTo(block: Block, found: FoundWindow, origin: Spot): void {
+    const place = found.sheets.filter((sheet) => sheet.name === block.sheet.name)[block.nth];
+    if (!place) return;
+    block.to = {
+      ...place.box,
+      x: place.box.x + found.left - origin.x,
+      y: place.box.y + found.top - origin.y,
+    };
+    block.toCorners = readCorners(place.corner, place.box);
+    if (sameMarks(block.sheet.marks, place.marks)) return;
+    block.realMarks = place.marks.map((mark) => ({ ...mark }));
+    void loadPictures(pictures, block.realMarks);
+  }
+
+  function startLanding(found: FoundWindow, time: number): void {
+    wanted = undefined;
+    const { left, top } = room.getBoundingClientRect();
+    for (const block of blocks) goTo(block, found, { x: left + middle.x, y: top + middle.y });
+    landing = { at: time, from: aimNow(time) };
+  }
+
+  function land(found: FoundWindow): Promise<void> {
+    if (still) return Promise.resolve();
+    wanted = { found, since: performance.now() };
+    return landed.reached;
+  }
+
+  const theme = new MutationObserver(() => {
+    inks = readInks(root);
+    if (still) paint(STILL_AT_MS);
+  });
 
   function stop(): void {
-    for (const animation of running) animation.cancel();
-    running.clear();
-    world.replaceChildren();
+    stopped = true;
+    cancelAnimationFrame(request);
+    theme.disconnect();
+    risen.reach();
+    landed.reach();
   }
 
-  function fadeGlow(from: number, to: number, duration: number): void {
-    for (const glow of world.querySelectorAll(".app-loading-layer-glow")) {
-      play(glow, [{ opacity: from }, { opacity: to }], { duration });
-    }
-  }
-
-  function rise(): Animation {
-    play(room, [{ opacity: 0 }, { opacity: 1 }], { duration: 420 });
-    fadeGlow(0, 1, RISE_MS);
-    for (const { sheet, element } of sheets) {
-      play(element, [{ translate: "0 0 0" }, { translate: `0 0 ${sheet.height}px` }], {
-        duration: RISE_MS - 150,
-        delay: sheet.height * 0.45,
-      });
-    }
-    const risen = play(world, [{ transform: pose(0, 0.54 * fit, 16, -8) }, { transform: tilted }], {
-      duration: RISE_MS,
-    });
-    loop(world, [{ transform: tilted }, { transform: pose(6, SCALE * fit, 48, -27) }], {
-      duration: 6000,
-      delay: RISE_MS,
-    });
-    sheets.forEach(({ sheet, element }, index) => {
-      loop(element, [{ translate: `0 0 ${sheet.height}px` }, { translate: `0 0 ${sheet.height * 1.22}px` }], {
-        duration: 2400,
-        delay: RISE_MS + index * 90,
-      });
-    });
-    return risen;
-  }
-
-  function landSheet({ sheet, element, marks }: BuiltSheet, place: DrawingSheet, box: DrawingBox): void {
-    const now = getComputedStyle(element);
-    if (!sameMarks(sheet.marks, place.marks)) {
-      const real = addMarks(element, "real", place.marks);
-      const options = { duration: LAND_MS * 0.6, easing: "ease-in-out" };
-      play(marks, [{ opacity: 1 }, { opacity: 0 }], options);
-      play(real, [{ opacity: 0 }, { opacity: 1 }], options);
-    }
-    play(
-      element,
-      [
-        { ...css(sheet.box), left: now.left, top: now.top, translate: now.translate, borderRadius: now.borderRadius },
-        { ...css(box), translate: "0 0 0", borderRadius: place.corner },
-      ],
-      { duration: LAND_MS - 90, delay: Math.min(90, sheet.height * 0.3), easing: EASE_TRAVEL },
-    );
-  }
-
-  function vanish({ element }: BuiltSheet): void {
-    play(element, [{ translate: getComputedStyle(element).translate }, { translate: "0 0 0" }], {
-      duration: LAND_MS,
-      easing: EASE_TRAVEL,
-    });
-    for (const child of element.children) {
-      play(child, [{ opacity: 1 }, { opacity: 0 }], { duration: LAND_MS * 0.45 });
-    }
-  }
-
-  async function land(found: FoundWindow): Promise<void> {
-    const origin = root.getBoundingClientRect();
-    const from = getComputedStyle(world).transform;
-    fadeGlow(1, 0, LAND_MS * 0.3);
-    for (const built of sheets) {
-      const place = found.sheets.filter((sheet) => sheet.name === built.sheet.name)[built.nth];
-      if (place) {
-        const { box } = place;
-        const x = box.x + found.left - origin.left;
-        const y = box.y + found.top - origin.top;
-        landSheet(built, place, { ...box, x, y });
-      } else vanish(built);
-    }
-    const gone = play(root, [{ opacity: 1 }, { opacity: 0 }], {
-      duration: 260,
-      delay: LAND_MS - 160,
-      easing: "ease-out",
-    });
-    play(world, [{ transform: from }, { transform: FLAT }], { duration: LAND_MS, easing: EASE_TRAVEL });
-    await whenDone(gone);
-  }
-
+  const loaded = loadPictures(
+    pictures,
+    drawing.sheets.flatMap((sheet) => sheet.marks),
+  );
+  theme.observe(document.documentElement, { attributes: true });
   if (still) {
-    world.style.transform = tilted;
-    for (const { sheet, element } of sheets) element.style.translate = `0 0 ${sheet.height}px`;
-    return { risen: () => Promise.resolve(), land: () => Promise.resolve(), stop };
-  }
-
-  const risen = rise();
-  const start = seat.timelineStart();
-  if (start === undefined) {
-    void risen.ready.then(
-      () => {
-        if (typeof risen.startTime === "number") seat.startTimeline(risen.startTime);
-      },
-      () => undefined,
-    );
-  } else {
-    for (const animation of running) animation.startTime = start;
-  }
-  return { risen: () => whenDone(risen), land, stop };
+    paint(STILL_AT_MS);
+    risen.reach();
+    void loaded.then(() => {
+      if (!stopped) paint(STILL_AT_MS);
+    });
+  } else run(performance.now());
+  root.dataset.shown = "";
+  return { risen: () => risen.reached, land, stop };
 }

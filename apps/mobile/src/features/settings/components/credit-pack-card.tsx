@@ -25,7 +25,7 @@ import { useEffect, useMemo, useState } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import Animated, { FadeInDown, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { type CreditPackPalette, formatMinorMoney, withAlpha } from "@/features/settings/model/credit-pack-look";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { Film, Image as ImageIcon } from "@/shared/ui/icons";
 
@@ -117,7 +117,7 @@ function TileArt({
   unit: string;
   fonts: CreditPackFonts;
 }) {
-  const pulseOn = !useReducedMotion();
+  const pulseOn = useLoopingMotion();
   const glow = useSharedValue(popular ? 0.9 : 0.4);
   useEffect(() => {
     if (!popular || !pulseOn) {

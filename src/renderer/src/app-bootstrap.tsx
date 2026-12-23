@@ -106,7 +106,7 @@ export function AppBootstrap() {
   return (
     <Show when={visibleSignedInAccount() && setupState()?.completed}>
       <SelectionSpeechHost
-        onOpenSettings={() => openAppSettingRow("keyboard", "settings.shortcuts.command.readSelection")}
+        onOpenSettings={() => openAppSettingRow("read-aloud", "settings.shortcuts.command.readSelection")}
       />
     </Show>
   );

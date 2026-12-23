@@ -33,6 +33,7 @@ const Action = Schema.Union([
 
 interface Session {
   client: AgentClient;
+  selected: () => boolean;
   model: AgentModelOption;
   observe: GenerationObserver;
   cwd: string;
@@ -187,7 +188,8 @@ export class MeetWork {
     if (!options.clients.hasSpare() || !this.#exists()) return yield* browserFailure("Meeting thread unavailable");
     if (
       this.#session &&
-      (!this.#session.client.running ||
+      (!this.#session.selected() ||
+        !this.#session.client.running ||
         (this.#session.threadId && this.#session.client.threadOpen?.(this.#session.threadId) === false))
     )
       yield* this.close();

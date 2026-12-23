@@ -16,7 +16,7 @@ export interface UsageReportWorkerSource {
   readonly workerPath: string;
 }
 
-class UsageReportWorkerFailed extends Schema.TaggedError<UsageReportWorkerFailed>()("UsageReportWorkerFailed", {
+export class UsageReportWorkerFailed extends Schema.TaggedError<UsageReportWorkerFailed>()("UsageReportWorkerFailed", {
   cause: Schema.Defect(),
 }) {}
 

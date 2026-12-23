@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import type { StorybookConfig } from "storybook-solidjs-vite";
 import { mergeConfig, type PluginOption } from "vite";
 import { chatVisualPages } from "./chat-visual-pages";
+import { stopWhenIdle } from "./idle-stop";
 
 const config = {
   stories: [
@@ -17,12 +18,12 @@ const config = {
   framework: {
     name: "storybook-solidjs-vite",
     options: {
-      docgen: process.env.OPENBOT_STORYBOOK_CHECK === "true" ? false : undefined,
+      docgen: process.env.OPENBOT_STORYBOOK_DOCGEN === "true" ? undefined : false,
     },
   },
   viteFinal: async (viteConfig) => {
     const mergedConfig = mergeConfig(viteConfig, {
-      plugins: [tailwindcss({ optimize: false }), chatVisualPages()],
+      plugins: [tailwindcss({ optimize: false }), chatVisualPages(), stopWhenIdle()],
       build: {
         chunkSizeWarningLimit: 1_200,
       },

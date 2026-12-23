@@ -1,17 +1,14 @@
-import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { Effect } from "effect";
 import { getPlatformProxy } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 
-const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "remote-membership-race-e2e");
 const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const HOUR = 60 * 60 * 1000;
 
 interface MembershipRow {
@@ -80,12 +77,7 @@ await writeFile(
     ],
   }),
 );
-const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
-await run(WRANGLER, ["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config], {
-  cwd: work,
-  env,
-  maxBuffer: 64 * 1024 * 1024,
-});
+await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
 const proxy = await getPlatformProxy<{ DB: D1Database }>({
   configPath: config,
   persist: { path: join(state, "v3") },

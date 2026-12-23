@@ -305,6 +305,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "一時停止中",
   "mobile.server.routines.status.failed": "失敗",
   "mobile.server.routines.status.completed": "完了",
+  "mobile.server.routines.zoneTime": "{city} 時間",
   "mobile.server.threads.unsupported": "このホストはスレッドに対応していません。ホストの OpenBot を更新してください。",
   "mobile.server.threads.agentLabel": "{name} とスレッドを始める",
   "mobile.server.threads.section.needsYou": "要対応",
@@ -349,12 +350,12 @@ export const messages = {
   "mobile.server.threads.stop": "スレッドを停止",
   "mobile.server.threads.close": "アーカイブ",
   "mobile.server.threads.reopen": "復元",
-  "mobile.server.threads.closedNote": "このスレッドはアーカイブされています。メッセージを送るには復元してください。",
   "mobile.server.threads.queued": "このスレッドで待機中のメッセージ",
   "mobile.server.threads.failedTitle": "スレッドが失敗しました",
   "mobile.server.threads.failedBody": "プロバイダーから理由が示されませんでした。メッセージを送ると再試行します。",
   "mobile.server.threads.messagePlaceholder": "スレッドにメッセージ",
   "mobile.server.threads.continuePlaceholder": "スレッドを続ける",
+  "mobile.server.threads.restorePlaceholder": "メッセージを送るとこのスレッドを復元します",
   "mobile.server.threads.notFound": "このスレッドはもうサーバーにありません。",
   "mobile.server.threads.error.start": "スレッドを開始できませんでした。",
   "mobile.server.threads.error.send": "スレッドにメッセージを送信できませんでした。",
@@ -1167,6 +1168,8 @@ export const messages = {
     "別のリンクを実行中です。終わるのを待ってから、もう一度お試しください。",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot は WhatsApp に接続できません。インターネット接続を確認してください。",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp が OpenBot からの接続を受け付けませんでした。数分待ってから、もう一度お試しください。",
   "mobile.server.connectors.whatsapp.tryAgain": "もう一度試す",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "この新しいエージェントは、{number} と、あとでリンクする各番号で、OpenBot 宛てのメッセージに回答します。",
@@ -1330,6 +1333,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "コードでアカウントを追加",
   "mobile.server.providers.addAccountWithKey": "API キーでアカウントを追加",
   "mobile.server.providers.accountFailedTitle": "アカウントを変更できませんでした",
+  "mobile.server.providers.accountSignInAgain": "もう一度サインイン",
   "mobile.server.providers.accountSignInWithCode": "コードでログイン",
   "mobile.server.providers.accountsKeyHint":
     "各エージェントは1つのアカウントを使います。エージェントの設定で選んでください。新しいアカウントには、そのアカウントの API キーが必要です。",
@@ -2060,6 +2064,10 @@ export const messages = {
     "ダッシュボードのカード「{title}」(ID {id})を最新のデータで更新してください。",
   "mobile.server.dashboard.changeFailed": "ダッシュボードの変更は保存されませんでした。",
   "mobile.server.dashboard.tryAgain": "もう一度お試しください。",
+  "mobile.server.dashboard.dataTable": "データ表",
+  "mobile.server.dashboard.pageStatic":
+    "このサーバーではリモートコンテンツがオフのため、スクリプトとリモートコンテンツなしで表示しています。",
+  "mobile.server.dashboard.quote": "引用",
   "mobile.server.providers.updateAllFailedTitle": "一部のアップデートを開始できませんでした",
   "mobile.server.route.googleApps": "Google アプリ",
   "mobile.server.googleApps.unsupported":
@@ -2088,6 +2096,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "残高",
   "mobile.server.googleApps.addCredits": "クレジットを追加",
   "mobile.server.googleApps.addCreditsHint": "アカウントのクレジットをこのサーバーに移します。",
+  "mobile.server.googleApps.noBuyInApp": "アプリ内ではクレジットを購入できません。",
   "mobile.server.googleApps.limitSection": "月間クレジット上限",
   "mobile.server.googleApps.limit": "月間クレジット上限",
   "mobile.server.googleApps.limitAmount": "上限",

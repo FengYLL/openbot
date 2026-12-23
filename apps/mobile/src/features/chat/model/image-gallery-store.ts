@@ -2,6 +2,7 @@ import type { AttachmentSummary } from "@openbot/contracts/ipc";
 
 export interface ImageGalleryEntry {
   serverId: string;
+  kind: "images" | "files";
   images: readonly AttachmentSummary[];
 }
 

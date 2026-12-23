@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Schema } from "effect";
 import { zipSync } from "fflate";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { APPS_D1_TABLES } from "../src/server/apps-d1-tables";
 import { checkAppsD1 } from "./apps-d1-check";
 import { freePort } from "./local-ports";
@@ -801,23 +802,7 @@ async function scenario(app: string) {
   };
   try {
     for (const binding of ["DB", "APPS_DB"]) {
-      await run(
-        "bunx",
-        [
-          "wrangler",
-          "d1",
-          "migrations",
-          "apply",
-          binding,
-          "--local",
-          "--persist-to",
-          state,
-          "--config",
-          configs.config("off"),
-        ],
-        app,
-        { ...process.env, CI: "1" },
-      );
+      await applyLocalD1Migrations({ config: configs.config("off"), persistTo: state, database: binding });
     }
     let worker = await startWorker(app, configs.config("off"), configs.gatewayConfig, state);
     const switchMode = async (mode: Mode) => {

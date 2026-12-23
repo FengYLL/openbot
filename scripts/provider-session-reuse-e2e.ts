@@ -130,6 +130,7 @@ const log = (entry) => fs.appendFileSync(${JSON.stringify(codexLog)}, JSON.strin
 let buffer = "";
 let threads = 0;
 let turns = 0;
+const threadTurns = new Map();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -138,7 +139,8 @@ const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n")
 const answer = (message) => {
   const params = message.params || {};
   const reference=params.input?.find?.(item=>item.text?.startsWith("<openbot_api_reference>"));
-  log({ method: message.method, threadId: params.threadId ?? null, reference: Boolean(reference), member: reference?.text.includes("workspace_mode"), choices: reference?.text.includes("compact-view") && reference?.text.includes("expanded-view") });
+  const text = (params.input || []).map((item) => item.text || "").join("\\n");
+  log({ method: message.method, threadId: params.threadId ?? null, text, reference: Boolean(reference), member: reference?.text.includes("workspace_mode"), choices: reference?.text.includes("compact-view") && reference?.text.includes("expanded-view") });
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
@@ -154,11 +156,12 @@ const answer = (message) => {
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/archive": return write({ id: message.id, result: {} });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
-    case "thread/turns/list":
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
+    case "thread/turns/list": return write({ id: message.id, result: { data: (threadTurns.get(params.threadId) || []).map((id) => ({ id, status: "completed", items: [] })).reverse(), nextCursor: null } });
+    case "thread/items/list": return write({ id: message.id, result: { data: [{ turnId: params.turnId, item: { type: "commandExecution", id: "command-" + params.turnId, command: "run-in-" + params.threadId, status: "completed", exitCode: 0, aggregatedOutput: "" } }], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
+      threadTurns.set(params.threadId, [...(threadTurns.get(params.threadId) || []), turnId]);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
@@ -319,6 +322,7 @@ interface PromptReport {
 }
 
 interface CaseDetails {
+  sessions?: Record<string, string[]>;
   references?: boolean[];
   sessionRows?: { session: string; state: string }[];
   spawns?: { resume: string | null; sessionId: string }[];
@@ -632,6 +636,43 @@ try {
     assert.equal(counts.afterGrantTurn2, 1, "A granted approval keeps the Codex session.");
     assert.equal(counts.afterRevokeTurn3, 2, "A revoked approval replaces the Codex session.");
     assert.equal(counts.afterPromptTurn4, 3, "A tool set to ask every time replaces the Codex session.");
+  });
+
+  await runCase("codex-new-session-keeps-work-steps", "codex", async (profile, details) => {
+    const { agents } = profile;
+    const agent = await createAgent(agents, "Codex steps", "codex");
+    const lastTurn = () => {
+      const turn = entries<{ method: string; threadId: string; text: string }>(codexLog).findLast(
+        (entry) => entry.method === "turn/start",
+      );
+      assert.ok(turn, "Codex got no turn.");
+      return turn;
+    };
+    const changes: Record<string, () => Promise<unknown>> = {
+      profile: () => runCauseEffect(agents.updateAgent({ agentId: agent.id, description: "Another description." })),
+      instructions: () => writeFile(join(agent.workspacePath, "AGENTS.md"), "- Answer in short sentences.\n"),
+      skill: () => runCauseEffect(agents.skillsChanged(agent.id, "manual")),
+      app: () => runCauseEffect(agents.refreshAllAgentRuntimes("now")),
+    };
+    const sessions: Record<string, string[]> = {};
+    details.sessions = sessions;
+    for (const [name, change] of Object.entries(changes)) {
+      await sendTurn(profile, agent.id, `work-before-${name}`);
+      const before = lastTurn();
+      await change();
+      await sendTurn(profile, agent.id, `turn-after-${name}`);
+      const after = lastTurn();
+      sessions[name] = [before.threadId, after.threadId];
+      assert.notEqual(after.threadId, before.threadId, `${name}: Codex did not start a new session.`);
+      assert.ok(
+        after.text.split("--- captured work steps ---")[1]?.includes(`$ run-in-${before.threadId} (exit 0)`),
+        `${name}: the new session did not get the work steps of the old one.`,
+      );
+    }
+    await sendTurn(profile, agent.id, "work-before-new-chat");
+    await runCauseEffect(agents.clearAgentContext(agent.id));
+    await sendTurn(profile, agent.id, "turn-after-new-chat");
+    assert.ok(!lastTurn().text.includes("run-in-"), "A new chat got the work steps of the chat before it.");
   });
 
   const urls: string[] = [];
@@ -1015,7 +1056,7 @@ try {
   const stopService = (profile: Profile) => runCauseEffect(profile.agents.stop());
   await runGroupCase("codex-stop-ends-process-group", "codex", stopService);
 
-  report.passed = report.cases.length === 10 && report.cases.every((entry) => entry.passed);
+  report.passed = report.cases.length === 11 && report.cases.every((entry) => entry.passed);
 } finally {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

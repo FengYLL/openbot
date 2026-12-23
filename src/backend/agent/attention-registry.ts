@@ -91,6 +91,7 @@ import {
   type AppServerRequest,
   type DynamicToolCallParams,
   type DynamicToolResult,
+  decodeRecordResponse,
   getArray,
   getRecord,
   getString,
@@ -138,7 +139,9 @@ import {
   closedQuestionTitle,
   commandText,
   confirmedActionPromptResult,
+  DENIAL_NOTE_ID_PREFIX,
   declinedMcpElicitationText,
+  denialNote,
   detachedPromptResult,
   dynamicPromptResult,
   editedPreviewQuestions,
@@ -496,7 +499,7 @@ const TOOL_APPROVAL_METHOD = "openbot/tool-approval";
 const MESSAGING_QUESTION_REFUSED =
   "This conversation is in an external chat, where nobody can answer a question card. Ask the question in your answer: the person replies in the conversation.";
 const MESSAGING_REQUEST_CARD_REFUSED =
-  "This request came from an external chat (Slack, Discord, Telegram or WhatsApp) through another agent, and nobody can answer a card here. Decide on your own and continue. When only the OpenBot user can unblock you, such as a sign-in, a key or a password, stop and say in your answer exactly what the OpenBot user must do in OpenBot.";
+  'This request came from an external chat (Slack, Discord, Telegram or WhatsApp) through another agent, and nobody can answer a card here. Decide on your own and continue. When only the OpenBot user can unblock you, such as a sign-in, a key or a password, stop and say in your answer exactly what the OpenBot user must do in OpenBot. When you need approval to post, send, pay or do another action that is hard to undo, do not do that action and do not try it another way: keep the prepared work, stop, and in Unblock give your agent name and the exact message that the OpenBot user must send you in your OpenBot chat, for example: Open <your agent name> in OpenBot and send "Post the video draft".';
 const MCP_TOOL_CONSENT_UNANSWERABLE = {
   action: "cancel",
   content: null,
@@ -746,6 +749,12 @@ function heldTakeoverKey(tabId: string, threadId: string): string {
   return JSON.stringify([tabId, threadId]);
 }
 
+const DENIAL_NOTE_TIMEOUT = "3 seconds";
+
+function declinedThreadKey(agentId: string, threadId: string): string {
+  return JSON.stringify([agentId, threadId]);
+}
+
 interface HeldTakeoverResult {
   tabId: string;
   threadId: string;
@@ -828,6 +837,7 @@ export interface AttentionRegistryOptions {
   apiKeys?: AgentApiKeys | null | undefined;
   codexSubagentParent?(childThreadId: string): CodexSubagentParent | undefined;
   lateAnswerTarget?(agentId: string, publicThreadId: string): LateAnswerTarget | null;
+  userStoppedTurn?(agentId: string, publicThreadId: string, turnId: string): boolean;
   sendLateAnswer?(
     agentId: string,
     target: LateAnswerTarget,
@@ -882,6 +892,7 @@ export class AttentionRegistry {
   readonly #apiKeys: AgentApiKeys | null;
   readonly #codexSubagentParent: (childThreadId: string) => CodexSubagentParent | undefined;
   readonly #lateAnswerTarget: (agentId: string, publicThreadId: string) => LateAnswerTarget | null;
+  readonly #userStoppedTurn: NonNullable<AttentionRegistryOptions["userStoppedTurn"]>;
   readonly #sendLateAnswer: NonNullable<AttentionRegistryOptions["sendLateAnswer"]>;
   readonly #takeoverAnswerDelivery: (deliveryId: string) => boolean;
   readonly #userAnswerLimitMs: number;
@@ -892,6 +903,7 @@ export class AttentionRegistry {
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #requestAllowances = new Set<string>();
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
+  readonly #userDeclinedThreads = new Set<string>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #recoveringTakeovers = new Map<
@@ -928,6 +940,7 @@ export class AttentionRegistry {
     this.#noteVaultChange = options.noteVaultChange ?? (() => undefined);
     this.#apiKeys = options.apiKeys ?? null;
     this.#lateAnswerTarget = options.lateAnswerTarget ?? (() => null);
+    this.#userStoppedTurn = options.userStoppedTurn ?? (() => false);
     this.#sendLateAnswer = options.sendLateAnswer ?? (() => undefined);
     this.#takeoverAnswerDelivery = options.takeoverAnswerDelivery ?? (() => false);
     this.#userAnswerLimitMs = options.userAnswerLimitMs ?? USER_ANSWER_LIMIT_MS;
@@ -1128,6 +1141,10 @@ export class AttentionRegistry {
           pending.subagent !== true,
       )
     );
+  }
+
+  takeUserDecline(agentId: string, threadId: string): boolean {
+    return this.#userDeclinedThreads.delete(declinedThreadKey(agentId, threadId));
   }
 
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
@@ -1606,20 +1623,44 @@ export class AttentionRegistry {
         )
         .pipe(toAttentionOperationFailed);
     } else {
-      if (input.decision === "accept") {
-        this.#approvals.delete(input.requestId);
-        yield* this.#beforeAccept(pending.client, pending.approval, pending.params);
-      }
-      pending.client.respond(
-        pending.id,
-        approvalReply(pending.method, pending.params, input.decision, "The user declined this action."),
-      );
+      this.#approvals.delete(input.requestId);
+      if (input.decision === "accept") yield* this.#beforeAccept(pending.client, pending.approval, pending.params);
+      else yield* this.#noteDenial(pending);
+      if (input.decision === "accept" || pending.client.running)
+        pending.client.respond(
+          pending.id,
+          approvalReply(
+            pending.method,
+            pending.params,
+            input.decision,
+            "The user declined this action. Do not try it again or in another way.",
+          ),
+        );
     }
+    const declinedThreadId = getString(pending.params, "threadId") ?? getString(pending.params, "conversationId");
+    if (input.decision === "decline" && declinedThreadId)
+      this.#userDeclinedThreads.add(declinedThreadKey(pending.approval.agentId, declinedThreadId));
     this.#approvals.delete(input.requestId);
     this.#emitInputResolved("approval", input.requestId, pending.approval.agentId);
     this.#emitRuntimeSnapshot();
     if (allowance) this.#answerAllowedForRequest(allowance, responder);
   }, Effect.uninterruptible).bind(this);
+
+  #noteDenial({ approval, client, params }: PendingApproval): Effect.Effect<void> {
+    const threadId = getString(params, "threadId");
+    const turnId = getString(params, "turnId");
+    if (client.provider !== "codex" || !threadId || !turnId) return Effect.void;
+    const note = {
+      threadId,
+      expectedTurnId: turnId,
+      clientUserMessageId: `${DENIAL_NOTE_ID_PREFIX}${randomUUID()}`,
+      hostNote: true,
+      input: [{ type: "text", text: denialNote(approval) }],
+    };
+    return client
+      .request("turn/steer", note, decodeRecordResponse)
+      .pipe(Effect.timeoutOption(DENIAL_NOTE_TIMEOUT), Effect.ignore);
+  }
 
   #requestAllowance(pending: PendingApproval): string | null {
     if (pending.alwaysAsk || pending.ownerOnly || pending.needsPhone || pending.media || pending.creditsHold)
@@ -3357,7 +3398,7 @@ export class AttentionRegistry {
       const pendingThreadId = getString(pending.params, "threadId");
       const pendingTurnId = getString(pending.params, "turnId");
       if (pendingThreadId !== threadId || pendingTurnId !== turnId || (completed && outlivesTurn(pending))) continue;
-      this.#expirePrompt(requestId, pending);
+      this.#closeUnansweredPrompt(requestId, pending);
     }
     for (const [requestId, pending] of this.#approvals) {
       const pendingThreadId = getString(pending.params, "threadId") ?? getString(pending.params, "conversationId");
@@ -3485,7 +3526,7 @@ export class AttentionRegistry {
         pending.uiBlock?.note,
         emailUnsent,
       ),
-      { status: "cancelled" },
+      { status: "cancelled", closedBy: "message" },
       uiBlockState,
     );
     return true;
@@ -3584,7 +3625,7 @@ export class AttentionRegistry {
     if (prompt?.client === client && !prompt.detached) {
       if (!providerStoppedWaiting || !this.#detachForLateAnswer(requestId, prompt)) {
         this.#routines.markRunningForTurn(prompt.turnId);
-        this.#expirePrompt(requestId, prompt);
+        this.#closeUnansweredPrompt(requestId, prompt);
       }
       changed = true;
     }
@@ -3677,6 +3718,20 @@ export class AttentionRegistry {
     }
     this.#emitRuntimeSnapshot();
     return true;
+  }
+
+  #closeUnansweredPrompt(requestId: RequestId, pending: PendingPrompt): void {
+    if (pending.uiBlock || !this.#userStoppedTurn(pending.agentId, pending.publicThreadId, pending.turnId)) {
+      this.#expirePrompt(requestId, pending);
+      return;
+    }
+    this.#closePrompt(
+      requestId,
+      pending,
+      expiredPromptResult(pending.responseKind),
+      { status: "cancelled" },
+      undefined,
+    );
   }
 
   #expirePrompt(requestId: RequestId, pending: PendingPrompt, persist = true): void {
@@ -3836,7 +3891,7 @@ export class AttentionRegistry {
     this.#scriptSkippedLogins.delete(tabId);
     const withCode = pending.secret.withCode;
     const codeFields =
-      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
+      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. A password input is a code field only with such a word, and with no password word or password autocomplete. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
     if (pending.secret.vaultFillable !== true)
       return skip(
         "field-kind",

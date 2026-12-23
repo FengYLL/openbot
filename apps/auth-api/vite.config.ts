@@ -51,7 +51,10 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       assetsInlineLimit: (file) => (file.endsWith(".vtt") ? false : undefined),
     },
     environments: {
-      ssr: { build: { rolldownOptions: { output: { strictExecutionOrder: true } } } },
+      ssr: {
+        dev: { preTransformRequests: true },
+        build: { rolldownOptions: { output: { strictExecutionOrder: true } } },
+      },
     },
     server: {
       host: readApiHost(process.env.OPENBOT_API_HOST),

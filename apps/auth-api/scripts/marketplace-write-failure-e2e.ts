@@ -1,16 +1,13 @@
-import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { unstable_dev } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { MarketplaceWriteFailureCheck } from "./marketplace-write-failure-worker";
 
-const run = promisify(execFile);
 const APP = resolve(import.meta.dirname, "..");
 const ROOT = resolve(APP, "../..");
 const OUT = join(ROOT, ".openbot-build", "marketplace-write-failure");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const PROBE_WORKER = join(APP, "scripts", "marketplace-write-failure-worker.ts");
 const DATABASES = [
   { binding: "DB", database_name: "openbot-auth", migrations: "migrations" },
@@ -43,11 +40,7 @@ await writeFile(
   }),
 );
 for (const { database_name } of DATABASES)
-  await run(WRANGLER, ["d1", "migrations", "apply", database_name, "--local", "--persist-to", state, "-c", config], {
-    cwd: work,
-    env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  await applyLocalD1Migrations({ config, persistTo: state, database: database_name });
 const worker = await unstable_dev(PROBE_WORKER, {
   config,
   persistTo: state,

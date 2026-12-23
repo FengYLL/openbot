@@ -25,6 +25,7 @@ import { isEncodedModelOf } from "../encoded-model-id";
 import { shortenDiagnostic } from "../stderr-diagnostics";
 import { AgentSettingsRefused } from "./agent-settings-refused";
 import { providerLabel } from "./thread-items";
+import { returnsAfterProviderError } from "./usage-limit-gate";
 
 export interface ModelRequest {
   provider?: AgentProvider | undefined;
@@ -401,7 +402,7 @@ export function agentAccountSetup(agent: AgentSummary) {
       ? {
           ...choice(agent.usageLimitReturn),
           reasoningEffort: agent.usageLimitReturn.reasoningEffort,
-          ...(agent.usageLimitReturn.cause === "provider-error" ? { cause: "provider-error" } : {}),
+          ...(returnsAfterProviderError(agent.usageLimitReturn.cause) ? { cause: "provider-error" } : {}),
         }
       : null,
   };
@@ -424,11 +425,13 @@ export function requestedBackupModels(
   own: AgentModelChoice,
   statuses: readonly ProviderStatusRow[],
   saved: AgentBackupModels | null | undefined,
-): AgentBackupModels | null {
-  if (request === null) return null;
+): { backups: AgentBackupModels | null; ownRequested: boolean } {
+  if (request === null) return { backups: null, ownRequested: false };
   const order: AgentBackupModelChoice[] = [];
+  let ownRequested = false;
   const add = (choice: AgentBackupModelChoice) => {
-    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+    if (sameAgentModelChoice(own, choice)) ownRequested = true;
+    else if (!order.some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
   };
   for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);
@@ -466,7 +469,18 @@ export function requestedBackupModels(
     };
     add(choice);
   }
-  return request.automatic || order.length > 0 ? { automatic: request.automatic, order } : null;
+  return {
+    backups: request.automatic || order.length > 0 ? { automatic: request.automatic, order } : null,
+    ownRequested,
+  };
+}
+
+export function ownBackupNote(own: AgentModelChoice, returnsToOwn: boolean): string {
+  const account = own.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+  const named = `${own.provider} ${own.model} (account ${account})`;
+  return returnsToOwn
+    ? `${named} is not saved in backupModels: it is this agent's own model, the one that it goes back to from the backup in use. A model cannot be its own backup.`
+    : `${named} is not saved in backupModels: it is this agent's own model. A model cannot be its own backup.`;
 }
 
 export function modelList(models: AgentModelOption[], provider?: AgentProvider, hiddenModels?: HiddenModels): string {

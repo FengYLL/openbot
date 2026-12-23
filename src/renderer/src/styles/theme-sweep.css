@@ -43,3 +43,15 @@ html:active-view-transition-type(theme-sweep)::view-transition-image-pair(root) 
 html:active-view-transition-type(theme-sweep)::view-transition-new(theme-sweep) {
   mix-blend-mode: normal;
 }
+
+html:active-view-transition-type(theme-sweep-held) .app-loading .app-loading-stage {
+  animation-play-state: paused;
+}
+
+html:active-view-transition-type(theme-sweep-held) .app-loading:is([data-phase="fade"], [data-phase="exit"]) {
+  animation: none;
+}
+
+html:active-view-transition-type(server-sweep) :is(.ui-action-menu, .ui-tooltip) {
+  visibility: hidden;
+}

@@ -21,7 +21,7 @@ import {
 } from "@openbot/ui";
 import { createSignal, Show } from "solid-js";
 import { useText } from "../../text";
-import { restartReasonKey } from "../updates/restart-reasons";
+import { restartReasonKeys } from "../updates/restart-reasons";
 import type { GeneralSettingsValue } from "./app-settings";
 import type { SettingsUpdatesStore } from "./stores/updates-store";
 
@@ -36,7 +36,7 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
   const { t, format, errorMessage } = useText();
   const managed = () => props.store.presentation().managed;
   const idleRestartWaitingFor = (reasons: readonly string[]) =>
-    t("update.idleRestart.waitingFor", { reasons: format.list(reasons.map((reason) => t(restartReasonKey(reason)))) });
+    t("update.idleRestart.waitingFor", { reasons: format.list(restartReasonKeys(reasons).map((key) => t(key))) });
 
   return (
     <SettingsSection title={t("settings.updates.title")}>

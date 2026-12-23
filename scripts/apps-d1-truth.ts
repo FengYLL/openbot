@@ -6,7 +6,7 @@ export type AppsD1Truth = "main" | "apps";
 export const APPS_D1_DATABASE = "openbot-apps";
 export const APPS_D1_TEST_DATABASE = "openbot-apps-test";
 
-const TRUTH_SQL = "SELECT truth FROM apps_d1_state WHERE id = 1";
+export const APPS_D1_TRUTH_SQL = "SELECT truth FROM apps_d1_state WHERE id = 1";
 
 const decodeTruthOutput = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -36,7 +36,7 @@ export function readAppsD1Truth(input: {
       ...(input.extraArgs ?? []),
       "--json",
       "--command",
-      TRUTH_SQL,
+      APPS_D1_TRUTH_SQL,
     ],
     { cwd: input.cwd, encoding: "utf8", env: input.env ?? process.env },
   );

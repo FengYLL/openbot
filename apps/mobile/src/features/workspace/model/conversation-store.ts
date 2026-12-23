@@ -17,6 +17,8 @@ export interface MobileConversation extends ConversationPage {
   detached: boolean;
 }
 export type PushConversationPreview = Omit<PushNotificationPreview, "serverId">;
+export type LatestPageState = "current" | "loading" | "failed" | "unknown";
+export type MobileConversationMessage = ConversationMessage & { shortened?: true };
 
 interface PendingReplies {
   byId: Map<string, PushConversationPreview>;
@@ -36,12 +38,12 @@ function withReplies(
   if (current?.detached) return undefined;
   const replies = Array.from(pending.byId.values());
   const threadId = current ? current.threadId : (replies.at(-1)?.threadId ?? null);
-  const messages: ConversationMessage[] = [];
+  const messages: MobileConversationMessage[] = [];
   for (const reply of replies) {
     if (known?.has(reply.messageId) || !matchesThread(reply, threadId)) continue;
     const { messageId: id, text, createdAt, truncated } = reply;
-    const status = truncated ? "streaming" : "completed";
-    messages.push({ id, text, createdAt, status, author: "assistant", source: "assistant" });
+    const state = truncated ? ({ status: "streaming", shortened: true } as const) : ({ status: "completed" } as const);
+    messages.push({ id, text, createdAt, ...state, author: "assistant", source: "assistant" });
   }
   if (!messages.length) return undefined;
   if (current) return { ...current, messages: current.messages.concat(messages) };
@@ -60,6 +62,7 @@ function withReplies(
 }
 
 type ReadPage = (cursor?: string) => Promise<ConversationPage>;
+type ReadLivePage = () => Promise<ConversationPage | null>;
 interface LatestRead {
   promise: Promise<ConversationPage>;
   dirty: boolean;
@@ -113,6 +116,13 @@ export class MobileConversationStore {
     return Boolean(loaded && !loaded.detached);
   }
 
+  latestPageState(agentId: string): LatestPageState {
+    if (this.isUpToDate(agentId)) return "current";
+    if (this.#upToDate.has(agentId)) return "unknown";
+    if (this.#loads.has(agentId)) return "loading";
+    return this.#missedLatest.has(agentId) ? "failed" : "unknown";
+  }
+
   holdsRevision(agentId: string, revision: number, threadId?: string | null) {
     const entry = this.#entries.get(agentId);
     if (!entry) return false;
@@ -139,7 +149,9 @@ export class MobileConversationStore {
   }
 
   markStale() {
+    const stale = [...this.#upToDate];
     this.#upToDate.clear();
+    for (const agentId of stale) this.#callListeners(agentId);
   }
 
   invalidate(agentId: string) {
@@ -148,6 +160,10 @@ export class MobileConversationStore {
     const pending = this.#loads.get(agentId);
     if (pending) pending.stale = true;
     return false;
+  }
+
+  acceptsLiveChange(agentId: string) {
+    return Boolean(this.get(agentId) || this.isObserved(agentId)) && this.invalidate(agentId);
   }
 
   subscribe(agentId: string, listener: () => void) {
@@ -208,7 +224,7 @@ export class MobileConversationStore {
     this.#loads.delete(agentId);
     this.#olderLoads.delete(agentId);
     this.#beforeDetach.delete(agentId);
-    for (const listener of this.#listeners.get(agentId) ?? []) listener();
+    this.#callListeners(agentId);
   }
 
   removeMessage(agentId: string, messageId: string) {
@@ -236,8 +252,10 @@ export class MobileConversationStore {
   cancelRequests() {
     this.markStale();
     for (const agentId of this.#loads.keys()) this.#missedLatest.add(agentId);
+    const stopped = [...this.#loads.keys()];
     this.#loads.clear();
     this.#olderLoads.clear();
+    for (const agentId of stopped) this.#callListeners(agentId);
     for (const [id, entry] of this.#entries) {
       if (entry.olderLoading) this.#publish(id, { ...entry, olderLoading: false }, false);
     }
@@ -250,13 +268,17 @@ export class MobileConversationStore {
     this.cancelRequests();
   }
 
+  #callListeners(agentId: string) {
+    for (const listener of this.#listeners.get(agentId) ?? []) listener();
+  }
+
   #notify(agentId: string) {
     const pending = this.#pendingReplies.get(agentId);
     if (pending) {
       if (pending.byId.size === 0) this.#pendingReplies.delete(agentId);
       else pending.display = withReplies(agentId, this.#entries.get(agentId), pending, this.#indices.get(agentId));
     }
-    for (const listener of this.#listeners.get(agentId) ?? []) listener();
+    this.#callListeners(agentId);
   }
 
   #publish(agentId: string, next: MobileConversation, reindex = true) {
@@ -278,9 +300,11 @@ export class MobileConversationStore {
     const first = latest ? entry.messages.findIndex((message) => message.id === latest.firstId) : -1;
     if (!latest || first < 0) return undefined;
     if (first === 0) return entry;
+    const messages = entry.messages.slice(first);
     return {
       ...entry,
-      messages: entry.messages.slice(first),
+      messages,
+      references: repliedReferences(messages, entry.references),
       pageInfo: latest.pageInfo,
       olderLoading: false,
       olderError: false,
@@ -442,6 +466,7 @@ export class MobileConversationStore {
     isCurrent: () => boolean,
     refresh = false,
     attach = false,
+    readLive?: ReadLivePage,
   ): Promise<ConversationPage> {
     const pending = this.#loads.get(agentId);
     if (pending) {
@@ -459,10 +484,17 @@ export class MobileConversationStore {
       promise: Promise.resolve()
         .then(async () => {
           let page: ConversationPage;
+          let readNext = read;
           do {
             load.dirty = false;
             load.stale = false;
-            page = await read();
+            page = await readNext().catch(async (error: unknown) => {
+              load.dirty = false;
+              const live = isCurrent() && this.#loads.get(agentId) === load ? await readLive?.() : null;
+              if (!live) throw error;
+              readNext = async () => (await readLive?.()) ?? read();
+              return live;
+            });
             if (page.agentId !== agentId) throw new Error("The server returned a page for another conversation.");
             if (!isCurrent() || this.#loads.get(agentId) !== load) {
               this.#markMissedLatest(agentId, serial);
@@ -486,9 +518,11 @@ export class MobileConversationStore {
             this.#loads.delete(agentId);
             if (this.#deltas.has(agentId)) this.flush();
           }
+          this.#callListeners(agentId);
         }),
     };
     this.#loads.set(agentId, load);
+    this.#callListeners(agentId);
     return load.promise;
   }
 
@@ -519,7 +553,10 @@ export class MobileConversationStore {
 
   enqueue(delta: Delta) {
     const { agentId } = delta;
-    if (!this.#entries.has(agentId)) return;
+    if (!this.#entries.has(agentId)) {
+      this.#loads.get(agentId)?.deltas.push(delta);
+      return;
+    }
     if (!this.#loads.has(agentId) && !this.#upToDate.has(agentId) && !this.isObserved(agentId)) return;
     const batch = this.#deltas.get(agentId);
     if (batch) batch.push(delta);
@@ -546,6 +583,14 @@ export class MobileConversationStore {
       this.#publish(agentId, streamed.entry, streamed.added);
     }
   }
+}
+
+function repliedReferences(
+  messages: readonly ConversationMessage[],
+  references: MobileConversation["references"],
+): MobileConversation["references"] {
+  const replied = new Set(messages.map((message) => message.replyToMessageId));
+  return Object.fromEntries(Object.entries(references).filter(([id]) => replied.has(id)));
 }
 
 function indexOf(messages: ConversationMessage[]) {

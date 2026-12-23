@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { isAgentTemplateSnapshot } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { chromium } from "playwright-core";
 import { readAppsD1Truth, requireAppsD1TruthOnMain } from "./apps-d1-truth";
+import { applyLocalD1Migrations } from "./local-worker-storage";
 import { resolvePackageBin } from "./package-bin";
 
 const logger = createOpenBotLogger("agent-template-page-e2e");
@@ -75,7 +76,11 @@ function waitForSite(child: ChildProcess, address: string): Promise<void> {
   });
 }
 
-await d1("migrations", "apply");
+await applyLocalD1Migrations({
+  config: join(SITE, "wrangler.jsonc"),
+  persistTo: join(SITE, ".wrangler", "state"),
+  database: "openbot-auth",
+});
 requireAppsD1TruthOnMain(
   readAppsD1Truth({ wrangler, cwd: SITE, location: "--local", env: { ...process.env, CI: "1" } }),
   "The agent template page E2E",

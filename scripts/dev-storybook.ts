@@ -1,5 +1,4 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -13,8 +12,8 @@ import {
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
 import { stopGroupWhenSupervisorExits } from "./dev-automation/supervisor-guard";
+import { devServerCommand, devServerEnvironment } from "./dev-server-command";
 import { findAvailablePort, stopOwnedProcesses } from "./dev-services";
-import { packageCommand, resolvePackageBin } from "./package-bin";
 
 const logger = createOpenBotLogger("dev-storybook");
 
@@ -44,10 +43,6 @@ export function parseStorybookInvocation(args: string[]): StorybookInvocation {
   };
 }
 
-export function storybookExecutable(root = projectRoot): string {
-  return resolvePackageBin(root, "storybook");
-}
-
 export function createStorybookStackRecord(port: number, supervisorPid: number, startedAt: number): DevStackRecord {
   return {
     services: ["storybook"],
@@ -70,10 +65,7 @@ function readPreferredPort(value: string | undefined): number {
 
 async function main(): Promise<void> {
   const { force, passthrough } = parseStorybookInvocation(process.argv.slice(2));
-  const executable = storybookExecutable();
-  if (!existsSync(executable)) {
-    throw new Error(`storybook is missing at ${executable}. Run bun install.`);
-  }
+  const command = devServerCommand(projectRoot, "storybook", ["dev", ...passthrough]);
 
   const { port, stack } = await withDevPortAllocation(async (records) => {
     const conflicts = conflictingDevStacks(records, { projectRoot, services: ["storybook"] });
@@ -96,17 +88,10 @@ async function main(): Promise<void> {
   });
 
   logger.info(`Storybook: http://localhost:${port}`);
-  const { command, args, options } = packageCommand(executable, [
-    "dev",
-    "--port",
-    String(port),
-    "--exact-port",
-    ...passthrough,
-  ]);
-  const child: ChildProcess = spawn(command, args, {
-    ...options,
+  const child: ChildProcess = spawn(command.executable, [...command.args, "--port", String(port), "--exact-port"], {
     cwd: projectRoot,
-
+    env: devServerEnvironment(process.env),
+    stdio: "inherit",
     detached: process.platform !== "win32",
   });
   stopGroupWhenSupervisorExits(child.pid, (error) =>

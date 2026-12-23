@@ -80,6 +80,9 @@ log({
   tokenAtStart: token !== null && fs.existsSync(token),
 });
 let keyAuthenticated = false;
+const listsAllModels =
+  !fs.existsSync(process.env.FAKE_AGY_FULL_HOMES) ||
+  JSON.parse(fs.readFileSync(process.env.FAKE_AGY_FULL_HOMES, "utf8")).includes(home);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
 function openPage(id) {
   const first = (process.env.PATH || "").split(path.delimiter)[0] || "";
@@ -134,7 +137,7 @@ function handle(message) {
         models: {
           availableModels: [
             { modelId: "gemini-fake", name: "Gemini Fake" },
-            ...(home === process.env.FAKE_AGY_FREE_HOME ? [] : [{ modelId: "gemini-fake-pro", name: "Gemini Fake Pro" }]),
+            ...(home === process.env.FAKE_AGY_FREE_HOME || !listsAllModels ? [] : [{ modelId: "gemini-fake-pro", name: "Gemini Fake Pro" }]),
           ],
           currentModelId: "gemini-fake",
         },
@@ -209,6 +212,12 @@ interface Report {
   remove?: { folderLeft: boolean; rows: number };
   signInAgain?: { googleRequests: string[]; stored: number; accountState: string | undefined };
   unreadAccount?: { accountState: string | undefined; limit: AccountUsageLimit | null; otherReading: boolean };
+  agentModels?: {
+    afterShortCheck: string[];
+    afterAgentStart: string[];
+    afterShortAgentStart: string[];
+    afterRestart?: string[];
+  };
   firstAccountTokens?: { legacyUnchanged: boolean; importedUnchanged: boolean };
   noSecondImport?: { tokenAtStart: boolean | undefined; tokenFile: boolean; legacyUnchanged: boolean };
   otherSignIn?: { tokenFile: boolean; marker: boolean; legacyUnchanged: boolean; started: boolean };
@@ -233,6 +242,7 @@ const approve = join(root, "approve");
 const resetIn = join(root, "reset-in");
 const verifyFlag = join(root, "verify");
 const offlineFlag = join(root, "offline");
+const fullHomes = join(root, "full-homes.json");
 const defaultHome = join(root, "default-gemini");
 const defaultData = join(defaultHome, "antigravity-acp");
 const report: Report = { passed: false };
@@ -242,6 +252,7 @@ process.env.FAKE_AGY_APPROVE = approve;
 process.env.FAKE_AGY_RESET_IN = resetIn;
 process.env.FAKE_AGY_VERIFY = verifyFlag;
 process.env.FAKE_AGY_OFFLINE = offlineFlag;
+process.env.FAKE_AGY_FULL_HOMES = fullHomes;
 process.env.FAKE_AGY_FREE_HOME = defaultHome;
 process.env.GEMINI_HOME = defaultHome;
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
@@ -276,6 +287,23 @@ async function exists(path: string): Promise<boolean> {
     () => true,
     () => false,
   );
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function until(what: string, done: () => Promise<boolean>): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  while (!(await done())) {
+    assert.ok(Date.now() < deadline, `Timed out: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 async function cli(version: string): Promise<string> {
@@ -674,6 +702,8 @@ try {
   assert.equal(report.signInAgain.accountState, "connected");
 
   const [readAccount] = store.list("antigravity");
+  assert.ok(readAccount);
+  await writeFile(fullHomes, JSON.stringify([store.home(readAccount)]));
   process.env.FAKE_AGY_NO_USAGE = "1";
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
   delete process.env.FAKE_AGY_NO_USAGE;
@@ -694,6 +724,79 @@ try {
     "a connected account with no usage reading stays in Usage as not read",
   );
   assert.ok(report.unreadAccount.otherReading, "the other account keeps its reading");
+
+  const accountsRuntime = runtime;
+  const ownModels = (accountId: string) =>
+    accountRows(accountsRuntime)
+      ?.find((row) => row.id === accountId)
+      ?.models?.map((model) => model.id) ?? [];
+  const pidsIn = async (home: string) =>
+    new Set((await entries()).filter((entry) => entry.home === home).map((entry) => entry.pid));
+  await until("the account checks to end", async () =>
+    [...(await pidsIn(store.home(unread))), ...(await pidsIn(store.home(readAccount)))].every((pid) => !isRunning(pid)),
+  );
+  const afterShortCheck = ownModels(unread.id);
+  await writeFile(fullHomes, JSON.stringify([store.home(unread)]));
+  await rm(log, { force: true });
+  const startAgent = async (name: string, accountId: string) => {
+    const worker = await runCauseEffect(
+      agents.createAgent({ name, description: "", avatarSeed: name, avatarHue: null }),
+    );
+    await runCauseEffect(
+      accountsRuntime.ensureAgentClient({ ...worker, provider: "antigravity" as const, providerAccountId: accountId }),
+    );
+  };
+  await startAgent("full-list", unread.id);
+  await writeFile(fullHomes, "[]");
+  await startAgent("newer-short-list", unread.id);
+  await startAgent("short-list", readAccount.id);
+  const eventsIn = async (home: string, event: string) =>
+    (await entries()).filter((entry) => entry.home === home && entry.event === event).length;
+  const readsAtStart = await eventsIn(store.home(readAccount), "session/new");
+  await until("both agent processes to list their models again", async () => {
+    const reads = await eventsIn(store.home(readAccount), "session/new");
+    const ended = await eventsIn(store.home(readAccount), "session/close");
+    return ownModels(unread.id).length > 0 && reads > readsAtStart && ended === reads;
+  });
+  report.agentModels = {
+    afterShortCheck,
+    afterAgentStart: ownModels(unread.id),
+    afterShortAgentStart: ownModels(readAccount.id),
+  };
+  assert.deepEqual(report.agentModels.afterShortCheck, [], "the account check found no model of its own");
+  assert.deepEqual(
+    report.agentModels.afterAgentStart,
+    ["gemini-fake-pro"],
+    "the agent process adds the model, also when a newer one lists less",
+  );
+  assert.deepEqual(report.agentModels.afterShortAgentStart, ["gemini-fake-pro"], "a short list removes no model");
+
+  await writeFile(fullHomes, JSON.stringify([store.home(unread)]));
+  await startAgent("before-restart", unread.id);
+  await writeFile(fullHomes, "[]");
+  await rm(log, { force: true });
+  const nowBeforeRestart = Date.now;
+  Date.now = () => nowBeforeRestart() + 6 * 60_000;
+  try {
+    await runCauseEffect(runtime.restartProviderWhenIdle("antigravity"));
+    await until("the account check after a restart", async () => {
+      const row = accountRows(accountsRuntime)?.find((entry) => entry.id === unread.id);
+      const checks = (await entries()).filter((entry) => entry.home === store.home(unread) && entry.event === "start");
+      return row?.state === "connected" && checks.length > 0 && checks.every(({ pid }) => !isRunning(pid));
+    });
+    await rm(log, { force: true });
+    await startAgent("after-restart", unread.id);
+    await until("the agent process after the restart to list its models again", async () => {
+      const own = (await entries()).filter((entry) => entry.home === store.home(unread));
+      const newest = own.findLast((entry) => entry.event === "start")?.pid;
+      const count = (event: string) => own.filter((entry) => entry.pid === newest && entry.event === event).length;
+      return count("session/new") > 1 && count("session/close") === count("session/new");
+    });
+  } finally {
+    Date.now = nowBeforeRestart;
+  }
+  report.agentModels.afterRestart = ownModels(unread.id);
+  assert.deepEqual(report.agentModels.afterRestart, [], "a process from before the restart adds no lost model");
 
   report.firstAccountTokens = {
     legacyUnchanged: (await readFile(join(defaultData, LEGACY_TOKEN_FILE), "utf8")) === defaultLegacy,

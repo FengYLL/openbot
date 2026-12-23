@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Jeśli przełącznik jest już włączony, usuń OpenBot z Dostępności przyciskiem − i dodaj go ponownie.",
   "computerUse.permission.accessibility.pane": "Dostępność",
+  "computerUse.permission.accessibility.newName":
+    "W macOS 27 strona „Dostępność” nazywa się „Obejście ochrony systemowej i aplikacji”.",
   "computerUse.error.check": "OpenBot nie mógł sprawdzić Sterowania komputerem.",
   "computerUse.error.openSettings": "OpenBot nie mógł otworzyć Ustawień systemowych.",
   "computerUse.error.startDriver": "OpenBot nie mógł uruchomić sterownika Sterowania komputerem.",

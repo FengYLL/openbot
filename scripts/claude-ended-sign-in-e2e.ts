@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, DEFAULT_PROVIDER_ACCOUNT_ID, defaultProviderModel } from "@openbot/contracts/ipc";
+import {
+  AGENT_PROVIDERS,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
+  defaultProviderModel,
+  TURN_FAILURE_NOTICE_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -20,6 +26,7 @@ const claudeHome = join(root, "own-sign-in");
 const startLog = join(root, "claude-starts.jsonl");
 const executable = join(root, "claude");
 const refusalFile = join(root, "refusal");
+const servedFile = join(root, "served.json");
 const sessionLog = join(root, "claude-sessions.log");
 for (const name of Object.keys(process.env)) if (/^(ANTHROPIC|CLAUDE)/.test(name)) delete process.env[name];
 process.env.HOME = home;
@@ -78,6 +85,8 @@ const write = (message) => process.stdout.write(JSON.stringify(message) + NL);
 const option = (name) => { const index = args.indexOf(name); return index < 0 ? null : args[index + 1]; };
 const sessionId = option("--resume") ?? option("--session-id") ?? randomUUID();
 const models = [{ value: ${JSON.stringify(MODEL)}, resolvedModel: ${JSON.stringify(MODEL)}, displayName: "Claude", description: "" }];
+const served = () => readJson(${JSON.stringify(servedFile)});
+let model = option("--model") ?? args.find((arg) => arg.startsWith("--model="))?.slice("--model=".length) ?? null;
 let buffer = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
@@ -89,14 +98,16 @@ process.stdin.on("data", (chunk) => {
     newline = buffer.indexOf(NL);
     if (!line) continue;
     const message = JSON.parse(line);
-    if (message.type === "control_request")
-      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { models, commands: [], agents: [] } } });
-    else if (message.type === "user") {
-      fs.appendFileSync(${JSON.stringify(startLog)}, JSON.stringify({ text: JSON.stringify(message.message), key: key === undefined ? "absent" : key === ${JSON.stringify(KEY)} ? "saved" : "other" }) + NL);
+    if (message.type === "control_request") {
+      if (message.request?.subtype === "set_model") model = message.request.model ?? model;
+      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { models, commands: [], agents: [], ...served().answer } } });
+    } else if (message.type === "user") {
+      fs.appendFileSync(${JSON.stringify(startLog)}, JSON.stringify({ text: JSON.stringify(message.message), key: key === undefined ? "absent" : key === ${JSON.stringify(KEY)} ? "saved" : "other", model }) + NL);
+      const missing = served().refused === model ? "There's an issue with the selected model (" + model + "). It may not exist or you may not have access to it." : null;
       const local = JSON.stringify(message.message).includes("LOCAL-COMMAND");
-      const refusal = local ? null : (() => { try { return fs.readFileSync(${JSON.stringify(refusalFile)}, "utf8"); } catch { return null; } })();
+      const refusal = local ? null : missing ?? (() => { try { return fs.readFileSync(${JSON.stringify(refusalFile)}, "utf8"); } catch { return null; } })();
       if (refusal !== null) {
-        write({ type: "assistant", error: "authentication_failed", parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID(),
+        write({ type: "assistant", error: missing ? "model_not_found" : "authentication_failed", parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID(),
           message: { id: randomUUID(), type: "message", role: "assistant", model: "<synthetic>", content: [{ type: "text", text: refusal }],
             stop_reason: "stop_sequence", stop_sequence: "", usage: { input_tokens: 0, output_tokens: 0 } } });
         write({ type: "result", subtype: "success", is_error: true, result: refusal, session_id: sessionId, uuid: randomUUID(),
@@ -117,6 +128,7 @@ process.stdin.on("end", () => process.exit(0));
 interface TurnLog {
   readonly text: string;
   readonly key: "absent" | "saved" | "other";
+  readonly model: string | null;
 }
 
 const report: { checks: { name: string; passed: boolean; detail?: unknown }[]; passed: boolean; error?: string } = {
@@ -224,7 +236,11 @@ async function openService(name: string, startKey: string | null, startVariables
     });
     return { status: delivery.status, error: delivery.error ?? null, turns: turnsWith(text) };
   };
-  const create = async (agentName: string, firstMessage: string) => {
+  const lastNotice = async (agentId: string) =>
+    (await runCauseEffect(agents.readConversation(agentId))).messages.findLast(
+      (message) => message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE,
+    )?.text;
+  const create = async (agentName: string, firstMessage: string, model: string = MODEL) => {
     const agent = await runCauseEffect(
       agents.createAgent({
         name: agentName,
@@ -233,7 +249,7 @@ async function openService(name: string, startKey: string | null, startVariables
         avatarHue: null,
         initialMessage: firstMessage,
         provider: "claude",
-        model: MODEL,
+        model,
       }),
     );
     await waitFor(`the first turn of ${agentName}`, () => turnsWith(firstMessage).length > 0);
@@ -250,6 +266,7 @@ async function openService(name: string, startKey: string | null, startVariables
     claude,
     account,
     send,
+    lastNotice,
     create,
     saveKey: (value: string) =>
       runCauseEffect(
@@ -336,6 +353,64 @@ async function endedPlan() {
       "After Disconnect, the agent on the default account uses the key",
       back.status === "completed" && back.turns.length > 0 && back.turns.every((turn) => turn.key === "saved"),
       back,
+    );
+  } finally {
+    await service.close();
+  }
+}
+
+async function scriptMessagesWaitForSignIn() {
+  writeSignIn("rt-script");
+  let service = await openService("script-messages", null);
+  try {
+    await runCauseEffect(service.agents.initialize());
+    const agentId = await service.create("Bridge", "BRIDGE-FIRST");
+    const post = (text: string) =>
+      runCauseEffect(service.agents.sendQueuedMessage({ agentId, text, clientMessageId: `automation:${text}` }));
+    const statuses = (text: string) =>
+      service.agents
+        .listQueue(agentId)
+        .deliveries.filter((delivery) => delivery.text === text)
+        .map((delivery) => delivery.status);
+
+    await service.close();
+    writeSignIn("");
+    service = await openService("script-messages", null);
+    const notices: string[] = [];
+    service.agents.signInWaits.on("signInWait", (wait) => notices.push(wait.provider));
+    await runCauseEffect(service.agents.initialize());
+    const first = await post("SCRIPT-ONE");
+    const again = await post("SCRIPT-ONE");
+    await post("SCRIPT-TWO");
+    const chat = await runCauseEffect(service.agents.sendMessage({ agentId, text: "CHAT-SIGNED-OUT" })).then(
+      () => "accepted",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    const { hold } = service.agents.listQueue(agentId);
+    pass(
+      "Script messages wait for the only provider's sign-in with one notice, and a chat message gets the reason",
+      first.messageId === again.messageId &&
+        hold?.reason === "sign-in" &&
+        notices.join() === "claude" &&
+        chat === service.claude()?.message &&
+        statuses("CHAT-SIGNED-OUT").length === 0,
+      { hold, notices, chat },
+    );
+
+    await service.close();
+    service = await openService("script-messages", null);
+    await runCauseEffect(service.agents.initialize());
+    const kept = [statuses("SCRIPT-ONE"), statuses("SCRIPT-TWO")];
+    writeSignIn("rt-script-back");
+    await runCauseEffect(service.agents.refreshProvider("claude"));
+    await waitFor("the script messages to end", () =>
+      ["SCRIPT-ONE", "SCRIPT-TWO"].every((text) => statuses(text).join() === "completed"),
+    );
+    const turns = [turnsWith("SCRIPT-ONE").length, turnsWith("SCRIPT-TWO").length];
+    pass(
+      "After a restart and a sign-in, each script message runs once",
+      kept.flat().join() === "queued,queued" && turns.join() === "1,1",
+      { kept, turns },
     );
   } finally {
     await service.close();
@@ -495,6 +570,77 @@ async function refusedPlan() {
   }
 }
 
+function claudeFolderPathsInTheChat() {
+  for (const path of ["~/.claude", "/home/ana/claude", "/Volumes/Work/claude", "C:\\Users\\ana\\.claude"])
+    for (const key of ["error.provider.claudeFolderUnavailable", "error.provider.claudeFolderReadOnly"] as const) {
+      const shown = userErrorMessage(sourceText(key, { path }), "no reason");
+      pass(`The chat shows the full text of ${key} for ${path}`, shown === sourceText(key, { path }), shown);
+    }
+  const raw = userErrorMessage("Claude failed at C:\\Users\\ana\\.claude", "no reason");
+  pass("The chat still hides other text with a path", raw === "no reason", raw);
+}
+
+async function brokenClaudeFolder() {
+  writeSignIn("rt-folder");
+  const service = await openService("broken-folder", null);
+  const away = `${claudeHome}-away`;
+  const path = { path: claudeHome };
+  try {
+    await runCauseEffect(service.agents.initialize());
+    const agent = await service.create("Folder", "FOLDER-FIRST");
+    for (const [variant, refusal] of [
+      ["TOKEN", TOKEN_REFUSED],
+      ["NOT-LOGGED-IN", "Not logged in · Please run /login"],
+    ] as const) {
+      await rename(claudeHome, away);
+      await symlink(join(root, "drive-not-connected"), claudeHome);
+      writeFileSync(refusalFile, refusal);
+      const unavailable = await service.send(agent, `FOLDER-UNAVAILABLE-${variant}`);
+      const reason = sourceText("error.provider.claudeFolderUnavailable", path);
+      pass(
+        `A Claude folder on a drive that is not connected is named in the chat and in the account (${variant})`,
+        unavailable.status === "failed" &&
+          unavailable.error === reason &&
+          (await service.lastNotice(agent)) === reason &&
+          showsRefusal(service, reason),
+        { unavailable, notice: await service.lastNotice(agent), row: ownRow(service) },
+      );
+      await rm(claudeHome);
+      await rename(away, claudeHome);
+    }
+
+    writeFileSync(refusalFile, TOKEN_REFUSED);
+    await chmod(claudeHome, 0o555);
+    const readOnly = await service.send(agent, "FOLDER-READ-ONLY");
+    await chmod(claudeHome, 0o755);
+    const readOnlyReason = sourceText("error.provider.claudeFolderReadOnly", path);
+    pass(
+      "A read-only Claude folder is named in the chat and in the account",
+      readOnly.error === readOnlyReason &&
+        (await service.lastNotice(agent)) === readOnlyReason &&
+        showsRefusal(service, readOnlyReason),
+      { readOnly, notice: await service.lastNotice(agent), row: ownRow(service) },
+    );
+
+    const refused = await service.send(agent, "FOLDER-WORKS-REFUSED");
+    pass(
+      "With a folder that works, a refused sign-in gives the sign-in reason again",
+      refused.error === EXPIRED && showsRefusal(service, EXPIRED),
+      { refused, row: ownRow(service) },
+    );
+    await rm(refusalFile);
+    const works = await service.send(agent, "FOLDER-WORKS");
+    pass(
+      "A turn that works ends the mark of the folder",
+      works.status === "completed" && ownRow(service).state === "connected",
+      { works, row: ownRow(service) },
+    );
+  } finally {
+    await rm(refusalFile, { force: true });
+    await service.close();
+  }
+}
+
 async function refusedSavedKey() {
   await rm(claudeHome, { recursive: true, force: true });
   mkdirSync(claudeHome, { recursive: true });
@@ -638,12 +784,146 @@ async function otherRefusals() {
   }
 }
 
+const SONNET = "claude-sonnet-5-6";
+const OLDER_SONNET = "claude-sonnet-5-5";
+const OPUS = "claude-opus-5-6";
+const OLDER_OPUS = "claude-opus-5-5";
+const HAIKU = "claude-haiku-5-5";
+
+interface ServedAccount {
+  readonly apiProvider: string;
+  readonly subscriptionType?: string;
+}
+
+const FIRST_PARTY_ACCOUNT: ServedAccount = { apiProvider: "firstParty" };
+const PRO_ACCOUNT: ServedAccount = { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Pro" };
+
+function serve(account: ServedAccount, ids: readonly string[], refused?: string) {
+  const models = ids.map((id) => ({
+    value: id,
+    resolvedModel: id,
+    displayName: id,
+    description: "",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "medium", "high"],
+  }));
+  writeFileSync(servedFile, JSON.stringify({ answer: { models, account }, refused }));
+}
+
+const claudeModels = (service: Service) =>
+  service.agents
+    .listModels()
+    .filter((model) => model.provider === "claude")
+    .map((model) => model.id)
+    .sort();
+
+async function listsModels(label: string, service: Service, expected: readonly string[]) {
+  const wanted = expected.toSorted().join();
+  await waitFor(label, () => claudeModels(service).join() === wanted).catch(() => {});
+  pass(label, claudeModels(service).join() === wanted, claudeModels(service));
+}
+
+async function opusOnProPlan() {
+  writeSignIn("rt-pro");
+  serve(PRO_ACCOUNT, [SONNET, OLDER_SONNET, HAIKU]);
+  let service = await openService("pro-plan", null);
+  try {
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("A Pro plan with no Opus in Claude's list still offers Opus", service, [
+      SONNET,
+      OLDER_SONNET,
+      HAIKU,
+      OPUS,
+      OLDER_OPUS,
+    ]);
+    const agentId = await service.create("Opus", "PRO-OPUS-FIRST", OPUS);
+    const other = await service.create("Older", "PRO-OLDER-FIRST", OLDER_OPUS);
+    const turns = [turnsWith("PRO-OPUS-FIRST"), turnsWith("PRO-OLDER-FIRST")].map((own) =>
+      own.map((turn) => turn.model),
+    );
+    pass("An agent on an offered Opus runs on it", turns.flat().join() === [OPUS, OLDER_OPUS].join(), turns);
+
+    await service.close();
+    service = await openService("pro-plan", null);
+    await runCauseEffect(service.agents.initialize());
+    await runCauseEffect(service.agents.restartProvider("claude"));
+    const afterRestart = await service.send(agentId, "PRO-OPUS-RESTART");
+    const saved = () => [agentId, other].map((id) => service.store.get(id)?.model);
+    pass(
+      "The agents stay on Opus after a restart",
+      afterRestart.turns.map((turn) => turn.model).join() === OPUS && saved().join() === [OPUS, OLDER_OPUS].join(),
+      { turns: afterRestart.turns, saved: saved() },
+    );
+
+    serve(PRO_ACCOUNT, [SONNET, OLDER_SONNET, HAIKU], OPUS);
+    const refusals = [
+      await service.send(agentId, "PRO-OPUS-REFUSED-ONE"),
+      await service.send(agentId, "PRO-OPUS-REFUSED-TWO"),
+      await service.send(agentId, "PRO-OPUS-REFUSED-THREE"),
+    ];
+    pass(
+      "When Claude refuses Opus, the message shows the reason and the agent does not go to another model",
+      refusals.every(({ status }) => status === "failed") &&
+        refusals.some(({ error }) => error?.includes("may not have access")) &&
+        saved().join() === [OPUS, OLDER_OPUS].join(),
+      { refusals, saved: saved() },
+    );
+    serve(PRO_ACCOUNT, [SONNET, OLDER_SONNET, HAIKU]);
+  } finally {
+    await service.close();
+    await rm(servedFile, { force: true });
+  }
+}
+
+async function plansWithTheirOwnList() {
+  writeSignIn("rt-own-list");
+  const settingsFile = join(claudeHome, "settings.json");
+  const cases: { name: string; account: ServedAccount; ids: string[]; settings?: object; address?: string }[] = [
+    { name: "a Max plan", account: { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Max" }, ids: [SONNET, HAIKU] },
+    { name: "an account with no plan", account: FIRST_PARTY_ACCOUNT, ids: [SONNET, HAIKU] },
+    { name: "Bedrock", account: { ...PRO_ACCOUNT, apiProvider: "bedrock" }, ids: [SONNET, HAIKU] },
+    { name: "a Pro plan whose list has an Opus model", account: PRO_ACCOUNT, ids: [SONNET, OLDER_OPUS] },
+    { name: "a Pro plan with no known Sonnet model", account: PRO_ACCOUNT, ids: [HAIKU] },
+    { name: "another API address", account: PRO_ACCOUNT, ids: [SONNET, HAIKU], address: "http://127.0.0.1:9" },
+    {
+      name: "another API address in the Claude settings",
+      account: PRO_ACCOUNT,
+      ids: [SONNET, HAIKU],
+      settings: { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:9" } },
+    },
+    {
+      name: "a model limit in the Claude settings",
+      account: PRO_ACCOUNT,
+      ids: [SONNET, HAIKU],
+      settings: { availableModels: ["sonnet", "haiku"] },
+    },
+  ];
+  for (const [index, { name, account, ids, settings, address }] of cases.entries()) {
+    serve(account, ids);
+    if (settings) writeFileSync(settingsFile, JSON.stringify(settings));
+    if (address) process.env.ANTHROPIC_BASE_URL = address;
+    const service = await openService(`own-list-${index}`, null);
+    try {
+      await runCauseEffect(service.agents.initialize());
+      await listsModels(`OpenBot adds no model for ${name}`, service, ids);
+    } finally {
+      delete process.env.ANTHROPIC_BASE_URL;
+      await service.close();
+      await rm(settingsFile, { force: true });
+      await rm(servedFile, { force: true });
+    }
+  }
+}
+
 await writeFile(executable, FAKE_CLAUDE, { mode: 0o755 });
 try {
   await endedPlan();
+  await scriptMessagesWaitForSignIn();
   await firstKeyAfterEndedPlan();
   await firstKeyAfterTerminalSignIn();
   await refusedPlan();
+  claudeFolderPathsInTheChat();
+  await brokenClaudeFolder();
   await refusedSavedKey();
   await refusedCredential(
     "host-token",
@@ -655,6 +935,8 @@ try {
   await refusedTokenSetting();
   await refusedSettingsFile();
   await otherRefusals();
+  await opusOnProPlan();
+  await plansWithTheirOwnList();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

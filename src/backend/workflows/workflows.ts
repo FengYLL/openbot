@@ -175,6 +175,7 @@ import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-gi
 import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
 import { publicQueuedEvent, type QueuedTriggerSource, type StoredQueuedEvent } from "./workflow-queue-store";
+import { agentRunKey, type WorkflowRunStarter } from "./workflow-run-starter";
 import {
   isOpenRun,
   isOpenStep,
@@ -214,9 +215,11 @@ import {
   nextActions,
   runScope,
   soloInputs,
+  stepInputText,
   stepRecord,
   unsupportedNode,
   usedMediaSettings,
+  type WalkInput,
   walksAlike,
 } from "./workflow-walk";
 
@@ -317,6 +320,12 @@ export interface WorkflowRunEnd {
   stepKinds: WorkflowNodeKind[];
 }
 
+export interface StartedWorkflowRunEnd {
+  starter: WorkflowRunStarter;
+  reportKey: string;
+  report: { workflowId: string; runId: string; number: number; title: string; status: WorkflowRunEnd["status"] };
+}
+
 type WorkflowToolAnswer =
   | { kind: "none" }
   | { kind: "several" }
@@ -386,6 +395,7 @@ export interface WorkflowsDependencies {
   rearm(): void;
   timezone(): string;
   runEnded?: (end: WorkflowRunEnd) => void;
+  reportToStarter?: (end: StartedWorkflowRunEnd) => Effect.Effect<void>;
   github: WorkflowGitHubStore;
   githubApp(): string | null;
   watchGitHub?: (repositories: string[]) => void;
@@ -451,7 +461,12 @@ interface WorkflowsShape {
   versions(workflowId: string): Effect.Effect<WorkflowVersion[], WorkflowFailed>;
   restoreVersion(input: WorkflowVersionInput): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   versionGraph(input: WorkflowVersionInput): Effect.Effect<WorkflowGraph, WorkflowFailed>;
-  startRun(input: StartWorkflowRunInput, runInput?: string): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
+  startRun(
+    input: StartWorkflowRunInput,
+    runInput?: string,
+    starter?: WorkflowRunStarter,
+  ): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
+  agentRunWorks(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   startScheduled(start: ScheduledWorkflowStart): Effect.Effect<void, WorkflowFailed>;
   receiveWebhook(delivery: WorkflowWebhookDelivery): Effect.Effect<WorkflowWebhookResult, WorkflowFailed>;
   receiveGitHub(event: WorkflowGitHubEventInput): Effect.Effect<WorkflowGitHubResult, WorkflowFailed>;
@@ -1411,19 +1426,20 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const stepInput = (
           node: WorkflowNode,
           workflowId: string,
-          inputs: readonly string[],
+          inputs: readonly WalkInput[],
           graph: WorkflowGraph,
           latest: ReadonlyMap<string, StoredWorkflowStep>,
         ) => {
           if (node.kind === "output") {
+            const texts = inputs.map((input) => input.text);
             const message = fieldText(node, "message");
             const filled = message.trim()
               ? fillWorkflowTemplate(message, templateValues(graph, node.id, latest, "person"))
               : null;
-            if (fieldText(node, "target") === "github") return githubOutputInput(inputs, filled);
-            return filled ?? inputText(readableAnswerInputs(graph, node.id, latest, inputs));
+            if (fieldText(node, "target") === "github") return githubOutputInput(texts, filled);
+            return filled ?? inputText(readableAnswerInputs(graph, node.id, latest, texts));
           }
-          const text = inputText(inputs);
+          const text = stepInputText(graph, node, inputs);
           if (node.kind !== "agent") return text;
           const task = fillWorkflowTemplate(fieldText(node, "task"), templateValues(graph, node.id, latest));
           const fields = workflowAnswerFieldsOf(node);
@@ -1503,6 +1519,33 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           };
         };
 
+        const startingRuns = new Set<string>();
+
+        const reportToStarter = Effect.fn("Workflows.reportToStarter")(function* (
+          run: StoredWorkflowRun,
+          status: WorkflowRunEnd["status"],
+        ) {
+          if (!dependencies.reportToStarter || !isOpenRun(run) || startingRuns.has(run.id)) return;
+          const starter = runs.starterOf(run.id);
+          const title = store.detail(run.workflowId)?.summary.title;
+          if (!starter || title === undefined) return;
+          yield* dependencies.reportToStarter({
+            starter,
+            reportKey: `workflow-run-report:${run.id}:${runs.steps(run.id).length}`,
+            report: { workflowId: run.workflowId, runId: run.id, number: run.number, title, status },
+          });
+        });
+
+        const agentRunWorks = (agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null) =>
+          runs
+            .openAgentRuns()
+            .some(
+              ({ starter, awaitsApproval }) =>
+                starter.agentId === agentId &&
+                starter.taskId === taskId &&
+                (turnIds === null ? !awaitsApproval : turnIds.has(starter.turnId)),
+            );
+
         const advance = Effect.fn("Workflows.advance")(function* (runId: string) {
           const run = runs.run(runId);
           if (!run) return;
@@ -1552,6 +1595,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   : ends.some((step) => step.status === "stopped")
                     ? "stopped"
                     : "done";
+          if (status === "done" || status === "failed" || status === "stopped") yield* reportToStarter(run, status);
           const endedAt = now();
           if (!runs.setRunStatus(run.id, status, null, endedAt)) return;
           changed(run.workflowId);
@@ -1812,12 +1856,19 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           );
           if (started.created) {
             changed(workflowId);
-            yield* advance(started.run.id);
+            startingRuns.add(started.run.id);
+            yield* advance(started.run.id).pipe(
+              Effect.ensuring(Effect.sync(() => startingRuns.delete(started.run.id))),
+            );
           }
           return { run: runs.run(started.run.id) ?? started.run, created: started.created };
         });
 
-        const startRun = Effect.fn("Workflows.startRun")(function* (input: StartWorkflowRunInput, runInput?: string) {
+        const startRun = Effect.fn("Workflows.startRun")(function* (
+          input: StartWorkflowRunInput,
+          runInput?: string,
+          starter?: WorkflowRunStarter,
+        ) {
           return yield* locked(
             Effect.gen(function* () {
               const detail = yield* attempt(() => detailOf(input.workflowId));
@@ -1837,7 +1888,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               const { run } = yield* begin(detail, from, {
                 source: "manual",
                 scheduledFor: null,
-                idempotencyKey: `manual:${input.requestId}`,
+                idempotencyKey: starter ? agentRunKey(input.requestId, starter) : `manual:${input.requestId}`,
                 payload: runInput ?? null,
               });
               return runDetail(run);
@@ -2882,6 +2933,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           restoreVersion,
           versionGraph,
           startRun,
+          agentRunWorks,
           startScheduled,
           receiveWebhook,
           receiveGitHub,

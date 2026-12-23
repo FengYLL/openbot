@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release mobile version"
+  short_description: "Bump, build and send the mobile app to TestFlight and Google Play"
+  default_prompt: "Use $mobile-release-version to release the next patch version of the mobile app to TestFlight and Google Play."

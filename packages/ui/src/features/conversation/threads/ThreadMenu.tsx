@@ -68,6 +68,10 @@ function ThreadMenuTrigger(
   const { t } = useText();
   const active = () => props.tabs.find((thread) => thread.id === props.activeId);
   const switcher = () => (props.mode === "compact" ? active() : undefined);
+  const shownInRow = (id: string) =>
+    id === props.activeId ||
+    props.besideIds?.includes(id) === true ||
+    (props.mode === "tabs" && props.tabs.some((tab) => tab.id === id));
   const unreadInMenu = () =>
     props.threads.some(
       (thread) =>
@@ -75,6 +79,9 @@ function ThreadMenuTrigger(
         thread.id !== props.activeId &&
         (props.mode !== "tabs" || !props.tabs.some((tab) => tab.id === thread.id)),
     );
+  const notShown = () => props.threads.filter((thread) => !shownInRow(thread.id)).length;
+  const notShownText = () => t("conversation.threads.notShownCount", { count: notShown() });
+  const counted = () => props.mode === "tabs" && notShown() > 0;
   const allLabel = () => t(unreadInMenu() ? "conversation.threads.allUnread" : "conversation.threads.all");
   return (
     <Show
@@ -83,13 +90,17 @@ function ThreadMenuTrigger(
         <DropdownMenu.Trigger
           class={buttonVariants({
             variant: "ghost",
-            size: "icon-sm",
-            class: "agent-threads-icon-button agent-threads-menu-button no-drag",
+            size: counted() ? "sm" : "icon-sm",
+            class: `${counted() ? "agent-threads-menu-count" : "agent-threads-icon-button"} agent-threads-menu-button no-drag`,
           })}
-          aria-label={allLabel()}
+          aria-label={counted() ? undefined : allLabel()}
+          aria-description={counted() ? allLabel() : notShown() > 0 ? notShownText() : undefined}
           title={allLabel()}
         >
           <ChevronDown aria-hidden="true" />
+          <Show when={counted()}>
+            <span>{notShownText()}</span>
+          </Show>
           <Show when={unreadInMenu()}>
             <span class="agent-threads-menu-unread" aria-hidden="true" />
           </Show>
@@ -102,7 +113,9 @@ function ThreadMenuTrigger(
           data-attention={threadAttention(thread().status)}
           title={thread().title}
           aria-label={t("conversation.threads.current", { title: thread().title })}
-          aria-description={unreadInMenu() ? t("conversation.threads.allUnread") : undefined}
+          aria-description={
+            unreadInMenu() ? t("conversation.threads.allUnread") : notShown() > 0 ? notShownText() : undefined
+          }
           aria-keyshortcuts="Shift+F10"
           onContextMenu={(event: MouseEvent) => {
             event.preventDefault();

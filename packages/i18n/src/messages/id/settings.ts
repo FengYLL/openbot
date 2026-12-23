@@ -207,6 +207,10 @@ export const messages = {
   "settings.agentModels.changeOnModel": "Ubah agen dengan {model}",
   "settings.agentModels.change": { other: "Ubah {count} agen" },
   "settings.agentModels.newModel": "Model baru",
+  "settings.agentModels.keepEffort": "Pertahankan yang sekarang",
+  "settings.agentModels.effortReplaced": {
+    other: "{count} agen beralih ke {effort}, karena {model} tidak memiliki tingkat upayanya saat ini.",
+  },
   "settings.agentModels.alreadyUse": { other: "{count} agen sudah menggunakannya." },
   "settings.agentModels.cannotUse": {
     other: "{count} agen hanya bekerja di foldernya dan tidak dapat menggunakannya.",
@@ -969,6 +973,15 @@ export const messages = {
   "settings.voice.talkKey.reset": "Reset",
   "settings.tab.keyboard.title": "Papan ketik",
   "settings.tab.keyboard.description": "Ubah pintasan papan ketik di perangkat ini.",
+  "settings.tab.readAloud.title": "Bacakan",
+  "settings.tab.readAloud.description": "Dengarkan teks yang Anda pilih di aplikasi apa pun di komputer ini.",
+  "settings.readAloud.voice.title": "Suara pembacaan",
+  "settings.readAloud.cloudNotice":
+    "OpenBot mengirim teks yang Anda dengarkan ke {provider}. Kata sandi dan kunci API yang dikenali dihapus terlebih dahulu.",
+  "settings.readAloud.checkKey": "Periksa kunci API {provider} di Pengaturan > Bacakan.",
+  "settings.readAloud.keepLoaded.title": "Biarkan model tetap dimuat",
+  "settings.readAloud.keepLoaded.description":
+    "Pembacaan dimulai lebih cepat, tetapi OpenBot memakai lebih banyak memori.",
   "settings.shortcuts.section": "Pintasan",
   "settings.shortcuts.fixed.section": "Pintasan tetap",
   "settings.shortcuts.command.readSelection": "Bacakan teks yang dipilih",
@@ -1011,6 +1024,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Otomatis",
   "settings.voice.live.accountDescription":
     "Akun ChatGPT untuk suara langsung. Pilih akun dengan paket yang mencakup fitur suara.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Otomatis",
+  "settings.voice.live.modelDescription":
+    "Berlaku untuk percakapan suara Anda berikutnya. Otomatis mempertahankan model standar. Server dengan versi OpenBot yang lebih lama juga menggunakan model standar.",
   "settings.voice.server.section": "Server suara",
   "settings.voice.server.title": "Server yang kompatibel dengan OpenAI",
   "settings.voice.server.notSetUp": "Belum disiapkan",

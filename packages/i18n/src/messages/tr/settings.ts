@@ -203,6 +203,11 @@ export const messages = {
   "settings.agentModels.changeOnModel": "{model} kullanan ajanları değiştir",
   "settings.agentModels.change": { one: "{count} ajanı değiştir", other: "{count} ajanı değiştir" },
   "settings.agentModels.newModel": "Yeni model",
+  "settings.agentModels.keepEffort": "Mevcut düzeyi koru",
+  "settings.agentModels.effortReplaced": {
+    one: "{model} mevcut efor düzeyini sunmadığı için {count} ajan {effort} düzeyine geçecek.",
+    other: "{model} mevcut efor düzeylerini sunmadığı için {count} ajan {effort} düzeyine geçecek.",
+  },
   "settings.agentModels.alreadyUse": { one: "{count} ajan zaten kullanıyor.", other: "{count} ajan zaten kullanıyor." },
   "settings.agentModels.cannotUse": {
     one: "{count} ajan yalnızca kendi klasöründe çalışıyor ve bunu kullanamaz.",
@@ -952,6 +957,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "Başa dön",
   "settings.tab.keyboard.title": "Klavye",
   "settings.tab.keyboard.description": "Bu cihazdaki klavye kısayollarını değiştirin.",
+  "settings.tab.readAloud.title": "Sesli okuma",
+  "settings.tab.readAloud.description": "Bu bilgisayardaki herhangi bir uygulamada seçtiğiniz metni dinleyin.",
+  "settings.readAloud.voice.title": "Okuma sesi",
+  "settings.readAloud.cloudNotice":
+    "OpenBot, dinlediğiniz metni {provider} hizmetine gönderir. Tanıdığı parolaları ve API anahtarlarını önce kaldırır.",
+  "settings.readAloud.checkKey": "Ayarlar > Sesli okuma bölümünde {provider} API anahtarını kontrol edin.",
+  "settings.readAloud.keepLoaded.title": "Modeli yüklü tut",
+  "settings.readAloud.keepLoaded.description": "Okuma daha hızlı başlar ama OpenBot daha fazla bellek kullanır.",
   "settings.shortcuts.section": "Kısayollar",
   "settings.shortcuts.fixed.section": "Sabit kısayollar",
   "settings.shortcuts.command.readSelection": "Seçili metni sesli oku",
@@ -993,6 +1006,10 @@ export const messages = {
   "settings.voice.live.account": "Hesap",
   "settings.voice.live.accountAutomatic": "Otomatik",
   "settings.voice.live.accountDescription": "Canlı sesin kullandığı ChatGPT hesabı. Planı sesi içeren bir hesap seçin.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Otomatik",
+  "settings.voice.live.modelDescription":
+    "Bir sonraki sesli konuşmanızda geçerli olur. Otomatik, standart modeli korur. Daha eski bir OpenBot sürümü kullanan sunucu da standart modeli kullanır.",
   "settings.voice.recognition.title": "Konuşma tanıma",
   "settings.voice.recognition.changeLabel": "Konuşma tanıma modelini değiştir",
   "settings.voice.replyVoice.title": "Yanıt sesi",

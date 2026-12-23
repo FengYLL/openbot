@@ -1,9 +1,53 @@
+import type { AppFormat, AppTranslate } from "@openbot/i18n";
 import type { AgentMessage, ChatActionMarkerModel, RoutineRunMarkerModel } from "../../data";
 import { dayMarkerLabel } from "./chat-day-markers";
 
 const CHAT_GROUPING_WINDOW_MS = 5 * 60_000;
 
-export const CHAT_TIME_GAP_MS = 60 * 60 * 1000;
+const CHAT_TIME_GAP_MS = 15 * 60_000;
+
+const ACTIVITY_MARKER_KINDS: ReadonlySet<ChatActionMarkerModel["kind"]> = new Set([
+  "agent-message",
+  "agent-message-group",
+  "routine-run",
+  "routine-run-group",
+  "activity-group",
+]);
+
+function drawsOwnTime(message: AgentMessage): boolean {
+  const marker = message.actionMarker;
+  if (!marker || !ACTIVITY_MARKER_KINDS.has(marker.kind)) return false;
+  return marker.kind !== "routine-run" || !marker.card;
+}
+
+function rowEndedAt(message: AgentMessage): string | undefined {
+  if (message.meetTranscript) return message.meetTranscript.lastMessageAt;
+  const marker = message.actionMarker;
+  return marker?.kind === "routine-run-cards" ? marker.runs.at(-1)?.marker.timestamp : marker?.timestamp;
+}
+
+function pauseStartedAt(previous: AgentMessage, currentIso: string): string | undefined {
+  const endedAt = rowEndedAt(previous);
+  if (endedAt === undefined) return previous.createdAt;
+  return Date.parse(endedAt) > Date.parse(currentIso) ? currentIso : endedAt;
+}
+
+export function timeMarkerLabel(
+  previous: AgentMessage | undefined,
+  current: AgentMessage,
+  options: { t: AppTranslate; format: AppFormat; showGaps: boolean },
+): string | null {
+  const { t, format, showGaps } = options;
+  if (current.createdAt === undefined) return previous === undefined ? (current.time ?? t("chat.day.now")) : null;
+  const newDay = dayMarkerLabel(previous?.createdAt, current.createdAt, { t, format });
+  if (newDay !== null || previous === undefined || !showGaps) return newDay;
+  if (drawsOwnTime(previous) && drawsOwnTime(current)) return null;
+  return dayMarkerLabel(pauseStartedAt(previous, current.createdAt), current.createdAt, {
+    t,
+    format,
+    gapMs: CHAT_TIME_GAP_MS,
+  });
+}
 
 export interface SenderRunRow {
   author: string;

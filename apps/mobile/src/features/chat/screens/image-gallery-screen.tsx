@@ -6,11 +6,15 @@ import { useEffect, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { savesToPhotos, useAttachmentFiles } from "@/features/chat/components/attachment-preview";
+import { useVideoPlayback } from "@/features/chat/components/chat-file-stack";
+import { ChatFileTile } from "@/features/chat/components/chat-file-tile";
 import { ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import { ChatGalleryTile } from "@/features/chat/components/chat-image-gallery";
 import { ChatImageViewerProvider } from "@/features/chat/components/chat-image-viewer";
+import { useDownloadFiles } from "@/features/chat/components/use-file-transfer";
 import { galleryTiles } from "@/features/chat/model/image-gallery-layout";
 import { type ImageGalleryEntry, imageGallery } from "@/features/chat/model/image-gallery-store";
+import { useUnrequestedLargeFiles } from "@/features/chat/model/large-files";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
 import { haptics } from "@/shared/lib/haptics";
@@ -23,6 +27,8 @@ const HEADER_OFFSET = 8;
 const HEADER_HEIGHT = 48;
 const PADDING = 16;
 const GAP = 4;
+const TILE_RADIUS = 10;
+const NO_FILES: ImageGalleryEntry["images"] = [];
 
 export function ImageGalleryScreen() {
   const { galleryId } = useLocalSearchParams<{ galleryId: string }>();
@@ -45,7 +51,14 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
   const headerBottom = insets.top + HEADER_OFFSET + HEADER_HEIGHT + HEADER_OFFSET;
   const gridWidth = Math.max(width - insets.left - insets.right - PADDING * 2, 1);
   const layout = galleryTiles(entry.images.length, gridWidth, GAP);
-  const title = t("mobile.chat.imageGallery.count", { count: entry.images.length });
+  const ofFiles = entry.kind === "files";
+  const count = entry.images.length;
+  const title = ofFiles
+    ? t("mobile.chat.fileGallery.count", { count })
+    : t("mobile.chat.imageGallery.count", { count });
+  const video = useVideoPlayback(TILE_RADIUS);
+  const waiting = useUnrequestedLargeFiles(entry.serverId, ofFiles ? entry.images : NO_FILES);
+  const downloadFiles = useDownloadFiles(entry.serverId);
 
   const save: MenuAction = {
     id: "save",
@@ -53,7 +66,20 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
     image: saved ? "checkmark" : "square.and.arrow.down",
     attributes: { disabled: files.busy || saved },
   };
+  const downloadAll: MenuAction = {
+    id: "download",
+    title: t("mobile.chat.fileGallery.downloadAll"),
+    image: "square.and.arrow.down",
+  };
+  const saveToFiles: MenuAction = {
+    id: "save-files",
+    title: t("mobile.chat.message.saveAllToFiles"),
+    image: "folder",
+    attributes: { disabled: files.busy },
+  };
   const actions: MenuAction[] = [
+    ...(waiting.length > 0 ? [downloadAll] : []),
+    ...(ofFiles ? [saveToFiles] : []),
     ...(entry.images.some(savesToPhotos) ? [save] : []),
     {
       id: "share",
@@ -80,9 +106,21 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
           <View style={{ width: gridWidth, height: layout.height }}>
             {entry.images.map((attachment, index) => {
               const tile = layout.tiles[index];
-              return tile ? (
+              if (!tile) return null;
+              return ofFiles ? (
+                <ChatFileTile
+                  key={attachment.id}
+                  attachment={attachment}
+                  serverId={entry.serverId}
+                  tile={tile}
+                  radius={TILE_RADIUS}
+                  playedId={video.played?.attachment.id ?? null}
+                  hiddenSource={video.hiddenSource}
+                  onPlay={video.play}
+                />
+              ) : (
                 <ChatGalleryTile key={attachment.id} attachment={attachment} serverId={entry.serverId} tile={tile} />
-              ) : null;
+              );
             })}
           </View>
         </ScrollView>
@@ -126,6 +164,11 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
             actions={actions}
             onPressAction={({ nativeEvent }) => {
               if (nativeEvent.event === "share") files.shareAll();
+              else if (nativeEvent.event === "download") downloadFiles(waiting);
+              else if (nativeEvent.event === "save-files")
+                void files.saveToFiles().then((done) => {
+                  if (done) void haptics.notification("success");
+                });
               else if (nativeEvent.event === "save")
                 void files.saveAllToPhotos().then((done) => {
                   if (!done) return;
@@ -148,7 +191,7 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
               <View
                 accessible
                 accessibilityRole="button"
-                accessibilityLabel={t("mobile.chat.imageGallery.options")}
+                accessibilityLabel={t(ofFiles ? "mobile.chat.fileGallery.options" : "mobile.chat.imageGallery.options")}
                 accessibilityState={{ busy: files.busy }}
                 className="flex-1 items-center justify-center"
               >
@@ -160,6 +203,7 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
         <SheetScrollEdgeEffect
           style={{ height: headerBottom + 18, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
         />
+        {video.viewer}
       </View>
     </ChatImageViewerProvider>
   );

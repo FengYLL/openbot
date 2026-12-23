@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { messagingStatusChanges } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type {
@@ -92,6 +92,24 @@ const browser: AgentBrowserHost = {
 const sent: { method: TelegramCallMethod; text: string }[] = [];
 let nextMessageId = 900;
 let refuseNextPost = false;
+const UPGRADED_CHAT = "-4567890";
+const NEW_CHAT_WITH_ID = "-1009876543210";
+const OLDER_RELAY_CHAT = "-4567891";
+const UPGRADED_FILE_CHAT = "-4567892";
+const NO_TOPIC = 77;
+const upgraded = new Map<string, string | null>([
+  [UPGRADED_CHAT, NEW_CHAT_WITH_ID],
+  [OLDER_RELAY_CHAT, null],
+  [UPGRADED_FILE_CHAT, null],
+]);
+const unlinked: string[] = [];
+const placements: DynamicRecord[] = [];
+
+const refused = (description: string, migratedTo: string | null = null) =>
+  Effect.fail(new MessagingAdapterError({ cause: new TelegramCallError(400, description, null, migratedTo) }));
+
+const upgradedChat = (chatId: string) =>
+  refused("Bad Request: group chat was upgraded to a supergroup chat", upgraded.get(chatId) ?? null);
 
 const ingress: MessagingIngress = {
   acquire: () => () => {},
@@ -110,7 +128,15 @@ const ingress: MessagingIngress = {
       params: TelegramCallParams[M],
     ): Effect.Effect<TelegramCallResult, MessagingAdapterError> {
       assert.equal(botId, BOT);
-      if (method !== "sendMessage") return Effect.succeed({});
+      if ("file_name" in params) return Effect.succeed({ uploadToken: String(params.chat_id) });
+      if (method !== "sendMessage" || !("text" in params)) return Effect.succeed({});
+      if ("chat_id" in params && upgraded.has(String(params.chat_id))) return upgradedChat(String(params.chat_id));
+      const topic = "message_thread_id" in params ? params.message_thread_id : undefined;
+      if (topic === 1 || topic === NO_TOPIC) return refused("Bad Request: message thread not found");
+      placements.push({
+        topic: topic ?? null,
+        reply: "reply_parameters" in params ? (params.reply_parameters?.message_id ?? null) : null,
+      });
       if (refuseNextPost) {
         refuseNextPost = false;
         return Effect.fail(
@@ -122,7 +148,7 @@ const ingress: MessagingIngress = {
       return Effect.succeed({ messageId: nextMessageId });
     },
     download: unused,
-    upload: unused,
+    upload: (uploadToken) => upgradedChat(uploadToken),
   },
 };
 
@@ -176,6 +202,11 @@ async function boot<T>(use: (threads: MessagingThreads, messaging: MessagingServ
     drivers: [telegramDriver({ ingress, history: threads.history })],
     downloadsRoot: join(userData, "messaging-downloads"),
     ingress,
+    telegramApp: {
+      createLink: unused,
+      unlink: (chatId) => Effect.sync(() => void unlinked.push(chatId)),
+      openExternal: async () => {},
+    },
     sidebar,
   });
   await runCauseEffect(messaging.start());
@@ -195,7 +226,9 @@ function record(value: unknown): DynamicRecord {
 
 async function call(threads: MessagingThreads, tool: string, args: DynamicRecord) {
   const response = await runCauseEffect(
-    threads.outboundTool(AGENT, ROUTINE_TURN, tool, args, () => Effect.succeed([])),
+    threads.outboundTool(AGENT, ROUTINE_TURN, tool, args, (paths) =>
+      Effect.succeed(paths.map((path) => ({ name: basename(path), path, mimeType: "text/plain" }))),
+    ),
   );
   return { success: response.success, result: record(JSON.parse(response.contentItems[0]?.text ?? "{}")) };
 }
@@ -204,6 +237,25 @@ function messagesOf(result: DynamicRecord): DynamicRecord[] {
   const messages = result.messages;
   assert.ok(Array.isArray(messages), `The history has no message list: ${JSON.stringify(result)}`);
   return messages.map(record);
+}
+
+async function linkGroup(threads: MessagingThreads, chatId: string): Promise<string> {
+  const { connectionId } = threads.store.ensureConnection("telegram", chatId, "Upgraded group");
+  threads.store.updateConnection(connectionId, { enabled: true });
+  await runCauseEffect(
+    credentials.set(connectionId, { botId: BOT, chatId, botUsername: BOT_USERNAME, chatTitle: "Upgraded group" }),
+  );
+  return connectionId;
+}
+
+async function stopped(messaging: MessagingService, chatId: string): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  const state = () =>
+    messaging.telegramOverview().connections.find((connection) => connection.workspaceId === chatId)?.state;
+  while (state() !== "removed") {
+    assert.ok(Date.now() < deadline, `The old chat ${chatId} still shows ${state()}.`);
+    await new Promise((wake) => setImmediate(wake));
+  }
 }
 
 const connectionOf = (threads: MessagingThreads) => threads.store.connections()[0]?.connectionId ?? "";
@@ -319,6 +371,106 @@ try {
         [reportId, replyId, chainId],
       );
       return { messages, sent: sent.length };
+    });
+  });
+
+  await boot(async (threads) => {
+    const connection = connectionOf(threads);
+
+    await step("a post to topic 1 goes to General, and a missing topic still fails with its reason", async () => {
+      placements.length = 0;
+      for (const replyTo of ["t1", "t5", "t1:321", "321"]) {
+        const posted = await call(threads, "messaging_post", { connection, place: CHAT, text: "Topic post", replyTo });
+        assert.ok(posted.success, `${replyTo}: ${JSON.stringify(posted.result)}`);
+      }
+      assert.deepEqual(placements, [
+        { topic: null, reply: null },
+        { topic: 5, reply: null },
+        { topic: null, reply: 321 },
+        { topic: null, reply: 321 },
+      ]);
+      assert.ok(
+        threads.history.recent(connection, CHAT, "t0", 10).length > 0,
+        "The post is not in the General thread.",
+      );
+      const missing = await call(threads, "messaging_post", {
+        connection,
+        place: CHAT,
+        text: "Never arrives",
+        replyTo: `t${NO_TOPIC}`,
+      });
+      assert.equal(missing.success, false);
+      assert.match(String(missing.result.error), /no forum topic with the id in replyTo/u);
+      assert.ok(!String(missing.result.error).includes("Bad Request"), "The Telegram text reached the agent.");
+      return { placements, missing: missing.result };
+    });
+  });
+
+  const upgradedLinks = new Map<string, string>();
+  await boot(async (threads) => {
+    for (const chatId of [...upgraded.keys(), NEW_CHAT_WITH_ID])
+      upgradedLinks.set(chatId, await linkGroup(threads, chatId));
+  });
+
+  await boot(async (threads, messaging) => {
+    const link = (chatId: string) => upgradedLinks.get(chatId) ?? "";
+    const file = join(root, "report.txt");
+    writeFileSync(file, "report");
+    const cases: { name: string; chatId: string; post: DynamicRecord; later: RegExp }[] = [
+      {
+        name: "with the new chat id",
+        chatId: UPGRADED_CHAT,
+        post: { text: "Report" },
+        later: new RegExp(`linked again as connection ${link(NEW_CHAT_WITH_ID)}`, "u"),
+      },
+      {
+        name: "from a relay that does not send the new chat id",
+        chatId: OLDER_RELAY_CHAT,
+        post: { text: "Report" },
+        later: /or the group became a supergroup and got a new id/u,
+      },
+      {
+        name: "for a file",
+        chatId: UPGRADED_FILE_CHAT,
+        post: { files: [file] },
+        later: /or the group became a supergroup and got a new id/u,
+      },
+    ];
+    for (const { name, chatId, post, later } of cases)
+      await step(`a refusal ${name} stops the link to the old group`, async () => {
+        const args = { connection: link(chatId), place: chatId, ...post };
+        const first = await call(threads, "messaging_post", args);
+        assert.equal(first.success, false, JSON.stringify(first.result));
+        assert.match(String(first.result.error), /the group became a supergroup and got a new id/u);
+        assert.ok(!String(first.result.error).includes("Bad Request"), "The Telegram text reached the agent.");
+        await stopped(messaging, chatId);
+        const second = await call(threads, "messaging_post", args);
+        assert.match(String(second.result.error), later);
+        assert.equal(unlinked.filter((id) => id === chatId).length, 1);
+        assert.equal(credentials.status(link(chatId)), "saved");
+        return { first: first.result, second: second.result };
+      });
+
+    await step("the link to the new group and an unrelated refusal keep their state", async () => {
+      const posted = await call(threads, "messaging_post", {
+        connection: link(NEW_CHAT_WITH_ID),
+        place: NEW_CHAT_WITH_ID,
+        text: "Report",
+      });
+      assert.ok(posted.success, JSON.stringify(posted.result));
+      refuseNextPost = true;
+      const other = await call(threads, "messaging_post", {
+        connection: connectionOf(threads),
+        place: CHAT,
+        text: "Report",
+      });
+      assert.match(String(other.result.error), /telegram_400/u);
+      const states = messaging
+        .telegramOverview()
+        .connections.filter((connection) => [CHAT, NEW_CHAT_WITH_ID].includes(connection.workspaceId))
+        .map((connection) => connection.state);
+      assert.deepEqual(states, ["connected", "connected"]);
+      return { states };
     });
   });
 

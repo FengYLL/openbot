@@ -20,6 +20,7 @@ export const messages = {
   "error.provider.acpServerLostEnded": "{provider} a perdu sa connexion, OpenBot a donc arrêté son processus.",
   "error.provider.acpModelLimited":
     "{provider} ne peut pas utiliser ce modèle pour le moment. Réessayez dans un instant ou choisissez un autre modèle.",
+  "error.provider.acpStopUnfinished": "{provider} n’a pas terminé un tour arrêté, OpenBot a donc arrêté son processus.",
   "error.provider.acpSettingsTimedOut": "{provider} n’a pas répondu à temps. Réessayez dans un instant.",
   "error.provider.acpPlanUsedUp":
     "{provider} indique que votre forfait est épuisé. Choisissez un autre modèle ou passez à un forfait {provider} supérieur.",
@@ -254,6 +255,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Sur cet ordinateur, Codex utilise un autre fournisseur de modèles, et ce fournisseur n’utilise ni connexion ChatGPT ni clé d’API OpenAI. Les agents ChatGPT peuvent utiliser ce fournisseur dès maintenant. Pour utiliser votre compte ChatGPT, remettez OpenAI comme fournisseur de modèles de Codex.",
   "error.provider.signInExpired": "Votre connexion à {provider} a expiré. Reconnectez-vous pour continuer.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude ne peut pas renouveler sa connexion, car son dossier {path} n'est pas disponible. Branchez le disque qui contient ce dossier ou renommez le lien pour que Claude puisse créer un nouveau dossier. Puis réessayez.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude ne peut pas renouveler sa connexion, car il ne peut pas écrire dans son dossier {path}. Donnez à votre compte utilisateur l'accès en écriture à ce dossier, puis envoyez votre message à nouveau.",
   "error.provider.cliActivateFailed": "OpenBot n’a pas pu activer la CLI gérée.",
   "error.provider.noMainlandChinaSignIn": "{provider} n’a pas de connexion pour la Chine continentale.",
   "error.provider.cliNewVersionNotStarted": "La nouvelle version n’a pas démarré.",
@@ -338,6 +343,8 @@ export const messages = {
     "OpenCode n'a pas pu lire le raisonnement de ce modèle avec cet effort. Sélectionnez un effort plus faible ou un autre modèle, puis renvoyez votre message.",
   "error.provider.opencodeModelNotServed":
     "Le fournisseur du modèle ne propose pas ce modèle à votre compte pour le moment. Choisissez un autre modèle, puis renvoyez votre message.",
+  "error.provider.opencodeToolFormatRefused":
+    "Ce modèle ne peut pas lire le format d’entrée d’un outil de l’une de vos apps, donc cet agent n’a pas répondu. Choisissez un autre modèle, ou désactivez une app à la fois dans Marketplace, Apps, puis renvoyez votre message. L’outil peut aussi venir d’un serveur MCP de vos propres réglages OpenCode.",
   "error.provider.opencodeSafetyBlocked":
     "Le fournisseur du modèle a bloqué ce message à cause de ses règles de sécurité. Renvoyez votre demande avec d'autres mots. S'il bloque aussi vos prochains messages, commencez une nouvelle conversation ou choisissez un autre modèle.",
   "error.provider.opencodeNetwork":
@@ -378,9 +385,13 @@ export const messages = {
     "{provider} a effectué quelques étapes, puis a terminé le tour sans réponse. Demandez à l'agent ce qu'il a fait avant d'envoyer à nouveau la même demande.",
   "error.provider.stepsWithoutAnswer":
     "{provider} a effectué quelques étapes, mais n'a pas répondu. Demandez à l'agent ce qu'il a fait avant de réessayer.",
+  "error.provider.routineNoReport":
+    "{provider} a effectué quelques étapes, mais n'a envoyé aucun rapport. Ouvrez l'exécution pour voir ce que l'agent a fait avant de relancer la routine.",
   "error.provider.acpRefusedNoReason": "{provider} s’est arrêté sans réponse. Renvoyez le message.",
   "error.provider.channelNoAnswer":
     "{provider} a terminé le tour sans réponse. Dans le canal, cliquez sur Continuer pour relancer la tâche, ou sur Réattribuer pour la confier à un autre membre.",
+  "error.provider.channelStepsWithoutAnswer":
+    "{provider} a effectué quelques étapes, mais n'a pas répondu. Avec Continuer, ces étapes peuvent se répéter.",
   "error.provider.acpProcessStopped": "{provider} s’est arrêté avant de répondre. Renvoyez le message.",
   "error.provider.acpProcessStoppedWithOutput":
     "{provider} s’est arrêté avant de répondre. Renvoyez le message. Il a écrit : {detail}",
@@ -461,6 +472,10 @@ export const messages = {
     "Cursor n’a pas envoyé sa liste de modèles. Choisissez « Connecter » pour vous reconnecter à Cursor. Si ce message reste, vérifiez que votre forfait Cursor inclut des modèles.",
   "error.provider.geminiNoModels":
     "Gemini n’a pas envoyé sa liste de modèles. Choisissez « Connecter » pour vous reconnecter avec Google. Si ce message reste, vérifiez que votre compte Google peut utiliser Gemini.",
+  "error.provider.geminiModelsVerifyAccount":
+    "Google doit vérifier ce compte Google avant que Gemini puisse l’utiliser. Connectez-vous à l’application Google Antigravity avec ce compte et terminez les étapes de vérification. Choisissez ensuite « Connecter ».",
+  "error.provider.geminiModelsAccountRefused":
+    "Google ne permet pas à ce compte Google d’utiliser Gemini. Vous reconnecter avec ce compte ne résout rien. Choisissez « Connecter » et connectez-vous avec un autre compte Google.",
   "error.provider.clineArchivePath": "L’archive Cline contient un chemin inattendu.",
   "error.provider.clinePackageMismatch":
     "Le paquet Cline ne correspond pas au catalogue des environnements d’exécution.",
@@ -515,10 +530,16 @@ export const messages = {
   "error.provider.usageLimitReached": "Le compte a atteint sa limite d’utilisation.",
   "error.provider.claudeContextFull":
     "Cette conversation est devenue trop longue pour Claude. OpenBot a ouvert une nouvelle session Claude Code avec l’historique de la conversation. Réessayez.",
+  "error.provider.claudeCompactionStopped":
+    "Claude a compacté ce chat sans cesse, mais il reste trop plein. Votre prochain message ouvre une nouvelle session Claude. L’agent peut oublier des détails : répétez l’essentiel. Si cela se répète et si le modèle le permet, augmentez « Compacter les chats à » dans Réglages du serveur → Fournisseurs.",
   "error.provider.codexContextFull":
     "Cette discussion est devenue trop longue pour {provider}. OpenBot a démarré une nouvelle session {provider} avec l'historique récent de la discussion. Envoyez à nouveau votre message. Si ce message réapparaît, ouvrez les paramètres de l'agent et démarrez une nouvelle discussion.",
   "error.provider.codexContextRestarted":
     "Cette discussion est devenue trop longue pour {provider}. OpenBot a démarré une nouvelle session {provider} avec l'historique récent de la discussion et a renvoyé votre message.",
+  "error.provider.codexCompactionRefused":
+    "{provider} a refusé de compacter cette discussion. OpenBot a démarré une nouvelle session {provider} avec l'historique récent de la discussion. L'agent peut oublier des détails plus anciens. Envoyez à nouveau votre message. Si ce message réapparaît, démarrez une nouvelle discussion.",
+  "error.provider.codexCompactionRestarted":
+    "{provider} a refusé de compacter cette discussion. OpenBot a démarré une nouvelle session {provider} avec l'historique récent de la discussion et a renvoyé votre message. L'agent peut oublier des détails plus anciens.",
   "error.provider.claudeApiKeyNoCredit":
     "La clé API Anthropic n'a pas de crédit API. Un forfait Claude ne paie pas les requêtes faites avec une clé API. Ajoutez du crédit dans l'Anthropic Console, ou connectez-vous à Claude dans les réglages et sélectionnez le compte Claude dans le menu des modèles de l'agent.",
   "error.provider.claudeAccountNoCredit":
@@ -539,6 +560,8 @@ export const messages = {
     "Le service de Claude a bloqué cette requête. C'est en général un problème passager chez Claude, pas un problème avec votre compte. Renvoyez le message dans quelques minutes.",
   "error.provider.foreignReasoning":
     "{provider} n’a pas accepté le raisonnement précédent de cette conversation, car un autre compte ou une autre clé API l’a reçu. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
+  "error.provider.pinnedReasoning":
+    "{provider} n’a pu envoyer cette conversation à aucun fournisseur de modèles autorisé par vos paramètres {provider}, car seul le fournisseur qui a produit le raisonnement précédent de cette conversation peut le lire. Renvoyez votre message pour ouvrir une nouvelle session {provider} avec l’historique de la conversation.",
   "error.provider.blankHistoryText":
     "Le modèle n’a pas accepté cette conversation, car son historique enregistré contient un message vide. OpenBot a ouvert une nouvelle session {provider} avec l’historique de la conversation. Réessayez.",
   "error.provider.duplicateToolResult":
@@ -595,6 +618,8 @@ export const messages = {
     "OpenCode a refusé la requête sans en donner la cause. Cela peut arriver dans une longue conversation ou après un changement de modèle. OpenBot a démarré une nouvelle session OpenCode avec l’historique de la conversation. Réessayez. Si l’erreur continue, choisissez un autre modèle ou un effort plus faible.",
   "error.provider.opencodeInputRefused":
     "Le modèle a refusé le contenu de cette conversation sans en donner la cause. Un fichier de la conversation, comme un PDF ou une image, peut en être la cause. OpenBot a démarré une nouvelle session OpenCode avec l’historique de la conversation. Renvoyez votre message sans le fichier, ou choisissez un autre modèle.",
+  "error.provider.opencodeImageRequestCancelled":
+    "Le fournisseur du modèle a arrêté la requête avec votre image sans en donner la cause. OpenBot continue cette conversation sans l’image. Renvoyez votre message sans l’image, ou choisissez un modèle qui peut lire les images.",
   "error.provider.opencodeCompactionFailed":
     "Le modèle n’a pas pu résumer cette longue conversation pour libérer de la place dans sa fenêtre de contexte. OpenBot a démarré une nouvelle session OpenCode avec l’historique. Réessayez. Si l’erreur continue, choisissez un modèle plus puissant.",
   "error.provider.museMcpStartupFault":
@@ -722,6 +747,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "Ce compte {provider} est déjà connecté.",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google a utilisé un compte {provider} déjà connecté. Google utilise le compte connecté dans votre navigateur. Pour ajouter un autre compte, choisissez Ajouter un compte par code, puis le compte sur la page Google.",
+  "error.provider.accountNeedsSignIn":
+    "Ce compte {provider} est déjà dans la liste ({account}), mais il faut s'y reconnecter. Choisissez Se reconnecter pour ce compte dans Réglages du serveur → Fournisseurs.",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google a utilisé un compte {provider} déjà dans la liste ({account}), mais auquel il faut se reconnecter. Choisissez Se reconnecter pour ce compte. Pour ajouter un autre compte, choisissez Ajouter un compte par code, puis le compte sur la page Google.",
   "error.provider.accountDefault": "Le premier compte {provider} ne peut pas être supprimé.",
   "error.provider.accountUsesKey":
     "Ce compte {provider} utilise la clé API enregistrée et n'a pas de connexion. Changez la clé dans Réglages du serveur → Fournisseurs.",
@@ -736,6 +765,18 @@ export const messages = {
   "error.provider.accountsReadOnly":
     "Les comptes enregistrés du fournisseur sont illisibles. Mettez à jour OpenBot avant de les modifier.",
   "error.provider.accountSignedOut": "Ce compte {provider} est déconnecté. Reconnectez-vous.",
+  "error.provider.poolSignedOut": "Le compte 1 de {provider} est déconnecté. {reason}",
+  "error.provider.poolSignedOutNamed": "Le compte {provider} « {account} » est déconnecté. {reason}",
+  "error.provider.poolLeftOut":
+    "Tous les autres comptes sont hors du groupe. Reconnectez-vous ou remettez un compte dans le groupe dans Réglages du serveur > Fournisseurs.",
+  "error.provider.poolLimited":
+    "Tous les autres comptes ont atteint leur limite d’utilisation. Reconnectez-vous dans Réglages du serveur > Fournisseurs, ou renvoyez le message après la réinitialisation d’une limite.",
+  "error.provider.poolLimitedUntil":
+    "Tous les autres comptes ont atteint leur limite d’utilisation. Reconnectez-vous dans Réglages du serveur > Fournisseurs, ou renvoyez le message après cette heure : {time}.",
+  "error.provider.poolLeftOutOrLimited":
+    "Les autres comptes sont hors du groupe ou ont atteint leur limite d’utilisation. Reconnectez-vous ou remettez un compte dans le groupe dans Réglages du serveur > Fournisseurs.",
+  "error.provider.poolNoneReady":
+    "Aucun autre compte du groupe n’est prêt. Reconnectez-vous ou vérifiez les comptes dans Réglages du serveur > Fournisseurs.",
   "error.provider.sessionSettingUnavailable":
     "Ce réglage n’est pas disponible dans la session actuelle du fournisseur.",
   "error.provider.sessionSettingInvalid": "Cette valeur n’est pas disponible pour ce réglage.",

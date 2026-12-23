@@ -7,7 +7,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { Duration, Effect } from "effect";
 import { generatedMediaKind } from "./agent/image-generation";
-import { TOOL_VIEW_NOTE_ID_PREFIX } from "./agent/prompts";
+import { isHostNoteId } from "./agent/prompts";
 import {
   isFillerAnswer,
   isNoResponseRequestedAnswer,
@@ -492,7 +492,7 @@ function routineTurnAnswers(
     for (;;) {
       const rows = yield* providerSync(() => input.database.stagedProviderHistoryItems(query));
       for (const { item } of rows) {
-        if (item.type === "userMessage" && item.clientId?.startsWith(TOOL_VIEW_NOTE_ID_PREFIX)) continue;
+        if (item.type === "userMessage" && item.clientId && isHostNoteId(item.clientId)) continue;
         if (item.type === "userMessage" && typeof item.clientId === "string") {
           const delivery = input.findDelivery(item.clientId)?.delivery;
           prompts += 1;

@@ -193,7 +193,6 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
             avatarUrl={agent.avatarUrl}
             size={PINNED_AVATAR_SIZE}
             animateIdle={false}
-            rings
             thinkingDots={false}
             activityMood={mood}
           />

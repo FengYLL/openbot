@@ -1,6 +1,7 @@
 import { open, readFile, rm } from "node:fs/promises";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import {
+  TELEGRAM_CHAT_ID_PATTERN,
   TELEGRAM_FILE_BYTES_LIMIT,
   TELEGRAM_FILES_PATH,
   TELEGRAM_UPLOADS_PATH,
@@ -87,6 +88,7 @@ export const uploadTelegramFile = Effect.fnUntraced(function* (origin: string, u
       isNumber(answer.errorCode) ? answer.errorCode : response.status,
       isString(answer.description) ? answer.description.slice(0, 256) : "upload_failed",
       isNumber(answer.retryAfter) ? answer.retryAfter : null,
+      isString(answer.migratedTo) && TELEGRAM_CHAT_ID_PATTERN.test(answer.migratedTo) ? answer.migratedTo : null,
     ),
   });
 });

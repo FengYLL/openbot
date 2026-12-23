@@ -112,28 +112,6 @@ The test uses sample meetings in the desktop renderer. It does not join a call o
 It checks live thread protection, Retry, the archive, file previews, search and replies. It checks that the transcript has no file controls.
 The result is in `.openbot-build/meet-thread-e2e/report.json`.
 
-## Check a slow Meet page
-
-Run `bun scripts/meet-slow-page-e2e.ts`. On Linux without a display, put `xvfb-run -a` before the command.
-The test uses a local page instead of Google Meet. It needs no Google account or network and takes about 2.5 minutes.
-It checks pages that load for 50 and 130 seconds, a slow form and request, a loaded page without a guest form, and a slow Meet start page.
-The result is in `.openbot-build/meet-slow-page/report.json`.
-
-## Check agent names in Meet speech
-
-Run `bun scripts/meet-name-e2e.ts`. It needs no display, account or network and takes a few seconds.
-It gives transcript lines and typed mentions to the Meet reply code and checks which names get an answer in Meet chat.
-It checks greetings in each language of the app, greetings to another person and unknown words before the name.
-The result is in `.openbot-build/meet-name-e2e/report.json`.
-
-## Check noise in a Meet call
-
-Run `bun run voice:prepare`, and then `bun scripts/meet-noise-e2e.ts --speech=<file.wav>`.
-The recording is one spoken sentence as a 16 kHz mono 16-bit WAV file. On Linux without a display, put `xvfb-run -a` before the command.
-The test uses a local page instead of Google Meet, and the real local Parakeet model and speech detector.
-It checks that key clicks show no notice, that the sentence is in the transcript, and that a sentence with no text shows the notice.
-The result is in `.openbot-build/meet-noise/report.json`.
-
 ## Check speech models without a Google account
 
 Run `bun scripts/browser-call-e2e.ts --models` on macOS with the local Parakeet model.
@@ -219,7 +197,7 @@ Sending a message in OpenBot does not reconnect to Meet or post the message in M
 On a phone, select **Open work thread** in the transcript to read the messages and open files.
 A reconnect from a saved transcript starts a new call. The first request in that call starts a new work thread.
 The meeting session cannot read your other chats, work folders or accounts. It cannot run commands.
-The agent uses its selected model. Public searches use Codex and require a connected ChatGPT provider in **Server settings > Providers**, also for an agent on a different provider.
+The agent uses its selected model. If you change the agent’s model, provider or account during a call, the next request and the private summary use the new choice. A reply that the agent already writes finishes on the previous model. Public searches use Codex and require a connected ChatGPT provider in **Server settings > Providers**, also for an agent on a different provider.
 If a search fails, the reply says why: ChatGPT is not connected, its usage limit is reached, too many searches are running, or the search did not finish.
 Say the public topic words in the request. The search tool accepts only words from that request.
 Each request can run two searches and make one file. The limit is 12 files per call.

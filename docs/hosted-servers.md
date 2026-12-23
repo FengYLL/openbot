@@ -103,7 +103,11 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    `~/.config/openbot-hosted/env` (mode 0600). `openbot.service` waits for this file.
 4. **First boot.** OpenBot starts with `OPENBOT_HOSTED_SERVER=1`. It redeems the claim at
    `POST /v2/hosting/claims/redeem`, signs in as the owner, keeps the host ID, and publishes the
-   host. `registerHost` refuses the host ID for any other account. This claim is not the operator's
+   host. `registerHost` refuses the host ID for any other account. A server name can use any script.
+   A host from before this rule refuses a name with fewer than 6 Latin letters or digits, and the
+   template can be older than the Worker. So a host sends `acceptsAnyServerName: true` with its
+   claim, and without it the Worker answers with a name that the older host accepts
+   (`serverNameForOlderHost`: "OpenBot" and the name). This claim is not the operator's
    [server claim](self-hosted-server.md#sign-in-with-a-server-claim) of a self-hosted server.
 5. **In use.** OpenBot checks each minute whether the server is in use: an agent works, a remote
    desktop view is open, a file moves, or a remote client is connected (an open Team API event
@@ -633,8 +637,10 @@ On a server, root runs `openbot-hosted-update`:
    because `host-update-v1` has no reason for it. The automatic update switch of a hosted server
    is always on.
    "When idle" also waits while an agent has background work after its turn, such as a background
-   subagent or a background command (`background-work`, shown as an agent turn). Claude and ACP
-   agents report this work; Codex agents do not. Each background task holds the update for at most
+   subagent or a background command (`background-work`). The app on that computer shows it as
+   background agent work; Server Settings of a joined server and the phone app show it as an agent
+   turn, because `host-update-v1` has no reason for it. Claude and ACP agents report this work; Codex
+   agents do not. Each background task holds the update for at most
    4 hours, and after the maximum wait the update ignores it. While the restart waits only for
    background work, routines run. A process that an agent starts with `setsid` or `nohup` is not
    background work: the restart stops it with the unit (#18631).
@@ -1436,8 +1442,7 @@ the restart stops leaves its server offline until the lease of 6 hours ends. To 
 timer, delete `pool-operator-keys` and the `pool-operator` line of `authorized_keys2`, remove the key from
 each pool machine, delete its `openbot-operator-*` secret in the Contabo account, and replace each setting
 that it had.
-`bun run test:pool-operator` checks the runner and the settings, and `bun run test:hosted-late-move-alert`
-checks the alerts of the Worker.
+`bun run test:pool-operator` checks the runner and the settings.
 
 #### Discord messages of a plan move
 
@@ -2856,7 +2861,6 @@ minutes after the payment and one time. It needs `OPENPANEL_CLIENT_ID` and `OPEN
 too. A first purchase sends no payment message: the start of its subscription already sent the `New`
 message. An imported payment, a $0 paid invoice (a trial start or a $0 proration) and a checkout step
 send no message either. An account that is gone shows as `unknown account`.
-`bun run test:billing-sale-alert` checks the messages.
 
 The amount of a purchase message is the list amount of one period, before a discount. A license at the
 bundle price adds `bundle`. A claim in `billing_webhook_events` stops a second message for one change:

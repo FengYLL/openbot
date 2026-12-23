@@ -39,6 +39,7 @@ import {
   teamWebRtcClientProtocol,
 } from "@openbot/contracts/team-protocol/current";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
+import { TEAM_PROMPT_CLOSE_REASON_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import {
   TEAM_REASONING_EFFORTS,
   TEAM_REASONING_EFFORTS_CAPABILITY,
@@ -1051,7 +1052,7 @@ try {
   });
 
   await step(
-    "a thread event keeps the request of a Health, Vault or location card, the admin actions, and the reply steps",
+    "a thread event keeps the request of a Health, Vault or location card, the admin actions, the reply steps, and the close reason of a question",
     async () => {
       const owner = await http(
         port,
@@ -1126,6 +1127,25 @@ try {
           adminActionIds,
         },
       });
+      const replyIndex = messages.length - 1;
+      const closedByMessage = { status: "cancelled", closedBy: "message" } as const;
+      messages.push({
+        id: "closed-question",
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Question: Send the report?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        questionPrompt: {
+          requestId: "request-closed",
+          questions: [{ id: "send", header: "Send", question: "Send the report?", isSecret: false, options: null }],
+          resolution: closedByMessage,
+        },
+      });
+      const closedResolution = (message: unknown) =>
+        record(record(message, "closed question").questionPrompt, "question prompt").resolution;
       const cardRequests = (value: unknown) => {
         const event = optionalTeamEvent(value, { agentTaskUiBlocks: true });
         if (event?.type !== "agent-task-conversation" || !isRecord(value) || !isRecord(value.snapshot)) return null;
@@ -1135,7 +1155,7 @@ try {
           const block = record(record(sent[index], field).uiBlock, `${field} card`);
           return block[field] ?? null;
         });
-        return [...cards, record(sent.at(-1), "reply").trace ?? null];
+        return [...cards, record(sent[replyIndex], "reply").trace ?? null, closedResolution(sent.at(-1))];
       };
       const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
         (capability) => capability !== "agent-runtime-snapshots",
@@ -1146,6 +1166,7 @@ try {
         TEAM_UI_BLOCK_LOCATION_CAPABILITY,
         TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
         TEAM_REPLY_STEPS_CAPABILITY,
+        TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
       ];
       const listen = async (declared: readonly string[]) => {
         const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
@@ -1186,8 +1207,8 @@ try {
         });
         const received = { current: await current.cards, without: await without.cards };
         assert.deepEqual(received, {
-          current: [requests.health, requests.vault, requests.location, adminActionIds, replySteps],
-          without: [null, null, null, null, null],
+          current: [requests.health, requests.vault, requests.location, adminActionIds, replySteps, closedByMessage],
+          without: [null, null, null, null, null, { status: "cancelled" }],
         });
         const pageCards = async (declared: readonly string[]) => {
           const frame = await web.call(
@@ -1197,10 +1218,14 @@ try {
           assert.ok("result" in frame, JSON.stringify(frame));
           const body = record(record(frame.result, "result").body, "page");
           assert.ok(Array.isArray(body.messages), "The page has no messages.");
-          const cards = body.messages.map(
-            (message) => record(record(message, "message").uiBlock, "card").adminActionIds ?? null,
-          );
-          return [...cards, record(body.messages.at(-1), "reply").trace ?? null];
+          const cards = body.messages
+            .slice(0, replyIndex + 1)
+            .map((message) => record(record(message, "message").uiBlock, "card").adminActionIds ?? null);
+          return [
+            ...cards,
+            record(body.messages[replyIndex], "reply").trace ?? null,
+            closedResolution(body.messages.at(-1)),
+          ];
         };
         hostAgents.readConversationPageFor = () =>
           Effect.succeed({
@@ -1217,8 +1242,8 @@ try {
           without: await pageCards(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
         };
         assert.deepEqual(overWebRtc, {
-          current: [null, null, null, adminActionIds, replySteps],
-          without: [null, null, null, null, null],
+          current: [null, null, null, adminActionIds, replySteps, closedByMessage],
+          without: [null, null, null, null, null, { status: "cancelled" }],
         });
         return { ...received, overWebRtc };
       } finally {

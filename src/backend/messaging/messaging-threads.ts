@@ -26,7 +26,12 @@ import { cleanReplyReference, type DeliveryContext, type MailboxStore, type Mess
 import type { OpenBotDatabase } from "../openbot-database";
 import { MessagingHistoryStore } from "./messaging-history-store";
 import { MessagingMemoryStore } from "./messaging-memory-store";
-import { type MessagingContextMessage, messagingPromptText, REPLY_CHARACTERS } from "./messaging-prompt";
+import {
+  type ExternalChatReader,
+  type MessagingContextMessage,
+  messagingPromptText,
+  REPLY_CHARACTERS,
+} from "./messaging-prompt";
 import type { MessagingOperationFailed } from "./messaging-service";
 import { type MessagingLink, type MessagingPingInput, MessagingStore } from "./messaging-store";
 import { boundedHistory, parseMessagingOutboundTool, parseMessagingTool } from "./messaging-tools";
@@ -856,6 +861,23 @@ export class MessagingThreads {
     return this.#mailbox.messagingOrigin(deliveryId) !== null;
   }
 
+  chatReader(deliveryId: string): ExternalChatReader | null {
+    const origin = this.#mailbox.messagingOrigin(deliveryId);
+    if (!origin) return null;
+    const link = this.store.link(origin.linkId);
+    if (!link) return "others";
+    if (this.#fromOwner(link, origin)) return "owner";
+    return link.isDirect && this.#ownerPosts?.(link) === true ? "contact-as-owner" : "others";
+  }
+
+  #fromOwner(link: MessagingLink, origin: MessagingOrigin): boolean {
+    const connection = this.store.connection(link.connectionId);
+    return (
+      connection?.platform === "whatsapp-agent" ||
+      (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId)
+    );
+  }
+
   readonly prepare = Effect.fn("MessagingThreads.prepare")(function* (
     this: MessagingThreads,
     context: DeliveryContext,
@@ -873,9 +895,7 @@ export class MessagingThreads {
       platform: connection?.platform ?? "slack",
       workspaceName: prompt.workspaceName ?? connection?.workspaceName ?? null,
       isDirect: link.isDirect,
-      fromOwner:
-        connection?.platform === "whatsapp-agent" ||
-        (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId),
+      fromOwner: this.#fromOwner(link, origin),
       postsAsOwner: this.#ownerPosts?.(link) === true,
       place: prompt.place,
       connectionId: link.connectionId,
@@ -1235,7 +1255,7 @@ export class MessagingThreads {
 
   #turnMessages(link: MessagingLink, turnId: string): ConversationMessage[] {
     return this.#database
-      .readConversation(link.agentId, link.threadId)
+      .readTurnConversation(link.agentId, link.threadId, turnId)
       .messages.filter((message) => message.turnId === turnId);
   }
 

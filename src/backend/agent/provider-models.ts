@@ -97,6 +97,16 @@ function modelVariant(id: string): string {
     .join("-");
 }
 
+export function unlistedClaudeOpus(listed: readonly string[]): AgentModelOption[] {
+  if (listed.some((id) => id.includes("opus"))) return [];
+  return FALLBACK_MODELS.filter(
+    ({ provider, id }) =>
+      provider === "claude" &&
+      id.startsWith("claude-opus-") &&
+      listed.includes(id.replace("claude-opus-", "claude-sonnet-")),
+  );
+}
+
 export function claudeModelName(id: string): string | null {
   const parsed = /^([a-z0-9-]+?)(?:\[([a-z0-9]+)\])?$/u.exec(id.trim().toLowerCase());
   if (!parsed) return null;

@@ -2,21 +2,32 @@
 
 ## Read selected text aloud
 
-Turn on Read selected text aloud in Settings > Keyboard. Select text in an app and click
+Turn on Read selected text aloud in Settings > Read aloud. Select text in an app and click
 the speaker. The pop-up expands to show a waveform and a Stop reading button.
-The waveform follows the speech volume. The pop-up contracts and closes when reading
+While the model starts or prepares the next part, dots move along the waveform. When you hear the
+speech, the waveform follows its volume. The pop-up contracts and closes when reading
 stops. If you use Reduce Motion, the size changes without an animation.
 You can scroll, move a window, select other text or switch apps or workspaces while OpenBot reads
 the original text. The player stays in place. Drag the waveform to move it. Close
 hides the player for the rest of the reading. The shortcut can still stop it.
 
-Click the gear to open Read selected text aloud in Keyboard settings. The pop-up closes
-and playback continues. You can change the shortcut, select one of ten local voices and
-set the speed from 0.75× to 2×. A speed change takes effect immediately. A voice change
-starts the current part again. A part can contain several short sentences.
+Click the gear to open Settings > Read aloud. The pop-up closes
+and playback continues. You can change the shortcut, the voice model and its voice, and
+set the speed from 0.75× to 2×. A speed change takes effect immediately. A change of the model
+or the voice starts the current part again. A part can contain several short sentences.
 
-The reader starts with the speed and local voice in Voice settings. When you change
-either value, OpenBot saves both choices on this computer for selected text only.
+The reader uses the same model list as the spoken replies in Voice settings: Supertonic 3 on this
+computer, and the ElevenLabs and xAI models. Supertonic 3 is the default, also when the chat uses
+a cloud model. The reader and the chat share the saved API keys, but not the choice of the model.
+
+Supertonic 3 stays in memory for 60 seconds after a reading, or for 10 minutes after 3 readings
+in 10 minutes. Turn on **Keep the model loaded** to load it when OpenBot starts and to keep it in
+memory while the reader is on. The switch is not shown for a cloud model.
+
+While the reader is on, Settings > Keyboard also lists its shortcut.
+
+The reader starts with Supertonic 3 and the speed and voices in Voice settings. When you change
+a value, OpenBot saves the model, voices and speed on this computer for selected text only.
 The controls do not change how OpenBot reads chat replies.
 
 You can also press Option+Shift+R on Mac or Alt+Shift+R on Windows
@@ -24,7 +35,8 @@ and Linux to start or stop reading. OpenBot saves this setting on the computer. 
 with a local or joined workspace. The active server has no role in the request.
 
 The main process checks selection ranges and bounds with macOS Accessibility or Windows
-UI Automation. On X11 it checks for changes to the primary selection and for text formats.
+UI Automation. On macOS 27, the Accessibility page in Privacy & Security is named System & App
+Protection Override. On X11 it checks for changes to the primary selection and for text formats.
 The pop-up appears near the selection or the pointer. It does not take focus.
 On desktops that cannot place a window above other apps, use the shortcut. Some apps
 do not expose the selected text or its position.
@@ -32,19 +44,22 @@ do not expose the selected text or its position.
 `DesktopShortcut` registers each global shortcut. Only the main window can configure
 `SelectionSpeech`, request audio for an active reading, send its volume or report its end.
 Only the current pop-up can send its width or an action for the visible state. It can
-start or stop reading, open settings or close. It receives a state ID, the reading and
-closing states, the position of the small pop-up inside the player and the volume
-from the speech meter. It never receives the selected text or audio.
+start or stop reading, open settings, close or report that the pointer is on the visible part.
+The pop-up window always has the size of the open player, so the page can animate the change of size.
+The empty part of the window lets clicks through to the app below: on macOS the window ignores the
+mouse until the pointer is on the visible part, and on Windows and X11 the window has a shape.
+The page receives a state ID, the reading and closing states, the position of the small pop-up
+inside the player and the volume from the speech meter. It never receives the selected text or audio.
 The main window stops sending levels when the pop-up closes.
 
 Only a click on Read aloud or the global shortcut starts a text request. For a click,
 the main process checks that the selection still matches the pop-up. OpenBot does not
 simulate Copy or read the regular clipboard. You can select up to 100,000 characters
 (measured in UTF-16 code units). For a longer selection, OpenBot asks you to select less text.
-OpenBot masks secrets and detects the language. If the language is unsupported, the
-reader stops and shows a message.
-If the model is missing, OpenBot downloads and verifies Supertonic 3 before it sends the
-text to the main window.
+OpenBot masks secrets and detects the language. With Supertonic 3, the reader stops and shows a
+message if the language is unsupported. If the model is missing, OpenBot downloads and verifies it
+before it sends the text to the main window. With a cloud model, the provider can read languages
+that Supertonic 3 does not know. If the API key is missing, the reader stops and shows a message.
 
 OpenBot starts playback as soon as the first part is ready. It groups short sentences
 and divides long ones at punctuation or spaces where possible. It prepares one part at
@@ -54,16 +69,23 @@ uses the same five denoising steps as the start of a voice reply. OpenBot discar
 audio for each part after playback.
 
 Each `selectionSpeech.speak` request must have the active reading ID. The main process uses
-the selected voice, the detected language and `VoiceSpeechService.speakLocal`. A voice
+the selected model and voice and the detected language. `VoiceSpeechService.speakLocal` reads with
+Supertonic 3. For a cloud model, the main process masks secrets in each part again and
+`VoiceSpeechService.speakCloud` sends it to the provider. The API key stays in the main process:
+`selectionSpeech.keys` tells the main window only if a key is saved. A model or voice
 change cancels pending requests and assigns a new reading ID. The window discards
 queued audio and uses the text that remains in memory.
-The chat voice provider and voice server settings have no effect on the reader.
+The chat voice model and voice server settings have no effect on the reader.
 Stop reading or a second shortcut press cancels pending speech. Editing a shortcut leaves
 the current reading active. The app stops reading and checking the selection when the
 computer sleeps or the feature is off. On macOS and Windows it also stops on screen lock.
 
 Run `bun scripts/selection-speech-e2e.ts --allow-mutations` with the development app open.
-If both default shortcuts are free, add `--swap-shortcuts` to exchange the two global
+The test selects a cloud model for the reader, checks that the page names the provider and that the
+chat voice does not change. It also checks that Keep the model loaded is saved and is hidden for a
+cloud model. It sends no text to a provider.
+On a Mac, the test holds the reader shortcut and checks that the notice about it stays open
+after a start. If both default shortcuts are free, add `--swap-shortcuts` to exchange the two global
 shortcuts and check Reset all.
 On a Mac with the local speech runtime, add `--mac-selection`.
 The app needs Accessibility access. The test process needs permission
@@ -141,15 +163,6 @@ On macOS, Electron can register the same shortcut in several processes. Each Ope
 therefore holds a nonblocking exclusive lock for its shortcut in the user’s temporary directory.
 The empty file name contains a hash of the accelerator. The system releases the lock when the
 file closes or the process exits. Other apps can still use the same shortcut on macOS.
-
-To test a change, open an agent chat in a development profile and run
-`bun scripts/screen-ask-shortcut-e2e.ts --allow-mutations`. The test restores the preferences.
-On Mac, add `--menu-bar` to open the selector from the native menu with the shortcut off.
-This check needs the menu bar icon, Accessibility access for the test process and Screen Recording
-access for the app. It cancels the selection without saving or sending the image.
-Use `--service=test-client` for the joined client. Add `--default-in-use` if a second instance
-holds the default and the test client uses a custom shortcut. The test then checks that
-Reset keeps the previous shortcut. Reports go to `.openbot-build/screen-ask-shortcut-<service>/`.
 
 To check the crop and delivery, start `bun run dev:test-client` and select a test agent on the
 local host. Run `bun scripts/screen-ask-e2e.ts --agent=<id> --allow-mutations` for the host.
@@ -322,8 +335,7 @@ points to another window, which does not help. `withBrowserSetupHint`
 to turn on remote debugging at `chrome://inspect/#remote-debugging`, then tries one more time. The
 driver opens no setup tab when remote debugging is already on, so the tab layout has no effect. The
 driver also does not turn it off at the end, so the hint says how the person can. The tap runs on the
-computer that has the browser, so an agent on a joined server gets the same hint. Check it with
-`bun run test:computer-use-browser-setup`.
+computer that has the browser, so an agent on a joined server gets the same hint.
 
 Chrome shows "Allow remote debugging?" on its last active window, not on the window that the agent
 uses. It keeps the prompt open after the connection closes, so each try can add one more. The driver on
@@ -388,9 +400,6 @@ The highlight controller sends the placements to an overlay when they change, an
 (`RESEND_AFTER_MS`), so an overlay page that loads again gets them. It reads
 `list_windows` every 33 ms while the placements change, and every 100 ms after 1 s with no change. Each
 tool call of an agent wakes it at once, so a click does not wait for the slower poll.
-`scripts/computer-use-cursor-motion-e2e.ts` measures these rules on the `AgentCursorMotion` story,
-with a covering "Mail" window, and writes its report to
-`.openbot-build/computer-use-cursor-motion-e2e/`.
 
 The driver lets only one `type_text` at a time into one app process. It refuses a second one at once
 with `input_busy`, also when two agents type into two windows of the same app, and the model must
@@ -400,8 +409,7 @@ tap sends all `type_text` calls, also those in `run_steps`, one at a time across
 the same connection wait with it, so their order stays the same. Typing takes about 1 s, so the wait
 is short. A wait ends after 30 s (`TYPING_WAIT_MAX_MS`): then the tap sends the call, and the driver can
 refuse it with `input_busy` as before. When the agent that waits is stopped, its call gets the stopped
-answer at once. `bun run test:computer-use-shared-app-typing` (macOS, Accessibility, TextEdit) types from
-two agents into two TextEdit documents at the same time, through the tap and straight to the driver.
+answer at once.
 
 The tray or menu bar menu shows a "Computer Use" heading and a "Stop <agent name>" item for each
 active session, up to `COMPUTER_USE_TRAY_LIMIT` (10). The other sessions go in a "More agents"
@@ -464,8 +472,9 @@ On macOS, drivers 0.52.9 to 0.78.0 keep no screenshot frame after a read that en
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
 screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: true`) has no
-accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
-on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
+accessibility result to fail, so the driver keeps its frame. The macOS agent instructions, and the turn
+note for a shared Mac, name that read (`MACOS_UNRESOLVED_WINDOW_RULE`). When a driver release with
+trycua/cua#8117 is pinned, the rule can go.
 
 Drivers 0.52.9 to 0.78.0 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
@@ -625,7 +634,7 @@ need this: tini signals only OpenBot.
 Because the driver draws no cursor, its motion styles do not apply. The renderer plays the driver's
 `adaptive` style itself (`agent-cursor-motion.ts`, a port of the driver's `trajectory.rs`): a Fitts
 min-jerk glide with a gentle bow, as "Cursor motion" above says. The tap delays only a `type_text` that waits for another
-one, so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
+one and a call that wakes a locked Mac display (see below), so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
 cursor uses the same planner.
 
 On macOS the daemon gets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0`, and OpenBot keeps the display awake
@@ -645,6 +654,19 @@ guard was. A call outside a turn, such as background provider work, thus keeps t
 time, and the display never stays on longer than before. The guard exists because display sleep locks the
 session, and a locked session gives Computer Use no windows and no input. OpenBot's own
 `list_windows` reads for the highlight go to the daemon socket, not to the tap, so they take no hold.
+
+The hold does not turn on a display that is already off. A routine that starts after the display
+slept thus found the session locked, and the driver refused with `screen_locked` (#20999). The driver
+itself wakes the display only for a display capture, not for a window read or input. So the
+first call that takes the hold, when `powerMonitor.getSystemIdleState` reports `locked`, wakes the
+display with `caffeinate -u -t 5` and waits up to 2 s for the lock to clear
+(`mac-screen-wake.ts`, the same wake as Control Computer, #15706). The tap keeps that call and the
+lines after it in the queue of the connection until the wait ends, so the order of requests and
+answers stays the same. A Mac that asks for a password stays locked: the call then goes to the driver after
+2 s, and the driver's refusal still tells the agent to ask for an unlock. A call from another
+connection (another agent) during the wake waits for the same wake. Later calls under the same hold
+do not wait again. `scripts/computer-use-display-wake-e2e.ts` drives the real tap with a fake
+daemon and a fake lock state for these cases.
 
 Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 `CUA_DRIVER_RS_UPDATE_CHECK=0`. OpenBot ships the driver, so its vendor analytics are not something
@@ -823,8 +845,11 @@ only its loopback address, and cannot call the app. The app calls the page with 
   in the sheet's header copies the shown values and Moonlight's raw values.
   OpenBot's patch hides Moonlight's sidebar, so the app adds a key bar above the phone keyboard.
 - Typing sends `keydown` and `keyup` of a US keyboard to the document, as the paste script does.
-  Sunshine on macOS does not type text ("Unicode input not yet implemented for MacOS"), so only a
-  character with no key goes through Moonlight's `sendText`, which Windows and Linux hosts type.
+  A character with no key, such as an Arabic letter, goes through Moonlight's `sendText`. Upstream
+  Sunshine at our pinned version does not type text on macOS, so OpenBot's patch adds it
+  (`src/platform/macos/openbot_text.h`): each character is a key event that carries the text, with no
+  modifier keys. A Mac host with an older OpenBot ignores these characters. On a Windows host, all
+  characters except Space, Enter and Tab go through `sendText`.
 - Zoom is a transform of Moonlight's `.video-stream` element. That element is `position: fixed`, so
   a transform of a parent would move it out of view. Moonlight's page animates every transform for
   0.25 s, so the script turns off the video's transition: each pan step reads the video's place,

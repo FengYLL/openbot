@@ -1,11 +1,6 @@
-interface TurnStepLine {
-  id: string;
-  text: string;
-  at: number;
-  error?: string | undefined;
-}
-
-export type TurnStepLines = Readonly<Record<string, readonly TurnStepLine[]>>;
+export type TurnStepLines = Readonly<
+  Record<string, readonly { id: string; text: string; at: number; error?: string | undefined }[]>
+>;
 
 const TURN_LIMIT = 200;
 const LINE_LIMIT = 200;
@@ -21,7 +16,7 @@ export function appendTurnStepLine(
   const last = turn.at(-1);
   if (!text.trim() || (last?.text === text && last.error === error)) return lines;
   const sequence = last ? Number(last.id.slice(last.id.lastIndexOf(":") + 1)) + 1 : 0;
-  const next: Record<string, readonly TurnStepLine[]> = { ...lines };
+  const next: Record<string, TurnStepLines[string]> = { ...lines };
   delete next[turnId];
   next[turnId] = [...turn, { id: `${turnId}:${sequence}`, text, at, ...(error ? { error } : {}) }].slice(-LINE_LIMIT);
   const turns = Object.keys(next);

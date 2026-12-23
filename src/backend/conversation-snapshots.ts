@@ -22,7 +22,7 @@ import {
   isImageGenerationItem,
   isVideoGenerationItem,
 } from "./agent/image-generation";
-import { TOOL_VIEW_NOTE_TAG } from "./agent/prompts";
+import { isHostNote } from "./agent/prompts";
 import { turnStartedAt } from "./delivery-turn-start";
 import type { DeliveryContext } from "./mailbox-store";
 import { isQuietLine } from "./messaging/messaging-prompt";
@@ -59,8 +59,7 @@ export function messagesFromThreadItems(
       if (!text) continue;
       const row = { id: item.id, turnId: turn.id, text, createdAt };
       if (delivery) messages.push(promptMessage(delivery, row));
-      else if (text.trimStart().startsWith(REALTIME_DELEGATION) || text.trimStart().startsWith(TOOL_VIEW_NOTE_TAG))
-        continue;
+      else if (text.trimStart().startsWith(REALTIME_DELEGATION) || isHostNote(text)) continue;
       else {
         const teammates = teammatePrompts(text).map((teammate) => ({
           teammate,
@@ -446,6 +445,7 @@ function joinedReplyParts(reply: string, parts: readonly ConversationMessage[]):
     const shown = isQuietLine(joined.at(-1)?.text ?? "") ? joined.slice(0, -1) : joined;
     const separators = joinedReplySeparators(reply, shown);
     if (separators !== null && (separators > 0 || shown.length < joined.length)) return joined;
+    if ((joinedReplySeparators(reply, joined) ?? 0) > 0) return joined;
   }
   return [];
 }

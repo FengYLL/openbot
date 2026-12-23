@@ -2,9 +2,9 @@ import { classifyFailure } from "@openbot/telemetry";
 import { TOAST_DURATION } from "@openbot/ui";
 import { reasoningLabel } from "@openbot/ui/components/ProviderModelPicker";
 import {
+  type AgentBulkTarget,
   type AgentModelChange,
   type AgentModelsCatalog,
-  type AgentModelTarget,
   modelOptionOf,
 } from "@openbot/ui/features/settings/agent-models";
 import { currentText } from "@openbot/ui/text";
@@ -37,10 +37,10 @@ export async function sendAgentModelChanges(
   return result;
 }
 
-export function agentModelTargetName(target: AgentModelTarget, catalog: AgentModelsCatalog): string {
+export function agentModelTargetName(target: AgentBulkTarget, catalog: AgentModelsCatalog): string {
   const option = modelOptionOf(catalog, target.provider, target.model);
   const name = option?.name ?? target.model;
-  if (!option || option.reasoningEffortConfigurable === false) return name;
+  if (target.reasoningEffort === "keep" || !option || option.reasoningEffortConfigurable === false) return name;
   return `${name} · ${reasoningLabel(target.reasoningEffort, currentText().t)}`;
 }
 

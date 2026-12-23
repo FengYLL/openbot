@@ -5,9 +5,10 @@ For iOS builds uploaded to TestFlight through GitHub Actions, see
 builds uploaded to Google Play, see
 [the Google Play release guide](../apps/mobile/README.md#github-actions-google-play-release).
 The mobile workflows are separate from the desktop tag release described below. A request to release
-OpenBot is a desktop release only. An agent does not start `release-ios.yml` or `release-android.yml`
-and does not run `mobile:ios:release:testflight` or `mobile:android:release:play`: a maintainer
-releases mobile by hand. A mobile version bump and mobile notes in the preparation PR are permitted.
+OpenBot is a desktop release only. An agent starts `release-mobile.yml`, `release-ios.yml` or
+`release-android.yml`, or a command that starts them, only when the developer asks for a mobile
+release, such as with the `mobile-release-version` skill. A mobile version bump and mobile notes in the
+preparation PR are permitted.
 
 OpenBot updates are published through GitHub Releases and installed with `electron-updater`.
 macOS requires every auto-updatable build to be signed with a Developer ID Application certificate.

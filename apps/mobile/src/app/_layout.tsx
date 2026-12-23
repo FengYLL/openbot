@@ -30,6 +30,7 @@ import { resetNotificationAvatars } from "@/features/push-notifications/notifica
 import { installNotificationHandler } from "@/features/push-notifications/use-notification-taps";
 import { installQuickActions, resetQuickActions } from "@/features/quick-actions/quick-actions-native";
 import "@/features/screen-metrics/workspace-cache-perf-probe";
+import { startLowPowerMode } from "@/features/low-power/model/power-source";
 import { ThemeSweep } from "@/features/settings/components/theme-sweep";
 import { loadAppLanguage } from "@/features/settings/model/app-language";
 import { loadAppearance, useAppearance } from "@/features/settings/model/appearance";
@@ -254,6 +255,7 @@ export default function RootLayout() {
       const firstScreen = [
         loadAppearance(),
         loadMotionPreferences(),
+        startLowPowerMode(),
         loadTextSize(),
         loadMessageColor(),
         loadChatBackground(),

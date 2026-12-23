@@ -18,11 +18,12 @@ import type { RoleAgent } from "@openbot/ui/features/servers/ServerRoles";
 import { AgentModelsHubSection, AgentModelsPage } from "@openbot/ui/features/settings/AgentModelsPage";
 import { AgentVoicesList, type AgentVoiceValue } from "@openbot/ui/features/settings/AgentVoiceSelect";
 import {
+  type AgentBulkTarget,
   type AgentModelChange,
   type AgentModelsAgent,
   type AgentModelsCatalog,
-  type AgentModelTarget,
   agentRuntimeKey,
+  bulkTargetFor,
   restoreAgentModel,
   usesTarget,
   withAgentModelChange,
@@ -421,13 +422,14 @@ export function createServerAgentsSection(
     });
   }
 
-  function changeAgentModels(agents: readonly AgentModelsAgent[], target: AgentModelTarget): void {
+  function changeAgentModels(agents: readonly AgentModelsAgent[], target: AgentBulkTarget): void {
     const read = catalog();
     if (!read || agents.length === 0) return;
     const serverId = props.server.id;
     const model = agentModelTargetName(target, read);
     const before = agents.flatMap((agent) => restoreAgentModel(agent) ?? []);
-    const changes = agents.map((agent) => ({ agentId: agent.id, ...target }));
+    const targets = new Map(agents.map((agent) => [agent.id, bulkTargetFor(agent, target, read)]));
+    const changes = [...targets].map(([agentId, next]) => ({ agentId, ...next }));
     showModelChanges(serverId, changes);
     queueModelWrites(async ({ listAgents, updateAgent }) => {
       const { changed, errors } = await sendAgentModelChanges(changes, (change) => updateAgent(change, serverId));
@@ -436,7 +438,10 @@ export function createServerAgentsSection(
       const saved = await listAgents(serverId).catch(() => null);
       const written = new Map(
         saved
-          ?.filter((agent) => changed.includes(agent.id) && usesTarget(agent, target))
+          ?.filter((agent) => {
+            const next = targets.get(agent.id);
+            return next !== undefined && changed.includes(agent.id) && usesTarget(agent, next);
+          })
           .map((agent) => [agent.id, agentRuntimeKey(agent)]),
       );
       const undo = before.filter((change) => written.has(change.agentId));

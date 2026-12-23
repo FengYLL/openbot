@@ -199,6 +199,11 @@ export const messages = defineMessages("settings", {
   "settings.agentModels.changeOnModel": "Change agents on {model}",
   "settings.agentModels.change": { one: "Change {count} agent", other: "Change {count} agents" },
   "settings.agentModels.newModel": "New model",
+  "settings.agentModels.keepEffort": "Keep current",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} agent gets {effort}, because {model} does not have its current effort.",
+    other: "{count} agents get {effort}, because {model} does not have their current effort.",
+  },
   "settings.agentModels.alreadyUse": {
     one: "{count} agent already uses it.",
     other: "{count} agents already use it.",
@@ -965,6 +970,14 @@ export const messages = defineMessages("settings", {
   "settings.voice.talkKey.reset": "Reset",
   "settings.tab.keyboard.title": "Keyboard",
   "settings.tab.keyboard.description": "Change the keyboard shortcuts on this device.",
+  "settings.tab.readAloud.title": "Read aloud",
+  "settings.tab.readAloud.description": "Listen to text that you select in any app on this computer.",
+  "settings.readAloud.voice.title": "Reading voice",
+  "settings.readAloud.cloudNotice":
+    "OpenBot sends the text that it reads to {provider}. It first removes the passwords and API keys that it recognizes.",
+  "settings.readAloud.checkKey": "Check the {provider} API key in Settings > Read aloud.",
+  "settings.readAloud.keepLoaded.title": "Keep the model loaded",
+  "settings.readAloud.keepLoaded.description": "Reading starts faster, but OpenBot uses more memory.",
   "settings.shortcuts.section": "Shortcuts",
   "settings.shortcuts.fixed.section": "Fixed shortcuts",
   "settings.shortcuts.command.readSelection": "Read selected text aloud",
@@ -1007,6 +1020,10 @@ export const messages = defineMessages("settings", {
   "settings.voice.live.accountAutomatic": "Automatic",
   "settings.voice.live.accountDescription":
     "The ChatGPT account that live voice uses. Choose an account whose plan includes voice.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Automatic",
+  "settings.voice.live.modelDescription":
+    "Applies to your next voice conversation. Automatic keeps the standard model. A server on an older OpenBot version also uses the standard model.",
   "settings.voice.server.section": "Voice server",
   "settings.voice.server.title": "OpenAI-compatible server",
   "settings.voice.server.notSetUp": "Not set up",

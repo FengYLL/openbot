@@ -20,6 +20,8 @@ export const messages = {
   "error.provider.acpServerLostEnded": "{provider} の接続が切れたため、OpenBot がそのプロセスを終了しました。",
   "error.provider.acpModelLimited":
     "{provider} は現在このモデルを実行できません。しばらくしてからもう一度試すか、別のモデルを選んでください。",
+  "error.provider.acpStopUnfinished":
+    "{provider} が停止したターンを終えなかったため、OpenBot がそのプロセスを終了しました。",
   "error.provider.acpSettingsTimedOut":
     "{provider} が時間内に応答しませんでした。しばらくしてからもう一度お試しください。",
   "error.provider.acpPlanUsedUp":
@@ -246,6 +248,10 @@ export const messages = {
     "このコンピューターの Codex は別のモデルプロバイダーを使用しています。このプロバイダーは ChatGPT のサインインや OpenAI API キーを使用しません。ChatGPT エージェントは今すぐこのプロバイダーを使用できます。ChatGPT アカウントを使用するには、Codex のモデルプロバイダーを OpenAI に戻してください。",
   "error.provider.signInExpired":
     "{provider} のサインインの有効期限が切れました。続けるには、もう一度サインインしてください。",
+  "error.provider.claudeFolderUnavailable":
+    "Claude のフォルダー {path} を使用できないため、Claude はサインインを更新できません。このフォルダーがあるドライブを接続するか、Claude が新しいフォルダーを作成できるようにリンクの名前を変更してから、もう一度お試しください。",
+  "error.provider.claudeFolderReadOnly":
+    "Claude のフォルダー {path} に書き込めないため、Claude はサインインを更新できません。ユーザーアカウントにこのフォルダーへの書き込み権限を与えてから、メッセージをもう一度送信してください。",
   "error.provider.cliActivateFailed": "OpenBot は管理対象 CLI を有効にできませんでした。",
   "error.provider.noMainlandChinaSignIn": "{provider} には中国本土向けのログインがありません。",
   "error.provider.cliNewVersionNotStarted": "新しいバージョンが起動しませんでした。",
@@ -331,6 +337,8 @@ export const messages = {
     "OpenCode はこの推論の強さでこのモデルの推論を読み取れませんでした。推論の強さを下げるか別のモデルを選んでから、メッセージをもう一度送信してください。",
   "error.provider.opencodeModelNotServed":
     "モデルのプロバイダーは現在、このモデルをあなたのアカウントに提供していません。別のモデルを選んでから、メッセージをもう一度送信してください。",
+  "error.provider.opencodeToolFormatRefused":
+    "このモデルがいずれかのアプリのツールの入力形式を読み取れないため、このエージェントは回答しませんでした。別のモデルを選ぶか、マーケットプレイスの［アプリ］でアプリを 1 つずつオフにして、メッセージをもう一度送信してください。ツールは、ご自身の OpenCode 設定にある MCP サーバーのものである可能性もあります。",
   "error.provider.opencodeSafetyBlocked":
     "モデルのプロバイダーが安全ルールによりこのメッセージをブロックしました。別の言葉でもう一度リクエストを送ってください。次のメッセージもブロックされる場合は、新しいチャットを始めるか、別のモデルを選んでください。",
   "error.provider.opencodeNetwork":
@@ -371,9 +379,13 @@ export const messages = {
     "{provider} はいくつかのステップを実行した後、回答せずにターンを終了しました。同じ依頼をもう一度送る前に、エージェントに何をしたか尋ねてください。",
   "error.provider.stepsWithoutAnswer":
     "{provider} はいくつかのステップを実行しましたが、回答しませんでした。もう一度試す前に、エージェントに何をしたか尋ねてください。",
+  "error.provider.routineNoReport":
+    "{provider} はいくつかのステップを実行しましたが、レポートを送信しませんでした。ルーティンをもう一度実行する前に、この実行を開いてエージェントが何をしたか確認してください。",
   "error.provider.acpRefusedNoReason": "{provider} は回答せずに停止しました。メッセージをもう一度送信してください。",
   "error.provider.channelNoAnswer":
     "{provider} が回答なしでターンを終了しました。チャンネルで「続行」をクリックするとタスクをもう一度実行し、「再割り当て」をクリックすると別のメンバーに渡します。",
+  "error.provider.channelStepsWithoutAnswer":
+    "{provider} はいくつかのステップを実行しましたが、回答しませんでした。「続行」をクリックすると、これらのステップが繰り返されることがあります。",
   "error.provider.acpProcessStopped": "{provider} が回答する前に停止しました。メッセージをもう一度送信してください。",
   "error.provider.acpProcessStoppedWithOutput":
     "{provider} が回答する前に停止しました。メッセージをもう一度送信してください。出力: {detail}",
@@ -455,6 +467,10 @@ export const messages = {
     "Cursor からモデルの一覧が届きませんでした。「接続」を選んで、もう一度 Cursor にサインインしてください。このメッセージが消えない場合は、Cursor のプランでモデルを使えるか確認してください。",
   "error.provider.geminiNoModels":
     "Gemini からモデルの一覧が届きませんでした。「接続」を選んで、もう一度 Google でサインインしてください。このメッセージが消えない場合は、Google アカウントで Gemini を使えるか確認してください。",
+  "error.provider.geminiModelsVerifyAccount":
+    "Gemini がこの Google アカウントを使うには、Google でアカウントの確認が必要です。このアカウントで Google Antigravity アプリにサインインし、確認の手順を完了してください。その後、「接続」を選んでください。",
+  "error.provider.geminiModelsAccountRefused":
+    "Google は、この Google アカウントでの Gemini の利用を許可していません。このアカウントでもう一度サインインしても解決しません。「接続」を選んで、別の Google アカウントでサインインしてください。",
   "error.provider.clineArchivePath": "Cline のアーカイブに予期しないパスがあります。",
   "error.provider.clinePackageMismatch": "Cline のパッケージがランタイムカタログと一致しません。",
   "error.provider.clineChecksum": "Cline ランタイムのチェックサムが一致しません。",
@@ -509,10 +525,16 @@ export const messages = {
   "error.provider.usageLimitReached": "アカウントが使用量の上限に達しました。",
   "error.provider.claudeContextFull":
     "このチャットは Claude には長くなりすぎました。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。",
+  "error.provider.claudeCompactionStopped":
+    "Claude がこのチャットを何度も圧縮しましたが、いっぱいのままでした。次のメッセージで、ここに新しい Claude セッションが始まります。エージェントは詳細を忘れることがあるため、重要なことはもう一度伝えてください。再び発生し、モデルが対応している場合は、サーバー設定 → プロバイダーの「チャットを圧縮するサイズ」で、より大きいサイズを選んでください。",
   "error.provider.codexContextFull":
     "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始しました。メッセージをもう一度送信してください。このメッセージが再び表示される場合は、エージェントの設定を開いて新しいチャットを開始してください。",
   "error.provider.codexContextRestarted":
     "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始し、メッセージをもう一度送信しました。",
+  "error.provider.codexCompactionRefused":
+    "{provider} がこのチャットの圧縮を拒否しました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始しました。エージェントは古い詳細を忘れることがあります。メッセージをもう一度送信してください。このメッセージが再び表示される場合は、新しいチャットを開始してください。",
+  "error.provider.codexCompactionRestarted":
+    "{provider} がこのチャットの圧縮を拒否しました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始し、メッセージをもう一度送信しました。エージェントは古い詳細を忘れることがあります。",
   "error.provider.claudeApiKeyNoCredit":
     "Anthropic API キーに API クレジットがありません。Claude のプランは API キーでのリクエストには使われません。Anthropic Console でクレジットを追加するか、設定で Claude にサインインして、エージェントのモデルメニューで Claude アカウントを選択してください。",
   "error.provider.claudeAccountNoCredit":
@@ -533,6 +555,8 @@ export const messages = {
     "Claude のサービスがこのリクエストをブロックしました。通常は Claude 側の一時的な問題で、アカウントの問題ではありません。数分後にもう一度メッセージを送信してください。",
   "error.provider.foreignReasoning":
     "別のアカウントまたは API キーが受け取ったため、{provider} はこのチャットの以前の推論を受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
+  "error.provider.pinnedReasoning":
+    "このチャットの以前の推論はそれを作成したプロバイダーしか読めないため、{provider} は {provider} の設定で許可されたモデルプロバイダーにこのチャットを送信できませんでした。メッセージをもう一度送信すると、チャット履歴を引き継いだ新しい {provider} セッションが開始されます。",
   "error.provider.blankHistoryText":
     "保存された履歴に空のメッセージがあるため、モデルはこのチャットを受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
   "error.provider.duplicateToolResult":
@@ -589,6 +613,8 @@ export const messages = {
     "OpenCode がリクエストを拒否しましたが、原因は示されていません。長いチャットやモデルの変更後に起こることがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選ぶか推論レベルを下げてください。",
   "error.provider.opencodeInputRefused":
     "モデルがこのチャットの内容を拒否しましたが、原因は示されていません。PDF や画像など、チャット内のファイルが原因のことがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。ファイルを外してもう一度メッセージを送るか、別のモデルを選んでください。",
+  "error.provider.opencodeImageRequestCancelled":
+    "モデルのプロバイダーが画像付きのリクエストを中止しましたが、原因は示されていません。OpenBot は画像なしでこのチャットを続けます。画像を外してもう一度メッセージを送るか、画像を読めるモデルを選んでください。",
   "error.provider.opencodeCompactionFailed":
     "モデルがこの長いチャットを要約できず、コンテキストウィンドウに空きを作れませんでした。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、より高性能なモデルを選んでください。",
   "error.provider.museMcpStartupFault":
@@ -719,6 +745,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "この {provider} アカウントはすでに接続されています。",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google は、すでに接続されている {provider} アカウントでサインインしました。Google はウェブブラウザでサインインしているアカウントを使います。別のアカウントを追加するには、「コードでアカウントを追加」を選び、Google のページでアカウントを選んでください。",
+  "error.provider.accountNeedsSignIn":
+    "この {provider} アカウントはすでに一覧にありますが（{account}）、もう一度サインインする必要があります。サーバーの設定 → プロバイダーで、このアカウントの「もう一度サインイン」を選んでください。",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google は、すでに一覧にある {provider} アカウント（{account}）でサインインしましたが、このアカウントはもう一度サインインする必要があります。このアカウントの「もう一度サインイン」を選んでください。別のアカウントを追加するには、「コードでアカウントを追加」を選び、Google のページでアカウントを選んでください。",
   "error.provider.accountDefault": "最初の {provider} アカウントは削除できません。",
   "error.provider.accountUsesKey":
     "この {provider} アカウントは保存された API キーを使うため、サインインはありません。キーはサーバーの設定 → プロバイダーで変更してください。",
@@ -736,6 +766,18 @@ export const messages = {
     "保存されたプロバイダーのアカウントを読み取れません。変更する前に OpenBot を更新してください。",
   "error.provider.accountSignedOut":
     "この {provider} アカウントはサインアウトしています。もう一度サインインしてください。",
+  "error.provider.poolSignedOut": "{provider} のアカウント 1 はサインアウトしています。{reason}",
+  "error.provider.poolSignedOutNamed": "{provider} アカウント「{account}」はサインアウトしています。{reason}",
+  "error.provider.poolLeftOut":
+    "ほかのアカウントはすべてプールから外れています。「サーバーの設定 > プロバイダー」でもう一度サインインするか、アカウントをプールに戻してください。",
+  "error.provider.poolLimited":
+    "ほかのアカウントはすべて使用量の上限に達しています。「サーバーの設定 > プロバイダー」でもう一度サインインするか、上限のリセット後にメッセージを送り直してください。",
+  "error.provider.poolLimitedUntil":
+    "ほかのアカウントはすべて使用量の上限に達しています。「サーバーの設定 > プロバイダー」でもう一度サインインするか、{time} 以降にメッセージを送り直してください。",
+  "error.provider.poolLeftOutOrLimited":
+    "ほかのアカウントはプールから外れているか、使用量の上限に達しています。「サーバーの設定 > プロバイダー」でもう一度サインインするか、アカウントをプールに戻してください。",
+  "error.provider.poolNoneReady":
+    "プールに使用できるほかのアカウントがありません。「サーバーの設定 > プロバイダー」でもう一度サインインするか、アカウントを確認してください。",
   "error.provider.sessionSettingUnavailable": "この設定は現在のプロバイダーセッションでは利用できません。",
   "error.provider.sessionSettingInvalid": "この値はこの設定では利用できません。",
   "error.provider.sessionSettingsBusy": "セッションの設定を変更する前に、現在のターンが終わるまでお待ちください。",

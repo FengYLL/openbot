@@ -93,6 +93,8 @@ const SLACK_SECRET = randomBytes(32).toString("hex");
 const HOST_ID = "host-e2e";
 const ROUTED_CHAT = "-100";
 const SECOND_CHAT = "-300";
+const UPGRADED_GROUP_TEXT = "post to an upgraded group";
+const UPGRADED_GROUP_ID = -1001234567890;
 const WEBHOOK_ROUTE = "route-e2e";
 const STANDARD_HOST_ID = "host-standard-e2e";
 const STANDARD_ROUTE = "route-standard-e2e";
@@ -475,6 +477,15 @@ function startBotApi(port: number): Promise<Server> {
     response.writeHead(200, { "Content-Type": "application/json" });
     if (method?.[1] !== BOT_TOKEN)
       return response.end(JSON.stringify({ ok: false, error_code: 401, description: "Unauthorized" }));
+    if (body.includes(UPGRADED_GROUP_TEXT))
+      return response.end(
+        JSON.stringify({
+          ok: false,
+          error_code: 400,
+          description: "Bad Request: group chat was upgraded to a supergroup chat",
+          parameters: { migrate_to_chat_id: UPGRADED_GROUP_ID },
+        }),
+      );
     const chatId = body.match(/"chat_id":(-?[0-9]+)/u)?.[1];
     botApiCalls.push({ method: method[2] ?? "", body, chatId: chatId === undefined ? null : Number(chatId) });
     response.end(JSON.stringify({ ok: true, result: { message_id: botApiCalls.length } }));
@@ -1623,6 +1634,32 @@ try {
     const answer = JSON.parse(await ingress.next((frame) => frame.includes('"call-unrouted"'), "telegram-call-result"));
     expect(answer.ok === false && answer.errorCode === 403, `answer: ${JSON.stringify(answer)}`);
     return `ok=false errorCode=${answer.errorCode} description=${answer.description}`;
+  });
+
+  await check("A refused call to an upgraded Telegram group gives the host the new chat id", async () => {
+    ingress.socket.send(
+      JSON.stringify({
+        type: "telegram-call",
+        version: 1,
+        requestId: "call-upgraded",
+        botId: BOT_ID,
+        method: "sendMessage",
+        params: { chat_id: Number(ROUTED_CHAT), text: UPGRADED_GROUP_TEXT },
+      }),
+    );
+    const frame = await ingress.next((next) => next.includes('"call-upgraded"'), "upgraded telegram-call-result");
+    const answer = decodeSignalServerMessage(JSON.parse(frame));
+    expect(
+      answer?.type === "telegram-call-result" && !answer.ok && answer.migratedTo === String(UPGRADED_GROUP_ID),
+      `answer: ${frame}`,
+    );
+    const { migratedTo: _migratedTo, ...older } = JSON.parse(frame);
+    const olderAnswer = decodeSignalServerMessage(older);
+    expect(
+      olderAnswer?.type === "telegram-call-result" && !olderAnswer.ok && olderAnswer.migratedTo === undefined,
+      "A refusal without the new chat id did not decode.",
+    );
+    return `errorCode=${answer.errorCode} migratedTo=${answer.migratedTo}; a frame without it decodes too`;
   });
 
   await check("A Telegram link that lands while its host connects again reaches the next socket", async () => {

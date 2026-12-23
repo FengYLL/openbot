@@ -79,12 +79,26 @@ export const messages = {
   "error.backend.contextCompactionRetrying":
     "הספק לא הצליח לדחוס את הצ'אט הזה ומנסה שוב. הודעות חדשות בצ'אט הזה ממתינות עד שהדחיסה תסתיים. אם היא לא תסתיים בקרוב, OpenBot יעצור אותה וישלח את ההודעות שלך.",
   "error.backend.contextCompactionFailed": "דחיסת הצ'אט הזה נכשלה. הצ'אט לא השתנה. הודעות ממתינות נשלחות עכשיו לסוכן.",
+  "error.backend.contextCompactionRefused":
+    "{provider} סירב לדחוס את הצ'אט הזה. הצ'אט לא השתנה. הודעות ממתינות נשלחות עכשיו לסוכן. יש לבחור \"כיווץ עכשיו\" כדי לנסות שוב, או להתחיל צ'אט חדש.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} סירב לדחוס את הצ'אט הזה. שתי דחיסות של הצ'אט הזה נכשלו ברצף, ולכן OpenBot מפסיק לדחוס אותו אוטומטית. יש לבחור \"כיווץ עכשיו\" כדי לנסות שוב, או להתחיל צ'אט חדש.",
   "error.backend.contextCompactionTimedOut":
     "דחיסת הצ'אט הזה נמשכה יותר מדי זמן, ולכן OpenBot עצר אותה. הצ'אט לא השתנה. הודעות ממתינות נשלחות עכשיו לסוכן.",
   "error.backend.providerModelAtCapacity":
     "המודל בעומס מלא. הספק ינסה שוב בעוד כמה דקות. כדי להמשיך עכשיו, עצור את התור ובחר מודל אחר.",
   "error.backend.providerRetrying":
     "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. אם הסוכן אינו ממשיך, יש לעצור את התור.",
+  "error.backend.providerRetryingNetwork":
+    "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. בפעם האחרונה, החיבור לספק נכשל. אם הסוכן אינו ממשיך, יש לעצור את התור.",
+  "error.backend.providerRetryingTimeout":
+    "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. בפעם האחרונה, הספק לא ענה בזמן. אם הסוכן אינו ממשיך, יש לעצור את התור.",
+  "error.backend.providerRetryingRateLimited":
+    "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. הספק מגביל כרגע את מספר הבקשות, ולכן זה עשוי להימשך כמה דקות. כדי להמשיך עכשיו, יש לעצור את התור ולבחור מודל אחר.",
+  "error.backend.providerRetryingServerError":
+    "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. בפעם האחרונה, השרת של הספק היה עמוס או שהייתה בו שגיאה. אם הסוכן אינו ממשיך, יש לעצור את התור.",
+  "error.backend.providerRetryingSignIn":
+    "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. בפעם האחרונה, הספק לא קיבל את ההתחברות. אם הסוכן אינו ממשיך, יש לעצור את התור.",
   "error.backend.providerRetryingLargeContext":
     "הספק נכשל בבקשה הזו {attempts} פעמים ומנסה שוב. הצ'אט הזה תופס {percent}% מחלון ההקשר של המודל. אם הסוכן אינו ממשיך, יש לעצור את התור: אז OpenBot ידחוס את הצ'אט לפני ההודעה הבאה.",
   "error.backend.sharedDataUnavailable": "הנתונים המשותפים אינם זמינים.",
@@ -311,7 +325,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} נעצר: השרת הזה השתמש במגבלת הקרדיטים החודשית שלו לאפליקציות של Google. בעלים או מנהל יכולים לשנות את המגבלה בהגדרות השרת > אפליקציות Google.",
   "error.backend.googleAppsNoCredits":
-    "{service} נעצר: השרת הזה השתמש בקריאות החינמיות שלו לאפליקציות של Google לחודש הזה, ואין לו מספיק קרדיטים לקריאות נוספות. קריאות חינמיות חדשות יתחילו בחודש הבא. בעלים או מנהל יכולים לקנות קרדיטים בהגדרות השרת > אפליקציות Google.",
+    "{service} נעצר: אין לשרת הזה מספיק קרדיטים לקריאות נוספות לאפליקציות של Google. בעלים או מנהל יכולים לקנות קרדיטים בהגדרות השרת > אפליקציות Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} נעצר: השרת הזה השתמש בקריאות החינמיות שלו לאפליקציות של Google לחודש הזה, ואין לו מספיק קרדיטים לקריאות נוספות. קריאות חינמיות חדשות יתחילו בחודש הבא. במחשב, בעלים או מנהל יכולים לקנות קרדיטים בהגדרות השרת > אפליקציות Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "‏OpenBot לא יכול לקבל עכשיו קרדיטים לקריאות ל־{service}. יש לנסות שוב מאוחר יותר.",
   "error.backend.googleAppsMonthlyLimit":
@@ -373,6 +389,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",
   "error.backend.mcpToolSchemaRefused":
     "לכלי {tool} שלו יש תבנית קלט שהספק הזה לא יכול לקרוא. סוכנים אצל ספקים אחרים עדיין מקבלים את השרת.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "המודל של סוכן OpenCode לא יכול לקרוא את פורמט הקלט של הכלי {tool} מ-{name}, ולכן הסוכן עובד בלי {name} בצ'אט הזה. כדי להשתמש ב-{name}, יש לבחור מודל אחר ולהתחיל צ'אט חדש.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} לא הצליח להשתמש בשרת ה-MCP {name}, כי השרת דורש התחברות. יש לפתוח את {name} בחנות, אפליקציות, ולבחור Sign in.",
   "error.backend.mcpServerKeyForProvider":

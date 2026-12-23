@@ -1,13 +1,12 @@
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { Schema } from "effect";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { CachedSession, SessionCacheKey } from "../src/server/session-cache";
 import type { ProbeRequest } from "./session-feed-shared-worker";
 
-const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const OUT = join(ROOT, ".openbot-build", "session-feed-shared");
@@ -103,11 +102,7 @@ async function startStack(mode: Mode): Promise<Stack> {
   await writeFile(first, JSON.stringify(workerConfig(`session-feed-shared-${mode}-a`, ENTRY, mode, secondName)));
   await writeFile(second, JSON.stringify(workerConfig(secondName, ENTRY, mode, null)));
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_D1_WARNING: "true" };
-  await run(WRANGLER, ["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", first], {
-    cwd: work,
-    env,
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  await applyLocalD1Migrations({ config: first, persistTo: state, database: "openbot-auth" });
   const port = await freePort();
   const inspector = await freePort();
   const child = spawn(

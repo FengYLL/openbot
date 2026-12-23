@@ -51,6 +51,7 @@ export interface RemoteTeamTransportRef {
   disconnect(): Promise<void>;
   networkChanged(change: NetworkChange): void;
   newPage(): void;
+  cancelDownload(file: string): void;
   request<T>(
     method: string,
     path: string,
@@ -202,6 +203,10 @@ export const RemoteTeamTransport = memo(
           if (typeof networkChanged === "function") networkChanged(change);
         },
         newPage: () => newPage("on refresh"),
+        cancelDownload: (file) => {
+          const cancelDownload = bridge.current?.cancelDownload;
+          if (typeof cancelDownload === "function") cancelDownload(file);
+        },
         disconnect: async () => {
           const result = await enqueue({ type: "disconnect" });
           if (!result.ok)

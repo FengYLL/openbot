@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "إذا كان المفتاح قيد التشغيل بالفعل، فأزل OpenBot من «إمكانية الوصول» باستخدام − ثم أضفه مرة أخرى.",
   "computerUse.permission.accessibility.pane": "إمكانية الوصول",
+  "computerUse.permission.accessibility.newName":
+    "في macOS 27، تحمل صفحة «إمكانية الوصول» اسم «تجاوز حماية النظام والتطبيقات».",
   "computerUse.error.check": "تعذّر على OpenBot التحقق من التحكم في الحاسوب.",
   "computerUse.error.openSettings": "تعذّر على OpenBot فتح إعدادات النظام.",
   "computerUse.error.startDriver": "تعذّر على OpenBot بدء برنامج تشغيل التحكم في الحاسوب.",

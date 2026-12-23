@@ -666,6 +666,7 @@ export const STORY_SERVERS: [ServerSummary, ...ServerSummary[]] = [
     apiUrl: "https://team.example.com",
     remoteDesktopAvailable: true,
     role: "owner",
+    memberId: "member-self",
     active: false,
   },
   {

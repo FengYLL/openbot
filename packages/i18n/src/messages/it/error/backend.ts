@@ -86,12 +86,26 @@ export const messages = {
     "Il provider non è riuscito a compattare questa chat e riprova. I nuovi messaggi di questa chat attendono la fine della compattazione. Se non termina presto, OpenBot la interrompe e invia i tuoi messaggi.",
   "error.backend.contextCompactionFailed":
     "La compattazione di questa chat non è riuscita. La chat non è cambiata. I messaggi in attesa vanno ora all’agente.",
+  "error.backend.contextCompactionRefused":
+    "{provider} ha rifiutato di compattare questa chat. La chat non è cambiata. I messaggi in attesa vanno ora all’agente. Seleziona «Compatta ora» per riprovare, oppure avvia una nuova chat.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} ha rifiutato di compattare questa chat. Due compattazioni di fila di questa chat non sono riuscite, quindi OpenBot smette di compattarla automaticamente. Seleziona «Compatta ora» per riprovare, oppure avvia una nuova chat.",
   "error.backend.contextCompactionTimedOut":
     "La compattazione di questa chat ha richiesto troppo tempo, quindi OpenBot l’ha interrotta. La chat non è cambiata. I messaggi in attesa vanno ora all’agente.",
   "error.backend.providerModelAtCapacity":
     "Il modello è al limite della capacità. Il provider riproverà tra qualche minuto. Per continuare ora, interrompi il turno e scegli un altro modello.",
   "error.backend.providerRetrying":
     "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. Se l'agente non continua, interrompi il turno.",
+  "error.backend.providerRetryingNetwork":
+    "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. L'ultima volta, la connessione al provider non è riuscita. Se l'agente non continua, interrompi il turno.",
+  "error.backend.providerRetryingTimeout":
+    "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. L'ultima volta, il provider non ha risposto in tempo. Se l'agente non continua, interrompi il turno.",
+  "error.backend.providerRetryingRateLimited":
+    "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. Al momento il provider limita le richieste, quindi potrebbero volerci alcuni minuti. Per continuare ora, interrompi il turno e scegli un altro modello.",
+  "error.backend.providerRetryingServerError":
+    "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. L'ultima volta, il server del provider era occupato o ha avuto un errore. Se l'agente non continua, interrompi il turno.",
+  "error.backend.providerRetryingSignIn":
+    "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. L'ultima volta, il provider non ha accettato l'accesso. Se l'agente non continua, interrompi il turno.",
   "error.backend.providerRetryingLargeContext":
     "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. Questa chat usa il {percent}% della finestra di contesto del modello. Se l'agente non continua, interrompi il turno: OpenBot compatterà la chat prima del prossimo messaggio.",
   "error.backend.sharedDataUnavailable": "Dati condivisi non disponibili.",
@@ -350,7 +364,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} si è fermato: questo server ha usato il suo limite mensile di crediti per le app Google. Un proprietario o un amministratore può cambiare il limite in Impostazioni server > App Google.",
   "error.backend.googleAppsNoCredits":
-    "{service} si è fermato: questo server ha usato le chiamate gratuite alle app Google di questo mese e non ha crediti sufficienti per altre. Le nuove chiamate gratuite iniziano il mese prossimo. Un proprietario o un amministratore può acquistare crediti in Impostazioni server > App Google.",
+    "{service} si è fermato: questo server non ha crediti sufficienti per altre chiamate alle app Google. Un proprietario o un amministratore può acquistare crediti in Impostazioni server > App Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} si è fermato: questo server ha usato le chiamate gratuite alle app Google di questo mese e non ha crediti sufficienti per altre. Le nuove chiamate gratuite iniziano il mese prossimo. Su un computer, un proprietario o un amministratore può acquistare crediti in Impostazioni server > App Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "OpenBot non riesce a ottenere crediti per le chiamate a {service} ora. Riprova più tardi.",
   "error.backend.googleAppsMonthlyLimit":
@@ -416,6 +432,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "Il server MCP si è fermato prima di rispondere a questa chiamata.",
   "error.backend.mcpToolSchemaRefused":
     "Il suo strumento {tool} ha un formato di input che questo provider non riesce a leggere. Gli agenti con altri provider ricevono ancora il server.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "Il modello di un agente OpenCode non riesce a leggere il formato di input dello strumento {tool} di {name}, quindi l'agente funziona senza {name} in quella chat. Per usare {name}, scegli un altro modello e avvia una nuova chat.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} non è riuscito a usare il server MCP {name} perché il server chiede l’accesso. Apri {name} in Marketplace, App, e scegli Accedi.",
   "error.backend.mcpServerKeyForProvider":

@@ -12,6 +12,7 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "如果开关已经打开，请用 − 从“辅助功能”中移除 OpenBot，然后重新添加。",
   "computerUse.permission.accessibility.pane": "辅助功能",
+  "computerUse.permission.accessibility.newName": "在 macOS 27 中，“辅助功能”名为“系统与App保护覆盖”。",
   "computerUse.error.check": "OpenBot 未能检查 Computer Use。",
   "computerUse.error.openSettings": "OpenBot 无法打开“系统设置”。",
   "computerUse.error.startDriver": "OpenBot 无法启动 Computer Use 驱动程序。",

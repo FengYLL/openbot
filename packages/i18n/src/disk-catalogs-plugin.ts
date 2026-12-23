@@ -1,5 +1,6 @@
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInThisContext } from "node:vm";
 import { build, type Plugin } from "vite";
 import type { CatalogKind } from "./catalog-files";
 import type * as EveryLanguage from "./every-language";
@@ -18,13 +19,14 @@ async function readCatalogs() {
       write: false,
       minify: false,
       target: "esnext",
-      lib: { entry: `${I18N_SOURCE}every-language.ts`, formats: ["es"], fileName: "languages" },
+      lib: { entry: `${I18N_SOURCE}every-language.ts`, formats: ["cjs"], fileName: "languages" },
     },
   });
   const [chunk] = [built].flat().flatMap((result) => ("output" in result ? result.output : []));
   if (chunk?.type !== "chunk") throw new Error("The language catalogs did not build.");
-  const code = Buffer.from(chunk.code).toString("base64");
-  const languages: typeof EveryLanguage = await import(`data:text/javascript;base64,${code}`);
+  const languages: typeof EveryLanguage = runInThisContext(
+    `(() => { const exports = {}; ${chunk.code}\nreturn exports; })()`,
+  );
   const catalogs: Readonly<Record<CatalogKind, (locale: TranslatedLocale) => object | undefined>> = {
     app: languages.appTranslation,
     source: languages.sourceTranslation,
@@ -36,15 +38,23 @@ async function readCatalogs() {
 
 export function languageCatalogsOnDisk(): Plugin {
   let reading: ReturnType<typeof readCatalogs> | undefined;
-  const catalogs = () => {
+  let catalogSources = new Set<string>();
+  const catalogs = async () => {
     reading ??= readCatalogs();
-    return reading;
+    try {
+      const result = await reading;
+      catalogSources = new Set(result.dependencies);
+      return result;
+    } catch (error) {
+      reading = undefined;
+      throw error;
+    }
   };
   return {
     name: "openbot-language-catalogs-on-disk",
     enforce: "pre",
-    buildStart() {
-      reading = undefined;
+    watchChange(id) {
+      if (catalogSources.has(id)) reading = undefined;
     },
     resolveFileUrl: ({ fileName, relativePath }) =>
       fileName.startsWith("languages/") ? `new URL(${JSON.stringify(relativePath)}, import.meta.url).href` : null,

@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { Effect } from "effect";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { RemoteControlPlane, RemoteResumeClaims } from "../src/server/remote-control-plane";
 import type { ProbeRequest } from "./host-state-object-worker";
 
@@ -109,8 +110,8 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
-  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
-  await wrangler(["d1", "migrations", "apply", "openbot-hosts", "--local", "--persist-to", state, "-c", config]);
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-hosts" });
   const seed = join(work, "seed.sql");
   await writeFile(seed, input.seed);
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);

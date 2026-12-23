@@ -218,6 +218,13 @@ export const messages = {
     other: "Изменить {count} агента",
   },
   "settings.agentModels.newModel": "Новая модель",
+  "settings.agentModels.keepEffort": "Оставить текущий",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} агент получит уровень «{effort}», потому что у {model} нет его текущего уровня усилий.",
+    few: "{count} агента получат уровень «{effort}», потому что у {model} нет их текущего уровня усилий.",
+    many: "{count} агентов получат уровень «{effort}», потому что у {model} нет их текущего уровня усилий.",
+    other: "{count} агента получат уровень «{effort}», потому что у {model} нет их текущего уровня усилий.",
+  },
   "settings.agentModels.alreadyUse": {
     one: "{count} агент уже использует её.",
     few: "{count} агента уже используют её.",
@@ -1017,6 +1024,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "Сброс",
   "settings.tab.keyboard.title": "Клавиатура",
   "settings.tab.keyboard.description": "Измените сочетания клавиш на этом устройстве.",
+  "settings.tab.readAloud.title": "Чтение вслух",
+  "settings.tab.readAloud.description": "Слушайте текст, выделенный в любом приложении на этом компьютере.",
+  "settings.readAloud.voice.title": "Голос чтения",
+  "settings.readAloud.cloudNotice":
+    "OpenBot отправляет читаемый текст в {provider}. Распознанные пароли и ключи API сначала удаляются.",
+  "settings.readAloud.checkKey": "Проверьте ключ API {provider} в разделе «Настройки» > «Чтение вслух».",
+  "settings.readAloud.keepLoaded.title": "Держать модель загруженной",
+  "settings.readAloud.keepLoaded.description": "Чтение начинается быстрее, но OpenBot использует больше памяти.",
   "settings.shortcuts.section": "Сочетания клавиш",
   "settings.shortcuts.fixed.section": "Постоянные сочетания",
   "settings.shortcuts.command.readSelection": "Прочитать выделенный текст вслух",
@@ -1060,6 +1075,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Автоматически",
   "settings.voice.live.accountDescription":
     "Аккаунт ChatGPT, который использует живой голос. Выберите аккаунт, тариф которого включает голос.",
+  "settings.voice.live.model": "Модель",
+  "settings.voice.live.modelAutomatic": "Автоматически",
+  "settings.voice.live.modelDescription":
+    "Применяется к следующему голосовому разговору. При выборе «Автоматически» остаётся стандартная модель. Сервер с более старой версией OpenBot тоже использует стандартную модель.",
   "settings.voice.recognition.title": "Распознавание речи",
   "settings.voice.recognition.changeLabel": "Изменить модель распознавания речи",
   "settings.voice.replyVoice.title": "Голос ответов",

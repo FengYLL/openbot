@@ -57,6 +57,7 @@ export interface OpenBotMcpOptions {
     AgentService,
     | "listAgents"
     | "listQueue"
+    | "isDeletingAgent"
     | "startTask"
     | "sendMessage"
     | "stopTask"
@@ -90,7 +91,8 @@ export interface OpenBotMcpOptions {
   listServers?: () => McpServerConfig[];
   hostId?: () => string | null;
   checkLink?: (own: string, peer: string) => Effect.Effect<McpLinkIssue | null>;
-  linkRequest?: (hostId: string, body: string) => Effect.Effect<McpLinkResponse, unknown>;
+  linkConnect?: (hostId: string, joinExpiringSession: boolean) => Effect.Effect<void, unknown>;
+  linkRequest?: (hostId: string, body: string, joinExpiringSession: boolean) => Effect.Effect<McpLinkResponse, unknown>;
 }
 
 export type McpLinkResponse = { status: number; body: string };
@@ -289,7 +291,8 @@ export class OpenBotMcpTools {
     server.registerTool(
       "list_agents",
       {
-        description: "Search permitted agents by name, title, description or published skill.",
+        description:
+          "Search permitted agents by name, title, description or published skill. An agent with deleting true accepts no tasks.",
         inputSchema: z.strictObject({ query: z.string().max(256).optional() }),
         annotations: readOnly,
       },
@@ -305,6 +308,7 @@ export class OpenBotMcpTools {
               description: redactText(agent.description),
               skills: agent.marketplaceSource?.skillIds ?? [],
               busy: agents.listQueue(agent.id).deliveries.some((item) => running(item.status)),
+              ...(agents.isDeletingAgent(agent.id) ? { deleting: true } : {}),
               activeTasks: pending.filter((item) => item.recipientAgentId === agent.id).length,
             }));
             return result({

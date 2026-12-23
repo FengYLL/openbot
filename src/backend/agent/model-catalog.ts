@@ -18,7 +18,7 @@ import {
 import { isProviderTimeout } from "./provider-status";
 import { providerLabel } from "./thread-items";
 
-type ProviderModelCatalog = NonNullable<BuiltInProviderDriver["catalog"]>;
+export type ProviderModelCatalog = NonNullable<BuiltInProviderDriver["catalog"]>;
 
 const logger = createOpenBotLogger("provider-runtime");
 const MODEL_METADATA_FALLBACKS = [...FALLBACK_MODELS, ...OPENCODE_FREE_MODEL_FALLBACKS];

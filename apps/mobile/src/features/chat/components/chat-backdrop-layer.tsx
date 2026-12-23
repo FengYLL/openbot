@@ -4,8 +4,9 @@ import { useThemeColor } from "heroui-native/hooks";
 import { useEffect, useId, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { useUniwind } from "uniwind";
+import { useCSSVariable, useUniwind } from "uniwind";
 import { HtmlPage } from "@/features/chat/components/html-page";
+import { useLowPowerReduces } from "@/features/low-power/model/low-power-mode";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import {
   agentBackdropFile,
@@ -13,11 +14,13 @@ import {
   type ChatBackdropChoice,
   useChatBackdrop,
 } from "@/features/settings/model/chat-backdrop";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { tintedReplyColor, useMessageColor } from "@/features/settings/model/message-color";
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { ChatBackdropSceneView } from "./chat-backdrop-scene";
 
 const MAX_COVER = 0.9;
+const SEE_THROUGH_ALPHA = "99";
 
 export function useChatBackdropBase(): string | null {
   const dark = useUniwind().theme === "dark";
@@ -31,6 +34,18 @@ export function useChatBackdropBase(): string | null {
 function useShownBackdrop(): ChatBackdropChoice {
   const choice = useChatBackdrop((state) => (state.ready ? state.choice : "none"));
   return choice === "agent" && !HtmlPage ? "none" : choice;
+}
+
+export function useBackdropReplyFill(): string | undefined {
+  const dark = useUniwind().theme === "dark";
+  const choice = useShownBackdrop();
+  const color = useChatBackdrop((state) => state.agentPage?.bubbles?.agents);
+  const seeThrough = useMessageColor((state) => state.seeThrough);
+  const surface = String(useCSSVariable("--openbot-bg-surface"));
+  if (choice !== "agent" || !color) return undefined;
+  const fill = tintedReplyColor(color, surface, dark);
+  if (!fill) return undefined;
+  return seeThrough ? `${fill}${SEE_THROUGH_ALPHA}` : fill;
 }
 
 function useAgentPage(enabled: boolean): string | null {
@@ -63,11 +78,12 @@ export function ChatBackdropLayer({ variant, active }: { variant: "chat" | "head
   const agentName = useChatBackdrop((state) => state.agentPage?.name ?? "");
   const pageScripts = useRemoteChatContent(useChatBackdrop((state) => state.agentPage?.serverId));
   const foreground = useAppForeground();
-  const reducedMotion = useReducedMotion();
-  const page = useAgentPage(choice === "agent");
+  const loops = useLoopingMotion();
+  const lowPower = useLowPowerReduces("motion");
+  const page = useAgentPage(choice === "agent" && !lowPower);
   const id = useId();
   if (choice === "none" || base === null) return null;
-  const animate = active && foreground && !reducedMotion;
+  const animate = active && foreground && loops;
   const cover = (1 - strength) * MAX_COVER;
   const scrim = variant === "header" ? cover * 0.5 : cover;
   const scrimId = `${id}-scrim`;

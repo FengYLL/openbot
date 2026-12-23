@@ -21,7 +21,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 import type { ChatMessage, ChatPlanStepState } from "@/features/chat/model/chat-messages";
 import { haptics } from "@/shared/lib/haptics";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { ChevronDown } from "@/shared/ui/icons";
 import { ThinkingTextGradient } from "./thinking-text-gradient";
@@ -84,12 +84,12 @@ function usePlanColors(): PlanColors {
 
 function SpinningArc({ colors }: { colors: PlanColors }) {
   const turn = useSharedValue(0);
+  const loops = useLoopingMotion();
   useEffect(() => {
-    turn.set(
-      withRepeat(withTiming(1, { duration: 900, easing: Easing.linear, reduceMotion: ReduceMotion.System }), -1, false),
-    );
+    turn.set(0);
+    if (loops) turn.set(withRepeat(withTiming(1, { duration: 900, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(turn);
-  }, [turn]);
+  }, [loops, turn]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 360}deg` }] }));
   return (
     <Animated.View style={[{ width: GLYPH, height: GLYPH }, style]}>

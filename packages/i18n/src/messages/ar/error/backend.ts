@@ -82,12 +82,26 @@ export const messages = {
     "تعذّر على المزوّد ضغط هذه الدردشة وهو يحاول مرة أخرى. تنتظر الرسائل الجديدة في هذه الدردشة حتى ينتهي الضغط. إذا لم ينتهِ قريبًا، يوقفه OpenBot ويرسل رسائلك.",
   "error.backend.contextCompactionFailed":
     "فشل ضغط هذه الدردشة. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن.",
+  "error.backend.contextCompactionRefused":
+    'رفض {provider} ضغط هذه الدردشة. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن. اختر "الضغط الآن" للمحاولة مرة أخرى، أو ابدأ دردشة جديدة.',
+  "error.backend.contextCompactionRefusedStopped":
+    'رفض {provider} ضغط هذه الدردشة. فشلت عمليتا ضغط متتاليتان لهذه الدردشة، لذا يتوقف OpenBot عن ضغطها تلقائيًا. اختر "الضغط الآن" للمحاولة مرة أخرى، أو ابدأ دردشة جديدة.',
   "error.backend.contextCompactionTimedOut":
     "استغرق ضغط هذه الدردشة وقتًا طويلًا، لذلك أوقفه OpenBot. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن.",
   "error.backend.providerModelAtCapacity":
     "النموذج بلغ أقصى سعته. سيحاول المزوّد مرة أخرى خلال بضع دقائق. للمتابعة الآن، أوقف الدور واختر نموذجًا آخر.",
   "error.backend.providerRetrying":
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingNetwork":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، فشل الاتصال بالمزوّد. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingTimeout":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، لم يستجب المزوّد في الوقت المناسب. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingRateLimited":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. يحدّ المزوّد من عدد الطلبات حاليًا، لذلك قد يستغرق هذا بضع دقائق. للمتابعة الآن، أوقف الدور واختر نموذجًا آخر.",
+  "error.backend.providerRetryingServerError":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، كان خادم المزوّد مشغولًا أو حدث فيه خطأ. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingSignIn":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، لم يقبل المزوّد تسجيل الدخول. إذا لم يتابع الوكيل، فأوقف الدور.",
   "error.backend.providerRetryingLargeContext":
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. تستخدم هذه الدردشة {percent}% من نافذة سياق النموذج. إذا لم يتابع الوكيل، فأوقف الدور: سيضغط OpenBot الدردشة قبل الرسالة التالية.",
   "error.backend.sharedDataUnavailable": "البيانات المشتركة غير متاحة.",
@@ -313,7 +327,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "توقف {service}: استخدم هذا الخادم حده الشهري من الأرصدة لتطبيقات Google. يمكن للمالك أو المسؤول تغيير الحد في إعدادات الخادم > تطبيقات Google.",
   "error.backend.googleAppsNoCredits":
-    "توقف {service}: استخدم هذا الخادم استدعاءات تطبيقات Google المجانية لهذا الشهر، وليس لديه أرصدة كافية للمزيد. تبدأ استدعاءات مجانية جديدة الشهر القادم. يمكن للمالك أو المسؤول شراء أرصدة في إعدادات الخادم > تطبيقات Google.",
+    "توقف {service}: ليس لدى هذا الخادم أرصدة كافية لمزيد من استدعاءات تطبيقات Google. يمكن للمالك أو المسؤول شراء أرصدة في إعدادات الخادم > تطبيقات Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "توقف {service}: استخدم هذا الخادم استدعاءات تطبيقات Google المجانية لهذا الشهر، وليس لديه أرصدة كافية للمزيد. تبدأ استدعاءات مجانية جديدة الشهر القادم. على جهاز كمبيوتر، يمكن للمالك أو المسؤول شراء أرصدة في إعدادات الخادم > تطبيقات Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "لا يستطيع OpenBot الحصول على أرصدة لاستدعاءات {service} الآن. حاول مرة أخرى لاحقًا.",
   "error.backend.googleAppsMonthlyLimit":
@@ -377,6 +393,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "توقف خادم MCP قبل أن يرد على هذا الاستدعاء.",
   "error.backend.mcpToolSchemaRefused":
     "أداته {tool} لها صيغة إدخال لا يستطيع هذا المزوّد قراءتها. الوكلاء على مزوّدين آخرين ما زالوا يحصلون على الخادم.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "لا يستطيع نموذج أحد وكلاء OpenCode قراءة تنسيق الإدخال للأداة {tool} من {name}، لذلك يعمل الوكيل بدون {name} في تلك الدردشة. لاستخدام {name}، اختر نموذجًا آخر وابدأ دردشة جديدة.",
   "error.backend.mcpServerSignInForProvider":
     "تعذّر على {provider} استخدام خادم MCP {name}، لأن الخادم يطلب تسجيل الدخول. افتح {name} في المتجر، التطبيقات، واختر تسجيل الدخول.",
   "error.backend.mcpServerKeyForProvider":

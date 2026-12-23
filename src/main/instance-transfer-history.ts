@@ -50,6 +50,7 @@ interface IndexThread {
   titleSource: HistoryThread["titleSource"];
   origin: HistoryThread["origin"];
   archived: boolean;
+  listed: boolean;
   routineKey: string | null;
   parts: string[];
   preview?: string;
@@ -102,6 +103,7 @@ export const exportHistory = Effect.fn("InstanceTransfer.exportHistory")(functio
       titleSource: thread.titleSource,
       origin: thread.origin,
       archived: thread.archived,
+      listed: thread.listed,
       routineKey: thread.routineId,
       parts,
       ...(thread.preview ? { preview: thread.preview } : {}),
@@ -279,6 +281,7 @@ function decodeIndexValue(value: unknown, folder: string): { threads: IndexThrea
         titleSource,
         origin,
         archived: item.archived === true,
+        listed: typeof item.listed === "boolean" ? item.listed : item.archived !== true,
         routineKey: typeof item.routineKey === "string" ? item.routineKey : null,
         parts: item.parts,
         ...(item.main === true && typeof item.preview === "string" ? { preview: item.preview } : {}),

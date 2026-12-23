@@ -43,6 +43,7 @@ export const messages = {
   "error.team.avatarUrlInvalid": "A URL do avatar da conta não é válida.",
   "error.team.serverNameLength": "O nome do servidor deve ter de {min} a {max} caracteres.",
   "error.team.serverNameHostname": "O nome do servidor deve resultar em um nome de host público válido.",
+  "error.team.serverNameControlCharacters": "Tire as quebras de linha e os caracteres de controle do nome do servidor.",
   "error.team.usernameInvalid": "O nome de usuário deve ter de 3 a 32 letras, números, pontos, hifens ou sublinhados.",
   "error.team.passwordLength": "A senha deve ter de 12 a 256 caracteres.",
   "error.team.bindFailed": "Falha ao associar a API da equipe.",
@@ -51,6 +52,10 @@ export const messages = {
   "error.team.agentNotFound": "Não encontramos o agente.",
   "error.team.routeNotFound": "Não encontramos a rota.",
   "error.team.requestFailed": "A requisição falhou.",
+  "error.team.browserPageNotOpened":
+    "O navegador do servidor não conseguiu abrir esta página. Verifique se o endereço funciona no servidor.",
+  "error.team.browserProfileProxyFailed":
+    "A página não abriu porque o proxy deste perfil do navegador não responde ou recusou o início de sessão. Um proprietário ou administrador pode verificar o proxy.",
   "error.team.tooManySignInAttempts": "Muitas tentativas de login. Tente novamente mais tarde.",
   "error.team.newAddressSignInLimit":
     "Este endereço de e-mail ainda não tem uma conta OpenBot, por isso recebe só alguns códigos de entrada. Tente novamente mais tarde.",
@@ -158,6 +163,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Esta conexão não oferece suporte a servidores neste computador.",
   "error.team.routineResultsUnsupported": "Esta conexão não oferece suporte a destinos de rotinas.",
   "error.team.agentMemoryLimitUnsupported": "Esta conexão não oferece suporte ao limite de memórias dos agentes.",
+  "error.team.retentionUnsupported": "Esta conexão não oferece suporte às configurações de retenção de dados.",
   "error.team.agentMemoryArchiveUnsupported": "Este servidor não pode arquivar memórias. Atualize o servidor.",
   "error.team.agentFoldersUnsupported": "Esta conexão não oferece suporte às pastas dos agentes.",
   "error.team.channelFoldersUnsupported": "Esta conexão não oferece suporte às pastas dos canais.",

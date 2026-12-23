@@ -21,15 +21,11 @@ import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { ImagePlus, Paperclip, X } from "@/shared/ui/icons";
-import {
-  AttachmentThumbnail,
-  localAttachmentPreview,
-  showsAsImage,
-  useAttachmentFile,
-} from "../components/attachment-preview";
+import { AttachmentThumbnail, localAttachmentPreview, useAttachmentFile } from "../components/attachment-preview";
 import { useChatAttachments } from "../components/use-chat-attachments";
 import type { ChatQueueController } from "../components/use-chat-queue";
 import { useQueuedChat } from "../context/queued-messages-context";
+import { showsAsImage } from "../model/attachment-groups";
 import { useComposerDraftSetter } from "../model/composer-drafts";
 
 export function QueuedMessageEditScreen() {

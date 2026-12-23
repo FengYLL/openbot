@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { ScaleCounts } from "./scale-step-worker";
 
 const execute = promisify(execFile);
@@ -211,7 +212,7 @@ export async function startStack(
   const wrangler = (args: string[]) =>
     execute(WRANGLER, args, { cwd: work, env: environment, maxBuffer: 64 * 1024 * 1024 });
   for (const database of ["openbot-auth", "openbot-billing", ...(hostSeedSql === null ? [] : ["openbot-hosts"])]) {
-    await wrangler(["d1", "migrations", "apply", database, "--local", "--persist-to", state, "-c", config]);
+    await applyLocalD1Migrations({ config, persistTo: state, database: database });
   }
   const seeds: [string, string][] = [["openbot-auth", seedSql]];
   if (hostSeedSql !== null) seeds.push(["openbot-hosts", hostSeedSql]);

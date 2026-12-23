@@ -7,6 +7,7 @@ import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
+import { lowPowerSupported } from "@/features/low-power/model/power-source";
 import { MobileSearchResultRow } from "@/features/search/components/search-result-row";
 import {
   MOBILE_SEARCH_FILTERS,
@@ -56,6 +57,9 @@ function useSearchSettings(channelsSupported: boolean): MobileSearchSetting[] {
       { id: "sessions", title: t("mobile.app.route.accountSessions"), detail: app },
       { id: "appearance", title: t("mobile.settings.appearance.title"), detail: app },
       { id: "animations", title: t("mobile.settings.animations.title"), detail: app },
+      ...(lowPowerSupported
+        ? [{ id: "lowPower" as const, title: t("mobile.settings.lowPower.title"), detail: app }]
+        : []),
       { id: "gestures", title: t("mobile.settings.gestures.title"), detail: t("mobile.settings.gestures.drawerSwipe") },
       { id: "language", title: t("mobile.settings.language.title"), detail: app },
       { id: "haptics", title: t("mobile.settings.feedback.haptics"), detail: app },

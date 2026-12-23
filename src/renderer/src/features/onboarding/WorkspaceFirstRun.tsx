@@ -6,6 +6,7 @@ import { PAGE_RAIL_PINNABLE_PAGES, type PageRailPinnablePage } from "@openbot/ui
 import { useText } from "@openbot/ui/text";
 import { errorReference } from "@openbot/user-errors";
 import { createSignal, untrack } from "solid-js";
+import { desktopAnalytics } from "../../analytics";
 import { useLayout } from "../../layout";
 import { useNavigation } from "../../navigation";
 import { createScopeGuard } from "../../scope-lifetime";
@@ -20,6 +21,7 @@ import { useUsage } from "../usage/usage-context";
 import { FirstRunChat } from "./FirstRunChat";
 import { FirstRunFlow, type FirstRunFlowProps } from "./FirstRunFlow";
 import { createFirstRunAgents } from "./first-run-agents";
+import { firstRunAnswersEvent } from "./first-run-analytics";
 import { type FirstRunAnswers, type FirstRunDraft, goalFocuses, isSetupStarted } from "./first-run-profile";
 import { readFirstChat, readSetupDraft, saveFirstChat, saveSetupDraft } from "./first-run-storage";
 import { type FirstChat, useSetup } from "./onboarding-context";
@@ -135,8 +137,19 @@ export function WorkspaceFirstRun(props: WorkspaceFirstRunProps) {
         });
       }
     };
+    const analytics = desktopAnalytics.scope();
+    const weeklyAsked = routinesAvailable();
     if (resume) openChat();
     else await setup.saveSetup(provider, result.model, journey, openChat);
+    if (!answers) return;
+    analytics.track(
+      "onboarding_answers",
+      firstRunAnswersEvent(answers, {
+        weeklyAsked,
+        agentCount: result.specialistIds.length,
+        resumed: resume !== undefined,
+      }),
+    );
   };
 
   if (resume) {

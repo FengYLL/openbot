@@ -20,7 +20,7 @@ import type { MachineMetrics } from "./ipc-machine-resources";
 import type { StorageDisk } from "./ipc-storage";
 import { type LicenseOrder, parseLicenseOrder } from "./license";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
-import { slugifyTeamServerName } from "./validation";
+import { serverNameIssue, slugifyTeamServerName } from "./validation";
 
 export const HOSTED_SERVER_SIZES = {
   small: { vcpu: 2, memoryGb: 4, diskGb: 12 },
@@ -104,11 +104,20 @@ export const HOSTED_SERVER_ERRORS = [
 export type HostedServerError = (typeof HOSTED_SERVER_ERRORS)[number];
 
 export function parseHostedServerName(value: string): string | null {
-  const name = value.trim();
-  if (name.length < INPUT_LIMITS.serverNameMin || name.length > INPUT_LIMITS.serverName || /\p{Cc}/u.test(name)) {
-    return null;
+  return serverNameIssue(value) ? null : value.trim();
+}
+
+const LATIN_SERVER_NAME = "OpenBot";
+
+export function serverNameForOlderHost(name: string): string {
+  if (slugifyTeamServerName(name).length >= INPUT_LIMITS.serverNameMin) return name;
+  const characters = Array.from(name);
+  let latin = `${LATIN_SERVER_NAME} ${name}`;
+  while (latin.length > INPUT_LIMITS.serverName) {
+    characters.pop();
+    latin = `${LATIN_SERVER_NAME} ${characters.join("")}`;
   }
-  return slugifyTeamServerName(name).length >= INPUT_LIMITS.serverNameMin ? name : null;
+  return latin.trim();
 }
 
 const HOSTED_SERVER_CONTACT_SUBJECT = "Custom OpenBot setup";
@@ -159,6 +168,11 @@ export interface HostedServerList {
   available: boolean;
   servers: HostedServerSummary[];
   maxServers: number | null;
+}
+
+export interface RedeemHostedServerClaimInput {
+  claim: string;
+  acceptsAnyServerName?: boolean;
 }
 
 export interface HostedServerClaim {

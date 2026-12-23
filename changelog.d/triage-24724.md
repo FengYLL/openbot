@@ -1,0 +1,3 @@
+### Fixed
+
+- When an agent passes a request from WhatsApp, Slack, Discord or Telegram to another agent, and that agent needs your approval to post, send or pay, you now learn how to approve it. In your own WhatsApp chat, the reply names that agent and gives the exact message to send to it in OpenBot. In a chat that other people can read, the reply says that you can approve it in the OpenBot app, and does not name the agent. In a contact's chat on your personal number, OpenBot posts nothing about the approval. Before, the reply said only that approval was needed, and OpenBot showed nothing to approve.

@@ -22,7 +22,7 @@ interface SidebarSectionEditor {
   target: SidebarSectionEditorTarget;
 }
 
-interface SidebarPending {
+export interface SidebarPending {
   deletion: SidebarPendingDelete | null;
   sectionEditor: SidebarSectionEditor | null;
 }

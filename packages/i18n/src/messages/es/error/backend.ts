@@ -89,12 +89,26 @@ export const messages = {
     "El proveedor no pudo compactar este chat y lo intenta de nuevo. Los mensajes nuevos de este chat esperan hasta que termine la compactación. Si no termina pronto, OpenBot la detiene y envía tus mensajes.",
   "error.backend.contextCompactionFailed":
     "La compactación de este chat falló. El chat no cambió. Los mensajes en espera se envían ahora al agente.",
+  "error.backend.contextCompactionRefused":
+    "{provider} ha rechazado compactar este chat. El chat no cambió. Los mensajes en espera se envían ahora al agente. Selecciona «Compactar ahora» para intentarlo de nuevo o inicia un chat nuevo.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} ha rechazado compactar este chat. Dos compactaciones seguidas de este chat fallaron, así que OpenBot deja de compactarlo automáticamente. Selecciona «Compactar ahora» para intentarlo de nuevo o inicia un chat nuevo.",
   "error.backend.contextCompactionTimedOut":
     "La compactación de este chat tardó demasiado, así que OpenBot la detuvo. El chat no cambió. Los mensajes en espera se envían ahora al agente.",
   "error.backend.providerModelAtCapacity":
     "El modelo está al límite de su capacidad. El proveedor lo intentará de nuevo en unos minutos. Para continuar ahora, detén el turno y elige otro modelo.",
   "error.backend.providerRetrying":
     "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. Si el agente no continúa, detén el turno.",
+  "error.backend.providerRetryingNetwork":
+    "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. La última vez falló la conexión con el proveedor. Si el agente no continúa, detén el turno.",
+  "error.backend.providerRetryingTimeout":
+    "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. La última vez, el proveedor no respondió a tiempo. Si el agente no continúa, detén el turno.",
+  "error.backend.providerRetryingRateLimited":
+    "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. El proveedor limita las solicitudes por ahora, así que esto puede tardar unos minutos. Para continuar ahora, detén el turno y elige otro modelo.",
+  "error.backend.providerRetryingServerError":
+    "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. La última vez, el servidor del proveedor estaba ocupado o tuvo un error. Si el agente no continúa, detén el turno.",
+  "error.backend.providerRetryingSignIn":
+    "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. La última vez, el proveedor no aceptó el inicio de sesión. Si el agente no continúa, detén el turno.",
   "error.backend.providerRetryingLargeContext":
     "El proveedor falló esta solicitud {attempts} veces y lo vuelve a intentar. Este chat usa el {percent}% de la ventana de contexto del modelo. Si el agente no continúa, detén el turno: OpenBot compactará el chat antes del siguiente mensaje.",
   "error.backend.sharedDataUnavailable": "Los datos compartidos no están disponibles.",
@@ -350,7 +364,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} se detuvo: este servidor usó su límite mensual de créditos para las apps de Google. Un propietario o administrador puede cambiar el límite en Ajustes del servidor > Apps de Google.",
   "error.backend.googleAppsNoCredits":
-    "{service} se detuvo: este servidor usó sus llamadas gratis a las apps de Google de este mes y no tiene créditos suficientes para más. El próximo mes habrá nuevas llamadas gratis. Un propietario o administrador puede comprar créditos en Ajustes del servidor > Apps de Google.",
+    "{service} se detuvo: este servidor no tiene créditos suficientes para más llamadas a las apps de Google. Un propietario o administrador puede comprar créditos en Ajustes del servidor > Apps de Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} se detuvo: este servidor usó sus llamadas gratis a las apps de Google de este mes y no tiene créditos suficientes para más. El próximo mes habrá nuevas llamadas gratis. En un ordenador, un propietario o administrador puede comprar créditos en Ajustes del servidor > Apps de Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "OpenBot no puede obtener créditos para las llamadas a {service} ahora. Inténtalo de nuevo más tarde.",
   "error.backend.googleAppsMonthlyLimit":
@@ -418,6 +434,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "El servidor MCP se detuvo antes de responder a esta llamada.",
   "error.backend.mcpToolSchemaRefused":
     "Su herramienta {tool} tiene un formato de entrada que este proveedor no puede leer. Los agentes con otros proveedores siguen recibiendo el servidor.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "El modelo de un agente de OpenCode no puede leer el formato de entrada de la herramienta {tool} de {name}, así que el agente funciona sin {name} en ese chat. Para usar {name}, elige otro modelo e inicia un chat nuevo.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} no pudo usar el servidor MCP {name} porque el servidor pide iniciar sesión. Abre {name} en Marketplace, Apps, y elige Iniciar sesión.",
   "error.backend.mcpServerKeyForProvider":

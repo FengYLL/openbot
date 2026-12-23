@@ -103,6 +103,10 @@
       calc(250ms - var(--app-loading-at)) both;
   }
 
+  .app-loading[data-phase="fade"] .app-loading-stage {
+    animation-play-state: paused;
+  }
+
   .app-loading-line {
     animation: app-loading-line-in 280ms var(--openbot-ease-out);
   }

@@ -81,12 +81,26 @@ export const messages = defineMessages("error.backend", {
     "The provider could not compact this chat and tries again. New messages in this chat wait until the compaction ends. If it does not end soon, OpenBot stops it and sends your messages.",
   "error.backend.contextCompactionFailed":
     "Compacting this chat failed. The chat did not change. Messages that wait go to the agent now.",
+  "error.backend.contextCompactionRefused":
+    "{provider} refused to compact this chat. The chat did not change. Messages that wait go to the agent now. Select Compact now to try again, or start a new chat.",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} refused to compact this chat. Two compactions of this chat failed in a row, so OpenBot stops compacting it automatically. Select Compact now to try again, or start a new chat.",
   "error.backend.contextCompactionTimedOut":
     "Compacting this chat timed out, so OpenBot stopped it. The chat did not change. Messages that wait go to the agent now.",
   "error.backend.providerModelAtCapacity":
     "The model is at capacity. The provider tries again in a few minutes. To continue now, stop the turn and choose a different model.",
   "error.backend.providerRetrying":
     "The provider failed this request {attempts} times and tries again. If the agent does not continue, stop the turn.",
+  "error.backend.providerRetryingNetwork":
+    "The provider failed this request {attempts} times and tries again. The last time, the connection to the provider failed. If the agent does not continue, stop the turn.",
+  "error.backend.providerRetryingTimeout":
+    "The provider failed this request {attempts} times and tries again. The last time, the provider did not answer in time. If the agent does not continue, stop the turn.",
+  "error.backend.providerRetryingRateLimited":
+    "The provider failed this request {attempts} times and tries again. The provider limits requests for now, so this can take a few minutes. To continue now, stop the turn and choose a different model.",
+  "error.backend.providerRetryingServerError":
+    "The provider failed this request {attempts} times and tries again. The last time, the provider's server was busy or had an error. If the agent does not continue, stop the turn.",
+  "error.backend.providerRetryingSignIn":
+    "The provider failed this request {attempts} times and tries again. The last time, the provider did not accept the sign-in. If the agent does not continue, stop the turn.",
   "error.backend.providerRetryingLargeContext":
     "The provider failed this request {attempts} times and tries again. This chat uses {percent}% of the model's context window. If the agent does not continue, stop the turn: OpenBot then compacts the chat before the next message.",
   "error.backend.sharedDataUnavailable": "Shared data is unavailable.",
@@ -327,7 +341,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.googleAppsLimitReached":
     "{service} stopped: this server used its monthly credit limit for Google apps. An owner or admin can change the limit in Server Settings > Google apps.",
   "error.backend.googleAppsNoCredits":
-    "{service} stopped: this server used its free Google app calls for this month and does not have sufficient credits for more. New free calls start next month. An owner or admin can buy credits in Server Settings > Google apps.",
+    "{service} stopped: this server does not have sufficient credits for more Google app calls. An owner or admin can buy credits in Server Settings > Google apps.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} stopped: this server used its free Google app calls for this month and does not have sufficient credits for more. New free calls start next month. On a computer, an owner or admin can buy credits in Server Settings > Google apps.",
   "error.backend.googleAppsCreditsUnavailable": "OpenBot cannot get credits for {service} calls now. Try again later.",
   "error.backend.googleAppsMonthlyLimit":
     "This server has no paid Google app calls left this month. Add credits, then try again.",
@@ -392,6 +408,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerStoppedDuringCall": "The MCP server stopped before it answered this call.",
   "error.backend.mcpToolSchemaRefused":
     "Its tool {tool} has an input format that this provider cannot read. Agents on other providers still get the server.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "The model of an OpenCode agent cannot read the input format of the tool {tool} from {name}, so the agent works without {name} in that chat. To use {name}, choose a different model and start a new chat.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} could not use the MCP server {name}, because the server asks for a sign-in. Open {name} in Marketplace, Apps, and choose Sign in.",
   "error.backend.mcpServerKeyForProvider":
@@ -422,12 +440,16 @@ export const messages = defineMessages("error.backend", {
     "An MCP server asked for something that OpenBot cannot show, so OpenBot declined it.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot could not start its local sign-in connection for this server. Restart OpenBot, then try again.",
+  "error.backend.mcpOAuthProxyBusy":
+    "OpenBot is sending other large requests to MCP servers now. Wait until they are complete, then send this request again.",
   "error.backend.mcpOAuthSignInNeeded":
     "The sign-in to this MCP server has ended. The user must sign in to it again in OpenBot.",
   "error.backend.mcpOAuthRenewalFailed":
     "OpenBot could not renew the sign-in to this MCP server now. The sign-in is kept, and the next request tries again. If this error continues, the user can sign out of the server in OpenBot and sign in again.",
   "error.backend.mcpOAuthRequestRefused":
     "The MCP server refused this request, but the sign-in to it is still active. Possibly the account cannot use this tool, or the sign-in did not give all the necessary access. The user can examine the plan and the access of the account at the service, or sign in to the server again in OpenBot and allow all the access that it asks for.",
+  "error.backend.mcpOAuthRequestTooLarge":
+    "This request is too large for OpenBot to send to the MCP server. OpenBot sends at most {limit} MB in one request, and a file in a request is approximately one third larger than the file on the disk. Tell the user to use a smaller file, or to upload the file on the website of the service.",
   "error.backend.mcpOAuthScopeNeeded":
     "The MCP server needs more access for this request than the sign-in gives. The sign-in is kept for the other tools. The user must sign in to the server again in OpenBot and allow the access that it asks for.",
   "error.backend.mcpApprovalDeclined":

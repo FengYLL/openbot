@@ -1,12 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { CONVERSATION_UPDATED, GENERATED_UPDATE_COMMAND } from "./conversation-writer";
+import { CONVERSATION_UPDATED, GENERATED_UPDATE_COMMAND, mergeLiveMessage } from "./conversation-writer";
 import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
 import { databaseRow, objectValue, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 import {
-  mergeReplayedLiveMessage,
   type ThreadEventBranch,
   type ThreadEventMessages,
   ThreadMessageFold,
@@ -396,7 +395,7 @@ function keptChangedMessages(
   for (const [id, changed] of lastById) {
     const existing = shown.get(id);
     if (!existing || removed.has(id) || repeated.has(id)) continue;
-    if (sameValue(mergeReplayedLiveMessage(existing, changed), existing)) unneeded.add(id);
+    if (sameValue(mergeLiveMessage(existing, changed), existing)) unneeded.add(id);
   }
   if (unneeded.size === 0) return null;
   const needed = messages.changedEntries.map((message) => !message || !unneeded.has(message.id));

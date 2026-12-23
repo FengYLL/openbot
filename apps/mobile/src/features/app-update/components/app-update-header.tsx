@@ -21,7 +21,13 @@ import { ChevronDown } from "@/shared/ui/icons";
 export type StoreAppUpdate = Extract<AppUpdate, { kind: "store" }>;
 
 import { BloubEyes, EYES_HEIGHT, EYES_WIDTH } from "@/shared/components/bloub-stage/bloub-eyes";
-import { BLOUB_MOVE, BLOUB_RADIUS, bloubGradient, useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
+import {
+  BLOUB_MOVE,
+  BLOUB_RADIUS,
+  BLOUB_SOFT_FILL,
+  bloubGradient,
+  useBloubColors,
+} from "@/shared/components/bloub-stage/bloub-look";
 import type { BloubMood } from "@/shared/components/bloub-stage/bloub-stage-store";
 import type { LargeTitleScroll } from "@/shared/components/large-title";
 import { haptics } from "@/shared/lib/haptics";
@@ -38,7 +44,6 @@ const TITLE_GAP = 12;
 const DROP_DELAY_MS = 400;
 const LATER_DELAY_MS = 140;
 const HAPPY_MS = 1400;
-const LATER_FILL = "rgba(4, 0, 7, 0.09)";
 const READ_GAZE_Y = 10;
 const GAZE = { duration: 240, easing: SPLASH_EASE_OUT };
 
@@ -306,7 +311,7 @@ export function AppUpdateBlock({
               size="sm"
               variant="ghost"
               feedbackVariant="scale"
-              style={[styles.action, { backgroundColor: LATER_FILL }]}
+              style={[styles.action, { backgroundColor: BLOUB_SOFT_FILL }]}
               onPress={later}
             >
               <Button.Label className="font-sans font-semibold" style={{ color: colors.eye }}>

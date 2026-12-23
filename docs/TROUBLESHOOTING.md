@@ -181,7 +181,8 @@ through XWayland. Window rectangles under GNOME also need the driver's own `winr
 extension, which its installer refreshes but does not enable for you.
 
 If the panel reports that permissions are needed, open **System Settings → Privacy & Security** and
-grant both **Screen & System Audio Recording** and **Accessibility**, then press **Check again**. A
+grant both **Screen & System Audio Recording** and **Accessibility**, then press **Check again**. On
+macOS 27, **Accessibility** is named **System & App Protection Override**. A
 development build asks for the grants as **Electron**, not as OpenBot, because the development binary
 is the responsible process. For the same reason a development grant does not carry over to an
 installed release, and each build must be granted once.

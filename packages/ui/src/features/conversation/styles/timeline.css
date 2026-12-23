@@ -406,13 +406,14 @@
   align-items: center;
   justify-content: center;
   max-width: 656px;
-  height: 24px;
-  margin: var(--openbot-space-2) auto var(--openbot-space-4);
-  padding: 4px 0;
+  height: 28px;
+  margin: var(--openbot-space-1-5) auto var(--openbot-space-3);
+  padding: 6px 0;
   color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-sm);
-  line-height: 16px;
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
   text-align: center;
+  white-space: nowrap;
 }
 
 :dir(rtl) .unread-messages-divider[data-arrive] hr:first-child {

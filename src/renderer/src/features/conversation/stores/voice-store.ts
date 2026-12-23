@@ -36,6 +36,7 @@ import {
 import { conversationOwnerId } from "./composer-store";
 
 const LIVE_TRANSCRIPT_INTERVAL_MS = 1_000;
+const LIVE_TRANSCRIPT_REST_FACTOR = 3;
 const STREAM_INTERVAL_MS = 250;
 const SHORT_TRANSCRIPT_CHECK_SECONDS = 60;
 const MINIMUM_TRANSCRIPT_LETTERS_PER_MINUTE = 5;
@@ -247,14 +248,21 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       resources.voiceChunks = [];
       const segments: LiveSegments = { samples: 0, text: "" };
       liveSegments = segments;
+      let nextLiveTranscriptAt = 0;
       deps.setVoiceLiveTranscript(null);
       recorder.addEventListener("dataavailable", (event) => {
         if (event.data.size === 0 || resources.voiceRecorder !== recorder) return;
         resources.voiceChunks.push(event.data);
-        if (livePreview && recorder.state === "recording" && !resources.voiceLiveRequest) {
+        const startedAt = performance.now();
+        const rested = cloud !== undefined || startedAt >= nextLiveTranscriptAt;
+        if (livePreview && rested && recorder.state === "recording" && !resources.voiceLiveRequest) {
           const request = cloud
             ? streamNewAudio(recorder, cloud)
-            : refreshLiveTranscript(recorder, destination, segments);
+            : refreshLiveTranscript(recorder, destination, segments).then((audioLeft) => {
+                if (audioLeft) return;
+                const finishedAt = performance.now();
+                nextLiveTranscriptAt = finishedAt + (finishedAt - startedAt) * LIVE_TRANSCRIPT_REST_FACTOR;
+              });
           resources.voiceLiveRequest = request.finally(() => {
             resources.voiceLiveRequest = undefined;
           });
@@ -444,7 +452,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     recorder: MediaRecorder,
     destination: Omit<VoiceLiveTranscript, "text">,
     segments: LiveSegments,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const samples = await recordingToSamples(new Blob(resources.voiceChunks, { type: recorder.mimeType }));
       const end = liveSegmentEnd(samples, segments.samples);
@@ -457,7 +465,10 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       }
       if (resources.voiceRecorder === recorder && !resources.voiceDisposed)
         deps.setVoiceLiveTranscript({ ...destination, text });
-    } catch {}
+      return end !== null;
+    } catch {
+      return false;
+    }
   }
 
   async function finishVoiceRecording(recorder: Pick<MediaRecorder, "mimeType" | "stream">): Promise<void> {

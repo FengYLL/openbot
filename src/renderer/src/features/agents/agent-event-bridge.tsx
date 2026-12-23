@@ -57,6 +57,7 @@ import {
   agentErrorDetails,
   claimErrorToast,
   createTurnErrorBanners,
+  isCompactionRefusal,
   isRetryNotice,
   providerErrorTitle,
   readableAgentError,
@@ -147,6 +148,7 @@ export function AgentEventBridge() {
     setBackgroundWork,
     setUsageLimitedModels,
     setFailedModels,
+    setAgentFailedModels,
     setWaitedUsageLimits,
     setContextStates,
     setThreadContextStates,
@@ -523,9 +525,10 @@ export function AgentEventBridge() {
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
           const notice = isRetryNotice(event.message);
+          const compactionRefusal = isCompactionRefusal(event.message);
           const retry = event.retry;
           setConversationErrorRuns((current) => {
-            if (run || link || details || notice || retry)
+            if (run || link || details || notice || compactionRefusal || retry)
               return {
                 ...current,
                 [key]: {
@@ -534,6 +537,7 @@ export function AgentEventBridge() {
                   ...(link ? { link } : {}),
                   ...(details ? { details } : {}),
                   ...(notice ? { notice } : {}),
+                  ...(compactionRefusal ? { compactionRefusal } : {}),
                   ...(retry ? { retry: { offer: retry, provider } } : {}),
                 },
               };
@@ -656,6 +660,7 @@ export function AgentEventBridge() {
     );
     setUsageLimitedModels((current) => keepEqualList(current, [...(snapshot.usageLimitedModels ?? [])]));
     setFailedModels((current) => keepEqualList(current, [...(snapshot.failedModels ?? [])]));
+    setAgentFailedModels((current) => keepEqualList(current, [...(snapshot.agentFailedModels ?? [])]));
     setSubagentTurns((current) =>
       keepEqualRecord(
         current,

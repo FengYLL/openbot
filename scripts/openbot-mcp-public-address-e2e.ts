@@ -252,6 +252,7 @@ function startHost() {
       listAgents: () => Array.from({ length: 60 }, (_, index) => agent(index)),
       taskWaitsForPerson: () => false,
       listQueue: () => ({ deliveries: [] }),
+      isDeletingAgent: () => false,
     }),
     mailbox: stub({ deliveriesForMember: () => [], getDelivery: () => null }),
     turnAnswer: () => null,

@@ -4,13 +4,13 @@ import {
   isSelectionSpeechId,
   isSpeechLanguage,
   isSpeechLevel,
-  isSpeechSpeed,
-  isSpeechVoice,
+  parseSelectionSpeechControls,
   SELECTION_POPUP_GROWTH,
   SELECTION_SPEECH_LIMIT,
   type SelectionPopupState,
   type SelectionSpeechChange,
   type SelectionSpeechControls,
+  type SelectionSpeechKeys,
   type SelectionSpeechRequest,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
@@ -21,9 +21,15 @@ export function decodeGlobalShortcutStatus(value: unknown): GlobalShortcutStatus
 }
 
 function controls(value: unknown): SelectionSpeechControls {
-  if (!isDynamicRecord(value) || !isSpeechSpeed(value.speed) || !isSpeechVoice(value.voice))
-    throw new Error("Invalid selection speech controls.");
-  return { speed: value.speed, voice: value.voice };
+  const parsed = parseSelectionSpeechControls(value);
+  if (!parsed) throw new Error("Invalid selection speech controls.");
+  return parsed;
+}
+
+export function decodeSelectionSpeechKeys(value: unknown): SelectionSpeechKeys {
+  if (!isDynamicRecord(value) || typeof value.elevenlabs !== "boolean" || typeof value.xai !== "boolean")
+    throw new Error("Invalid selection speech keys.");
+  return { elevenlabs: value.elevenlabs, xai: value.xai };
 }
 
 export function decodeSelectionChange(value: unknown): SelectionSpeechChange {
@@ -42,13 +48,12 @@ export function decodeSelectionPopup(value: unknown): SelectionPopupState {
     throw new Error("Invalid selection popup state.");
   const state = { id: value.id, reading: value.reading };
   if (value.closing !== undefined) {
-    if (!value.reading || value.closing !== true || value.origin !== undefined || value.level !== undefined)
+    if (value.closing !== true || value.origin !== undefined || value.level !== undefined)
       throw new Error("Invalid selection popup close.");
     return { ...state, closing: true };
   }
   if (value.origin !== undefined) {
-    if (!value.reading || value.level !== undefined || !isDynamicRecord(value.origin))
-      throw new Error("Invalid selection popup origin.");
+    if (value.level !== undefined || !isDynamicRecord(value.origin)) throw new Error("Invalid selection popup origin.");
     const x = popupOffset(value.origin.x, SELECTION_POPUP_GROWTH.width);
     const y = popupOffset(value.origin.y, SELECTION_POPUP_GROWTH.height);
     return { ...state, origin: { x, y } };
@@ -68,7 +73,7 @@ export function decodeSelectionSpeech(value: unknown): SelectionSpeechRequest | 
   if (
     !isDynamicRecord(value) ||
     !isSelectionSpeechId(value.id) ||
-    !isSpeechLanguage(value.language) ||
+    (value.language !== null && !isSpeechLanguage(value.language)) ||
     typeof value.text !== "string" ||
     value.text.length > SELECTION_SPEECH_LIMIT ||
     !value.text.trim()

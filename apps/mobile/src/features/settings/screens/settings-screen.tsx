@@ -4,6 +4,8 @@ import { Typography } from "heroui-native";
 import { useCallback } from "react";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { useLowPowerMode } from "@/features/low-power/model/low-power-mode";
+import { lowPowerSupported } from "@/features/low-power/model/power-source";
 import { useFollowUpServers } from "@/features/servers/model/use-follow-ups";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -36,9 +38,15 @@ import {
   SquareMenu,
   Vibrate,
   WandSparkles,
+  Zap,
 } from "@/shared/ui/icons";
 
 const CREDITS_FRESH_MS = 30_000;
+const LOW_POWER_LABEL = {
+  on: "mobile.settings.lowPower.on",
+  auto: "mobile.settings.lowPower.automatic",
+  off: "mobile.settings.lowPower.off",
+} as const;
 
 export function SettingsScreen() {
   const followUps = useFollowUpServers().length > 0;
@@ -55,6 +63,7 @@ export function SettingsScreen() {
   const creditHint = serverCreditHint(credits.data, text);
   const { refetch: refetchCredits, dataUpdatedAt: creditsUpdatedAt } = credits;
   const signedIn = session !== null;
+  const lowPower = useLowPowerMode((state) => (state.active ? "on" : state.auto ? "auto" : "off"));
   const widgetsSupported = useMobileWorkspaceSelector((workspace) =>
     workspace.servers.some((server) => workspace.canUseCustomWidgets(server.id)),
   );
@@ -127,6 +136,15 @@ export function SettingsScreen() {
         <SettingsRow leading={<RowIcon icon={WandSparkles} />} onPress={() => router.push("/settings/animations")}>
           <Typography.Paragraph>{t("mobile.settings.animations.title")}</Typography.Paragraph>
         </SettingsRow>
+        {lowPowerSupported ? (
+          <SettingsRow
+            leading={<RowIcon icon={Zap} />}
+            onPress={() => router.push("/settings/low-power")}
+            value={t(LOW_POWER_LABEL[lowPower])}
+          >
+            <Typography.Paragraph>{t("mobile.settings.lowPower.title")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
         <SettingsRow leading={<RowIcon icon={Hand} />} onPress={() => router.push("/settings/gestures")}>
           <Typography.Paragraph>{t("mobile.settings.gestures.title")}</Typography.Paragraph>
         </SettingsRow>

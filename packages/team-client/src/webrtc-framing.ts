@@ -10,7 +10,7 @@ import {
 } from "@openbot/contracts/team-protocol/v2";
 
 const FRAME_MAGIC = 0x4f425732;
-const FRAME_HEADER_BYTES = 17;
+export const FRAME_HEADER_BYTES = 17;
 const FRAME_TYPE_TEXT = 1;
 const FRAME_TYPE_BINARY = 2;
 const FRAME_TYPE_DEFLATE_JSON = 3;
@@ -66,6 +66,17 @@ export function encodeTeamWebRtcPayload(
     if (bytes.byteLength === 0) break;
   }
   return frames;
+}
+
+export function readWholeBinaryFrame(start: Uint8Array, packetBytes: number): Uint8Array | null {
+  const view = new DataView(start.buffer, start.byteOffset, start.byteLength);
+  const whole =
+    packetBytes <= TEAM_PROTOCOL_V2_MAX_BINARY_FRAME_BYTES &&
+    view.getUint32(0) === FRAME_MAGIC &&
+    view.getUint32(8) === packetBytes - FRAME_HEADER_BYTES &&
+    view.getUint32(12) === 0 &&
+    start[16] === FRAME_TYPE_BINARY;
+  return whole ? start.subarray(FRAME_HEADER_BYTES) : null;
 }
 
 export class TeamWebRtcPayloadDecoder {

@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { openChatFromPane, useChatListPane } from "@/features/agents/components/chat-list-pane-context";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
-import { showsAsImage } from "@/features/chat/components/attachment-preview";
+import { showsAsImage } from "@/features/chat/model/attachment-groups";
 import {
   type MobileSearchResult,
   type MobileSearchSettingId,
@@ -44,6 +44,7 @@ import {
   UsersRound,
   Vibrate,
   Workflow as WorkflowIcon,
+  Zap,
 } from "@/shared/ui/icons";
 
 const AVATAR_SIZE = 44;
@@ -140,6 +141,7 @@ const SETTING_ICON = {
   sessions: MonitorSmartphone,
   appearance: Palette,
   animations: Sparkles,
+  lowPower: Zap,
   gestures: Hand,
   language: Languages,
   haptics: Vibrate,
@@ -167,6 +169,8 @@ function openSetting(id: MobileSearchSettingId, serverId: string, pushFromAgentL
       return router.push("/settings/appearance");
     case "animations":
       return router.push("/settings/animations");
+    case "lowPower":
+      return router.push("/settings/low-power");
     case "gestures":
       return router.push("/settings/gestures");
     case "language":

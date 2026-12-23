@@ -1114,7 +1114,7 @@ function sharedFileMayBeMissing(error: unknown): boolean {
   return linkTargetMissing(error) || /^(?:http|host)\/500(?:\/|$)/u.test(errorReference(error) ?? "");
 }
 
-interface WorkspaceLinkLookup {
+export interface WorkspaceLinkLookup {
   exactPath?: boolean;
   missingText?: string | undefined;
   copyWhenMissing?: AttachmentSummary | undefined;

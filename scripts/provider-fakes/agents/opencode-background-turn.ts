@@ -9,6 +9,7 @@ const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
 const VERSION = process.env.FAKE_VERSION ?? "";
 const SENDS_OWN_TURNS = process.env.FAKE_SENDS_OWN_TURNS === "1";
 const OWN_TURN_MS = 3_000;
+const OWN_COMMAND_MS = Number(process.env.FAKE_OWN_COMMAND_MS ?? OWN_TURN_MS);
 const HANG_LOAD = process.env.FAKE_HANG_LOAD === "1";
 const HANG_RESUME = process.env.FAKE_HANG_RESUME === "1";
 const HOLD_NEW = process.env.FAKE_HOLD_NEW ?? "";
@@ -125,7 +126,7 @@ async function sendOwnTurn(peer: AcpPeer, session: Session, name: string, long: 
   touch(session);
   if (long) {
     logEntry({ event: "running", session: session.id });
-    await new Promise((next) => setTimeout(next, OWN_TURN_MS));
+    await new Promise((next) => setTimeout(next, OWN_COMMAND_MS));
     if (run !== session.ownTurns) return;
   }
   if (!(await allowed(peer, session, toolCallId)) || run !== session.ownTurns) return;

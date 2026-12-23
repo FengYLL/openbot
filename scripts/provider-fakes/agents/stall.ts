@@ -1,3 +1,4 @@
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { type AcpParams, type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
 interface HeldPrompt {
@@ -22,6 +23,27 @@ const listAnswer = process.env.FAKE_LIST ?? "answer";
 const resumed = new Set<string>();
 const held = new Map<string, HeldPrompt>();
 let count = 0;
+
+const CODE_COMMAND = 'return await tools.shell({ command: "backup.sh" })';
+
+function openStep(
+  toolCallId: string,
+  title: string,
+  kind: "execute" | "other",
+  status: "pending" | "in_progress" = "in_progress",
+  rawInput: Readonly<Record<string, string>> = {},
+): SessionUpdate {
+  return { sessionUpdate: "tool_call", toolCallId, title, kind, status, rawInput };
+}
+
+const OPEN_STEPS: Readonly<Record<string, SessionUpdate>> = {
+  command: openStep("open-command", "backup.sh", "execute"),
+  "unstarted-command": openStep("open-unstarted", "shell", "execute", "pending", { command: "backup.sh" }),
+  "code-app": openStep("open-code-app", "execute", "other", "in_progress", {
+    code: 'return await tools.figma.get_file({ key: "design" })',
+  }),
+  app: openStep("open-app", "Read design file", "other"),
+};
 
 function retryNotice(
   peer: AcpPeer,
@@ -190,6 +212,25 @@ serveFakeAcpAgent(
           kind: "other",
           status: "in_progress",
         });
+        return;
+      }
+      if (text.startsWith("open-steps:")) {
+        for (const step of text.slice("open-steps:".length).split("+")) {
+          const opened = OPEN_STEPS[step];
+          if (opened) peer.update(sessionId, opened);
+        }
+        return;
+      }
+      if (text === "code-command") {
+        const toolCallId = "code-command-1";
+        peer.update(sessionId, openStep(toolCallId, "execute", "other", "in_progress", { code: CODE_COMMAND }));
+        peer.update(sessionId, openStep("refused-call", "shell", "execute", "pending"));
+        peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "refused-call", status: "failed" });
+        setTimeout(() => {
+          peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
+          peer.say(sessionId, "code done");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, toolMs);
         return;
       }
       if (text === "tool") {

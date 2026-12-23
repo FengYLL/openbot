@@ -76,12 +76,26 @@ export const messages = {
   "error.backend.contextCompactionRetrying":
     "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它並發送你的訊息。",
   "error.backend.contextCompactionFailed": "壓縮此對話失敗。對話沒有變化。等待中的訊息現在會發送給智慧體。",
+  "error.backend.contextCompactionRefused":
+    "{provider} 拒絕壓縮此對話。對話沒有變化。等待中的訊息現在會發送給智慧體。選擇「馬上壓縮」重試，或開始新對話。",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} 拒絕壓縮此對話。此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。選擇「馬上壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionTimedOut":
     "壓縮此對話超時，因此 OpenBot 已停止它。對話沒有變化。等待中的訊息現在會發送給智慧體。",
   "error.backend.providerModelAtCapacity":
     "該模型已滿載。提供方會在幾分鐘後重試。要立即繼續，請停止本輪並選擇其他模型。",
   "error.backend.providerRetrying":
     "提供方已 {attempts} 次未能完成這個請求，正在重試。如果智慧體沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingNetwork":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，與供應商的連線失敗。如果助手沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingTimeout":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，供應商沒有及時響應。如果助手沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingRateLimited":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。供應商目前限制請求次數，因此可能需要幾分鐘。要立即繼續，請停止本輪並選擇其他模型。",
+  "error.backend.providerRetryingServerError":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，供應商的伺服器繁忙或出錯。如果助手沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingSignIn":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，供應商沒有接受登入。如果助手沒有繼續，請停止本輪。",
   "error.backend.providerRetryingLargeContext":
     "提供方已 {attempts} 次未能完成這個請求，正在重試。這個聊天佔用模型上下文視窗的 {percent}%。如果智慧體沒有繼續，請停止本輪：OpenBot 會在下一條訊息前壓縮聊天。",
   "error.backend.sharedDataUnavailable": "暫時無法使用共享資料。",
@@ -291,7 +305,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} 已停止：此伺服器已用完本月 Google 應用的點數上限。所有者或管理員可以在「伺服器設定 > Google 應用」中更改上限。",
   "error.backend.googleAppsNoCredits":
-    "{service} 已停止：此伺服器已用完本月 Google 應用的免費呼叫，且點數不足，無法繼續呼叫。新的免費呼叫將於下個月開始。所有者或管理員可以在「伺服器設定 > Google 應用」中購買點數。",
+    "{service} 已停止：此伺服器的點數不足，無法繼續呼叫 Google 應用。所有者或管理員可以在「伺服器設定 > Google 應用」中購買點數。",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} 已停止：此伺服器已用完本月 Google 應用的免費呼叫，且點數不足，無法繼續呼叫。新的免費呼叫將於下個月開始。所有者或管理員可以在電腦上的「伺服器設定 > Google 應用」中購買點數。",
   "error.backend.googleAppsCreditsUnavailable": "OpenBot 現在無法取得 {service} 呼叫所需的點數。請稍後重試。",
   "error.backend.googleAppsMonthlyLimit": "此伺服器本月已沒有付費的 Google 應用呼叫。請新增點數，然後重試。",
   "error.backend.googleCalendarWithheld":
@@ -348,6 +364,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "MCP 伺服器在響應此次呼叫前停止了。",
   "error.backend.mcpToolSchemaRefused":
     "它的工具 {tool} 使用了這個提供方無法讀取的輸入格式。其他提供方的智慧體仍會獲得這個伺服器。",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "某個 OpenCode 智慧體的模型無法讀取 {name} 中工具 {tool} 的輸入格式，因此該智慧體在那個聊天中不使用 {name}。要使用 {name}，請選擇其他模型並開始新聊天。",
   "error.backend.mcpServerSignInForProvider":
     "{provider} 無法使用 MCP 伺服器 {name}，因為該伺服器要求登入。請在 市場、應用 中開啟 {name} 並選擇「登入」。",
   "error.backend.mcpServerKeyForProvider":

@@ -39,6 +39,7 @@ import {
   ServerMark,
   ServerSleepDot,
   serverHostedSleep,
+  serverMarkedThisComputer,
   serverStatusLabels,
 } from "./ServerRail";
 
@@ -337,6 +338,7 @@ export function ServerMenu(props: ServerMenuProps) {
                         class="server-menu-row"
                         aria-label={[
                           server().name,
+                          ...(serverMarkedThisComputer(server(), props.servers) ? [t("server.rail.thisComputer")] : []),
                           ...serverStatusLabels(server(), t),
                           ...serverPlanStatusLabels(server(), planDeletesAt(server().id), t, format),
                         ].join(", ")}
@@ -349,7 +351,12 @@ export function ServerMenu(props: ServerMenuProps) {
                         <span class="server-menu-mark" aria-hidden="true">
                           <ServerMark server={server()} />
                         </span>
-                        <span class="server-menu-name">{server().name}</span>
+                        <span class="server-menu-text">
+                          <span class="server-menu-name">{server().name}</span>
+                          <Show when={serverMarkedThisComputer(server(), props.servers)}>
+                            <span class="server-menu-location">{t("server.rail.thisComputer")}</span>
+                          </Show>
+                        </span>
                         <ServerSleepDot server={server()} class="server-menu-sleep" />
                         <Show when={server().notificationsMuted}>
                           <BellOff class="server-menu-muted size-3" aria-hidden="true" />

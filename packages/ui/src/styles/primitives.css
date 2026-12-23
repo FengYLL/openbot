@@ -2795,7 +2795,9 @@ html.ui-textarea-resizing {
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--openbot-radius-bubble);
-  padding: 8px 12px;
+  --ui-bubble-padding-block: 8px;
+  --ui-bubble-padding-inline: 12px;
+  padding: var(--ui-bubble-padding-block) var(--ui-bubble-padding-inline);
   font-size: var(--openbot-text-lg);
   line-height: 1.625;
   overflow-wrap: anywhere;

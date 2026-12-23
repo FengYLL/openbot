@@ -41,6 +41,7 @@ export const messages = {
   "error.team.avatarUrlInvalid": "URL avatar akun tidak valid.",
   "error.team.serverNameLength": "Nama server harus terdiri dari {min} hingga {max} karakter.",
   "error.team.serverNameHostname": "Nama server harus menghasilkan nama host publik yang valid.",
+  "error.team.serverNameControlCharacters": "Hapus jeda baris dan karakter kontrol dari nama server.",
   "error.team.usernameInvalid":
     "Nama pengguna harus terdiri dari 3 hingga 32 karakter berupa huruf, angka, titik, tanda hubung, atau garis bawah.",
   "error.team.passwordLength": "Kata sandi harus terdiri dari 12 hingga 256 karakter.",
@@ -50,6 +51,10 @@ export const messages = {
   "error.team.agentNotFound": "Agen tidak ditemukan.",
   "error.team.routeNotFound": "Rute tidak ditemukan.",
   "error.team.requestFailed": "Permintaan gagal.",
+  "error.team.browserPageNotOpened":
+    "Browser di server tidak dapat membuka halaman ini. Pastikan alamat ini berfungsi di server.",
+  "error.team.browserProfileProxyFailed":
+    "Halaman tidak terbuka karena proksi profil browser ini tidak merespons atau menolak data masuk. Pemilik atau admin dapat memeriksa proksi.",
   "error.team.tooManySignInAttempts": "Terlalu banyak percobaan masuk. Coba lagi nanti.",
   "error.team.newAddressSignInLimit":
     "Alamat email ini belum memiliki akun OpenBot sehingga hanya menerima beberapa kode masuk. Coba lagi nanti.",
@@ -159,6 +164,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Koneksi ini tidak mendukung server di komputer ini.",
   "error.team.routineResultsUnsupported": "Koneksi ini tidak mendukung tujuan rutinitas.",
   "error.team.agentMemoryLimitUnsupported": "Koneksi ini tidak mendukung batas memori agen.",
+  "error.team.retentionUnsupported": "Koneksi ini tidak mendukung pengaturan retensi data.",
   "error.team.agentMemoryArchiveUnsupported": "Server ini tidak dapat mengarsipkan memori. Perbarui server.",
   "error.team.agentFoldersUnsupported": "Koneksi ini tidak mendukung folder agen.",
   "error.team.channelFoldersUnsupported": "Koneksi ini tidak mendukung folder saluran.",

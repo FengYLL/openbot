@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
 import { type AgentApproval, type AgentTask, DEFAULT_AGENT_ACCESS } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
-import { argument, connectChannelE2e, WAIT_MS, waitFor, writeReport } from "./channel-e2e-support";
+import { argument, connectChannelE2e, threadMenuButton, WAIT_MS, waitFor, writeReport } from "./channel-e2e-support";
 
 declare global {
   interface Window {
@@ -161,7 +161,7 @@ try {
   await waitFor(page, "the agent shows in Needs you", agentInNeedsYou, Boolean, UI_WAIT_MS);
   const current = await readTask();
   assert.ok(current);
-  await page.getByRole("button", { name: english("conversation.threads.all"), exact: true }).click();
+  await threadMenuButton(page).click();
   await page
     .getByRole("menuitem", { name: new RegExp(literal(current.title.slice(0, 40))) })
     .first()

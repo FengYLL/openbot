@@ -115,7 +115,8 @@ export class MailboxSync {
     const indexes = new Map(snapshot.messages.map((message, index) => [message.id, index]));
     for (const mailboxMessage of incomingMailboxMessages) {
       const index = indexes.get(mailboxMessage.id);
-      if (index !== undefined) snapshot.messages[index] = mailboxMessage;
+      const placed = index === undefined ? undefined : snapshot.messages[index];
+      if (index !== undefined && placed) snapshot.messages[index] = keepPlacedTime(placed, mailboxMessage);
       else {
         indexes.set(mailboxMessage.id, snapshot.messages.length);
         snapshot.messages.push(mailboxMessage);
@@ -324,6 +325,12 @@ export class MailboxSync {
       );
     });
   }
+}
+
+function keepPlacedTime(placed: ConversationMessage, mailboxMessage: ConversationMessage): ConversationMessage {
+  const movesBack = Date.parse(mailboxMessage.createdAt) < Date.parse(placed.createdAt);
+  const returnedToQueue = placed.steered === true && mailboxMessage.steered !== true;
+  return movesBack && !returnedToQueue ? { ...mailboxMessage, createdAt: placed.createdAt } : mailboxMessage;
 }
 
 interface SyncedMessageFields {

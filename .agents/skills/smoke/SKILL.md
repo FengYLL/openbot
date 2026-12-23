@@ -126,6 +126,10 @@ cannot show it, or when the user asks for PR evidence. Then use
   URL that the stack reports.
 - For the iOS app, use the device tools to open the simulator. Take a
   simulator screenshot only when the result is visual.
+- To restart only the desktop app, run `touch src/main/start.ts` and wait for
+  `restarting electron app` in the stack log. The Auth API, Signal, the ports
+  and the profile stay, so this is faster than a new stack. An edit in
+  `src/main` does the same.
 - For a restart check, stop only the stack you started with
   `bun run dev:stop`, then start it again with the same flags.
 

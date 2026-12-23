@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useLowPowerReduces } from "@/features/low-power/model/low-power-mode";
 import { useHapticsPreference } from "@/features/settings/model/haptics";
 import { haptics } from "@/shared/lib/haptics";
 import { replyWordFeedback } from "../model/reply-reveal";
@@ -11,7 +12,8 @@ const FLUSH_KNOCKS = [
 
 export function useReplyHaptics(active: boolean) {
   const replies = useHapticsPreference((state) => state.replies);
-  const enabled = active && replies;
+  const lowPower = useLowPowerReduces("haptics");
+  const enabled = active && replies && !lowPower;
   return useMemo(
     () => ({
       onWord(word: string, index: number) {

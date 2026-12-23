@@ -134,6 +134,48 @@ const RAIL_TOOLTIP = {
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
+type PickerSide = "bottom" | "top";
+
+const PICKER_GUTTER = 8;
+const PICKER_WINDOW_MARGIN = 8;
+const PICKER_FRAME_HEIGHT = 146;
+const PICKER_ROW_HEIGHT = 30;
+const PICKER_GROUP_HEIGHT = 32;
+const PICKER_SPEED_HEIGHT = 36;
+const PICKER_RAIL_FRAME_HEIGHT = 14;
+const PICKER_RAIL_ICON_HEIGHT = 40;
+const PICKER_MIN_HEIGHT = 226;
+const PICKER_MAX_HEIGHT = 520;
+
+function visibleSpan(container: HTMLElement | undefined): { top: number; bottom: number } {
+  const span = { top: 0, bottom: window.innerHeight };
+  let element: Element | null = container ?? null;
+  while (element instanceof HTMLElement) {
+    const { overflowY, position } = getComputedStyle(element);
+    if (overflowY !== "visible") {
+      const box = element.getBoundingClientRect();
+      span.top = Math.max(span.top, box.top);
+      span.bottom = Math.min(span.bottom, box.bottom);
+    }
+    element = position === "absolute" || position === "fixed" ? element.offsetParent : element.parentElement;
+  }
+  return span;
+}
+
+function pickerSide(
+  anchor: HTMLElement | undefined,
+  container: HTMLElement | undefined,
+  contentHeight: number,
+): PickerSide {
+  if (!anchor) return "bottom";
+  const { top, bottom } = anchor.getBoundingClientRect();
+  const span = visibleSpan(container);
+  const above = top - span.top - PICKER_GUTTER - PICKER_WINDOW_MARGIN;
+  const below = span.bottom - bottom - PICKER_GUTTER - PICKER_WINDOW_MARGIN;
+  const needed = Math.min(PICKER_MAX_HEIGHT, Math.max(PICKER_MIN_HEIGHT, contentHeight));
+  return below >= needed || below >= above ? "bottom" : "top";
+}
+
 function resetTime(window: AccountUsageWindow | undefined): number {
   return window?.resetsAt ?? Number.POSITIVE_INFINITY;
 }
@@ -170,6 +212,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const text = useText();
   const { t, format } = text;
   const [open, setOpen] = createSignal(false);
+  const [side, setSide] = createSignal<PickerSide>("bottom");
   const [search, setSearch] = createSignal("");
   let trigger: HTMLButtonElement | undefined;
   let menuAnchor: HTMLDivElement | undefined;
@@ -530,9 +573,30 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     { key: RailKey; effort: AgentReasoningEffort } | { key: RailKey; variant: string }
   >();
 
+  const modelsHeight = (models: PickerModel[]): number => {
+    const isCurrent = (model: PickerModel) => model.provider === props.provider && model.id === props.value;
+    const main = models.filter((model) => model.listing !== "older" || isCurrent(model));
+    const folded = main.length > 0 && main.length < models.length;
+    const shown = folded ? main : models;
+    const headings = groupPickerModels(shown, "").filter((group) => group.name).length;
+    return (shown.length + (folded ? 1 : 0)) * PICKER_ROW_HEIGHT + headings * PICKER_GROUP_HEIGHT;
+  };
+  const contentHeight = (): number => {
+    const keys = visibleKeys();
+    const lists = keys.map((key) => modelsHeight(pickerModels(entryModelOptions(key), props.customProviders)));
+    const speedHeight = props.onFastModeChange && selectedModel()?.fastServiceTier ? PICKER_SPEED_HEIGHT : 0;
+    const icons = keys.length + (props.onManageProviders ? 1 : 0);
+    return Math.max(
+      PICKER_FRAME_HEIGHT + speedHeight + Math.max(0, ...lists),
+      PICKER_RAIL_FRAME_HEIGHT + icons * PICKER_RAIL_ICON_HEIGHT,
+    );
+  };
+
   function setPickerOpen(next: boolean): void {
     if (props.disabled) return;
     if (next) {
+      const container = props.portalClass === undefined ? root : undefined;
+      setSide(pickerSide(anchorRef(), container, untrack(contentHeight)));
       setNow(Date.now());
       setOpenedKeys(untrack(() => railKeys().filter(entryUsable)));
       const key = activeKey();
@@ -666,6 +730,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
         ref={(element) => (popover = element)}
         class={cx("provider-model-popover", props.portalClass)}
         aria-hidden={open() ? undefined : "true"}
+        data-side={side()}
         data-kb-top-layer={props.portalClass === undefined ? undefined : ""}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
@@ -702,8 +767,9 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       <Popover.Root
         open={open()}
         onOpenChange={setPickerOpen}
-        placement="bottom-end"
-        gutter={8}
+        placement={`${side()}-end`}
+        flip={false}
+        gutter={PICKER_GUTTER}
         sameWidth={field()}
         anchorRef={anchorRef}
       >
@@ -1020,7 +1086,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                 const noticeName = () => railName(endpointsHidden() ? endpointStatus().id : provider, t);
                 const modelEnabled = (model: PickerModel) =>
                   modelAvailable(model) && (accountId() === null || available()) && !workspaceOnlyBlocked(model);
-                const effortLocked = () => !available();
+                const speedLocked = () => props.disabled === true || !available();
                 const headingSpent = createMemo(() => (available() ? entrySpentWindow(key) : undefined));
                 const pickerModelOption = (model: PickerModel | undefined) =>
                   model && modelOption(model.provider, model.id);
@@ -1029,6 +1095,8 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                   const list = main().filter(modelEnabled);
                   return list.find((model) => model.id === railDefaultModel(provider)) ?? list[0];
                 });
+                const savesEffortAlone = () => ownsSelection() && !effortModel()?.variants.length;
+                const effortLocked = () => props.disabled === true || (!available() && !savesEffortAlone());
                 const effortOption = () => (ownsSelection() ? selectedModel() : pickerModelOption(effortModel()));
                 const effortLimit = () => {
                   const option = effortOption();
@@ -1086,7 +1154,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     : option?.defaultReasoningEffort;
                 };
                 function chooseEffort(id: string): void {
-                  if (props.disabled || effortLocked() || id === effortValue()) return;
+                  if (effortLocked() || id === effortValue()) return;
                   const model = effortModel();
                   if (model?.variants.length) {
                     if (ownsSelection()) props.onChange(id, model.provider, chosenAccount(model.provider, accountId()));
@@ -1350,6 +1418,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                           placement={effortLimit() ? "bottom-end" : undefined}
                           value={effortOptions().find((option) => !option.locked && option.id === effortValue())}
                           onChange={(option) => option && chooseEffort(option.id)}
+                          disabled={effortLocked()}
                           itemComponent={(item) => (
                             <SelectItem item={item.item}>
                               <span class="provider-model-effort-item">
@@ -1361,11 +1430,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                             </SelectItem>
                           )}
                         >
-                          <SelectTrigger
-                            size="sm"
-                            aria-label={t("provider.picker.effortLabel")}
-                            disabled={effortLocked()}
-                          >
+                          <SelectTrigger size="sm" aria-label={t("provider.picker.effortLabel")}>
                             <SelectValue<EffortChoice>>
                               {(state) => state.selectedOption()?.name ?? t("provider.picker.selectEffort")}
                             </SelectValue>
@@ -1412,8 +1477,9 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                           value={SPEED_OPTIONS[speed()]}
                           sameWidth={false}
                           placement="bottom-end"
+                          disabled={speedLocked()}
                           onChange={(option) => {
-                            if (!option || option.id === savedSpeed() || props.disabled || effortLocked()) return;
+                            if (!option || option.id === savedSpeed() || speedLocked()) return;
                             props.onFastModeChange?.(option.id !== "standard", option.id === "ultrafast");
                           }}
                           itemComponent={(item) => (
@@ -1425,11 +1491,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                             </SelectItem>
                           )}
                         >
-                          <SelectTrigger
-                            size="sm"
-                            aria-label={t("provider.picker.speed")}
-                            disabled={props.disabled || effortLocked()}
-                          >
+                          <SelectTrigger size="sm" aria-label={t("provider.picker.speed")}>
                             <SelectValue<SpeedOption>>
                               {(state) => {
                                 const option = state.selectedOption();
@@ -1505,7 +1567,7 @@ interface FixedModelSettings {
   fast: boolean;
 }
 
-function fixedModelSettings(model: ClientAgentModelOption | undefined): FixedModelSettings | null {
+export function fixedModelSettings(model: ClientAgentModelOption | undefined): FixedModelSettings | null {
   if (model?.provider !== "cursor") return null;
   const params = /\[([^\]]*)\]$/u.exec(model.id)?.[1];
   if (!params) return null;

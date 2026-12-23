@@ -5,7 +5,7 @@ map. This document explains the decisions and the failures that led to them.
 
 ## IPC coverage and privileged imports
 
-The main process runs with the user's full privileges. Agents already use `danger-full-access`;
+The main process runs with the user's full privileges. Agents already have full access by default;
 Electron sandboxing, context isolation, navigation policy and sender validation protect the process
 boundary that remains. A renderer feature must be assessed as a capability available to a
 compromised renderer.

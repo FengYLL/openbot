@@ -1,3 +1,5 @@
+import type { LayersLook } from "./layers-looks";
+
 export interface DrawingBox {
   x: number;
   y: number;
@@ -62,6 +64,7 @@ export interface FoundWindow extends WindowDrawing {
 
 export interface AppWindowView {
   drawing: WindowDrawing | null;
+  nextLook: () => LayersLook;
   shows: (name: SheetName) => boolean;
   showsPage: () => boolean;
   read: (most: (name: SheetName) => number) => FoundWindow | undefined;

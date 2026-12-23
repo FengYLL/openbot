@@ -212,7 +212,7 @@ export type MemoryProcessKind = ChromiumProcessType | "provider" | "dev-tooling"
 
 const PROVIDER_EXECUTABLES: ReadonlySet<string> = new Set(["claude", "codex", "grok", "opencode", "cua-driver"]);
 const DEV_TOOLING =
-  /(?:^|[/\s])(?:vite|electron-vite|esbuild|workerd|wrangler|dotenvx)(?:\s|$)|dev-services\.ts|bun --watch/;
+  /(?:^|[/\s])(?:vite|electron-vite|esbuild|workerd|wrangler|dotenvx)(?:\.js)?(?:\s|$)|dev-services\.ts|bun --watch/;
 
 const SCRIPT_RUNNERS: ReadonlySet<string> = new Set(["node", "bun"]);
 

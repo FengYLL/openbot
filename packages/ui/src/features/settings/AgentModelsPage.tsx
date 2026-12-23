@@ -1,5 +1,5 @@
 import { foreignProvider, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
-import { type AgentReasoningEffort, agentNextProviderAccountId, workspaceAccessEnforced } from "@openbot/contracts/ipc";
+import { agentNextProviderAccountId, workspaceAccessEnforced } from "@openbot/contracts/ipc";
 import {
   Button,
   buttonVariants,
@@ -17,21 +17,28 @@ import {
   ItemMedia,
   ItemTitle,
   Search,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   SettingsSection,
   Text,
 } from "@openbot/ui";
 import { createMemo, createSignal, createStore, For, Show } from "solid-js";
-import { ProviderModelPicker } from "../../components/ProviderModelPicker";
+import { ProviderModelPicker, reasoningLabel } from "../../components/ProviderModelPicker";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import {
+  type AgentBulkEffort,
+  type AgentBulkTarget,
   type AgentModelChange,
   type AgentModelGroup,
   type AgentModelsAgent,
   type AgentModelsCatalog,
-  type AgentModelTarget,
   agentModelGroups,
   agentModelKey,
+  effortChoices,
   modelOptionOf,
   newestModelTarget,
   nextAgentRuntime,
@@ -107,7 +114,7 @@ interface AgentModelsPageProps {
   disabled?: boolean | undefined;
   menuMount?: HTMLElement | undefined;
   onAgentChange: (change: AgentModelChange) => void;
-  onBulkChange: (agents: readonly AgentModelsAgent[], target: AgentModelTarget) => void;
+  onBulkChange: (agents: readonly AgentModelsAgent[], target: AgentBulkTarget) => void;
 }
 
 function AgentModelPill(props: { agent: AgentModelsAgent; page: AgentModelsPageProps }) {
@@ -193,16 +200,16 @@ function ChangeAllMenu(props: {
 interface PendingChange {
   model: { key: string; name: string } | null;
   agentIds: readonly string[];
-  target: AgentModelTarget;
+  target: AgentBulkTarget;
 }
 
 function ChangeDialog(props: {
   open: boolean;
   title: string;
   agents: readonly AgentModelsAgent[];
-  target: AgentModelTarget;
+  target: AgentBulkTarget;
   catalog: AgentModelsCatalog;
-  onTargetChange: (target: AgentModelTarget) => void;
+  onTargetChange: (target: AgentBulkTarget) => void;
   onCancel: () => void;
   onConfirm: (agents: readonly AgentModelsAgent[]) => void;
 }) {
@@ -217,8 +224,20 @@ function ChangeDialog(props: {
     const count = split().changing.length;
     return count === 0 ? t("common.close") : t("settings.agentModels.change", { count });
   };
-  const changeEffort = (reasoningEffort: AgentReasoningEffort) =>
-    props.onTargetChange({ ...props.target, reasoningEffort });
+  const model = () => modelOptionOf(props.catalog, props.target.provider, props.target.model);
+  const efforts = createMemo<AgentBulkEffort[]>(() => {
+    const choices = effortChoices(model());
+    return choices.length > 0 ? ["keep", ...choices] : [];
+  });
+  const effortName = (effort: AgentBulkEffort) =>
+    effort === "keep" ? t("settings.agentModels.keepEffort") : reasoningLabel(effort, t);
+  const changeModel = (id: string, provider: AgentBulkTarget["provider"]) => {
+    const { reasoningEffort } = props.target;
+    const available = effortChoices(modelOptionOf(props.catalog, provider, id)).some(
+      (item) => item === reasoningEffort,
+    );
+    props.onTargetChange({ provider, model: id, reasoningEffort: available ? reasoningEffort : "keep" });
+  };
   return (
     <ConfirmDialog
       tone="default"
@@ -229,7 +248,7 @@ function ChangeDialog(props: {
       onCancel={() => props.onCancel()}
       onConfirm={() => props.onConfirm(split().changing)}
     >
-      <ItemGroup class="settings-modal-card">
+      <ItemGroup class="settings-modal-card agent-settings-runtime-rows">
         <ProviderModelPicker
           variant="field"
           portalClass="agent-models-picker"
@@ -240,19 +259,28 @@ function ChangeDialog(props: {
           modelOptions={props.catalog.models}
           agentStatus={props.catalog.status}
           customProviders={props.catalog.customProviders}
-          reasoningEffort={props.target.reasoningEffort}
-          onReasoningEffortChange={changeEffort}
-          onChange={(model, provider, _account, effort) =>
-            props.onTargetChange({
-              provider,
-              model,
-              reasoningEffort: supportedEffort(
-                modelOptionOf(props.catalog, provider, model),
-                effort ?? props.target.reasoningEffort,
-              ),
-            })
-          }
+          onChange={changeModel}
         />
+        <Show when={efforts().length > 0}>
+          <Select<AgentBulkEffort>
+            options={efforts()}
+            optionTextValue={effortName}
+            value={props.target.reasoningEffort}
+            onChange={(reasoningEffort) => {
+              if (reasoningEffort && reasoningEffort !== props.target.reasoningEffort)
+                props.onTargetChange({ ...props.target, reasoningEffort });
+            }}
+            itemComponent={(item) => <SelectItem item={item.item}>{effortName(item.item.rawValue)}</SelectItem>}
+          >
+            <SelectTrigger class="agent-settings-runtime-row" aria-label={t("provider.picker.effort")}>
+              <span class="agent-settings-runtime-label">{t("provider.picker.effort")}</span>
+              <SelectValue<AgentBulkEffort>>
+                {(state) => effortName(state.selectedOption() ?? props.target.reasoningEffort)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent class="agent-models-effort-menu" data-kb-top-layer="" />
+          </Select>
+        </Show>
       </ItemGroup>
       <div class="agent-models-dialog-agents">
         <AgentFaces agents={props.agents} />
@@ -260,6 +288,17 @@ function ChangeDialog(props: {
           {names()}
         </Text>
       </div>
+      <Show when={split().effortReplaced > 0 && model()}>
+        {(option) => (
+          <Text variant="label-sm" tone="muted" class="agent-models-dialog-note">
+            {t("settings.agentModels.effortReplaced", {
+              count: split().effortReplaced,
+              effort: reasoningLabel(option().defaultReasoningEffort, t),
+              model: option().name,
+            })}
+          </Text>
+        )}
+      </Show>
       <Show when={split().unchanged > 0}>
         <Text variant="label-sm" tone="muted" class="agent-models-dialog-note">
           {t("settings.agentModels.alreadyUse", { count: split().unchanged })}
@@ -373,6 +412,7 @@ export function AgentModelsPage(props: AgentModelsPageProps) {
                   </ItemMedia>
                   <ItemContent>
                     <ItemTitle>{agent().name}</ItemTitle>
+                    <Show when={agent().title}>{(title) => <ItemDescription>{title()}</ItemDescription>}</Show>
                   </ItemContent>
                   <ItemActions>
                     <AgentModelPill agent={agent()} page={props} />

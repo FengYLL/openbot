@@ -23,6 +23,7 @@ import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import { useSettings } from "../settings/settings-context";
 import { useWindowPage } from "../window/window-page-context";
 import { watchAgentWorkflows } from "../workflows/agent-workflow-toast";
+import { sweepToServer } from "./server-sweep";
 import { useServerSwitch } from "./server-switch";
 import { useServers } from "./servers-context";
 import { activeServerId, serversPort } from "./servers-port";
@@ -40,6 +41,8 @@ const ServerSelection = createSimpleContext({
       setPendingChannelSelection,
       setPendingThreadSelection,
       setPreviousServerId,
+      workspaceOpened,
+      workspaceReady,
       serverOpenTiming,
     } = useServerSwitch();
     const { agentList, agentSetupOpen, creatingAgent } = useAgents();
@@ -47,6 +50,8 @@ const ServerSelection = createSimpleContext({
     const { setDirectTyping } = useDirectMessages();
     const { secondaryWindow } = usePlatform();
     const windowPage = useWindowPage();
+
+    const activeServerIs = (serverId: string) => servers().find((server) => server.active)?.id === serverId;
 
     async function selectServer(
       serverId: string,
@@ -78,7 +83,14 @@ const ServerSelection = createSimpleContext({
         }
         let nextServers: ServerSummary[];
         try {
-          nextServers = await serversPort().servers.select(serverId);
+          const select = () => serversPort().servers.select(serverId);
+          const selectIfCurrent = () => (selectionIsCurrent() ? select() : Promise.resolve(servers()));
+          const opened = (next: ServerSummary[]) =>
+            selectionIsCurrent() && next.some((server) => server.active && server.id === serverId);
+          nextServers =
+            switchingServers && workspaceOpened()
+              ? await sweepToServer(selectIfCurrent, opened, () => workspaceReady() && activeServerIs(serverId))
+              : await select();
           if (!selectionIsCurrent()) return false;
           const authoritativeServerId = nextServers.find((server) => server.active)?.id;
           if (authoritativeServerId !== serverId) {

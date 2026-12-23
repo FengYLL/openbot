@@ -136,9 +136,7 @@ export const resolveCodexCli: CliResolver<CodexCliInfo> = Effect.fn("Cli.resolve
       );
       if (Result.isSuccess(attempt)) {
         const cli = attempt.success;
-        if (cli.source === "managed" || cli.executable === configured || (yield* hasCodeModeHost(cli.executable))) {
-          return cli;
-        }
+        if (yield* isCompleteCodex(cli, configured)) return cli;
         incomplete ??= { ...cli, incomplete: true };
         continue;
       }
@@ -303,6 +301,13 @@ const hasCodeModeHost = Effect.fn("Cli.hasCodeModeHost")((executable: string) =>
     return true;
   }).pipe(Effect.orElseSucceed(() => true)),
 );
+
+export const isCompleteCodex = Effect.fn("Cli.isCompleteCodex")(function* (
+  cli: Pick<AgentCliInfo, "executable" | "source">,
+  configured = configuredCliPath("codex"),
+) {
+  return cli.source === "managed" || cli.executable === configured || (yield* hasCodeModeHost(cli.executable));
+});
 
 export const resolveClaudeCli: CliResolver<ClaudeCliInfo> = Effect.fn("Cli.resolveClaudeCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<ClaudeCliInfo, ProviderClientOperationError> {

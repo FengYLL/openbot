@@ -185,6 +185,7 @@ function createChatPerfProbe() {
     const file = mediaFile(serverId, attachment);
     if (file.exists) file.delete();
     const startedAt = performance.now();
+    const frames = watchOpenFrames();
     await downloadMediaFile(serverId, attachment, read().downloadAttachment, { tapped: true, wanted: () => true });
     const ms = performance.now() - startedAt;
     return {
@@ -193,6 +194,7 @@ function createChatPerfProbe() {
       bytes: attachment.size,
       ms: Math.round(ms),
       mbPerSecond: Math.round((attachment.size / 1024 / 1024 / (ms / 1000)) * 100) / 100,
+      ...frames(),
     };
   };
 

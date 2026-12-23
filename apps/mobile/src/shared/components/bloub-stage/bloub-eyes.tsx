@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { SPLASH_EASE_IN_OUT, SPLASH_EASE_OUT } from "@/shared/lib/splash-motion";
 import type { BloubMood } from "./bloub-stage-store";
 
@@ -299,9 +300,10 @@ export function BloubEyes({
   const sway = useSharedValue(0);
   const squashX = useSharedValue(1);
   const squashY = useSharedValue(1);
+  const loopsAllowed = useLoopingMotion();
 
   useEffect(() => {
-    const loops = active && !reduced;
+    const loops = active && !reduced && loopsAllowed;
     const glances = mood === "idle" ? IDLE_GLANCES : mood === "think" ? THINK_GLANCES : null;
     const settle = { duration: reduced ? 0 : 240, easing: SPLASH_EASE_OUT };
     if (loops && mood === "joy") {
@@ -393,7 +395,7 @@ export function BloubEyes({
       cancelAnimation(squashX);
       cancelAnimation(squashY);
     };
-  }, [active, blink, frame, mood, reduced, squashX, squashY, sway, tint, wanderX, wanderY]);
+  }, [active, blink, frame, loopsAllowed, mood, reduced, squashX, squashY, sway, tint, wanderX, wanderY]);
 
   const lookStyle = useAnimatedStyle(() => ({
     transform: [

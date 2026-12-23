@@ -186,6 +186,10 @@ export function redactSecrets(value: string): string {
   return redact(value, false, "keepPastScanBound");
 }
 
+export function redactSecretsKeepingUnscanned(value: string): string {
+  return redact(value, false, "keep");
+}
+
 export function containsSecret(value: string): boolean {
   return redact(value, true, "keep") !== value;
 }

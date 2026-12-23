@@ -18,6 +18,13 @@ same as on the web view path, so hosts need no change.
 bytes that wait. `countQueuedBytes` (`apps/mobile/src/features/workspace/model/channel-send-queue.ts`)
 counts the waiting bytes instead, so an upload pauses at 4 MB. Without it, WebRTC closes the channel
 when more than 16 MB waits. Check it when you update `react-native-webrtc`.
+`react-native-webrtc` gives each received packet to JavaScript as base64 text and decodes it there, which
+blocks the JavaScript thread for about 2.4 ms for each 60 KB of a download. `keepFilePacketsAsText`
+(`apps/mobile/src/features/workspace/model/file-packets.ts`) keeps the packets of the `files` channel as
+text, and `readFileChunkText` (`packages/team-client/src/webrtc-packet-text.ts`) reads only their
+header. The text of the file part goes to the native file writer, because the 63 header bytes and the
+60 KB parts of the host end on a base64 boundary. A packet with another shape uses the usual decode.
+Run `bun scripts/mobile-native-team-transport-e2e.ts --files` when you update `react-native-webrtc`.
 The web view path stays as the fallback: an Expo DOM component owns the browser `RTCPeerConnection`
 inside a hidden WebView and passes only serializable, validated commands and events to the native
 React UI. The app uses it in Expo Go (no native WebRTC module), when the account service turns on the
@@ -658,8 +665,12 @@ The optional `agent-waits-v1` capability (protocol 9 only) adds `POST /v1/agent-
 agent in the composer of a joined server, with Cancel. `src/main/team-api/route-agent-waits.ts` owns
 the authorization. A hidden or missing agent gets 404; a cancel needs `chat` on the agent (else 403).
 The host cuts each request text to 2,000 characters. A wait that is already closed gets 409 with the
-host's sentence. The host sends no event when a wait changes, so a client reads the list again after a
-cancel and when a turn of the agent starts or ends.
+host's sentence. A client reads the list again after a cancel and when a turn of the agent starts or
+ends. The optional `agent-waits-events-v1` capability (protocol 10 only) adds the event
+`{ type: "waits-invalidated", agentId }` (`team-protocol/agent-waits-events-v1.ts`). The host sends it
+each time a wait of the agent opens, wakes, closes or is cancelled, also in a side thread or a channel,
+and only to a member with `chat` on the agent. The event has no wait data: the client reads the list
+again. A client of a host without the capability keeps only the turn reads.
 
 The optional `pending-approval-v1` capability (protocol 9 only) adds `POST /v1/agent-approvals/read`
 (`agentId`, `requestId`). It returns `{ approval }`, the whole copy of one approval that the agent waits

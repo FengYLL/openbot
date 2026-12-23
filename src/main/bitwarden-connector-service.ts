@@ -229,11 +229,7 @@ function uriSkipReason(
   const website = websiteUrl(entry.uri);
   if (!website || !isWebProtocol(website) || !sameSite(website, origin)) return null;
   if (entry.match === 2 || entry.match === 3 || entry.match === 4) return "matchRule";
-  if (!defaultMatch(entry.match) || website.protocol !== "http:") return null;
-  website.protocol = "https:";
-  return websiteMatchesOrigin({ url: website.href, autofill: entry.match === 1 ? "exact" : "anywhere" }, origin)
-    ? "httpWebsite"
-    : null;
+  return website.protocol === "http:" && (entry.match === null || entry.match === 0) ? "httpWebsite" : null;
 }
 
 function itemFit(item: Item, folderId: string, origin: string): "fits" | SkippedVaultLogin["reason"] | null {
@@ -244,8 +240,8 @@ function itemFit(item: Item, folderId: string, origin: string): "fits" | Skipped
     const match = entry.match ?? null;
     if (
       defaultMatch(match) &&
-      websiteUrl(entry.uri)?.protocol === "https:" &&
-      websiteMatchesOrigin({ url: entry.uri, autofill: match === 1 ? "exact" : "anywhere" }, origin)
+      websiteMatchesOrigin({ url: entry.uri, autofill: match === 1 ? "exact" : "anywhere" }, origin) &&
+      (match !== 1 || websiteUrl(entry.uri)?.host === websiteUrl(origin)?.host)
     )
       return item.reprompt !== undefined && item.reprompt !== 0 ? "reprompt" : "fits";
     skipReason ??= uriSkipReason({ uri: entry.uri, match }, origin);

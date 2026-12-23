@@ -33,6 +33,7 @@ type WorkspaceFrameProps = ParentProps<
     connection?: JSX.Element;
     initialLoading?: boolean;
     pageLoading?: boolean;
+    loadingCover?: boolean;
     empty?: JSX.Element;
     after?: JSX.Element;
   } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">
@@ -62,6 +63,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
     "connection",
     "initialLoading",
     "pageLoading",
+    "loadingCover",
     "empty",
     "class",
   );
@@ -131,6 +133,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
         <div
           class="app-frame-panes server-connection-workspace"
           data-page-loading={flag(props.pageLoading === true)}
+          data-loading-cover={flag(props.loadingCover === true)}
           aria-hidden={pageOpen() ? "true" : undefined}
         >
           {props.connection}

@@ -1,12 +1,24 @@
-import { GENERIC_WINDOW, type WindowDrawing } from "./window-drawing";
+import type { LayersPicture } from "./layers-frame";
+import type { LayersLook } from "./layers-looks";
+import { type AppWindowView, GENERIC_WINDOW, type WindowDrawing } from "./window-drawing";
 
 const HANDOFF_MS = 1000;
+const LONGEST_STEP_MS = 34;
+const MOST_HELD_MS = 500;
+
+interface LayersClock {
+  time: number;
+  readAt: number | undefined;
+  held: number;
+}
 
 interface LayersRun {
   drawing: WindowDrawing;
   remembered: boolean;
+  look: LayersLook;
+  pictures: Map<string, LayersPicture>;
+  clock: LayersClock;
   startedAt: number;
-  timelineStart: number | undefined;
   waiting: Set<object>;
   screens: Set<object>;
   leaving: boolean;
@@ -15,9 +27,10 @@ interface LayersRun {
 export interface LayersSeat {
   drawing: WindowDrawing;
   remembered: boolean;
+  look: LayersLook;
+  pictures: Map<string, LayersPicture>;
   age: () => number;
-  timelineStart: () => number | undefined;
-  startTimeline: (time: number) => void;
+  animationTime: (now: number) => number;
   alone: () => boolean;
   handOver: () => void;
   land: () => void;
@@ -30,7 +43,16 @@ const shared: { run: LayersRun | undefined; lastLeft: number } = {
   lastLeft: Number.NEGATIVE_INFINITY,
 };
 
-export function takeLayersSeat(remembered: WindowDrawing | null): LayersSeat {
+function readClock(clock: LayersClock, now: number): number {
+  const passed = Math.max(0, now - (clock.readAt ?? now));
+  const held = Math.min(Math.max(0, passed - LONGEST_STEP_MS), MOST_HELD_MS - clock.held);
+  clock.readAt = Math.max(now, clock.readAt ?? now);
+  clock.held += held;
+  clock.time += passed - held;
+  return clock.time;
+}
+
+export function takeLayersSeat(appWindow: AppWindowView | undefined): LayersSeat {
   const now = performance.now();
   const last = shared.run;
   const recent = last && (last.screens.size > 0 || now - shared.lastLeft <= HANDOFF_MS);
@@ -38,10 +60,12 @@ export function takeLayersSeat(remembered: WindowDrawing | null): LayersSeat {
     last && recent && !last.leaving
       ? last
       : {
-          drawing: remembered ?? GENERIC_WINDOW,
-          remembered: remembered !== null,
+          drawing: appWindow?.drawing ?? GENERIC_WINDOW,
+          remembered: Boolean(appWindow?.drawing),
+          look: appWindow?.nextLook() ?? "blueprint",
+          pictures: new Map(),
+          clock: { time: 0, readAt: undefined, held: 0 },
           startedAt: now,
-          timelineStart: undefined,
           waiting: new Set(),
           screens: new Set(),
           leaving: false,
@@ -53,11 +77,10 @@ export function takeLayersSeat(remembered: WindowDrawing | null): LayersSeat {
   return {
     drawing: run.drawing,
     remembered: run.remembered,
+    look: run.look,
+    pictures: run.pictures,
     age: () => performance.now() - run.startedAt,
-    timelineStart: () => run.timelineStart,
-    startTimeline: (time) => {
-      run.timelineStart ??= time;
-    },
+    animationTime: (at) => readClock(run.clock, at),
     alone: () => run.waiting.size === 1 && run.waiting.has(token),
     handOver: () => {
       run.waiting.delete(token);

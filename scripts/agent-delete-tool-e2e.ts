@@ -4,9 +4,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import type { McpToolArguments } from "../src/backend/mcp-probe";
 import { parseCreateAgent } from "../src/main/ipc/agent-inputs";
 import { completeLines } from "./complete-lines";
 
@@ -30,12 +33,18 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { SidebarLayoutStore } = await import("../src/backend/sidebar-layout-store");
 const { LibraryFoldersStore } = await import("../src/backend/library-folders-store");
+const { callMcpServerTool } = await import("../src/backend/mcp-probe");
+const { NO_MCP_TOOL_RUNTIMES } = await import("../src/backend/mcp-provider-shapes");
+const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 
 const CALL_MARK = "DELETE-CALL";
 const HOLD_MARK = "HOLD-RELEASE";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
 const REFUSAL = "Only a person's message";
+const agentRows = z.object({
+  agents: z.array(z.looseObject({ id: z.string(), status: z.string().optional(), deleting: z.boolean().optional() })),
+});
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -246,8 +255,60 @@ async function logged(name: string, before: number) {
   return { success: entry.result?.success === true, text };
 }
 
-const callText = (agentIds: string[]) =>
-  `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: "delete_agent", agentIds })}ARGS>>`;
+const toolText = (tool: string, args: McpToolArguments) =>
+  `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: tool, ...args })}ARGS>>`;
+const callText = (agentIds: string[]) => toolText("delete_agent", { agentIds });
+
+async function callTool(tool: string, agentId: string, args: McpToolArguments) {
+  const before = toolLogs().length;
+  await runCauseEffect(agents.sendMessage({ agentId, text: toolText(tool, args) }, PERSON));
+  const result = await logged(tool, before);
+  await idle(agentId);
+  return result;
+}
+
+async function openOutsideAccess(agentId: string) {
+  const server = new OpenBotMcpServer(join(root, "mcp"), { agents, mailbox, turnAnswer: () => null });
+  const issued = await Effect.runPromise(
+    server.manage({
+      action: "create",
+      name: "outside",
+      agentIds: [agentId],
+      actions: ["tasks"],
+      resourceIds: [],
+      runsPerHour: 10,
+    }),
+  );
+  const { connection } = decodeMcpManagementState(issued);
+  assert.ok(connection);
+  return {
+    call: async (tool: string, args: McpToolArguments) => {
+      const response = await runCauseEffect(
+        callMcpServerTool(
+          {
+            id: "outside",
+            name: "outside",
+            transport: "http",
+            enabled: true,
+            url: connection.url,
+            headers: [{ key: "Authorization", value: `Bearer ${connection.apiKey}` }],
+            command: "",
+            args: [],
+            env: [],
+            envPassthrough: [],
+            workingDirectory: "",
+          },
+          tool,
+          args,
+          NO_MCP_TOOL_RUNTIMES,
+        ),
+      );
+      if ("error" in response) throw new Error(response.error);
+      return response.result;
+    },
+    stop: () => Effect.runPromise(server.stop()),
+  };
+}
 
 async function callFromChat(name: string, agentId: string, agentIds: string[], sender = PERSON) {
   const before = toolLogs().length;
@@ -284,6 +345,7 @@ function heldReleases(): { threadId: string; at: number }[] {
   }
 }
 
+let outside: Awaited<ReturnType<typeof openOutsideAccess>> | null = null;
 const exists = (agentId: string) => agents.listAgents().some((agent) => agent.id === agentId);
 
 try {
@@ -457,9 +519,52 @@ try {
   await waitFor("the held task to end", () =>
     agents.listTasks(held.id).tasks.some((task) => task.id === heldTask.id && task.state === "idle"),
   );
+  const listedRow = async () => {
+    const { text } = await callTool("list_agents", chief.id, {});
+    return agentRows.parse(JSON.parse(text)).agents.find((row) => row.id === held.id);
+  };
+  outside = await openOutsideAccess(held.id);
+  const outsideAgents = outside;
+  const outsideRow = async () =>
+    agentRows
+      .parse((await outsideAgents.call("list_agents", {})).structuredContent)
+      .agents.find((row) => row.id === held.id);
+  const rowBefore = await listedRow();
+  const outsideBefore = await outsideRow();
+  pass(
+    "An agent that nobody deletes has no deleting mark",
+    rowBefore?.status === "ready" && outsideBefore !== undefined && !("deleting" in outsideBefore),
+    JSON.stringify({ rowBefore, outsideBefore }),
+  );
   const deleteStarted = Date.now();
-  await runCauseEffect(agents.deleteAgent(held.id));
-  const deleteMs = Date.now() - deleteStarted;
+  let deleteMs = 0;
+  const deletion = runCauseEffect(agents.deleteAgent(held.id)).then(() => {
+    deleteMs = Date.now() - deleteStarted;
+  });
+  await waitFor("the provider to hold the delete", () => heldReleases().some((entry) => entry.at >= deleteStarted));
+  const rowDuring = await listedRow();
+  const readDuring = await callTool("read_agent", chief.id, { agentId: held.id });
+  const sentDuring = await callTool("send_message", chief.id, {
+    recipientAgentIds: [held.id],
+    text: "Please check this.",
+    expectsReply: false,
+  });
+  const outsideDuring = await outsideRow();
+  assert.equal(deleteMs, 0, "The delete still ran during the tool calls.");
+  pass(
+    "list_agents and read_agent show that an agent is being deleted while send_message refuses it",
+    rowDuring?.status === "deleting" &&
+      JSON.parse(readDuring.text).status === "deleting" &&
+      !sentDuring.success &&
+      sentDuring.text.includes(sourceText("error.backend.recipientDeleting")),
+    JSON.stringify({ rowDuring, readDuring, sentDuring }),
+  );
+  pass(
+    "An outside app sees that an agent is being deleted",
+    outsideDuring?.deleting === true,
+    JSON.stringify(outsideDuring),
+  );
+  await deletion;
   pass(
     "The provider did not answer the session release of the deleted agent and of its task",
     new Set(
@@ -480,6 +585,7 @@ try {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
+  await outside?.stop();
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();
   mkdirSync(OUT, { recursive: true });

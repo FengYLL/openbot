@@ -432,7 +432,10 @@ contact sales, provider usage limit, agent template, phone connection, connector
 permission, help link, channel, server export and import, Usage view, and confirmed
 application-version-change actions. Plans and license events send the plan, billing interval,
 currency, where the plans were opened, and whether a license user count went up or down; they do
-not send a price, a payment detail or a Stripe ID. The app records when it shows the license
+not send a price, a payment detail or a Stripe ID. Onboarding events send which of the offered
+tasks you selected, whether you typed your own task, the kind of weekly task you chose, and how many
+suggested agents you added. They never send the text that you typed, your name, or anything from your
+coding history. The app records when it shows the license
 reminder, how you close it, and whether you open or close the purchase dialog, select checkout
 or contact sales from the reminder. These events contain no message counts, message dates or email
 domains. Connector events name only the connector type,
@@ -883,6 +886,8 @@ The drawing has the positions and sizes of the panels, text lines and icons, the
 and small copies of the agent and server pictures. It has no text of your chats and no names. It stays
 on that computer or in that browser. A new drawing replaces it when you use OpenBot. It is deleted when
 you sign out, when its server leaves your list, and, in the web client, when that server ends your access.
+The app also keeps the name of the last start style (`openbot:startup-look`) in the same local storage, so
+that the next start shows a different one. It has no user data and stays after you sign out.
 
 Account avatar URLs are public, long-lived resources. A person who has the complete URL can request
 the avatar without an account session.
@@ -2263,8 +2268,9 @@ Network traffic can also occur when:
   `openbot-hub/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
-  the account, and the service stores nothing for it. When the user opens or uses the original
-  chat, OpenBot can send the issue number with the account session to check for a question.
+  the account, and the service stores nothing for it. About one minute after the send, and when the
+  user opens or uses the original chat, OpenBot can send the issue number with the account session to
+  check for a question.
   It checks recent reports for up to 14 days. The service verifies the owner mark on the issue
   or a comment. For a request from a GitHub organization member or owner, it returns only a
   comment ID and a question category. It also returns whether the issue is open, a duplicate or done,
@@ -2815,28 +2821,36 @@ select Skip.
 
 ## Agent access
 
-Agents currently use `danger-full-access` with `approvalPolicy: never`. They can read and modify local
-files, run programs, use the network, and control the embedded browser without an OpenBot confirmation
-dialog. This is an explicit product behavior, not a host security boundary. Keep backups and do not
-give an agent a task you would not allow a local command-line tool to perform.
+By default, agents have Full access. They can read and modify local files, run programs, use the
+network, and control the embedded browser without an OpenBot confirmation dialog. This is an explicit
+product behavior, not a host security boundary. To limit an agent, select **Workspace only** or
+**Ask first** under **Permissions** in its settings. The options depend on the provider and operating
+system. Keep backups and do not give an agent a task you would not allow a local command-line tool to
+perform.
 
-On first launch, OpenBot explains this access and does not start the agent services until you
-explicitly accept it. The acceptance record stays in OpenBot's local application-support directory.
+During setup, OpenBot links to the Terms of Service, which describe this access, and to this policy.
+When you continue, you accept the terms. There is no separate acceptance step for agent access, and
+the local agent service starts when the app opens. When you finish setup, OpenBot saves the time and
+your selected provider and model in its local application-support directory.
 
-You can turn on **Read selected text aloud** in **Settings → Keyboard**. It is off by default.
+You can turn on **Read selected text aloud** in **Settings → Read aloud**. It is off by default.
 When this setting is on, OpenBot checks for changes to the selection in the active app.
 It uses the selection position, the active window and input activity to place a **Read aloud**
 button. It does not record the keys you press. On Linux with X11, it checks for text formats
-in the primary selection. OpenBot saves the reader shortcut, speed and voice on this
+in the primary selection. OpenBot saves the reader shortcut, voice model, voices and speed on this
 computer. These choices apply only to selected text.
 
 Only when you click **Read aloud** or press the shortcut does OpenBot request the text.
 It uses macOS Accessibility, Windows UI Automation or the Linux primary selection. OpenBot
-does not change your clipboard. Only Supertonic 3 on this computer reads the text, even if you
-use a cloud voice or a voice server for chat. If the model is missing, OpenBot downloads it
-from `huggingface.co`. The download request contains no selected text. OpenBot does not save
-the selection or audio, add it to a chat, or send it to an agent, a server, or a speech
-provider. Click **Stop reading** or press the shortcut again to stop.
+does not change your clipboard. By default, Supertonic 3 on this computer reads the text, even if
+you use a cloud voice or a voice server for chat. If the model is missing, OpenBot downloads it
+from `huggingface.co`. The download request contains no selected text. When you select an
+ElevenLabs model or xAI Text to Speech in **Settings → Read aloud**, OpenBot sends the text that it
+reads, the chosen model, the voice and the speech language to `api.elevenlabs.io` or `api.x.ai`
+with your own API key, and receives the audio. It first masks the passwords and API keys that it
+recognizes. The provider handles the text and the audio under its own policy and your plan. OpenBot
+does not save the selection or audio, add it to a chat, or send it to an agent or another server.
+Click **Stop reading** or press the shortcut again to stop.
 
 When you start **Ask about the screen**, the desktop app takes one picture of the display under
 the pointer. It finds highlights on your computer. The picture stays in memory while you select
@@ -2978,8 +2992,10 @@ starts the CLI's `acp` server as a local process. Prompts, attachments, and tool
 and the server sends them to Google. Connect opens Google's sign-in page in your browser. On this
 computer, Sign in saves a Gemini API key instead: OpenBot encrypts it in its existing provider
 credential store, gives it to the server as `GEMINI_API_KEY`, and redacts it from logs. The server
-sends the key to Google. The server keeps its login and session files in `~/.gemini/antigravity-acp`, or in the same folder of
-`$GEMINI_HOME`. OpenBot tells it to keep the Google token in a file there, not in the macOS Keychain. Each Gemini
+sends the key to Google. The server keeps its login and session files in `~/.gemini/openbot-acp`, a folder that other tools do not
+use, or in `antigravity-acp` in `$GEMINI_HOME`. Once, when only the shared folder `~/.gemini/antigravity-acp` exists,
+OpenBot copies it there, without its logs and crash reports; the shared folder stays as it was. OpenBot tells
+the server to keep the Google token in a file there, not in the macOS Keychain. Each Gemini
 account that you add after the first keeps them in a folder of its own in OpenBot's data folder, and gets no saved API key;
 Remove deletes that folder. Once, when an account still has the token file of the earlier Antigravity server
 (`acp_token.json`), OpenBot copies its refresh token into the new token file in the same folder, so you do not
@@ -3200,11 +3216,13 @@ server is only listed; OpenBot saves nothing until you select Add.
 
 When you add or edit an endpoint, Load models sends the key and headers you typed to that address.
 For a saved endpoint, OpenBot sends the stored key and headers only to the same origin as the saved
-address. For each saved endpoint that OpenCode runs, with an address that ends in `/v1` and a model
-with no saved efforts, OpenBot asks that origin if it is an Ollama server: `GET <origin>/api/version`
-when OpenBot starts and when you save an endpoint. At a start, it asks again at most 3 times in the
-first 90 seconds while the server does not answer. When the server is Ollama, OpenBot sends
-`POST <origin>/api/show` with the model ID for each such model, to learn if the model can reason.
+address. For each saved endpoint that OpenCode runs and that has a model with no saved efforts,
+OpenBot asks which reasoning efforts these models accept, when OpenBot starts and when you save an
+endpoint. At a start, it asks again at most 3 times in the first 90 seconds while the server does not
+answer. When the address ends in `/v1`, OpenBot first sends `GET <origin>/api/version` to learn if the
+server is an Ollama server. When it is, OpenBot sends `POST <origin>/api/show` with the model ID for
+each such model, to learn if the model can reason. For each other server, it sends
+`GET <address>/models`.
 These requests contain the stored key and headers and no conversation or file data. OpenBot does not
 follow a redirect and does not save the answers. Local detection can be turned off in Settings. Its switch, addresses, folders and hidden
 rows are in `openbot-provider-detection-v1.json` in the app profile.

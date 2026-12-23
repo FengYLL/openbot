@@ -1,6 +1,6 @@
 import { attachmentFileExtension } from "@openbot/contracts/attachment-files";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
-import { hashKey, type QueryClient, type QueryKey, useQuery } from "@tanstack/react-query";
+import { hashKey, type QueryClient, type QueryKey, queryOptions, useQuery } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -168,18 +168,26 @@ export async function downloadMediaFile(
   }
 }
 
-export function useMediaFile(serverId: string, attachment: AttachmentSummary, enabled: boolean) {
-  const { downloadAttachment } = useMobileWorkspaceActions();
-  return useQuery({
-    enabled,
+export function mediaFileQuery(
+  serverId: string,
+  attachment: AttachmentSummary,
+  downloadAttachment: DownloadAttachment,
+  tapped: boolean,
+) {
+  return queryOptions({
     queryKey: queryKeys.chatMediaFile(serverId, attachment.id),
     queryFn: ({ client, queryKey }) =>
       downloadMediaFile(serverId, attachment, downloadAttachment, {
-        tapped: !enabled,
+        tapped,
         wanted: fileWantedOrDropped(client, queryKey),
       }),
     retry: false,
     staleTime: Infinity,
     gcTime: 5 * 60 * 1000,
   });
+}
+
+export function useMediaFile(serverId: string, attachment: AttachmentSummary, enabled: boolean) {
+  const { downloadAttachment } = useMobileWorkspaceActions();
+  return useQuery({ ...mediaFileQuery(serverId, attachment, downloadAttachment, !enabled), enabled });
 }

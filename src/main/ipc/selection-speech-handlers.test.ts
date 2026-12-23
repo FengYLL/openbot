@@ -23,6 +23,7 @@ function register() {
     configure: vi.fn(() => "on" as const),
     speak: vi.fn(),
     finish: vi.fn(),
+    keys: vi.fn(() => ({ elevenlabs: true, xai: false })),
   };
   const { selectionSpeech } = selectionSpeechIpcHandlers({
     selectionSpeech: controller,
@@ -40,7 +41,7 @@ function register() {
 const mainFrame = { url: "openbot-app://app/index.html" };
 const main = { senderFrame: mainFrame, sender: { id: 1, mainFrame } };
 const shortcut = { code: "KeyR", ctrl: false, alt: true, shift: true, meta: false };
-const config = { shortcut, controls: null };
+const config = { shortcut, controls: null, keepLoaded: false };
 const part = { id: 1, text: "Selected text" };
 const result = { id: 1, outcome: "finished" };
 
@@ -57,13 +58,16 @@ describe("selection speech IPC", () => {
       expect(() => call("speak", event, part)).toThrow();
       expect(() => call("publishLevel", event, { id: 1, level: 0.6 })).toThrow();
       expect(() => call("finish", event, result)).toThrow();
+      expect(() => call("keys", event, undefined)).toThrow();
     }
     expect(controller.configure).not.toHaveBeenCalled();
     expect(controller.speak).not.toHaveBeenCalled();
     expect(controller.publishLevel).not.toHaveBeenCalled();
     expect(controller.finish).not.toHaveBeenCalled();
+    expect(controller.keys).not.toHaveBeenCalled();
+    expect(call("keys", main, undefined)).toEqual({ elevenlabs: true, xai: false });
     call("configure", main, config);
-    const withoutShortcut = { shortcut: null, controls: null };
+    const withoutShortcut = { shortcut: null, controls: null, keepLoaded: true };
     call("configure", main, withoutShortcut);
     call("configure", main, null);
     expect(controller.configure.mock.calls).toEqual([[config], [withoutShortcut], [null]]);
@@ -85,19 +89,25 @@ describe("selection speech IPC", () => {
     }
   });
 
-  it("only accepts local voices and supported speeds from the main window", () => {
+  it("only accepts known models, their voices and supported speeds from the main window", () => {
     const { call, controller } = register();
     const frame = { url: "openbot-app://app/helper.html?surface=selection-speech" };
     const popup = { senderFrame: frame, sender: { id: 2, mainFrame: frame } };
-    for (const voice of ["alice", "F0", "M6", null, 3])
-      expect(() => call("configure", main, { shortcut, controls: { voice, speed: 1 } })).toThrow();
-    for (const speed of [0, 3, 1.1, "1.5", Number.NaN])
-      expect(() => call("configure", main, { shortcut, controls: { voice: "F1", speed } })).toThrow();
-    const controls = { speed: 1.5, voice: "M5" };
-    expect(() => call("configure", popup, { shortcut, controls })).toThrow();
+    const controls = { modelId: "xai-tts", speed: 1.5, voice: "M5", elevenLabsVoice: "alice", xaiVoice: "eve" };
+    for (const patch of [
+      ...["alice", "F0", "M6", null, 3].map((voice) => ({ voice })),
+      ...["eve", "F1", undefined].map((elevenLabsVoice) => ({ elevenLabsVoice })),
+      ...["alice", "F1", undefined].map((xaiVoice) => ({ xaiVoice })),
+      ...["https://example.com", "", null].map((modelId) => ({ modelId })),
+      ...[0, 3, 1.1, "1.5", Number.NaN].map((speed) => ({ speed })),
+    ])
+      expect(() => call("configure", main, { ...config, controls: { ...controls, ...patch } })).toThrow();
+    for (const keepLoaded of [undefined, null, 1, "true"])
+      expect(() => call("configure", main, { shortcut, controls, keepLoaded })).toThrow();
+    expect(() => call("configure", popup, { ...config, controls })).toThrow();
     expect(controller.configure).not.toHaveBeenCalled();
-    call("configure", main, { shortcut, controls: { ...controls, modelId: "ignored" } });
-    expect(controller.configure).toHaveBeenCalledWith({ shortcut, controls });
+    call("configure", main, { ...config, controls: { ...controls, key: "ignored" }, model: "ignored" });
+    expect(controller.configure).toHaveBeenCalledWith({ ...config, controls });
   });
 
   it("only lets the current popup send its size and control its own reading", () => {
@@ -122,6 +132,10 @@ describe("selection speech IPC", () => {
     expect(controller.popupAction).toHaveBeenCalledWith(action);
     call("popupAction", popup, { id: 3, action: "settings", tab: "ignored" });
     expect(controller.popupAction).toHaveBeenLastCalledWith({ id: 3, action: "settings" });
+    for (const hover of ["enter", "leave"]) {
+      call("popupAction", popup, { id: 3, action: hover });
+      expect(controller.popupAction).toHaveBeenLastCalledWith({ id: 3, action: hover });
+    }
     controller.popupRendererId = 4;
     expect(() => call("popupAction", popup, action)).toThrow();
   });
@@ -142,7 +156,7 @@ describe("selection speech IPC", () => {
       { ...shortcut, alt: false },
       { ...shortcut, ctrl: 1 },
     ])
-      expect(() => call("configure", main, { shortcut: key, controls: null })).toThrow();
+      expect(() => call("configure", main, { ...config, shortcut: key })).toThrow();
     for (const patch of [
       { id: 0 },
       { id: Number.MAX_SAFE_INTEGER + 1 },

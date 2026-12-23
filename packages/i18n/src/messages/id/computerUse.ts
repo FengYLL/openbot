@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Jika sakelar sudah aktif, hapus OpenBot dari Aksesibilitas dengan tombol −, lalu tambahkan lagi.",
   "computerUse.permission.accessibility.pane": "Aksesibilitas",
+  "computerUse.permission.accessibility.newName":
+    "Di macOS 27, “Aksesibilitas” bernama “Pengabaian Perlindungan Sistem & App”.",
   "computerUse.error.check": "OpenBot tidak dapat memeriksa Kendali Komputer.",
   "computerUse.error.openSettings": "OpenBot tidak dapat membuka Pengaturan Sistem.",
   "computerUse.error.startDriver": "OpenBot tidak dapat memulai driver Kendali Komputer.",

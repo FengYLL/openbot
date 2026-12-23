@@ -25,6 +25,7 @@ import {
 import { supportLog } from "@/features/support/model/support-log";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { countQueuedBytes } from "@/features/workspace/model/channel-send-queue";
+import { trackFileChannel } from "@/features/workspace/model/file-packets";
 import { referencedError } from "@/features/workspace/model/referenced-error";
 import { createReadScheduler } from "@/features/workspace/model/request-lanes";
 import { rememberSignalHome, signalHomeOf, signalHomesGeneration } from "@/features/workspace/model/signal-homes";
@@ -74,7 +75,9 @@ function installRuntime(webrtc: NonNullable<typeof liveVoiceWebRtc>): void {
   webrtc.registerGlobals();
   runtime.RTCPeerConnection = class extends webrtc.RTCPeerConnection {
     override createDataChannel(...options: Parameters<RTCPeerConnection["createDataChannel"]>) {
-      return countQueuedBytes(super.createDataChannel(...options));
+      const channel = super.createDataChannel(...options);
+      trackFileChannel(options[0], channel);
+      return countQueuedBytes(channel);
     }
   };
 }
@@ -266,6 +269,9 @@ export function createNativeTeamTransport(
       peer.setActive(appliedActive ?? true);
       previousPeerClosed = previous.dispose().catch(() => undefined);
       handlers.current.onNewPage();
+    },
+    cancelDownload(file) {
+      void peer.cancelDownload(file).catch(() => undefined);
     },
     async request(method, path, decode, body = {}, upload, onUploadProgress, largeDownload, download) {
       const started = Date.now();

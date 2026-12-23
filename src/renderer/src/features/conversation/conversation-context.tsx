@@ -201,6 +201,15 @@ const Conversation = createSimpleContext({
     let queuedDeltas: ConversationDeltaEvent[] = [];
     let cancelDeltaFrame: (() => void) | undefined;
 
+    function keepStreamingBodies(read: ConversationSnapshot | ConversationPage): void {
+      if (read.activeTurnId === null) deleteAgentMessageBodies(rawAgentMessageBodies, read.agentId);
+      for (const message of read.messages) {
+        const key = agentMessageKey(read.agentId, message.id);
+        if (message.author !== "user" && message.status === "streaming") rawAgentMessageBodies.set(key, message.text);
+        else rawAgentMessageBodies.delete(key);
+      }
+    }
+
     function setConversations(update: (current: Record<string, ConversationState>) => void): void {
       flushConversationDeltas();
       writeConversations(update);
@@ -631,11 +640,7 @@ const Conversation = createSimpleContext({
       const pending = pendingConversationSnapshots.get(agentId);
       const pendingRevision = pending?.revision ?? -1;
       if (snapshot.revision < Math.max(appliedRevision, pendingRevision)) return;
-      for (const message of snapshot.messages) {
-        const key = agentMessageKey(agentId, message.id);
-        if (message.author !== "user" && message.status === "streaming") rawAgentMessageBodies.set(key, message.text);
-        else rawAgentMessageBodies.delete(key);
-      }
+      keepStreamingBodies(snapshot);
       pendingConversationSnapshots.set(agentId, snapshot);
       cancelConversationFrame ??= onNextFrame(applyPendingConversations);
     }
@@ -1044,11 +1049,7 @@ const Conversation = createSimpleContext({
         if (merge !== "older") keepOlderHistoryPlace(page);
         return false;
       }
-      for (const message of page.messages) {
-        const key = agentMessageKey(page.agentId, message.id);
-        if (message.author !== "user" && message.status === "streaming") rawAgentMessageBodies.set(key, message.text);
-        else rawAgentMessageBodies.delete(key);
-      }
+      keepStreamingBodies(page);
       const mapped = toAgentMessages(page.messages, page.agentId);
       updateConversation(page.agentId, (conversation) => {
         const currentMessages = conversation.messages;

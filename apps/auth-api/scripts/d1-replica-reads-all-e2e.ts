@@ -1,19 +1,16 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { CREDIT_MEDIA_REQUEST_PART } from "@openbot/contracts/credit-media";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { plugin } from "bun";
 import { getPlatformProxy } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 
-const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT_DIR = join(ROOT, ".openbot-build", "d1-replica-reads-all-e2e");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const API = "https://account.openbot.test";
 const GATEWAY = "https://openbot-media-gateway.internal";
 const REQUESTS_PER_TYPE = 10;
@@ -117,13 +114,8 @@ async function measure() {
       d1_databases: databases.map((database) => ({ ...database, migrations_dir: MIGRATIONS })),
     }),
   );
-  const wranglerEnv = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   for (const database of databases)
-    await run(
-      WRANGLER,
-      ["d1", "migrations", "apply", database.database_name, "--local", "--persist-to", state, "-c", config],
-      { cwd: work, env: wranglerEnv, maxBuffer: 64 * 1024 * 1024 },
-    );
+    await applyLocalD1Migrations({ config, persistTo: state, database: database.database_name });
   const proxy = await getPlatformProxy<{ PRIMARY: D1Database; REPLICA: D1Database }>({
     configPath: config,
     persist: { path: join(state, "v3") },

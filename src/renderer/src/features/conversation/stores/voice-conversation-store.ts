@@ -521,11 +521,15 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     startMeter(current);
     current.timers.push(
       setInterval(() => {
-        if (turn !== current || performance.now() - current.startedAt < (TURN_MAXIMUM_SECONDS - 2) * 1_000) return;
+        if (turn !== current || performance.now() - current.startedAt < (turnMaximumSeconds() - 2) * 1_000) return;
         if (current.spoke || talk.holding()) endTurn(current);
         else restartRecording(current);
       }, 1_000),
     );
+  }
+
+  function turnMaximumSeconds() {
+    return talk.holding() && !streamed ? VOICE_AUDIO_LIMITS.maximumSeconds : TURN_MAXIMUM_SECONDS;
   }
 
   function record(current: Turn, recorder: MediaRecorder): void {

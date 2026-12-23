@@ -20,7 +20,7 @@ import {
 } from "@openbot/contracts/extension-sign-in";
 import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
-import { parseHostedServerClaim } from "@openbot/contracts/hosted-servers";
+import { parseHostedServerClaim, type RedeemHostedServerClaimInput } from "@openbot/contracts/hosted-servers";
 import type {
   AvatarColor,
   AvatarImageInput,
@@ -2518,9 +2518,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       CentralAuthOperationError,
       CentralAuthTransport
     > {
+      const input: RedeemHostedServerClaimInput = { claim, acceptsAnyServerName: true };
       const redeemed = yield* this.#requestEffect(
         "/v2/hosting/claims/redeem",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ claim }) },
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) },
         (value) => {
           const parsed = parseHostedServerClaim(value);
           if (!parsed) throw new Error("Invalid hosted server claim.");

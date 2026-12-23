@@ -121,7 +121,7 @@ export interface AppLoadingScreenProps {
   label?: string;
   title?: string;
   detail?: string | undefined;
-  exit?: "playToEnd" | "holdThenFade" | "fade" | undefined;
+  exit?: "playToEnd" | "holdThenFade" | undefined;
   immediate?: boolean;
 }
 
@@ -187,7 +187,7 @@ function PlushLoadingScreen(props: AppLoadingScreenProps) {
       if (!ready || untrack(phase) !== "loading" || exitWanted) return;
       clearTimeout(statusTimer);
       if (exit === "playToEnd") seat?.playToEnd();
-      const quick = exit === "fade" || exit === "holdThenFade" || (!seat?.playThrough() && age() < QUICK_EXIT_S);
+      const quick = exit === "holdThenFade" || (!seat?.playThrough() && age() < QUICK_EXIT_S);
       const hopOut = seat && !reducedMotion && seat.owns() && seat.alone() && !quick;
       const holdS = hopOut ? MIN_RAIN_S - age() : exit === "holdThenFade" ? MIN_SHOWN_S - shownFor() : 0;
       const holdLeft = Math.max(0, holdS) * 1000;

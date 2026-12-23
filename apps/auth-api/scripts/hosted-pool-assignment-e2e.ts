@@ -440,7 +440,7 @@ async function purchaseStartsOnThePoolOrOnBoat() {
   );
 
   clock.now = t0 + 35 * SECOND;
-  const session = first.state === "assigned" ? await Effect.runPromise(service.redeemClaim(first.claim)) : null;
+  const session = first.state === "assigned" ? await Effect.runPromise(service.redeemClaim(first.claim, true)) : null;
   const signedIn = row("usd-1");
   check(
     "a standard server does not queue a custom server email",
@@ -473,7 +473,7 @@ async function purchaseStartsOnThePoolOrOnBoat() {
     machineRow(wdcStandard),
   );
   clock.now = t0 + 40 * SECOND;
-  const again = first.state === "assigned" ? await refusal(service.redeemClaim(first.claim)) : null;
+  const again = first.state === "assigned" ? await refusal(service.redeemClaim(first.claim, true)) : null;
   check(
     "a second sign-in in the retry time works and sends no second ready event",
     again === null && events("ready").length === 1 && row("usd-1")?.observed_state === "running",
@@ -546,7 +546,7 @@ async function purchaseStartsOnThePoolOrOnBoat() {
     machineRow(amsStandard)?.assign_token_hash === null &&
       (await refusal(service.poolAssignment(amsStandard, tokens.get(amsStandard))))?.status === 401 &&
       otherClaim.state === "assigned" &&
-      (await refusal(service.redeemClaim(otherClaim.claim)))?.code === "hosted_claim_invalid" &&
+      (await refusal(service.redeemClaim(otherClaim.claim, true)))?.code === "hosted_claim_invalid" &&
       sandboxOf("eur-1")[0]?.claim !== otherClaim.claim,
     machineRow(amsStandard),
   );

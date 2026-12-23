@@ -34,6 +34,7 @@ interface ThreadContextBudget {
   awaitingUsage: boolean;
   compactionResultTokens: number | null;
   repeatedCompactions: number;
+  refusedBy: string | null;
 }
 
 const logger = createOpenBotLogger("context-compaction");
@@ -62,6 +63,7 @@ function unknownBudget(): ThreadContextBudget {
     awaitingUsage: false,
     compactionResultTokens: null,
     repeatedCompactions: 0,
+    refusedBy: null,
   };
 }
 
@@ -417,6 +419,16 @@ export class ContextCompaction {
     this.#reported(threadId, afterTokens === null ? report : { ...report, afterTokens });
   }
 
+  clearRunningCompaction(threadId: string): void {
+    const display = this.#display.get(threadId);
+    if (display?.compaction?.status !== "running") return;
+    display.compaction = null;
+    this.#triggers.delete(threadId);
+    this.#usageWhileCompacting.delete(threadId);
+    this.#estimating.delete(threadId);
+    this.#emitChanged();
+  }
+
   abandonCompaction(threadId: string): void {
     if (this.#display.get(threadId)?.compaction?.status === "running") this.observeCompaction(threadId, "failed");
   }
@@ -478,6 +490,7 @@ export class ContextCompaction {
       awaitingUsage: false,
       compactionResultTokens: null,
       repeatedCompactions: 0,
+      refusedBy: null,
     };
     budget.usedTokens = usedTokens;
     budget.contextWindow = contextWindow;
@@ -595,13 +608,19 @@ export class ContextCompaction {
       );
   }
 
-  #countFailure(threadId: string, agentId: string): void {
+  #countFailure(threadId: string, agentId: string, refusedBy: string | null = null): void {
     const budget = this.#budgets.get(threadId);
     if (!budget) return;
     budget.failedCompactions += 1;
     logger.warn("A compaction failed.", { failedCompactions: budget.failedCompactions });
     if (budget.failedCompactions === FAILED_COMPACTION_LIMIT)
-      this.#emitError("context_compaction_stopped", sourceText("error.backend.contextCompactionStopped"), agentId);
+      this.#emitError(
+        "context_compaction_stopped",
+        refusedBy === null
+          ? sourceText("error.backend.contextCompactionStopped")
+          : sourceText("error.backend.contextCompactionRefusedStopped", { provider: refusedBy }),
+        agentId,
+      );
   }
 
   contextInputCharacters(threadId: string): number {
@@ -776,6 +795,13 @@ export class ContextCompaction {
     return this.#budgets.get(threadId)?.compactionTurnId === turnId;
   }
 
+  providerRefused(threadId: string, turnId: string, provider: string): boolean {
+    const budget = this.#budgets.get(threadId);
+    if (!budget || !this.isCompactionTurn(threadId, turnId)) return false;
+    budget.refusedBy = provider;
+    return true;
+  }
+
   providerRetried(agentId: string, threadId: string, turnId: string): boolean {
     if (!this.isCompactionTurn(threadId, turnId)) return false;
     const hold = this.#compacting.get(threadId);
@@ -851,13 +877,23 @@ export class ContextCompaction {
 
   finish(agentId: string, threadId: string, status: string): void {
     const budget = this.#budgets.get(threadId);
+    const refusedBy = budget?.refusedBy ?? null;
+    if (budget) budget.refusedBy = null;
     if (budget && status === "completed") budget.failedCompactions = 0;
     if (budget && status !== "completed") {
       budget.lastCompactedTokens = budget.usedTokens;
       if (budget.phase !== "stopping") {
         logger.warn("A compaction turn did not complete.", { status });
-        this.#emitError("context_compaction_failed", sourceText("error.backend.contextCompactionFailed"), agentId);
-        this.#countFailure(threadId, agentId);
+        const stops = budget.failedCompactions + 1 === FAILED_COMPACTION_LIMIT;
+        if (refusedBy === null)
+          this.#emitError("context_compaction_failed", sourceText("error.backend.contextCompactionFailed"), agentId);
+        else if (!stops)
+          this.#emitError(
+            "context_compaction_failed",
+            sourceText("error.backend.contextCompactionRefused", { provider: refusedBy }),
+            agentId,
+          );
+        this.#countFailure(threadId, agentId, refusedBy);
       }
     }
     this.observeCompaction(threadId, status === "completed" ? "completed" : "failed");

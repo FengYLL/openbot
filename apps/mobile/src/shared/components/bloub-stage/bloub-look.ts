@@ -5,6 +5,7 @@ import { SPLASH_EASE_IN_OUT } from "@/shared/lib/splash-motion";
 export const BLOUB_RADIUS = 40;
 export const BLOUB_MOVE_MS = 560;
 export const BLOUB_MOVE = { duration: BLOUB_MOVE_MS, easing: SPLASH_EASE_IN_OUT };
+export const BLOUB_SOFT_FILL = "rgba(4, 0, 7, 0.09)";
 const FULL_EYES_SHARE = 0.65;
 const MIN_EYES_SCALE = 0.3;
 const EYES_FADE_SPAN = 80;

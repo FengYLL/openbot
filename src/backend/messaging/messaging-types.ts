@@ -40,6 +40,11 @@ export interface InboundFile {
 
 export const CANCEL_TEXT = /^(cancel|stop)$/i;
 
+const CLAUDE_FOLDER_FAILURE_KEYS: readonly string[] = [
+  "error.provider.claudeFolderUnavailable",
+  "error.provider.claudeFolderReadOnly",
+];
+
 export function chatFailureReason(error: string | null | undefined): string | null {
   if (!error) return null;
   if (isFixedSourceText(error)) return matchingSourceKeys(error).some((key) => key.startsWith("error.")) ? error : null;
@@ -47,7 +52,18 @@ export function chatFailureReason(error: string | null | undefined): string | nu
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );
   if (signInExpired) return error;
+  if (matchingSourceKeys(error).some((key) => CLAUDE_FOLDER_FAILURE_KEYS.includes(key)))
+    return sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") });
+  const poolProvider = poolSignInProvider(error);
+  if (poolProvider !== null) return sourceText("error.provider.signInExpired", { provider: poolProvider });
   return stallReason(error);
+}
+
+function poolSignInProvider(error: string): string | null {
+  const values =
+    sourceTextValues(error, "error.provider.poolSignedOut") ??
+    sourceTextValues(error, "error.provider.poolSignedOutNamed");
+  return values?.provider ?? null;
 }
 
 const UNSAFE_PROVIDER_NAME = /[/\\]|^~/;
@@ -196,6 +212,7 @@ export interface MessagingAdapter {
     embeds: DiscordEmbed[],
   ): Effect.Effect<string, MessagingAdapterError>;
   rememberPost?(target: MessageTarget, postId: string, text: string): void;
+  fileBytesLimit?(file: MessagingAnswerFile): number;
   upload(
     target: MessageTarget,
     files: MessagingAnswerFile[],
@@ -284,16 +301,28 @@ export interface TelegramGateway {
   upload(uploadToken: string, path: string): Effect.Effect<number, MessagingAdapterError>;
 }
 
+const TELEGRAM_CHAT_MOVED = "Bad Request: group chat was upgraded to a supergroup chat";
+const TELEGRAM_NO_TOPIC = "Bad Request: message thread not found";
+
+export type TelegramKnownRefusal = "chat_moved" | "no_topic";
+
 export class TelegramCallError extends Error {
   readonly code: string;
   constructor(
     readonly errorCode: number,
     description: string,
     readonly retryAfter: number | null,
+    readonly migratedTo: string | null = null,
   ) {
     super(description);
     this.name = "TelegramCallError";
     this.code = `telegram_${errorCode}`;
+  }
+
+  get knownRefusal(): TelegramKnownRefusal | null {
+    if (this.errorCode !== 400) return null;
+    if (this.migratedTo !== null || this.message === TELEGRAM_CHAT_MOVED) return "chat_moved";
+    return this.message === TELEGRAM_NO_TOPIC ? "no_topic" : null;
   }
 }
 
@@ -314,8 +343,16 @@ export class WhatsAppPostUnconfirmed extends Error {
   }
 }
 
+export class WhatsAppNoDeviceList extends Error {
+  constructor() {
+    super("no_device_list");
+    this.name = "WhatsAppNoDeviceList";
+  }
+}
+
 export type MessagingUploadSkip =
-  | { reason: "empty" | "unreadable" | "offline" | "no_answer" }
+  | { reason: "empty" | "unreadable" | "offline" | "no_answer" | "no_device_list" }
+  | { reason: TelegramKnownRefusal }
   | { reason: "too_large"; limitBytes: number }
   | { reason: "refused"; code: string };
 
@@ -377,6 +414,7 @@ export class DiscordApiError extends Error {
 export interface MessagingDriverOptions {
   connectionId: string;
   rateLimited(retryAt: string): void;
+  chatMoved?(migratedTo: string | null): void;
 }
 
 export interface MessagingDriver {

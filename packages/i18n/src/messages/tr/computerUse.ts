@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Anahtar zaten açıksa OpenBot'u − ile Erişilebilirlik'ten kaldırıp yeniden ekleyin.",
   "computerUse.permission.accessibility.pane": "Erişilebilirlik",
+  "computerUse.permission.accessibility.newName":
+    "macOS 27’de “Erişilebilirlik” sayfasının adı “Sistem ve Uygulama Korumasını Geçersiz Kılma”.",
   "computerUse.error.check": "OpenBot, Bilgisayar Kullanımı'nı kontrol edemedi.",
   "computerUse.error.openSettings": "OpenBot, Sistem Ayarları'nı açamadı.",
   "computerUse.error.startDriver": "Bilgisayar Kullanımı sürücüsü OpenBot tarafından başlatılamadı.",

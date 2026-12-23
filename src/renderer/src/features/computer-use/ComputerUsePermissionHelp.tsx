@@ -217,6 +217,9 @@ export function ComputerUsePermissionHelp(props: {
           }
         >
           <p>{t("computerUse.help.enableApp", { name: name() })}</p>
+          <Show when={permission === "accessibility"}>
+            <p>{t("computerUse.permission.accessibility.newName")}</p>
+          </Show>
           <Show when={app()}>
             <p>{t("computerUse.help.ifMissing")}</p>
           </Show>

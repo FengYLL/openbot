@@ -37,6 +37,7 @@ import {
 } from "@openbot/contracts/signal-protocol/messages";
 import {
   TELEGRAM_CAPABILITY,
+  type TelegramCallFailure,
   type TelegramCallMethod,
   type TelegramCallParams,
   type TelegramCallResult,
@@ -1409,7 +1410,12 @@ export class SignalIngress implements MessagingIngress {
       );
       if (answer.ok) return answer.result;
       return yield* new MessagingAdapterError({
-        cause: new TelegramCallError(answer.errorCode, answer.description, answer.retryAfter ?? null),
+        cause: new TelegramCallError(
+          answer.errorCode,
+          answer.description,
+          answer.retryAfter ?? null,
+          answer.migratedTo ?? null,
+        ),
       });
     });
   }
@@ -1497,9 +1503,7 @@ export class SignalIngress implements MessagingIngress {
 
 const pongs = new WeakMap<WebSocket, boolean>();
 
-type TelegramCallAnswer =
-  | { ok: true; result: TelegramCallResult }
-  | { ok: false; errorCode: number; description: string; retryAfter?: number };
+type TelegramCallAnswer = { ok: true; result: TelegramCallResult } | ({ ok: false } & TelegramCallFailure);
 
 const TELEGRAM_UNAVAILABLE_ANSWER: TelegramCallAnswer = { ok: false, errorCode: 503, description: "relay_unavailable" };
 const TELEGRAM_TIMED_OUT: TelegramCallAnswer = { ok: false, errorCode: 504, description: "timeout" };

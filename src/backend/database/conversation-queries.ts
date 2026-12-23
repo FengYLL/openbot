@@ -78,6 +78,7 @@ interface ThreadExtent {
 }
 
 const THREAD_EXTENT_CACHE_LIMIT = 256;
+const LATEST_REPLY_CACHE_LIMIT = 1_024;
 
 export class ConversationQueries {
   readonly #core: DatabaseCore;
@@ -410,7 +411,14 @@ export class ConversationQueries {
     );
     const latestJson = row ? optionalStringColumn(row, "latest_message_json") : null;
     const latestMessage = latestJson ? decodeConversationMessageJson(latestJson) : null;
-    if (cached) this.#latestReplies.set(threadId, { agentId, revision, message: latestMessage });
+    if (cached) {
+      this.#latestReplies.delete(threadId);
+      this.#latestReplies.set(threadId, { agentId, revision, message: latestMessage });
+      for (const oldest of this.#latestReplies.keys()) {
+        if (this.#latestReplies.size <= LATEST_REPLY_CACHE_LIMIT) break;
+        this.#latestReplies.delete(oldest);
+      }
+    }
     return { activeTurnId, latestMessage };
   }
 

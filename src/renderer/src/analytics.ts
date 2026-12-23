@@ -34,6 +34,12 @@ import {
   setReportsTelemetry,
   webAnalyticsInstallId,
 } from "./error-reports";
+import {
+  GOAL_IDS,
+  type GoalId,
+  ONBOARDING_FOCUSES,
+  type OnboardingFocus,
+} from "./features/onboarding/first-run-profile";
 import { marketplacePlugins } from "./features/settings/marketplace-plugin-source";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
@@ -89,9 +95,19 @@ interface DesktopAnalyticsEvents {
   account_sign_in_completed: { result: AnalyticsResult; failure_code?: string };
   account_sign_out: { result: AnalyticsResult; failure_code?: string };
   onboarding_completed: { preferred_provider: AgentProviderId; path?: OnboardingPath; skipped?: boolean };
+  onboarding_answers: {
+    goals: readonly GoalId[];
+    goal_count: number;
+    goal_typed: boolean;
+    weekly: OnboardingWeeklyChoice;
+    weekly_focus?: OnboardingFocus;
+    agent_count: number;
+    resumed: boolean;
+  };
   onboarding_step: { step: OnboardingStep; action: "viewed" | "next" | "back" | "skipped"; path?: OnboardingPath };
   agent_action:
     | ({ action: "create" } & Partial<AgentAnalyticsProperties> & {
+          in_setup?: boolean;
           result: AnalyticsResult;
           failure_code?: string;
         })
@@ -402,6 +418,8 @@ type OnboardingStep =
   | "phone"
   | "agents";
 type OnboardingPath = "free" | "plan" | "existing";
+const ONBOARDING_WEEKLY_CHOICES = ["offered", "typed", "skipped", "not_asked"] as const;
+type OnboardingWeeklyChoice = (typeof ONBOARDING_WEEKLY_CHOICES)[number];
 type AttachmentKind = "image" | "document" | "spreadsheet" | "zip" | "other";
 const ATTACHMENT_KINDS: readonly AttachmentKind[] = ["image", "document", "spreadsheet", "zip", "other"];
 
@@ -425,9 +443,11 @@ const EVENT_PROPERTY_ALLOWLIST = {
   account_sign_in_completed: ["result", "failure_code"],
   account_sign_out: ["result", "failure_code"],
   onboarding_completed: ["preferred_provider", "path", "skipped"],
+  onboarding_answers: ["goals", "goal_count", "goal_typed", "weekly", "weekly_focus", "agent_count", "resumed"],
   onboarding_step: ["step", "action", "path"],
   agent_action: [
     "action",
+    "in_setup",
     "provider",
     "model",
     "reasoning_effort",
@@ -743,6 +763,8 @@ const PROPERTY_ENUMS: Readonly<Record<string, readonly string[]>> = {
   outcome: ["completed", "cancelled"],
   step: ["existing", "choose", "plan", "computer", "language", "meet", "work", "name", "weekly", "phone", "agents"],
   path: ["free", "plan", "existing"],
+  weekly: ONBOARDING_WEEKLY_CHOICES,
+  weekly_focus: ONBOARDING_FOCUSES,
   connector: ["slack", "discord", "telegram", "whatsapp", "github", "onepassword", "bitwarden", "protonpass"],
   permission: ["screen-recording", "accessibility"],
   method: ["browser", "code", "api_key"],
@@ -837,6 +859,10 @@ function sanitizeDesktopProperty(
     if (!Array.isArray(value)) return undefined;
     return [...new Set(value.filter((item) => safeEnum(item, ATTACHMENT_KINDS) !== undefined))];
   }
+  if (key === "goals") {
+    if (!Array.isArray(value)) return undefined;
+    return GOAL_IDS.filter((goal) => value.includes(goal));
+  }
   if (key === "changed_fields") {
     if (!Array.isArray(value)) return undefined;
     return value.flatMap((item) => (isString(item) ? (CHANGED_FIELDS.get(item) ?? []) : [])).slice(0, 16);
@@ -847,7 +873,7 @@ function sanitizeDesktopProperty(
   if (key === "from_version" || key === "to_version") {
     return isString(value) && /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/u.test(value) ? value : undefined;
   }
-  if (key === "attachment_count") return safeInteger(value, 0, 100);
+  if (key === "attachment_count" || key === "goal_count" || key === "agent_count") return safeInteger(value, 0, 100);
   if (key === "delivery_count") return safeInteger(value, 0, 1_000);
   if (key === "result_count") return safeInteger(value, 0, 1_000_000);
   if (key === "turn_count") return safeInteger(value, 0, 100_000);
@@ -866,6 +892,9 @@ function sanitizeDesktopProperty(
       "skipped",
       "filtered",
       "still_short",
+      "goal_typed",
+      "resumed",
+      "in_setup",
     ].includes(key)
   ) {
     return isBoolean(value) ? value : undefined;

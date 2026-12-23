@@ -38,6 +38,7 @@ import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@openbot/contracts/team-protocol/chat-history-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import { CHANNEL_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
@@ -463,6 +464,7 @@ export class MobileChannelStore {
             listedIds = ids;
             const pages = new Map(entry.state.pages);
             for (const id of pages.keys()) if (!ids.has(id)) pages.delete(id);
+            this.sync?.retainLogs(serverId, CHANNEL_MESSAGES_SYNC_LOG, ids);
             this.publish(entry, {
               channels: stableChannels,
               pages: pages.size === entry.state.pages.size ? entry.state.pages : pages,

@@ -306,6 +306,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "Pausada",
   "mobile.server.routines.status.failed": "Falhou",
   "mobile.server.routines.status.completed": "Concluída",
+  "mobile.server.routines.zoneTime": "Hora de {city}",
   "mobile.server.threads.unsupported": "Este host não oferece suporte a tópicos. Atualize o OpenBot no host.",
   "mobile.server.threads.agentLabel": "Iniciar o tópico com {name}",
   "mobile.server.threads.section.needsYou": "Precisa de você",
@@ -350,12 +351,12 @@ export const messages = {
   "mobile.server.threads.stop": "Parar tópico",
   "mobile.server.threads.close": "Arquivar",
   "mobile.server.threads.reopen": "Restaurar",
-  "mobile.server.threads.closedNote": "Este tópico está arquivado. Restaure-o para enviar uma mensagem.",
   "mobile.server.threads.queued": "Mensagens em espera neste tópico",
   "mobile.server.threads.failedTitle": "O tópico falhou",
   "mobile.server.threads.failedBody": "O provedor não deu um motivo. Envie uma mensagem para tentar de novo.",
   "mobile.server.threads.messagePlaceholder": "Mensagem para o tópico",
   "mobile.server.threads.continuePlaceholder": "Continuar o tópico",
+  "mobile.server.threads.restorePlaceholder": "Envie uma mensagem para restaurar este tópico",
   "mobile.server.threads.notFound": "Este tópico não está mais no servidor.",
   "mobile.server.threads.error.start": "Não foi possível iniciar o tópico.",
   "mobile.server.threads.error.send": "Não foi possível enviar a mensagem ao tópico.",
@@ -1209,6 +1210,8 @@ export const messages = {
     "Outra vinculação está em andamento. Aguarde até que ela termine e tente novamente.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "O OpenBot não consegue acessar o WhatsApp. Verifique a conexão com a internet.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "O WhatsApp não aceitou a conexão do OpenBot. Aguarde alguns minutos e tente novamente.",
   "mobile.server.connectors.whatsapp.tryAgain": "Tentar de novo",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Este novo agente responde às mensagens para o OpenBot em {number} e em cada número que você vincular depois.",
@@ -1372,6 +1375,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Adicionar conta com código",
   "mobile.server.providers.addAccountWithKey": "Adicionar conta com chave de API",
   "mobile.server.providers.accountFailedTitle": "Não foi possível alterar a conta",
+  "mobile.server.providers.accountSignInAgain": "Entrar novamente",
   "mobile.server.providers.accountSignInWithCode": "Entrar com código",
   "mobile.server.providers.accountsKeyHint":
     "Cada agente usa uma conta. Escolha-a nas configurações do agente. Uma conta nova precisa de uma chave de API dessa conta.",
@@ -2105,6 +2109,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "Atualize o cartão do painel “{title}” (ID {id}) com dados atuais.",
   "mobile.server.dashboard.changeFailed": "A alteração no painel não foi guardada.",
   "mobile.server.dashboard.tryAgain": "Tente novamente.",
+  "mobile.server.dashboard.dataTable": "Tabela de dados",
+  "mobile.server.dashboard.pageStatic":
+    "Exibida sem scripts e conteúdo remoto porque o conteúdo remoto está desativado neste servidor.",
+  "mobile.server.dashboard.quote": "Citar",
   "mobile.server.providers.updateAllFailedTitle": "Algumas atualizações não começaram",
   "mobile.server.route.googleApps": "Apps do Google",
   "mobile.server.googleApps.unsupported":
@@ -2133,6 +2141,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "Saldo",
   "mobile.server.googleApps.addCredits": "Adicionar créditos",
   "mobile.server.googleApps.addCreditsHint": "Mova créditos da sua conta para este servidor.",
+  "mobile.server.googleApps.noBuyInApp": "Você não pode comprar créditos no app.",
   "mobile.server.googleApps.limitSection": "Limite mensal de créditos",
   "mobile.server.googleApps.limit": "Limite mensal de créditos",
   "mobile.server.googleApps.limitAmount": "Limite",

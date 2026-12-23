@@ -247,7 +247,10 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
           </AlertIcon>
           <AlertContent>
             <AlertTitle>{t("computerUse.restartRequired.title")}</AlertTitle>
-            <AlertDescription>{restartError() ?? t("computerUse.restartRequired.description")}</AlertDescription>
+            <AlertDescription>
+              {restartError() ??
+                `${t("computerUse.restartRequired.description")} ${t("computerUse.permission.accessibility.newName")}`}
+            </AlertDescription>
           </AlertContent>
           <AlertActions>
             <Button type="button" variant="outline" size="sm" loading={restarting()} onClick={() => void restart()}>
@@ -390,6 +393,9 @@ function PermissionGroup(props: {
                 <ItemDescription>{t(details.description)}</ItemDescription>
                 <Show when={!permission.granted && props.stillMissing.has(permission.id)}>
                   <ItemDescription class="computer-use-still-missing">{t(details.stillMissing)}</ItemDescription>
+                  <Show when={permission.id === "accessibility"}>
+                    <ItemDescription>{t("computerUse.permission.accessibility.newName")}</ItemDescription>
+                  </Show>
                 </Show>
               </ItemContent>
               <ItemActions>

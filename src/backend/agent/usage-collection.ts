@@ -277,6 +277,7 @@ export function sideSessionUsageObserver(
     | "assistance-investigation"
     | "follow-up"
     | "finish-check"
+    | "routine-report-check"
     | "web-search"
     | "voice-summary"
     | "thread-title"

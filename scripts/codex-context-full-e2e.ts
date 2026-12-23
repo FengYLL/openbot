@@ -4,7 +4,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
-import { sourceText } from "@openbot/i18n/source";
+import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
+import { sourceText, sourceTranslateFor } from "@openbot/i18n/source";
 import { HANDOFF_START } from "../src/backend/agent/delivery-content";
 import { getString, isRecord } from "../src/backend/protocol";
 import { completeLines } from "./complete-lines";
@@ -19,6 +20,10 @@ const controlPath = join(root, "control.json");
 const fakeCodex = join(root, "codex");
 const CONTEXT_FULL_TEXT =
   "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.";
+
+const REFUSED_COMPACTION_TEXT =
+  'Error running remote compact task: unexpected status 403 Forbidden: {"detail":"Forbidden"}, url: https://chatgpt.com/backend-api/codex/responses, cf-ray: test-ray';
+const REFUSED_REQUEST_TEXT = REFUSED_COMPACTION_TEXT.replace("Error running remote compact task: ", "");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -43,6 +48,8 @@ const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSO
 const control = () => JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_CONTROL, "utf8"));
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 const full = ${JSON.stringify(CONTEXT_FULL_TEXT)};
+const refusedCompaction = ${JSON.stringify(REFUSED_COMPACTION_TEXT)};
+const refusedRequest = ${JSON.stringify(REFUSED_REQUEST_TEXT)};
 let buffer = "";
 let threads = 0;
 let turns = 0;
@@ -71,16 +78,38 @@ const answer = (message) => {
       const turnId = "compact-turn-" + (++turns);
       write({ id: message.id, result: {} });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      setTimeout(() => write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed" } } }), 50);
+      setTimeout(() => {
+        const error = { message: refusedCompaction, additionalDetails: null };
+        if (control().compactionRefused) write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
+        write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed" } } });
+      }, 50);
       return;
     }
     case "turn/start": {
       const turnId = "turn-" + (++turns);
-      const { fullThreads = [], everyThreadFull = false, otherError = false } = control();
+      const { fullThreads = [], everyThreadFull = false, otherError = false, refusedThreads = [], everyThreadRefused = false, requestRefused = false, workFirst = false, noteFirst = false, usedTokens = 0 } = control();
       const overflow = everyThreadFull || fullThreads.includes(params.threadId);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      if (usedTokens > 0) write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage: { total: { totalTokens: usedTokens }, last: { totalTokens: usedTokens }, modelContextWindow: 100000 } } });
       setTimeout(() => {
+        const refusal = everyThreadRefused || refusedThreads.includes(params.threadId) ? refusedCompaction : requestRefused ? refusedRequest : null;
+        if (refusal) {
+          if (noteFirst) {
+            const item = { type: "agentMessage", id: "note-" + turnId, text: "I will look.", phase: "commentary" };
+            write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
+          }
+          if (workFirst) {
+            const item = { type: "commandExecution", id: "command-" + turnId, command: "echo ok", cwd: "/", status: "completed", aggregatedOutput: "ok", exitCode: 0, commandActions: [] };
+            write({ method: "item/started", params: { threadId: params.threadId, turnId, item: { ...item, status: "inProgress" } } });
+            write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
+          }
+          if (refusal === refusedCompaction) write({ method: "item/started", params: { threadId: params.threadId, turnId, item: { type: "contextCompaction", id: "compaction-" + turnId } } });
+          const error = { message: refusal, additionalDetails: null };
+          write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
+          write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error } } });
+          return;
+        }
         if (otherError) {
           const error = { message: "The request has too many tokens for this model.", additionalDetails: null };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
@@ -142,7 +171,18 @@ interface CaseReport {
 }
 
 const events: { code: string; agentId?: string; message: string }[] = [];
-const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
+interface RefusedCompactionReport {
+  shownErrors: string[][];
+  deliveryStatuses: string[];
+  sessions: Array<string | null>;
+}
+
+const report: {
+  cases: CaseReport[];
+  refusedCompaction?: RefusedCompactionReport;
+  passed: boolean;
+  error?: string;
+} = { cases: [], passed: false };
 
 function protocol(): ProtocolEntry[] {
   try {
@@ -193,14 +233,79 @@ agents.on("event", (event: AgentEvent) => {
 
 const restartedText = sourceText("error.provider.codexContextRestarted", { provider: "ChatGPT" });
 const fullText = sourceText("error.provider.codexContextFull", { provider: "ChatGPT" });
+const refusedRestartedText = sourceText("error.provider.codexCompactionRestarted", { provider: "ChatGPT" });
+const refusedText = sourceText("error.provider.codexCompactionRefused", { provider: "ChatGPT" });
+
+interface SecondMessageControl {
+  otherError?: boolean;
+  refusedThreads?: string[];
+  everyThreadRefused?: boolean;
+  workFirst?: boolean;
+  noteFirst?: boolean;
+  requestRefused?: boolean;
+  everyThreadFull?: boolean;
+  fullThreads?: string[];
+}
+
+const BANNER_TEXT_LIMIT = 300;
+const REFUSAL_KEYS = [
+  "error.backend.contextCompactionRefused",
+  "error.backend.contextCompactionRefusedStopped",
+  "error.provider.codexCompactionRefused",
+  "error.provider.codexCompactionRestarted",
+] as const;
+
+function cutRefusalTexts(): string[] {
+  return TRANSLATED_LOCALES.flatMap((locale) =>
+    REFUSAL_KEYS.filter(
+      (key) => sourceTranslateFor(locale)(key, { provider: "ChatGPT" }).length > BANNER_TEXT_LIMIT,
+    ).map((key) => `${locale}: ${key}`),
+  );
+}
+
+function secondMessageControl(control: string, firstSession: string): SecondMessageControl {
+  switch (control) {
+    case "other":
+      return { otherError: true };
+    case "refused":
+      return { refusedThreads: [firstSession] };
+    case "refused every":
+      return { everyThreadRefused: true };
+    case "refused after work":
+      return { refusedThreads: [firstSession], workFirst: true };
+    case "refused after a note":
+      return { refusedThreads: [firstSession], noteFirst: true };
+    case "request refused":
+      return { requestRefused: true };
+    default:
+      return { everyThreadFull: control === "every", fullThreads: [firstSession] };
+  }
+}
+
+const settled = (status: string | undefined) =>
+  status === "completed" || status === "failed" || status === "interrupted" ? status : null;
 
 try {
+  assert.deepEqual(cutRefusalTexts(), [], "the banner cuts these refusal texts");
   await runCauseEffect(agents.initialize());
 
+  const full = { restarted: restartedText, failed: fullText };
+  const refused = { restarted: refusedRestartedText, failed: refusedText };
   const cases = [
-    { name: "a new session takes the message", control: "full", status: "completed", retried: true },
-    { name: "the new session is full too", control: "every", status: "failed", retried: true },
-    { name: "another size error keeps the session", control: "other", status: "failed", retried: false },
+    { name: "a new session takes the message", control: "full", status: "completed", retried: true, text: full },
+    { name: "the new session is full too", control: "every", status: "failed", retried: true, text: full },
+    { name: "another size error keeps the session", control: "other", status: "failed", retried: false, text: full },
+    { name: "a refused compaction", control: "refused", status: "completed", retried: true, text: refused },
+    { name: "a second refusal", control: "refused every", status: "failed", retried: true, text: refused },
+    { name: "a refusal after work", control: "refused after work", status: "failed", retried: false, text: refused },
+    {
+      name: "a refusal after a note",
+      control: "refused after a note",
+      status: "failed",
+      retried: false,
+      text: refused,
+    },
+    { name: "a refused request", control: "request refused", status: "failed", retried: false, text: refused },
   ] as const;
 
   for (const [index, entry] of cases.entries()) {
@@ -223,21 +328,13 @@ try {
       return session && started && !busy ? session : null;
     });
     const before = protocol().length;
-    await writeFile(
-      controlPath,
-      JSON.stringify(
-        entry.control === "other"
-          ? { otherError: true }
-          : { everyThreadFull: entry.control === "every", fullThreads: [firstSession] },
-      ),
-    );
+    await writeFile(controlPath, JSON.stringify(secondMessageControl(entry.control, firstSession)));
     const eventsBefore = events.length;
     const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Second message." }));
     const deliveryId = receipt.deliveries[0]?.id;
     assert.ok(deliveryId, `${entry.name}: no delivery`);
     const deliveryStatus = await waitFor("the second message to end", () => {
-      const status = mailbox.getDelivery(deliveryId)?.delivery.status;
-      return status === "completed" || status === "failed" || status === "interrupted" ? status : null;
+      return settled(mailbox.getDelivery(deliveryId)?.delivery.status);
     });
     const after = protocol().slice(before);
     const own = events.slice(eventsBefore).filter((event) => event.agentId === agent.id);
@@ -267,19 +364,70 @@ try {
       assert.notEqual(result.turnStarts[1]?.threadId, firstSession, `${entry.name}: the retry kept the full session`);
       assert.ok(result.turnStarts[1]?.carriesHandoff, `${entry.name}: the new session had no chat history`);
       assert.equal(result.compactStarts, 0, `${entry.name}: OpenBot compacted the full session`);
-      assert.deepEqual(result.warnings, [restartedText], `${entry.name}: the restart notice`);
+      assert.deepEqual(result.warnings, [entry.text.restarted], `${entry.name}: the restart notice`);
       assert.ok(
         !JSON.stringify(result).includes("Start a new thread"),
         `${entry.name}: the Codex text reached the user`,
       );
-      if (entry.status === "failed") assert.equal(result.deliveryError, fullText, `${entry.name}: the failure text`);
+      assert.ok(!JSON.stringify(result).includes("403"), `${entry.name}: the raw refusal reached the user`);
+      if (entry.status === "failed")
+        assert.equal(result.deliveryError, entry.text.failed, `${entry.name}: the failure text`);
     } else {
       assert.equal(result.turnStarts.length, 1, `${entry.name}: OpenBot sent the message again`);
       assert.deepEqual(result.warnings, [], `${entry.name}: a restart notice showed`);
       assert.ok(!JSON.stringify(result).includes(fullText), `${entry.name}: the chat-full text showed`);
+      const showsRefusal = entry.control.startsWith("refused after");
+      assert.equal(result.deliveryError === refusedText, showsRefusal, `${entry.name}: the refusal text`);
+      const session = store.activeProviderSession(agent.id)?.externalSessionId ?? null;
+      assert.equal(session !== firstSession, showsRefusal, `${entry.name}: the session after the failure`);
     }
     result.passed = true;
   }
+
+  await writeFile(controlPath, JSON.stringify({ compactionRefused: true, usedTokens: 90_000 }));
+  const eventsBefore = events.length;
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name: "Refused compaction",
+      description: "Checks a chat that ChatGPT refuses to compact.",
+      avatarSeed: "refused-compaction",
+      avatarHue: null,
+      initialMessage: "First message.",
+    }),
+  );
+  const notices = () =>
+    events
+      .slice(eventsBefore)
+      .filter((event) => event.agentId === agent.id)
+      .map((event) => event.message);
+  const refusedCompaction: RefusedCompactionReport = { shownErrors: [], deliveryStatuses: [], sessions: [] };
+  report.refusedCompaction = refusedCompaction;
+  const snapshot = async (count: number) => {
+    await waitFor(`notice ${count} of a refused compaction`, () => notices().length >= count);
+    refusedCompaction.shownErrors.push(notices());
+    refusedCompaction.sessions.push(store.activeProviderSession(agent.id)?.externalSessionId ?? null);
+  };
+  await snapshot(1);
+  await writeFile(controlPath, JSON.stringify({ compactionRefused: true, usedTokens: 97_000 }));
+  for (const text of ["Second message.", "Third message."]) {
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${text} no delivery`);
+    refusedCompaction.deliveryStatuses.push(
+      await waitFor(`the end of: ${text}`, () => settled(mailbox.getDelivery(deliveryId)?.delivery.status)),
+    );
+    await snapshot(2);
+  }
+  const compactionRefusedText = sourceText("error.backend.contextCompactionRefused", { provider: "ChatGPT" });
+  const stoppedText = sourceText("error.backend.contextCompactionRefusedStopped", { provider: "ChatGPT" });
+  assert.deepEqual(refusedCompaction.shownErrors[0], [compactionRefusedText], "the first refusal shows one notice");
+  assert.deepEqual(
+    refusedCompaction.shownErrors.at(-1),
+    [compactionRefusedText, stoppedText],
+    "the second refusal shows one notice",
+  );
+  assert.deepEqual(refusedCompaction.deliveryStatuses, ["completed", "completed"], "the messages after a refusal");
+  assert.equal(new Set(refusedCompaction.sessions).size, 1, "a refused compaction replaced the session");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

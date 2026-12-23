@@ -44,6 +44,7 @@ export const messages = {
   "error.team.avatarUrlInvalid": "Die URL des Kontoavatars ist ungültig.",
   "error.team.serverNameLength": "Der Servername muss {min} bis {max} Zeichen enthalten.",
   "error.team.serverNameHostname": "Der Servername muss einen gültigen öffentlichen Hostnamen ergeben.",
+  "error.team.serverNameControlCharacters": "Entferne Zeilenumbrüche und Steuerzeichen aus dem Servernamen.",
   "error.team.usernameInvalid":
     "Der Benutzername muss 3 bis 32 Buchstaben, Zahlen, Punkte, Bindestriche oder Unterstriche enthalten.",
   "error.team.passwordLength": "Das Passwort muss 12 bis 256 Zeichen enthalten.",
@@ -53,6 +54,10 @@ export const messages = {
   "error.team.agentNotFound": "Agent nicht gefunden.",
   "error.team.routeNotFound": "Route nicht gefunden.",
   "error.team.requestFailed": "Anfrage fehlgeschlagen.",
+  "error.team.browserPageNotOpened":
+    "Der Browser auf dem Server konnte diese Seite nicht öffnen. Prüfe, ob die Adresse auf dem Server funktioniert.",
+  "error.team.browserProfileProxyFailed":
+    "Die Seite wurde nicht geöffnet, weil der Proxy dieses Browserprofils nicht antwortet oder die Anmeldung abgelehnt hat. Ein Inhaber oder Admin kann den Proxy prüfen.",
   "error.team.tooManySignInAttempts": "Zu viele Anmeldeversuche. Versuche es später erneut.",
   "error.team.newAddressSignInLimit":
     "Diese E-Mail-Adresse hat noch kein OpenBot-Konto und bekommt daher nur wenige Anmeldecodes. Versuche es später erneut.",
@@ -166,6 +171,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Diese Verbindung unterstützt keine Server auf diesem Computer.",
   "error.team.routineResultsUnsupported": "Diese Verbindung unterstützt keine Ziele für Routinen.",
   "error.team.agentMemoryLimitUnsupported": "Diese Verbindung unterstützt das Erinnerungslimit der Agenten nicht.",
+  "error.team.retentionUnsupported": "Diese Verbindung unterstützt die Einstellungen der Datenaufbewahrung nicht.",
   "error.team.agentMemoryArchiveUnsupported":
     "Dieser Server kann keine Erinnerungen archivieren. Aktualisiere den Server.",
   "error.team.agentFoldersUnsupported": "Diese Verbindung unterstützt die Ordner der Agenten nicht.",

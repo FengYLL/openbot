@@ -23,12 +23,12 @@ import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
-import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
+import { CLOSE_WAIT_TOOL, wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { attachmentCall } from "../attachment-effects";
 import type { FollowUps } from "../follow-ups/service";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
-import type { DeliveryContext } from "../mailbox-store";
-import { QUIET_ANSWER } from "../messaging/messaging-prompt";
+import type { DeliveryContext, WorkflowRunReport } from "../mailbox-store";
+import { type ExternalChatReader, QUIET_ANSWER } from "../messaging/messaging-prompt";
 import { isCompactCommand, isSlashCommand } from "../slash-command";
 import { userComputerTurnNote } from "./client-computer-tools";
 import { deliveryObservations } from "./feedback-observations";
@@ -141,6 +141,7 @@ export interface DeliveryPromptSources {
   routineEndsAt?: string | undefined;
   wokenWaits?: readonly AgentWait[];
   continuesWait?: boolean;
+  forgottenWaits?: readonly AgentWait[];
   executionText?: string | undefined;
   tags?: TagReferenceSource | undefined;
   answeredRoutine?: AnsweredRoutine | null;
@@ -158,7 +159,7 @@ export interface DeliveryPromptSources {
   followsUpOwnAnswer?: boolean;
   repeatsHandledResult?: boolean;
   channelReturn?: boolean;
-  externalChat?: boolean;
+  externalChat?: ExternalChatReader | null;
   meetingContext?: string | undefined;
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
@@ -204,6 +205,13 @@ function openThreadsNote(threads: readonly OpenThreadNote[]): string {
     )
     .join("; ");
   return `OpenBot note, not from the user: your open threads, newest first: ${list}. When this message continues the topic of one of them, send it to that thread with openbot.message_task and its taskId. Do not start a second thread for the same topic.`;
+}
+
+function forgottenWaitsNote(waits: readonly AgentWait[]): string {
+  const list = waits
+    .map((wait) => `"${tagLine(wait.note, WAIT_NOTE_LIMIT)}" (waitId ${wait.id}, opened ${wait.createdAt})`)
+    .join("; ");
+  return `OpenBot note, not from the user: a routine run woke these waits of yours, and they are still open: ${list}. Call openbot.${CLOSE_WAIT_TOOL} for each wait whose request is done, or can no longer be done. Leave a wait open when its work still runs or you are not sure. Do not write about this note or the waits, unless the user asks. Then answer the message.`;
 }
 
 function shownReportsNote(reports: readonly ShownReport[]): string {
@@ -264,6 +272,7 @@ export interface TagReferenceSource {
 }
 
 const TAG_TITLE_LIMIT = 80;
+const WAIT_NOTE_LIMIT = 160;
 const TAG_URL_LIMIT = 60;
 const TAG_DETAIL_LIMIT = 300;
 const SHOWN_REPORT_NOTE_LIMIT = 2000;
@@ -396,6 +405,13 @@ const RESULT_FORMAT =
 const NO_ANSWER_REASON = ": the request to them ended before they answered. Do not wait for them.";
 const STILL_WORKING_FROM = "No answer yet from ";
 const EXTERNAL_CHAT_ANSWER = `This turn runs in an external chat, such as WhatsApp, Slack or Telegram. OpenBot posts your written answer there, and the people in it read it. Put the result only in openbot.send_message. When only a person in that chat can give what you need, ask them for it in your written answer, in plain words. Otherwise answer only ${QUIET_ANSWER}: nothing is posted.`;
+const EXTERNAL_CHAT_APPROVAL_LINE: Record<ExternalChatReader, string> = {
+  owner:
+    "Only the OpenBot user reads this chat. When the result is blocked and its Unblock says what to send to the teammate in OpenBot, give that step with the teammate's name and the exact message.",
+  others:
+    "Other people than the OpenBot user can read this chat. So when the result waits for the OpenBot user's approval, its Unblock action is not for this chat: say only what needs approval and that the OpenBot user can approve it in the OpenBot app. Never name the teammate or quote the message to send.",
+  "contact-as-owner": `A contact of the OpenBot user reads this chat and sees your answer as a message from the OpenBot user. The contact cannot act in OpenBot: never give them an Unblock action, a teammate's name or a message to send, and never say that something waits for approval. When the result waits for the OpenBot user's approval, answer only ${QUIET_ANSWER}, unless your instructions say what to answer.`,
+};
 const STILL_WORKING_REASON = ": they still work on the request. Their answer comes in a later turn.";
 export const HANDOFF_START = "Continue this OpenBot conversation.";
 export const HANDOFF_END = "--- end previous transcript ---";
@@ -635,6 +651,27 @@ function taskReportFraming(
   ];
 }
 
+const WORKFLOW_RUN_NEXT = {
+  done: "Read its output one time with openbot.read_workflow_runs, then give the user the result now.",
+  failed:
+    "Read it one time with openbot.read_workflow_runs. Tell the user which step failed, why, and what they can do. Do not run the workflow again unless the user asks.",
+  stopped:
+    "It was stopped before it finished. Tell the user in one sentence. Do not run the workflow again unless the user asks.",
+} as const satisfies Record<WorkflowRunReport["status"], string>;
+
+function workflowRunReportPrompt(run: WorkflowRunReport, skippable: boolean): string {
+  return [
+    `Workflow report from OpenBot, not a message from the user: run ${run.number} of workflow ${JSON.stringify(run.title)} (workflowId ${run.workflowId}, runId ${run.runId}), which you started with openbot.run_workflow, ended. Status: ${run.status}.`,
+    WORKFLOW_RUN_NEXT[run.status],
+    ...(skippable
+      ? [
+          `When you already gave the user the result of this run, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
+        ]
+      : []),
+    USER_LANGUAGE_LINE,
+  ].join("\n");
+}
+
 export const TASK_REPORT_CUT_MARK = "[…]";
 
 const FROM_CHROME_NOTE =
@@ -698,6 +735,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       COLLABORATOR_SEPARATOR,
       displayText,
     ].join("\n");
+  } else if (context.workflowRunReport) {
+    text = workflowRunReportPrompt(context.workflowRunReport, sources.skippableTaskReport === true);
   } else if (
     delivery.sender.kind === "agent" &&
     delivery.sender.agentId === delivery.recipientAgentId &&
@@ -757,7 +796,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
               : `This replies to a message you sent. ${externalChatResult ?? "Give the result to the user naturally, starting with the teammate's name."}`,
           ...(sources.channelReturn && !externalChatResult ? [CHANNEL_RETURN_QUIET_LINE] : []),
           ...(repeatsResult && !externalChatResult ? [] : [TEAMMATE_RESULT_FORMAT_LINE]),
-          "For partial or blocked work, you still own the request: finish the rest yourself, with a follow-up, or with a better teammate; do not repeat a failed call unchanged. Give the user the blocker and its Unblock action only when the user must act. When OpenBot has a plugin for the service and it is not in your tools, call openbot.suggest_marketplace_app and end your answer with the next field of its result.",
+          `For partial or blocked work, you still own the request: finish the rest yourself, with a follow-up, or with a better teammate; do not repeat a failed call unchanged. Give the user the blocker and its Unblock action only when the user must act${sources.externalChat && sources.externalChat !== "owner" ? " and the action is not an approval" : ""}. When OpenBot has a plugin for the service and it is not in your tools, call openbot.suggest_marketplace_app and end your answer with the next field of its result.`,
+          ...(sources.externalChat ? [EXTERNAL_CHAT_APPROVAL_LINE[sources.externalChat]] : []),
           `Reply to the teammate only for another requested action or new information that unblocks its work, with replyToMessageId "${delivery.messageId}", never with the same request or an acknowledgement.`,
           USER_LANGUAGE_LINE,
         ]
@@ -848,14 +888,14 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       ...(sources.skippedRoutineRuns ? [skippedRoutineRunsNote(sources.skippedRoutineRuns)] : []),
       "Nobody answers you during this run. Do all of the task in this turn: do not stop after a step to report progress or to ask whether to continue.",
       `A request to a teammate is not a failure: finish the parts that do not need its reply, then end this turn. The reply starts a turn that continues this task. Do not call the ${ROUTINE_REPORT_FAILURE_TOOL} tool only because a reply has not come yet.`,
-      "A task can tell you to remind the user or to send the user a message. When it names no other place, write that message as your final answer. OpenBot shows your final answer to the user in this chat. openbot.send_message sends to other agents, not to the user.",
+      "A task can tell you to remind the user or to send the user a message. When it names no other place, write that message as your final answer. OpenBot shows only your final answer to the user in this chat: the text after your last tool call. Text that you write before a tool call is hidden, so put the whole report after it, and do not say that the report is already in the chat. openbot.send_message sends to other agents, not to the user.",
       testRun
         ? "This is a manual Test run. Report the action and result even when a normal scheduled run would suppress a notification because there is no change."
         : sources.workflowStepFeedsWork
           ? `This is a ${runKind}. A later workflow step reads your answer: always write your full result as your final answer, also when it has nothing new, and do not call the ${ROUTINE_NO_UPDATE_TOOL} tool.`
           : sources.skippedRoutineRuns
             ? `This is a ${runKind}. Report the skipped runs also when the task has nothing new: do not call the ${ROUTINE_NO_UPDATE_TOOL} tool in this run.`
-            : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing.`,
+            : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing. Do not end this run with no text and no ${ROUTINE_NO_UPDATE_TOOL} call: the user then sees a failed run.`,
       ...(testRun || run?.source === "script" || sources.workflowStepFeedsWork
         ? []
         : [
@@ -971,6 +1011,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (sources.closedQuestions?.length) text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.openThreads?.length)
     text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.forgottenWaits?.length)
+    text = `${forgottenWaitsNote(sources.forgottenWaits)}\n\n${text}`;
   if (sources.shownReports?.length) text = `${shownReportsNote(sources.shownReports)}\n\n${text}`;
   const notesBeforeCommand = text.trim();
   const prompt: DeliveryInputItem[] =

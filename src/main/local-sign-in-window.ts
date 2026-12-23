@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   BROWSER_SIGN_IN_STORAGE_ENTRY_LIMIT,
@@ -12,14 +11,7 @@ import {
 } from "@openbot/contracts/team-protocol/browser-sign-in-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Schema } from "effect";
-import {
-  BrowserWindow,
-  type Cookie,
-  session as electronSession,
-  type Session,
-  type WebContents,
-  type WebPreferences,
-} from "electron";
+import { BrowserWindow, type Cookie, type Session, type WebContents, type WebPreferences } from "electron";
 import { sessionBrowserUserAgent } from "../backend/browser-identity";
 import {
   browserRequestHeaders,
@@ -28,6 +20,7 @@ import {
   preferredBrowserLanguageCodes,
   withoutFragment,
 } from "../backend/browser-policy";
+import { openSessionPages, PrivateSessionPool } from "../backend/private-session-pool";
 
 const COOKIE_LIMIT = 150;
 const COOKIE_TEXT_LIMIT = 4096;
@@ -105,6 +98,7 @@ function signInCookie(cookie: Cookie): BrowserSignInCookie | null {
 }
 
 export class LocalSignInWindows {
+  readonly #sessions = new PrivateSessionPool("openbot-sign-in");
   #pending: PendingSignIn | null = null;
 
   target(): (LocalSignInTarget & { host: string }) | null {
@@ -170,14 +164,15 @@ export class LocalSignInWindows {
     if (!pending) return;
     this.#pending = null;
     if (pending.storageTimer) clearTimeout(pending.storageTimer);
+    const pages = openSessionPages(pending.session);
     for (const window of BrowserWindow.getAllWindows())
       if (!window.isDestroyed() && window.webContents.session === pending.session) window.destroy();
     yield* Deferred.done(pending.ended, Exit.void);
-    yield* Effect.tryPromise(() => pending.session.clearStorageData()).pipe(Effect.ignore);
+    yield* this.#sessions.release(pending.session, pages);
   });
 
   #start(target: LocalSignInTarget, host: string): PendingSignIn {
-    const session = electronSession.fromPartition(`openbot-sign-in-${randomUUID()}`, { cache: false });
+    const session = this.#sessions.take();
     session.setUserAgent(sessionBrowserUserAgent(session.getUserAgent()), preferredBrowserLanguageCodes());
     session.webRequest.onBeforeSendHeaders((details, callback) => {
       callback({ requestHeaders: browserRequestHeaders(details.url, details.requestHeaders) });

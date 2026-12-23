@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "หากสวิตช์เปิดอยู่แล้ว ให้นำ OpenBot ออกจาก “การช่วยการเข้าถึง” ด้วยปุ่ม − แล้วเพิ่มกลับเข้าไปใหม่",
   "computerUse.permission.accessibility.pane": "การช่วยการเข้าถึง",
+  "computerUse.permission.accessibility.newName":
+    "ใน macOS 27 หน้า “การช่วยการเข้าถึง” มีชื่อว่า “การแทนที่การปกป้องของระบบและแอป”",
   "computerUse.error.check": "OpenBot ไม่สามารถตรวจสอบการควบคุมคอมพิวเตอร์ได้",
   "computerUse.error.openSettings": "OpenBot ไม่สามารถเปิดการตั้งค่าระบบได้",
   "computerUse.error.startDriver": "OpenBot ไม่สามารถเริ่มไดรเวอร์ควบคุมคอมพิวเตอร์ได้",

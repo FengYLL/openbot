@@ -11,6 +11,8 @@ export const messages = defineMessages("computerUse", {
   "computerUse.permission.accessibility.stillMissing":
     "If the switch is already on, remove OpenBot from Accessibility with − and add it again.",
   "computerUse.permission.accessibility.pane": "Accessibility",
+  "computerUse.permission.accessibility.newName":
+    "On macOS 27, Accessibility is named “System & App Protection Override”.",
   "computerUse.error.check": "OpenBot could not check Computer Use.",
   "computerUse.error.openSettings": "OpenBot could not open System Settings.",
   "computerUse.error.startDriver": "OpenBot could not start the Computer Use driver.",

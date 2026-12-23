@@ -9,6 +9,7 @@ import { appLanguageOption } from "@openbot/i18n/languages";
 import { ANDROID_PLAY_STORE_URL } from "@openbot/ui/features/mobile-app/android-play-store";
 import { IOS_APP_STORE_URL } from "@openbot/ui/features/mobile-app/ios-app-store";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { z } from "zod";
 import { LEFT_PANEL_COLLAPSED_STORAGE_KEY, RAIL_PINS_STORAGE_KEY } from "../src/renderer/src/layout-constants";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/onboarding-e2e");
@@ -284,6 +285,63 @@ async function uncheckedSuggestions(page: Page) {
   assert.equal(await ideas.getByRole("checkbox").count(), 3);
   assert.equal(await ideas.getByRole("checkbox", { checked: true }).count(), 0);
   return ideas;
+}
+
+const CAPTURE_URL = "https://analytics-capture.invalid";
+const trackedEvent = z.object({
+  type: z.literal("track"),
+  payload: z.object({ name: z.string(), properties: z.record(z.string(), z.unknown()) }),
+});
+
+async function captureAnalytics(page: Page) {
+  const bodies: string[] = [];
+  page.on("request", (request) => {
+    const body = request.url().startsWith(CAPTURE_URL) ? request.postData() : null;
+    if (body) bodies.push(body);
+  });
+  await page.route(`${CAPTURE_URL}/**`, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: {},
+    }),
+  );
+  await page.addInitScript((analyticsCaptureUrl) => {
+    let api: typeof window.openbot;
+    Object.defineProperty(window, "openbot", {
+      configurable: true,
+      get: () => api,
+      set: (next: typeof window.openbot) => {
+        const getAppInfo = next.getAppInfo;
+        next.getAppInfo = async () => ({
+          ...(await getAppInfo()),
+          analyticsCaptureUrl,
+          analyticsInstallId: "onboarding-e2e",
+        });
+        api = next;
+      },
+    });
+  }, CAPTURE_URL);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: t("onboarding.chat.title") }).waitFor();
+  const events = (name: string) =>
+    bodies.flatMap((body) => {
+      const event = trackedEvent.safeParse(JSON.parse(body)).data;
+      return event?.payload.name === name ? [event.payload.properties] : [];
+    });
+  const waitForEvent = async (name: string) => {
+    while (!events(name).length) await page.waitForRequest((request) => request.url().startsWith(CAPTURE_URL));
+  };
+  return { bodies, events, waitForEvent };
+}
+
+type CapturedAnalytics = Awaited<ReturnType<typeof captureAnalytics>>;
+
+async function setupAnswersEvent(analytics: CapturedAnalytics) {
+  await analytics.waitForEvent("onboarding_answers");
+  const sent = analytics.events("onboarding_answers");
+  assert.equal(sent.length, 1);
+  const { goals, goal_count, goal_typed, weekly, weekly_focus, agent_count, resumed } = sent[0] ?? {};
+  return { goals, goal_count, goal_typed, weekly, weekly_focus, agent_count, resumed };
 }
 
 async function subscription(page: Page) {
@@ -2011,6 +2069,76 @@ try {
     await open(page);
     assert.equal((await checkChat(page, t("onboarding.chat.goals.customers.label"))).id, main.id);
     assert.ok(!(await read()).text.includes(before));
+  });
+  await run("Send the setup answers to analytics without the typed task or the name", "new-workspace", async (page) => {
+    const analytics = await captureAnalytics(page);
+    const typed = "Find a birthday card for my sister";
+    await free(page);
+    await customAnswer(page, t("onboarding.chat.work.question")).fill(typed);
+    await answerProfile(page, t("onboarding.chat.goals.shop.label"), t("onboarding.chat.goals.report.label"));
+    await extras(page, t("onboarding.chat.shop.stock"));
+    const ideas = await uncheckedSuggestions(page);
+    await ideas.getByRole("checkbox").first().check();
+    await open(page);
+    await composer(page).waitFor();
+    assert.deepEqual(await setupAnswersEvent(analytics), {
+      goals: ["shop", "report"],
+      goal_count: 2,
+      goal_typed: true,
+      weekly: "offered",
+      weekly_focus: "shop",
+      agent_count: 1,
+      resumed: false,
+    });
+    assert.equal(analytics.events("onboarding_completed").length, 1);
+    assert.equal((await roster(page)).length, 2);
+    assert.deepEqual(
+      analytics.events("agent_action").map(({ action, in_setup, result, server_kind }) => ({
+        action,
+        in_setup,
+        result,
+        server_kind,
+      })),
+      Array.from({ length: 2 }, () => ({
+        action: "create",
+        in_setup: true,
+        result: "succeeded",
+        server_kind: "local",
+      })),
+    );
+    for (const text of [typed, "Alex", t("onboarding.chat.shop.stock")])
+      assert.ok(!analytics.bodies.some((body) => body.includes(text)), `Analytics contains "${text}".`);
+  });
+
+  await run("Send the setup answers once after a skip and a resume", "new-workspace", async (page) => {
+    const analytics = await captureAnalytics(page);
+    const typed = "Water the plants in the office";
+    await button(page, t("onboarding.chat.skip")).click();
+    const resume = choice(page, t("onboarding.chat.resume"));
+    await resume.waitFor();
+    await analytics.waitForEvent("onboarding_completed");
+    assert.equal(analytics.events("onboarding_answers").length, 0);
+    await resume.click();
+    await answerProfile(page);
+    await weeklyQuestion(page).waitFor();
+    const field = customAnswer(page, t("onboarding.chat.weekly.question"));
+    await field.fill(typed);
+    await field.press("Enter");
+    await choosePhone(page);
+    await uncheckedSuggestions(page);
+    await open(page);
+    await composer(page).waitFor();
+    assert.deepEqual(await setupAnswersEvent(analytics), {
+      goals: [],
+      goal_count: 0,
+      goal_typed: false,
+      weekly: "typed",
+      weekly_focus: undefined,
+      agent_count: 0,
+      resumed: true,
+    });
+    assert.equal(analytics.events("onboarding_completed").length, 1);
+    assert.ok(!analytics.bodies.some((body) => body.includes(typed) || body.includes("Alex")));
   });
   assert.ok(scenario > 0, "No scenario matches --only.");
   report.passed = report.failures.length === 0;

@@ -211,6 +211,12 @@ export const messages = {
     other: "שינוי {count} סוכנים",
   },
   "settings.agentModels.newModel": "מודל חדש",
+  "settings.agentModels.keepEffort": "שמירה על הנוכחי",
+  "settings.agentModels.effortReplaced": {
+    one: "סוכן {count} יעבור ל־{effort}, כי ל־{model} אין את רמת המאמץ הנוכחית שלו.",
+    two: "{count} סוכנים יעברו ל־{effort}, כי ל־{model} אין את רמת המאמץ הנוכחית שלהם.",
+    other: "{count} סוכנים יעברו ל־{effort}, כי ל־{model} אין את רמת המאמץ הנוכחית שלהם.",
+  },
   "settings.agentModels.alreadyUse": {
     one: "סוכן {count} כבר משתמש בו.",
     two: "{count} סוכנים כבר משתמשים בו.",
@@ -955,6 +961,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "איפוס",
   "settings.tab.keyboard.title": "מקלדת",
   "settings.tab.keyboard.description": "שנו את קיצורי המקלדת במכשיר הזה.",
+  "settings.tab.readAloud.title": "הקראה",
+  "settings.tab.readAloud.description": "האזנה לטקסט שבחרתם בכל יישום במחשב הזה.",
+  "settings.readAloud.voice.title": "קול ההקראה",
+  "settings.readAloud.cloudNotice":
+    "הטקסט המוקרא נשלח מ-OpenBot אל {provider}. לפני כן מוסרים ממנו סיסמאות ומפתחות API מזוהים.",
+  "settings.readAloud.checkKey": "יש לבדוק את מפתח ה-API של {provider} בהגדרות > הקראה.",
+  "settings.readAloud.keepLoaded.title": "השארת המודל טעון",
+  "settings.readAloud.keepLoaded.description": "ההקראה מתחילה מהר יותר, אבל OpenBot משתמש ביותר זיכרון.",
   "settings.shortcuts.section": "קיצורים",
   "settings.shortcuts.fixed.section": "קיצורים קבועים",
   "settings.shortcuts.command.readSelection": "הקראת הטקסט שנבחר",
@@ -995,6 +1009,10 @@ export const messages = {
   "settings.voice.live.account": "חשבון",
   "settings.voice.live.accountAutomatic": "אוטומטי",
   "settings.voice.live.accountDescription": "חשבון ChatGPT שבו משתמש הקול החי. יש לבחור חשבון שהמינוי שלו כולל קול.",
+  "settings.voice.live.model": "מודל",
+  "settings.voice.live.modelAutomatic": "אוטומטי",
+  "settings.voice.live.modelDescription":
+    "חל על השיחה הקולית הבאה שלכם. במצב אוטומטי נשאר המודל הרגיל. גם שרת עם גרסה ישנה יותר של OpenBot משתמש במודל הרגיל.",
   "settings.voice.server.section": "שרת קול",
   "settings.voice.server.title": "שרת תואם OpenAI",
   "settings.voice.server.notSetUp": "לא הוגדר",

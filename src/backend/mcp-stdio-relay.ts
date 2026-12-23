@@ -37,6 +37,7 @@ export interface StdioMcpLaunch {
   env: Record<string, string>;
   cwd: string;
   onStartAbandoned?: () => void;
+  leftSessionGraceMs?: number;
   launchProcess?: ProcessLaunch | undefined;
 }
 
@@ -87,11 +88,16 @@ const STOP_GRACE_MS = 2_000;
 
 const OUTPUT_DRAIN_MS = 1_000;
 
+const LEFT_SESSION_GRACE_MS = 5 * 60_000;
+
 export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (launch: StdioMcpLaunch) {
   const token = randomBytes(32).toString("base64url");
   const expected = Buffer.from(`Bearer ${token}`);
   const transports = new Set<StreamableHTTPServerTransport>();
   const sessions = new Map<string, StreamableHTTPServerTransport>();
+  const openResponses = new Map<StreamableHTTPServerTransport, number>();
+  const leaveTimers = new Map<StreamableHTTPServerTransport, ReturnType<typeof setTimeout>>();
+  const endedStreams = new WeakSet<StreamableHTTPServerTransport>();
   const children = new Set<ServerProcess>();
   const running: RunningServer[] = [];
   let starting: RunningServer | null = null;
@@ -100,6 +106,45 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
   const authorized = (request: IncomingMessage) => {
     const header = Buffer.from(request.headers.authorization ?? "");
     return header.length === expected.length && timingSafeEqual(header, expected);
+  };
+
+  const newestInitialized = () =>
+    running.findLast((entry) => entry.initialized && entry.child.stdin?.writable === true);
+
+  const stayInSession = (transport: StreamableHTTPServerTransport) => {
+    clearTimeout(leaveTimers.get(transport));
+    leaveTimers.delete(transport);
+  };
+
+  const closeLeftSessionLater = (transport: StreamableHTTPServerTransport) => {
+    stayInSession(transport);
+    if (closing || !transports.has(transport)) return;
+    const timer = setTimeout(() => {
+      const entry = running.find(({ output }) => output.transport === transport);
+      if (entry && (entry.output.own.size > 0 || entry === newestInitialized()))
+        return closeLeftSessionLater(transport);
+      void transport.close().catch(() => undefined);
+    }, launch.leftSessionGraceMs ?? LEFT_SESSION_GRACE_MS);
+    timer.unref();
+    leaveTimers.set(transport, timer);
+  };
+
+  const followSession = (
+    transport: StreamableHTTPServerTransport,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ) => {
+    const opensStream = request.method === "GET";
+    stayInSession(transport);
+    if (opensStream) endedStreams.delete(transport);
+    openResponses.set(transport, (openResponses.get(transport) ?? 0) + 1);
+    response.once("close", () => {
+      const open = (openResponses.get(transport) ?? 1) - 1;
+      if (open > 0) openResponses.set(transport, open);
+      else openResponses.delete(transport);
+      if (opensStream) endedStreams.add(transport);
+      if (open === 0 && endedStreams.has(transport)) closeLeftSessionLater(transport);
+    });
   };
 
   const launchServer = (transport: StreamableHTTPServerTransport) => {
@@ -204,6 +249,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
     transport.onclose = () => {
       closed = true;
       transports.delete(transport);
+      stayInSession(transport);
       if (transport.sessionId) sessions.delete(transport.sessionId);
       if (!live || live.output.transport !== transport) return;
       if (abandoned) return settleAbandonedStart(live);
@@ -235,6 +281,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       response.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Session not found" } }));
       return;
     }
+    if (existing) followSession(existing, request, response);
     const transport = existing ?? open(response);
     void transport
       .handleRequest(request, response)
@@ -248,7 +295,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
 
   const callTool = (name: string, args: McpToolArguments) =>
     Effect.callback<RelayedMcpToolOutcome | null>((resume, signal) => {
-      const target = running.findLast((entry) => entry.initialized && entry.child.stdin?.writable === true);
+      const target = newestInitialized();
       if (closing || !target) return resume(Effect.succeed(null));
       const id = `openbot-${randomBytes(12).toString("hex")}`;
       target.output.own.set(id, (answer) => {
@@ -296,6 +343,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
     close: () =>
       providerCall(async () => {
         closing = true;
+        for (const transport of [...leaveTimers.keys()]) stayInSession(transport);
         for (const entry of running) entry.output.startSettled = true;
         const closed = new Promise<void>((resolve) => server.close(() => resolve()));
         server.closeAllConnections();

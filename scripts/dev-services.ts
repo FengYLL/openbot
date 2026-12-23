@@ -1,6 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, rmSync } from "node:fs";
+import { once } from "node:events";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { type NetworkInterfaceInfo, networkInterfaces } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -29,6 +30,7 @@ import {
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
 import { stopGroupWhenSupervisorExits } from "./dev-automation/supervisor-guard";
+import { devServerCommand, devServerEnvironment } from "./dev-server-command";
 import { attachSlackTunnels } from "./dev-slack-tunnels";
 import { attachMobileTunnels } from "./dev-tunnels";
 import {
@@ -40,7 +42,6 @@ import {
 } from "./development-environment";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
-import { resolvePackageBin } from "./package-bin";
 import { prepareDevelopmentEnvironment } from "./prepare-dev-environment";
 
 const logger = createOpenBotLogger("dev-services");
@@ -135,11 +136,15 @@ export function createDevelopmentServiceSpec(
   const outputDirectory = isTestClient ? "out-dev-test-client" : "out-dev-app";
   return {
     name,
-    executable: resolvePackageBin(projectRoot, "electron-vite"),
-    args: ["dev", "--watch", "--outDir", outputDirectory, "--entry", join(outputDirectory, "main", "start.js")],
+    ...devServerCommand(
+      projectRoot,
+      "electron-vite",
+      ["dev", "--watch", "--outDir", outputDirectory, "--entry", join(outputDirectory, "main", "start.js")],
+      environment,
+    ),
     cwd: projectRoot,
     env: {
-      ...childEnvironment,
+      ...devServerEnvironment(childEnvironment),
       OPENBOT_APP_VARIANT: "dev",
       OPENBOT_DEV_PROFILE: isTestClient ? "test-client" : "app",
       OPENBOT_DEV_RENDERER_PORT:
@@ -190,13 +195,20 @@ export function developmentProfileToSeed(
   return profileExists(profile) ? null : { profile, env: app.env };
 }
 
-function seedDevelopmentProfile(profile: string, environment: NodeJS.ProcessEnv): void {
-  logger.info(`Seeding the new development profile ${profile}.`);
-  execFileSync(process.execPath, ["run", "dev:seed", "--if-missing"], {
-    cwd: projectRoot,
-    stdio: "inherit",
-    env: withoutElectronRuntimeFlags(environment),
-  });
+async function runPackageScript(
+  args: string[],
+  options: { env?: NodeJS.ProcessEnv; timeout?: number } = {},
+): Promise<void> {
+  const child = spawn(process.execPath, ["run", ...args], { cwd: projectRoot, stdio: "inherit", ...options });
+  const [code, signal] = await once(child, "exit");
+  if (code !== 0) throw new Error(`bun run ${args.join(" ")} stopped with ${signal ?? `code ${code}`}.`);
+}
+
+async function seedNewDevelopmentProfile(specs: readonly DevelopmentServiceSpec[]): Promise<void> {
+  const profileToInitialize = developmentProfileToSeed(specs);
+  if (!profileToInitialize) return;
+  logger.info(`Seeding the new development profile ${profileToInitialize.profile}.`);
+  await runPackageScript(["dev:seed", "--if-missing"], { env: withoutElectronRuntimeFlags(profileToInitialize.env) });
 }
 
 const DEVELOPMENT_OPTIONS = [
@@ -256,13 +268,9 @@ async function readHostingDeveloperKey(): Promise<string> {
   return environment.HOSTED_SERVERS_DEVELOPER_KEY ?? "";
 }
 
-function prepareVoiceRuntime(): void {
+async function prepareVoiceRuntime(): Promise<void> {
   try {
-    execFileSync(process.execPath, ["run", "voice:prepare-runtime"], {
-      cwd: projectRoot,
-      stdio: "inherit",
-      timeout: 300_000,
-    });
+    await runPackageScript(["voice:prepare-runtime"], { timeout: 300_000 });
   } catch (error) {
     logger.warn(
       "Could not prepare the local voice runtime. Local voice is off until `bun run voice:prepare-runtime` completes.",
@@ -279,7 +287,6 @@ async function main(): Promise<void> {
     logger.info("Prepared local development state.");
   }
   const services = servicesForTarget(target);
-  if (!dryRun && services.includes("app")) prepareVoiceRuntime();
   const developmentEnvironment = dryRun ? {} : await loadDevelopmentEnvironment(projectRoot);
   const sharedEnvironment = developmentEnvironmentForTarget(target);
   if (hostingTest) {
@@ -291,6 +298,8 @@ async function main(): Promise<void> {
     logger.info(`The app signs in to the test account Worker: ${TEST_ACCOUNT_API_URL}.`);
   }
   sharedEnvironment.OPENBOT_DEV_STACK_ID = String(process.pid);
+  const readyFile = join(projectRoot, ".openbot-build", `dev-services-ready-${process.pid}`);
+  sharedEnvironment.OPENBOT_DEV_SERVICES_READY_FILE = readyFile;
   if (foreground) sharedEnvironment.OPENBOT_DEV_WINDOW_FOCUS = "foreground";
   else sharedEnvironment.OPENBOT_DEV_WINDOW_FOCUS ??= "background";
 
@@ -343,12 +352,7 @@ async function main(): Promise<void> {
       : null;
 
   try {
-    const profileToInitialize = developmentProfileToSeed(specs);
-    if (profileToInitialize) {
-      const { profile, env } = profileToInitialize;
-      seedDevelopmentProfile(profile, env);
-    }
-    await runDevelopmentServices(specs, stack);
+    await runDevelopmentServices(specs, stack, readyFile);
   } catch (error) {
     closeTunnels?.();
     throw error;
@@ -486,7 +490,12 @@ async function allocateDevelopmentPorts(
   return specs;
 }
 
-async function runDevelopmentServices(specs: DevelopmentServiceSpec[], stack: DevStackRecord | null): Promise<void> {
+async function runDevelopmentServices(
+  specs: DevelopmentServiceSpec[],
+  stack: DevStackRecord | null,
+  readyFile: string,
+): Promise<void> {
+  rmSync(readyFile, { force: true });
   logger.info(`Starting: ${specs.map((spec) => spec.name).join(", ")}`);
   const processes = new Map<DevelopmentService, ChildProcess>();
   const publishedInstances: DevInstanceRecord[] = [];
@@ -503,6 +512,7 @@ async function runDevelopmentServices(specs: DevelopmentServiceSpec[], stack: De
     if (stopping) return;
     stopping = true;
     unpublishInstances();
+    rmSync(readyFile, { force: true });
     await stopOwnedProcesses([...processes.values()], signal);
     if (stack) removeDevStackRecord(stack);
     const app = specs.find((spec) => spec.name === "app");
@@ -589,7 +599,13 @@ async function runDevelopmentServices(specs: DevelopmentServiceSpec[], stack: De
   }
 
   try {
-    for (const spec of specs) await startService(spec);
+    await Promise.all([
+      ...specs.map(startService),
+      ...(specs.some((spec) => spec.name === "app") ? [prepareVoiceRuntime(), seedNewDevelopmentProfile(specs)] : []),
+    ]);
+    if (stopping) return;
+    mkdirSync(dirname(readyFile), { recursive: true });
+    writeFileSync(readyFile, "");
   } catch (error) {
     await stopAll("SIGTERM");
     throw error;
@@ -667,12 +683,16 @@ function isPrivateIpv4(address: string): boolean {
   );
 }
 
+function hasStopped(child: ChildProcess): boolean {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
 async function waitForDevelopmentApi(portValue: string | undefined, child: ChildProcess): Promise<void> {
   const port = readPort(portValue);
   if (!port) throw new Error("The development API port is missing.");
   const deadline = Date.now() + SERVICE_START_LIMIT_MS;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error("The development Auth API stopped before it became ready.");
+    if (hasStopped(child)) throw new Error("The development Auth API stopped before it became ready.");
     try {
       const response = await fetch(`http://127.0.0.1:${port}/health/live`, {
         signal: AbortSignal.timeout(1_000),
@@ -689,7 +709,7 @@ async function waitForDevelopmentRemote(portValue: string | undefined, child: Ch
   if (!port) throw new Error("The development Signal health port is missing.");
   const deadline = Date.now() + SERVICE_START_LIMIT_MS;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error("The development Signal service stopped before it became ready.");
+    if (hasStopped(child)) throw new Error("The development Signal service stopped before it became ready.");
     try {
       const response = await fetch(`http://127.0.0.1:${port}/health/ready`, {
         signal: AbortSignal.timeout(1_000),
@@ -760,10 +780,6 @@ function validateServiceSpecs(specs: DevelopmentServiceSpec[]): void {
     }
     if (spec.name === "remote" && !existsSync(join(projectRoot, "remote", "api", "package.json"))) {
       throw new Error("The Remote API package is missing at remote/api/package.json.");
-    }
-    if (spec.name !== "api" && !existsSync(spec.executable)) {
-      const executableName = spec.name === "remote" ? "bun" : "electron-vite";
-      throw new Error(`${executableName} is missing at ${spec.executable}. Run bun install.`);
     }
   }
 }

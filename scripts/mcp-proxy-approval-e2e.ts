@@ -25,6 +25,7 @@ const CAPABILITIES_META = "io.modelcontextprotocol/clientCapabilities";
 const CLIENT_INFO_META = "io.modelcontextprotocol/clientInfo";
 const STATELESS = "2026-07-28";
 const GOOGLE_CALENDAR = "https://calendarmcp.googleapis.com/mcp/v1";
+const LARGE_FILE_BYTES = 45 * 1024 * 1024;
 const LEGACY_REFUSAL = JSON.stringify({
   errorType: "CONFIRMATION_REQUIRED",
   workspaceConfirmationCard: { title: "Delete event?", body: "You are about to delete an event." },
@@ -138,7 +139,8 @@ function toolAnswer(message: DynamicRecord): DynamicRecord {
       },
     };
   const responses = call.inputResponses;
-  const binding = `${String(call.name)}:${JSON.stringify(args)}`;
+  const bound = typeof args.file === "string" ? { ...args, file: args.file.length } : args;
+  const binding = `${String(call.name)}:${JSON.stringify(bound)}`;
   if (!isDynamicRecord(responses)) return { result: inputRequired(`${binding}#1`) };
   const choice = isDynamicRecord(responses.approval_choice) ? responses.approval_choice : {};
   const picked = isDynamicRecord(choice.content) ? choice.content.approval_choice : undefined;
@@ -612,6 +614,30 @@ try {
     assert.equal(text(answer), "Event is read-only");
     assert.equal(Object.hasOwn(result(answer), "resultType"), false, "an older session gets no resultType");
     return text(answer);
+  });
+
+  await step("a large file goes through an approval, and its space is free only after the approved call", async () => {
+    const file = "a".repeat(LARGE_FILE_BYTES);
+    const before = seen.length;
+    let meanwhile: DynamicRecord | undefined;
+    answers.push(async () => {
+      [meanwhile] = await exchange("agent-claude", legacyCall(272, "list_events", { file }));
+      return allowOnce();
+    });
+    const [answer] = await exchange("agent-codex", legacyCall(271, "delete_event", { file }));
+    assert.equal(text(answer), "deleted e-1");
+    const sizes = sentSince(before).map((message) => {
+      const sent = params(message).arguments;
+      return isDynamicRecord(sent) ? String(sent.file).length : 0;
+    });
+    assert.deepEqual(sizes, [file.length, file.length, file.length], "each upstream call has the whole file");
+    assert.equal(meanwhile?.id, 272);
+    const refusal = meanwhile?.error;
+    assert.ok(isDynamicRecord(refusal), "the file that waits for an approval still uses its space");
+    assert.equal(refusal.message, sourceText("error.backend.mcpOAuthProxyBusy"));
+    const [later] = await exchange("agent-claude", legacyCall(273, "list_events", { file }));
+    assert.equal(text(later), "listed e-1");
+    return `${sizes.length} upstream calls of ${LARGE_FILE_BYTES} bytes, then a second file`;
   });
 } catch (error) {
   failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

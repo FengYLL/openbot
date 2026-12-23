@@ -1,7 +1,7 @@
 import { Canvas, Fill, Shader, Skia, type SkRuntimeEffect } from "@shopify/react-native-skia";
 import { useEffect, useMemo } from "react";
 import { type SharedValue, useDerivedValue, useFrameCallback, useSharedValue } from "react-native-reanimated";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import type { VoicePalette } from "../model/voice-palette";
 
@@ -80,7 +80,7 @@ export function VoiceAurora({
   presence: SharedValue<number>;
   palette: VoicePalette;
 }) {
-  const reducedMotion = useReducedMotion();
+  const loops = useLoopingMotion();
   const foreground = useAppForeground();
   const time = useSharedValue(0);
   const smoothed = useSharedValue(0);
@@ -93,9 +93,9 @@ export function VoiceAurora({
     smoothed.set(current + (target - current) * Math.min(1, seconds * rate));
   }, false);
   useEffect(() => {
-    frame.setActive(foreground && !reducedMotion);
+    frame.setActive(foreground && loops);
     return () => frame.setActive(false);
-  }, [foreground, frame, reducedMotion]);
+  }, [foreground, frame, loops]);
   const colors = useMemo(() => {
     const [c0, c1, c2, c3] = palette;
     return { c0: [...c0], c1: [...c1], c2: [...c2], c3: [...c3] };
@@ -103,7 +103,7 @@ export function VoiceAurora({
   const uniforms = useDerivedValue(() => ({
     resolution: [width, height],
     time: time.get(),
-    level: reducedMotion ? STILL_LEVEL : smoothed.get(),
+    level: loops ? smoothed.get() : STILL_LEVEL,
     presence: presence.get(),
     ...colors,
   }));

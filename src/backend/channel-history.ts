@@ -352,6 +352,10 @@ export function separateRequestTasks(tasks: readonly ChannelTask[], root: Channe
   );
 }
 
+function isAgentNote(message: ChannelMessage): boolean {
+  return message.author.kind === "agent" && message.taskId === null && message.message.author === "assistant";
+}
+
 export function isTaskAnswer(message: ChannelMessage, taskId: string): boolean {
   return (
     message.author.kind === "agent" &&
@@ -682,7 +686,8 @@ export class ChannelHistory {
             ? recent
             : recent.filter(
                 (message) =>
-                  message.sequence > seen && !(message.author.kind === "agent" && message.author.id === agent.id),
+                  message.sequence > seen &&
+                  (isAgentNote(message) || !(message.author.kind === "agent" && message.author.id === agent.id)),
               );
         const { kept, omitted } = newest(withoutAssignment(unread), transcriptCharacters);
         const shown = new Set(kept.map((message) => message.id));

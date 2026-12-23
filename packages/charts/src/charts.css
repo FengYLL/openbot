@@ -519,7 +519,7 @@
   white-space: nowrap;
 }
 
-.openbot-chart-tooltip-notes {
+.openbot-chart .openbot-chart-tooltip-notes {
   display: grid;
   gap: var(--openbot-space-1);
   margin: 0;
@@ -559,7 +559,7 @@
   min-height: var(--openbot-space-6);
 }
 
-.openbot-chart-legend {
+.openbot-chart .openbot-chart-legend {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -567,6 +567,10 @@
   margin: 0 0 0 calc(var(--openbot-space-2) * -1);
   padding: 0;
   list-style: none;
+}
+
+.openbot-chart :is(.openbot-chart-legend, .openbot-chart-radial-legend, .openbot-chart-tooltip-notes) > li {
+  margin: 0;
 }
 
 .openbot-chart-fit > .openbot-chart > .openbot-chart-header {

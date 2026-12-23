@@ -3,7 +3,7 @@ import { type FileHandle, mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserEnvironment, BrowserRecordingArtifact } from "@openbot/contracts/ipc";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
-import { BrowserWindow, type WebContents } from "electron";
+import { BrowserWindow, type Session, type WebContents } from "electron";
 import { type BrowserOperationError, browserCall, browserFailure, browserSync } from "./browser-effects";
 import { isRecorderTabCapture, RECORDER_ORIGIN } from "./browser-recorder-permission";
 import { runCauseEffect } from "./effect-boundary";
@@ -33,9 +33,15 @@ export function recordingFrameSize(environment: BrowserEnvironment): RecordingFr
   return { width: Math.round(width * deviceScaleFactor), height: Math.round(height * deviceScaleFactor) };
 }
 
+interface RecorderPartition {
+  name: string;
+  session: Session | null;
+}
+
 interface RecorderSession {
   tabId: string;
   window: BrowserWindow;
+  partition: RecorderPartition;
   startedAt: number;
   path: string;
   file: FileHandle;
@@ -54,6 +60,8 @@ export class BrowserRecorder {
   readonly #errors = new Map<string, Error>();
   readonly #starting = new Set<string>();
   readonly #capturing = new Set<number>();
+  readonly #usedPartitions = new Set<RecorderPartition>();
+  readonly #freePartitionNames: string[] = [];
   readonly #onStateChanged: (tabId: string, recording: boolean) => void;
   readonly #maxRecordingMs: number;
   readonly #maxConcurrentRecordings: number;
@@ -120,11 +128,13 @@ export class BrowserRecorder {
       );
       let retained = false;
       let openedWindow: BrowserWindow | undefined;
+      let openedPartition: RecorderPartition | undefined;
       yield* Effect.acquireUseRelease(
         browserCall(() => open(path, "wx", 0o600)),
         (file) =>
           Effect.gen({ self: this }, function* () {
-            const recorderPartition = `openbot-recorder-${randomUUID()}`;
+            const partition = this.#takePartition();
+            openedPartition = partition;
             const recorderWindow = yield* Effect.gen({ self: this }, function* () {
               return yield* browserSync(
                 () =>
@@ -138,7 +148,7 @@ export class BrowserRecorder {
                       nodeIntegration: false,
                       backgroundThrottling: false,
                       webSecurity: true,
-                      partition: recorderPartition,
+                      partition: partition.name,
                     },
                   }),
               );
@@ -151,6 +161,7 @@ export class BrowserRecorder {
               ),
             );
             openedWindow = recorderWindow;
+            partition.session = recorderWindow.webContents.session;
             recorderWindow.webContents.session.setPermissionCheckHandler(
               (_webContents, permission) => permission === "media",
             );
@@ -164,6 +175,7 @@ export class BrowserRecorder {
             const session: RecorderSession = {
               tabId,
               window: recorderWindow,
+              partition,
               startedAt,
               path,
               file,
@@ -240,6 +252,7 @@ export class BrowserRecorder {
             this.#sessions.delete(tabId);
             const window = openedWindow;
             if (window && !window.isDestroyed()) window.destroy();
+            if (openedPartition) this.#releasePartition(openedPartition);
             yield* browserCall(() => file.close()).pipe(Effect.catch(() => Effect.void));
             yield* browserCall(() => rm(path, { force: true })).pipe(Effect.catch(() => Effect.void));
           }),
@@ -308,6 +321,25 @@ export class BrowserRecorder {
     this.#artifacts.clear();
     this.#errors.clear();
   });
+
+  #takePartition(): RecorderPartition {
+    const partition: RecorderPartition = {
+      name: this.#freePartitionNames.pop() ?? `openbot-recorder-${randomUUID()}`,
+      session: null,
+    };
+    this.#usedPartitions.add(partition);
+    return partition;
+  }
+
+  #releasePartition(partition: RecorderPartition): void {
+    if (!this.#usedPartitions.delete(partition)) return;
+    const { session } = partition;
+    if (session) {
+      session.setDisplayMediaRequestHandler(null);
+      if (session.protocol.isProtocolHandled("https")) session.protocol.unhandle("https");
+    }
+    this.#freePartitionNames.push(partition.name);
+  }
 
   #reserveStart(tabId: string): void {
     if (this.#starting.has(tabId) || this.#sessions.has(tabId)) {
@@ -393,6 +425,7 @@ export class BrowserRecorder {
             Effect.sync(() => {
               if (this.#sessions.get(session.tabId) === session) this.#sessions.delete(session.tabId);
               if (!session.window.isDestroyed()) session.window.destroy();
+              this.#releasePartition(session.partition);
               this.#onStateChanged(session.tabId, false);
             }),
           ),
@@ -413,6 +446,7 @@ export class BrowserRecorder {
     yield* browserCall(() => session.file.close().catch(() => undefined));
     yield* browserCall(() => rm(session.path, { force: true }).catch(() => undefined));
     if (destroyWindow && !session.window.isDestroyed()) session.window.destroy();
+    this.#releasePartition(session.partition);
     this.#onStateChanged(session.tabId, false);
   });
 }

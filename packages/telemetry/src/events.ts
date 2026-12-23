@@ -88,8 +88,8 @@ export type ReportContext = Pick<Report, "surface" | "app_version" | "platform" 
 
 export const ANALYTICS_GENERATIONS = {
   desktop_host: 31,
-  desktop: 16,
-  web: 4,
+  desktop: 17,
+  web: 5,
   mobile: 9,
 } as const satisfies Record<Report["surface"], number>;
 
@@ -262,7 +262,7 @@ export function classifyFailure(error: unknown): CauseCode {
   )
     return "provider_unavailable";
   if (
-    /\b(?:context[ _-]?(?:length|window)[ _-]?exceeded|context[ _-]overflow|exceeds the context window|maximum context length|prompt is too long|too many (?:input )?tokens(?![^.]{0,40}\b(?:wait|per (?:minute|second|day)))|input token count\b.{0,80}\bexceeds)\b/iu.test(
+    /\b(?:context[ _-]?(?:length|window)[ _-]?exceeded|context[ _-]overflow|exceeds the context window|maximum context length|prompt is too long|autocompact is thrashing|too many (?:input )?tokens(?![^.]{0,40}\b(?:wait|per (?:minute|second|day)))|input token count\b.{0,80}\bexceeds)\b/iu.test(
       message,
     )
   )

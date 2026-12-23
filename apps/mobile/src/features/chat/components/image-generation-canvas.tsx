@@ -2,7 +2,7 @@ import { Canvas, Fill, Shader, Skia, type SkRuntimeEffect } from "@shopify/react
 import { useEffect } from "react";
 import type { ColorValue } from "react-native";
 import { useDerivedValue, useFrameCallback, useSharedValue } from "react-native-reanimated";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { useAppActive } from "@/shared/lib/use-app-active";
 
 const SOURCE = `
@@ -55,10 +55,10 @@ export function ImageGenerationCanvas({
   base: ColorValue;
   accent: ColorValue;
 }) {
-  const reducedMotion = useReducedMotion();
+  const loops = useLoopingMotion();
   const foreground = useAppActive();
   const time = useSharedValue(0);
-  const active = running && foreground && !reducedMotion && !failed;
+  const active = running && foreground && loops && !failed;
   const frame = useFrameCallback(({ timeSincePreviousFrame }) => {
     time.set((value) => value + (timeSincePreviousFrame ?? 0) / 1000);
   }, false);

@@ -21,7 +21,7 @@ import {
   sceneFrame,
   scenePose,
 } from "@/features/settings/model/language-scene-motion";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion, useReducedMotion } from "@/shared/lib/motion";
 
 export interface LanguageStage {
   width: number;
@@ -143,6 +143,7 @@ function Scene({
   onLeft: () => void;
 }) {
   const reduced = useReducedMotion();
+  const loops = useLoopingMotion();
   const layers = LANGUAGE_SCENE_ART[locale];
   const width = sceneWidth(stage);
   const bleed = Math.min((stage.width / width - 1) / 2, SCENE_BLEED_LIMIT);
@@ -155,7 +156,7 @@ function Scene({
 
   useEffect(() => {
     if (!ready) return;
-    if (reduced) {
+    if (!loops) {
       clock.set(REDUCED_SECONDS);
       return;
     }
@@ -164,7 +165,7 @@ function Scene({
       withRepeat(withTiming(CLOCK_SECONDS, { duration: CLOCK_SECONDS * 1000, easing: Easing.linear }), -1, false),
     );
     return () => cancelAnimation(clock);
-  }, [clock, ready, reduced]);
+  }, [clock, loops, ready]);
 
   useEffect(() => {
     if (leaving) {

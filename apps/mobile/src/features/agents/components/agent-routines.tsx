@@ -1,5 +1,5 @@
 import type { RoutineSchedule } from "@openbot/contracts/ipc";
-import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
+import { routineOnceInstant, sameZoneClock } from "@openbot/team-client/routine-schedule";
 import {
   ROUTINE_EVERY_DAY,
   routineScheduleToDraft,
@@ -140,7 +140,7 @@ function RoutineCard({
           <Icon size={20} color={String(active ? success : muted)} />
           <View className="min-w-0 flex-1 gap-1">
             <Typography.Paragraph numberOfLines={1}>{routine.name}</Typography.Paragraph>
-            <Typography.Paragraph type="body-xs" numberOfLines={2} className="text-grouped-secondary">
+            <Typography.Paragraph type="body-xs" numberOfLines={3} className="text-grouped-secondary">
               {summary}
             </Typography.Paragraph>
             {endPassed ? (
@@ -175,9 +175,15 @@ function routineSummary(routine: RoutineRecord, completed: boolean, text: Mobile
   const { t, format } = text;
   const schedule = routineSchedule(routine);
   if (!schedule) return t(TRIGGER_TEXT.webhook.title);
+  const city = otherZoneCity(routine.timezone);
   const clock = (time: string) => {
     const [hour = 0, minute = 0] = time.split(":").map(Number);
-    return format.date(Date.UTC(2000, 0, 1, hour, minute), { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    const shown = format.date(Date.UTC(2000, 0, 1, hour, minute), {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+    return city ? `${shown} · ${t("mobile.server.routines.zoneTime", { city })}` : shown;
   };
   const draft = routineScheduleToDraft(schedule);
   const someDays =
@@ -197,4 +203,14 @@ function routineSummary(routine: RoutineRecord, completed: boolean, text: Mobile
   }
   if (completed) parts.unshift(t("mobile.server.routines.status.completed"));
   return parts.join(" · ");
+}
+
+function otherZoneCity(timeZone: string): string | undefined {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone });
+  } catch {
+    return undefined;
+  }
+  if (sameZoneClock(timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone)) return undefined;
+  return (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
 }

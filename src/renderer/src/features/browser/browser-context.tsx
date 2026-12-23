@@ -6,6 +6,7 @@ import { createScopeGuard } from "../../scope-lifetime";
 import { createSimpleContext } from "../../simple-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { serverSupportsCapability } from "../servers/server-capabilities";
+import { serverSweepShown } from "../servers/server-sweep";
 import { useServerSwitch } from "../servers/server-switch";
 import { useServers } from "../servers/servers-context";
 import { useWindowPage } from "../window/window-page-context";
@@ -20,7 +21,8 @@ const BrowserTabs = createSimpleContext({
     const { browserVisibilitySuspended: switchHidesBrowser } = useServerSwitch();
     const windowPage = useWindowPage();
     const { browserWindowOpen } = useConversationController();
-    const browserVisibilitySuspended = () => switchHidesBrowser() || windowPage.conversationCovered();
+    const browserVisibilitySuspended = () =>
+      switchHidesBrowser() || serverSweepShown() || windowPage.conversationCovered();
     const browserTabsHidden = () => switchHidesBrowser() || (windowPage.conversationCovered() && !browserWindowOpen());
     const scopeIsCurrent = createScopeGuard();
 

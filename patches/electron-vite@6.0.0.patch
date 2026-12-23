@@ -1,0 +1,40 @@
+diff --git a/dist/chunks/lib-CLhLGLN3.js b/dist/chunks/lib-CLhLGLN3.js
+index da0b28a57524b3c3dd8be7995ed5dce1ec535f8d..d53f29b9acf2a5af1696f9acaf799d291a164316 100644
+--- a/dist/chunks/lib-CLhLGLN3.js
++++ b/dist/chunks/lib-CLhLGLN3.js
+@@ -26,10 +26,13 @@ async function createServer(inlineConfig = {}, options) {
+             const watchHook = () => {
+                 logger.info(colors.green(`\nelectron main process rebuilt successfully`));
+                 if (ps) {
+-                    ps.removeAllListeners();
+-                    ps.kill();
+-                    ps = startElectron(inlineConfig.root);
+-                    logger.info(colors.green(`\nrestarting electron app...\n`));
++                    const previous = ps;
++                    previous.removeAllListeners();
++                    previous.once('close', () => {
++                        ps = startElectron(inlineConfig.root);
++                        logger.info(colors.green(`\nrestarting electron app...\n`));
++                    });
++                    previous.kill();
+                 }
+             };
+             await doBuild(mainViteConfig, watchHook, errorHook);
+diff --git a/dist/chunks/lib-DoUt4oMD.js b/dist/chunks/lib-DoUt4oMD.js
+index b1b4d046c5ec7df1b955577a24a1b980674ea15f..13293b928ba1cd4b52270feb181df5a416f3bd6f 100644
+--- a/dist/chunks/lib-DoUt4oMD.js
++++ b/dist/chunks/lib-DoUt4oMD.js
+@@ -880,12 +880,8 @@ function esmShimPlugin() {
+                 if (code.includes(CJSShim) || !CJSyntaxRe.test(code)) {
+                     return null;
+                 }
+-                const lastESMImport = this.parse(code)
+-                    .body.filter(node => node.type === 'ImportDeclaration')
+-                    .pop();
+-                const indexToAppend = lastESMImport ? lastESMImport.end : 0;
+                 const s = new MagicString(code);
+-                s.appendRight(indexToAppend, CJSShim);
++                s.prepend(CJSShim);
+                 return {
+                     code: s.toString(),
+                     map: sourcemap ? s.generateMap({ hires: 'boundary' }) : null

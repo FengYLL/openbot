@@ -244,6 +244,7 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         errorCode: integer(value.errorCode),
         description: text(value.description).slice(0, 256),
         ...(value.retryAfter === undefined ? {} : { retryAfter: retryNumber(value.retryAfter) }),
+        ...(value.migratedTo === undefined ? {} : { migratedTo: matching(value.migratedTo, TELEGRAM_CHAT_ID_PATTERN) }),
       };
     default:
       return null;

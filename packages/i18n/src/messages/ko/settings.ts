@@ -201,6 +201,10 @@ export const messages = {
   "settings.agentModels.changeOnModel": "{model} 사용 에이전트 변경",
   "settings.agentModels.change": { other: "에이전트 {count}개 변경" },
   "settings.agentModels.newModel": "새 모델",
+  "settings.agentModels.keepEffort": "현재 강도 유지",
+  "settings.agentModels.effortReplaced": {
+    other: "{model}에 현재 강도가 없어서 에이전트 {count}개는 {effort}(으)로 바뀌어요.",
+  },
   "settings.agentModels.alreadyUse": { other: "에이전트 {count}개는 이미 사용 중이에요." },
   "settings.agentModels.cannotUse": { other: "에이전트 {count}개는 자기 폴더에서만 작업하므로 사용할 수 없어요." },
   "settings.agentModels.changed": { other: "에이전트 {count}개를 {model}(으)로 변경했어요" },
@@ -924,6 +928,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "초기화",
   "settings.tab.keyboard.title": "키보드",
   "settings.tab.keyboard.description": "이 기기의 키보드 단축키를 변경합니다.",
+  "settings.tab.readAloud.title": "소리 내어 읽기",
+  "settings.tab.readAloud.description": "이 컴퓨터의 모든 앱에서 선택한 텍스트를 들어 보세요.",
+  "settings.readAloud.voice.title": "읽기 음성",
+  "settings.readAloud.cloudNotice":
+    "OpenBot은 읽을 텍스트를 {provider}에 보냅니다. 인식한 비밀번호와 API 키는 보내기 전에 제거합니다.",
+  "settings.readAloud.checkKey": "설정 > 소리 내어 읽기에서 {provider} API 키를 확인하세요.",
+  "settings.readAloud.keepLoaded.title": "모델을 로드된 상태로 유지",
+  "settings.readAloud.keepLoaded.description": "읽기가 더 빨리 시작되지만 OpenBot이 메모리를 더 많이 사용합니다.",
   "settings.shortcuts.section": "단축키",
   "settings.shortcuts.fixed.section": "고정 단축키",
   "settings.shortcuts.command.readSelection": "선택한 텍스트 읽어 주기",
@@ -966,6 +978,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "자동",
   "settings.voice.live.accountDescription":
     "라이브 음성이 사용하는 ChatGPT 계정입니다. 요금제에 음성이 포함된 계정을 선택하세요.",
+  "settings.voice.live.model": "모델",
+  "settings.voice.live.modelAutomatic": "자동",
+  "settings.voice.live.modelDescription":
+    "다음 음성 대화부터 적용됩니다. 자동을 선택하면 표준 모델을 유지합니다. 이전 버전의 OpenBot을 쓰는 서버도 표준 모델을 사용합니다.",
   "settings.voice.recognition.title": "음성 인식",
   "settings.voice.recognition.changeLabel": "음성 인식 모델 변경",
   "settings.voice.replyVoice.title": "답변 음성",

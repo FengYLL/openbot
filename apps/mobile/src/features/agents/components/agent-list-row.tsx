@@ -149,7 +149,6 @@ const AgentRowBody = memo(function AgentRowBody({
       size={CHAT_ROW_AVATAR_SIZE}
       animateIdle={false}
       paused={dormant}
-      rings
       thinkingDots={false}
       activityMood={mood}
     />

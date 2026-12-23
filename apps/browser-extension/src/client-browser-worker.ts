@@ -1,5 +1,6 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
+  CLIENT_BROWSER_ADDED_COMMANDS,
   CLIENT_BROWSER_COMMAND_TIMEOUT_MS,
   CLIENT_BROWSER_LIMITS,
   type ClientBrowserAnswer,
@@ -70,6 +71,23 @@ function siteOf(url: string): string | null {
   return isWebUrl(url) && URL.canParse(url) ? new URL(url).origin : null;
 }
 
+function downloadName(item: chrome.downloads.DownloadItem): string {
+  return item.filename.split(/[\\/]/u).pop() || item.finalUrl || item.url;
+}
+
+async function savedBeforeAnswer(item: chrome.downloads.DownloadItem, denied: boolean): Promise<string> {
+  const name = downloadName(item);
+  if (!denied)
+    return `Chrome saved ${name} in the downloads folder without an answer from the person. Do not download it again. Tell the person that the file is there.`;
+  const deleted = await chrome.downloads.removeFile(item.id).then(
+    () => true,
+    () => false,
+  );
+  return deleted
+    ? `The person denied the download of ${name}. Chrome had already saved the file, so OpenBot deleted it.`
+    : `The person denied the download of ${name}, but Chrome had already saved the file, and OpenBot could not delete it. Tell the person to look for it in the downloads folder.`;
+}
+
 interface Options {
   panelOpen: () => boolean;
   panelWindows: () => number[];
@@ -130,6 +148,7 @@ function buildBrowserPresence(tabs: readonly chrome.tabs.Tab[], currentTabId?: n
       .sort((left, right) => rank(right) - rank(left))
       .flatMap((tab) => presenceTab(tab) ?? [])
       .slice(0, CLIENT_BROWSER_LIMITS.tabs),
+    commands: [...CLIENT_BROWSER_ADDED_COMMANDS],
   };
 }
 
@@ -206,6 +225,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       stopListeningForDownloadsAfter(openUntil - now);
       return;
     }
+    downloadGuards.clear();
     chrome.downloads.onDeterminingFilename.removeListener(holdDownload);
     listeningForDownloads = false;
   }
@@ -430,7 +450,12 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     }
     if (message.kind === BROWSER_PRESENCE_MESSAGE) {
       void presence().then(
-        (value) => sendResponse({ sharing: value.sharing, tabs: value.tabs.map((tab: ClientTab) => ({ ...tab })) }),
+        (value) =>
+          sendResponse({
+            sharing: value.sharing,
+            tabs: value.tabs.map((tab: ClientTab) => ({ ...tab })),
+            ...(value.commands ? { commands: [...value.commands] } : {}),
+          }),
         () => sendResponse({ sharing: false, tabs: [] }),
       );
       return true;
@@ -450,7 +475,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       suggest();
       return undefined;
     }
-    const name = item.filename.split(/[\\/]/u).pop() || item.finalUrl || item.url;
+    const name = downloadName(item);
     const page = isWebUrl(item.referrer) ? item.referrer : item.finalUrl || item.url;
     let decision: Promise<void>;
     if (guard.allowed > 0) {
@@ -468,6 +493,8 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
           await chrome.downloads.cancel(item.id).catch(() => undefined);
           suggest();
           const code = error instanceof BrowserCommandError ? error.code : "failed";
+          const [current] = await chrome.downloads.search({ id: item.id }).catch(() => []);
+          if (current?.state === "complete") return savedBeforeAnswer(current, code === "denied");
           return `The download of ${name} did not start: ${code === "denied" ? "the person denied it" : code === "timeout" ? "the person did not answer" : "it failed"}.`;
         },
       )

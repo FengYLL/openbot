@@ -31,6 +31,7 @@ import {
 import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import {
   AGENT_MESSAGES_SYNC_LOG,
+  CHANNEL_MESSAGES_SYNC_LOG,
   CONVERSATION_PAGE_META_SYNC_COLLECTION,
 } from "@openbot/contracts/team-protocol/sync-logs";
 import {
@@ -160,6 +161,7 @@ interface MobileSync {
   seedCollection(serverId: string, name: string, entries: readonly SeedEntry[]): void;
   seedLog(serverId: string, name: string, checkpoint: SeedLog): void;
   collectionVersions(serverId: string, names?: ReadonlySet<string> | null): ReadonlyMap<string, readonly SeedEntry[]>;
+  retainLogs(serverId: string, spec: { readonly name: string }, params: ReadonlySet<string>): void;
   logCheckpoints(serverId: string): ReadonlyMap<string, SeedLog>;
   noteWrite(serverId: string, method: string, path: string): void;
   settle(serverId: string, scope: "workflows" | "messages" | "channels" | "workspace"): Promise<boolean>;
@@ -1030,6 +1032,20 @@ try {
     assert.equal(saved.title, "");
     assert.equal(read(agent.id).setupGuide, undefined);
     return { setupGuide: saved.setupGuide, title: saved.title };
+  });
+
+  await step("removed agent: the phone keeps only the saved logs of the agents that the server still has", async () => {
+    const checkpoint = mobile.logCheckpoints(SERVER).get(agentLog);
+    assert.ok(checkpoint, "The first client has no checkpoint to save.");
+    const saved = new MobileServerSync(confirm);
+    syncs.push(saved);
+    const removedLog = syncName(AGENT_MESSAGES_SYNC_LOG.name, "removed-agent");
+    const channelLog = syncName(CHANNEL_MESSAGES_SYNC_LOG.name, "channel");
+    for (const name of [agentLog, removedLog, channelLog]) saved.seedLog(SERVER, name, checkpoint);
+    saved.retainLogs(SERVER, AGENT_MESSAGES_SYNC_LOG, new Set([agent.id]));
+    const kept = [...saved.logCheckpoints(SERVER).keys()].sort();
+    assert.deepEqual(kept, [agentLog, channelLog].sort());
+    return { kept: kept.length };
   });
 
   await step("cold start: a new MobileServerSync resumes from the saved versions and checkpoint", async () => {

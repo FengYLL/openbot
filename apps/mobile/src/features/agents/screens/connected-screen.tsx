@@ -88,6 +88,7 @@ import { useAppUpdate } from "@/features/app-update/model/app-update";
 import { ChannelListRow } from "@/features/channels/components/channel-list";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
+import { LowPowerBlock, LowPowerSpacer, useLowPowerBanner } from "@/features/low-power/components/low-power-banner";
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import { useRatingAskGate } from "@/features/rating-ask/model/use-rating-ask-gate";
@@ -653,9 +654,13 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const sceneShows = listReady && showAgentsScene;
   const searchShows = listReady && hasSelectedServer && !onboarding.active && !sceneShows;
   const appUpdate = useAppUpdate();
-  const updateHeader = useAppUpdateHeader(searchShows && appUpdate?.kind === "store" ? appUpdate : null);
-  const otaBanner = useOtaUpdateBanner(searchShows && appUpdate?.kind === "ready" ? appUpdate : null);
-  useRatingAskGate(!pane && searchShows && !search.open && !updateHeader.shown && !otaBanner.update);
+  const lowPowerBanner = useLowPowerBanner(searchShows);
+  const updateShows = searchShows && !lowPowerBanner.notice;
+  const updateHeader = useAppUpdateHeader(updateShows && appUpdate?.kind === "store" ? appUpdate : null);
+  const otaBanner = useOtaUpdateBanner(updateShows && appUpdate?.kind === "ready" ? appUpdate : null);
+  useRatingAskGate(
+    !pane && searchShows && !search.open && !updateHeader.shown && !otaBanner.update && !lowPowerBanner.notice,
+  );
   const { open: searchOpen, closeSearch } = search;
   useEffect(() => {
     if (!searchShows && searchOpen) closeSearch();
@@ -830,6 +835,8 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     () => listOffset.get(),
     (offset, previous) => {
       if (previous === null || Number.isNaN(previous)) return;
+      const listResetWithoutInset = offset === 0 && previous < 0;
+      if (listResetWithoutInset) return;
       scrolledValue.set(offset - offsetRest);
     },
     [offsetRest],
@@ -1069,6 +1076,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                   key={activeServer.id}
                   ref={listRef}
                   scrollEnabled={!dragging}
+                  onLoad={() => listOffset.set(offsetRest)}
                   onLayout={(event) => {
                     dragScroll.current.viewport = event.nativeEvent.layout.height;
                     listReveal.onLayout();
@@ -1115,6 +1123,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                           <AppUpdateSpacer header={updateHeader} headerHeight={headerHeight} />
                         ) : null}
                         {hasSelectedServer ? <OtaUpdateSpacer banner={otaBanner} /> : null}
+                        {hasSelectedServer ? <LowPowerSpacer banner={lowPowerBanner} /> : null}
                         {sidebar?.error ? (
                           <View className="px-4">
                             <RetryLine
@@ -1139,7 +1148,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                       </AgentListRowReveal>
                       <PinnedAgentsGrid
                         agents={pinnedAgents}
-                        animateLayout={!updateHeader.moving && !otaBanner.moving}
+                        animateLayout={!updateHeader.moving && !otaBanner.moving && !lowPowerBanner.moving}
                         dropZone={dragging && !hasPins}
                         reveal={listReveal}
                         revealOffset={1}
@@ -1238,6 +1247,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         <LargeTitleBar scroll={scroll} blurTarget={barBlurTarget} androidSurfaceOnScroll={homeCard}>
           <AppUpdateBlock header={updateHeader} scroll={scroll} hidden={search.open} />
           <OtaUpdateBlock banner={otaBanner} scroll={scroll} hidden={search.open} />
+          <LowPowerBlock banner={lowPowerBanner} scroll={scroll} hidden={search.open} onScreen={focused} />
         </LargeTitleBar>
       )}
 

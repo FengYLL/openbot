@@ -17,13 +17,14 @@ import {
   decodeTeamProtocolV2RpcFrame,
   TEAM_PROTOCOL_V2_CHANNELS,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
+import { sourceText } from "@openbot/i18n/source";
 import {
   listAgentTasks,
   listAgentThreadBranches,
   type TeamApiRequest,
   uploadAttachmentDraft,
 } from "@openbot/team-client/team-api-requests";
-import { TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
+import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin, type ServerWebSocket } from "bun";
 import { Effect } from "effect";
 import {
@@ -95,6 +96,11 @@ const NATIVE_BURST_BYTES = 256 * 1024;
 const LARGE_FILE_BYTES = 32 * 1024 * 1024;
 const FULL_QUEUE_BYTES = 3 * 1024 * 1024;
 const DRAIN_LIMIT_MS = 60_000;
+const DOWNLOAD_BYTES = [2, 61_441, 3 * 1024 * 1024 + 1, LARGE_FILE_BYTES];
+const HOST_MESSAGE_BYTES = 256 * 1024;
+const MULTI_PART_BYTES = 1024 * 1024;
+const FILES_ONLY = process.argv.includes("--files");
+const FILES_DONE = new Error("The file steps are complete.");
 
 const nativeEvents = new EventEmitter();
 nativeEvents.setMaxListeners(0);
@@ -177,12 +183,38 @@ class NativeChannel {
 
 class PhoneFile {
   static readonly contents = new Map<string, Uint8Array>();
-  private readonly bytes: Uint8Array;
+  static readonly writes = { base64: 0, bytes: 0 };
 
-  constructor(readonly uri: string) {
-    const bytes = PhoneFile.contents.get(uri);
-    if (!bytes) throw new Error(`This check has no file ${uri}.`);
-    this.bytes = bytes;
+  constructor(readonly uri: string) {}
+
+  private get bytes(): Uint8Array {
+    const bytes = PhoneFile.contents.get(this.uri);
+    if (!bytes) throw new Error(`This check has no file ${this.uri}.`);
+    return bytes;
+  }
+
+  get exists() {
+    return PhoneFile.contents.has(this.uri);
+  }
+
+  get size() {
+    return this.bytes.length;
+  }
+
+  async write(data: string | Uint8Array, { append = false }: { append?: boolean } = {}) {
+    PhoneFile.writes[isString(data) ? "base64" : "bytes"] += 1;
+    const added = isString(data) ? Buffer.from(data, "base64") : data;
+    const before = append && this.exists ? this.bytes : new Uint8Array(0);
+    PhoneFile.contents.set(this.uri, new Uint8Array(Buffer.concat([before, added])));
+  }
+
+  async move(target: PhoneFile) {
+    PhoneFile.contents.set(target.uri, this.bytes);
+    this.delete();
+  }
+
+  delete() {
+    PhoneFile.contents.delete(this.uri);
   }
 
   async digest() {
@@ -326,21 +358,35 @@ mock.module("react-native/Libraries/vendor/emitter/EventEmitter", () => ({
 }));
 const library = join(ROOT, "node_modules", "react-native-webrtc", "src");
 const LibraryDataChannel = (await import(join(library, "RTCDataChannel.ts"))).default;
-(await import(join(library, "EventEmitter.ts"))).setupNativeEvents();
-mock.module("react-native-webrtc", () => ({
-  RTCPeerConnection: PhoneConnection,
-  registerGlobals: () => {
-    nativeWebRtc.registerGlobalsCalls += 1;
-    Object.defineProperty(globalThis, "RTCPeerConnection", {
-      configurable: true,
-      writable: true,
-      value: PhoneConnection,
+const { setupNativeEvents } = await import(join(library, "EventEmitter.ts"));
+const packetDecodes = { files: 0 };
+nativeEvents.on("dataChannelReceiveMessage", (event) => {
+  const tag = isDynamicRecord(event) && isString(event.reactTag) ? event.reactTag : "";
+  const files = nativeChannels.get(tag)?.channel.label === TEAM_PROTOCOL_V2_CHANNELS.files;
+  if (files)
+    setImmediate(() => {
+      if (isDynamicRecord(event) && event.type === "binary") packetDecodes.files += 1;
     });
-  },
-}));
+});
+mock.module("react-native-webrtc", () => {
+  setupNativeEvents();
+  return {
+    RTCPeerConnection: PhoneConnection,
+    registerGlobals: () => {
+      nativeWebRtc.registerGlobalsCalls += 1;
+      Object.defineProperty(globalThis, "RTCPeerConnection", {
+        configurable: true,
+        writable: true,
+        value: PhoneConnection,
+      });
+    },
+  };
+});
 mock.module("expo-crypto", () => ({
   getRandomValues: <T extends Uint8Array>(array: T) => webcrypto.getRandomValues(array),
   randomUUID: () => randomUUID(),
+  CryptoDigestAlgorithm: { SHA256: "SHA-256" },
+  digest: (algorithm: string, bytes: Uint8Array<ArrayBuffer>) => webcrypto.subtle.digest(algorithm, bytes),
 }));
 mock.module("expo-file-system", () => ({
   File: PhoneFile,
@@ -384,7 +430,7 @@ const report: {
   unverified: [
     "The native code of react-native-webrtc and Hermes. A model gives its send queue: it closes a channel over 16 MiB and reports the bytes that it sent. libdatachannel (node-datachannel) gives the real ICE, DTLS and SCTP data channels here; the phone build and its native WebRTC module are checked on a device.",
     "The account service and the production Signal. A local Signal stand-in relays hello, ready, offer, answer and ICE candidates as the Signal protocol defines; the ticket check is the host's own verifyClientTicket.",
-    "File download, the browser view and the remote desktop streams over the native transport.",
+    "The browser view and the remote desktop streams over the native transport.",
     "ServerConnection, the webViewTeamTransport flag, the saved flag value and the automatic switch to the web view. They are React state in the app.",
   ],
   steps: [],
@@ -658,8 +704,10 @@ class HostLink {
   send(channel: Channel, data: string | ArrayBuffer): void {
     const target = this.channels.get(channel);
     if (target?.readyState !== "open") return;
-    if (isString(data)) target.send(data);
-    else target.send(data);
+    for (const frame of encodeTeamWebRtcPayload(data, HOST_MESSAGE_BYTES)) {
+      if (isString(frame)) target.send(frame);
+      else target.send(frame);
+    }
   }
 
   lost(): void {
@@ -803,7 +851,17 @@ interface ConnectionUpdate {
 interface PhoneClient {
   connect(hostId: string, hostPublicKey: string): Promise<{ kept: boolean }>;
   newPage(): void;
-  request: TeamApiRequest;
+  cancelDownload(file: string): void;
+  request<T>(
+    method: string,
+    path: string,
+    decode: (value: unknown) => T,
+    body?: Parameters<TeamApiRequest>[3],
+    upload?: Parameters<TeamApiRequest>[4],
+    onUploadProgress?: (fraction: number) => void,
+    largeDownload?: { maxBytes: number; mimeType: string; file: string },
+    download?: { size: number; onProgress: (received: number, total: number) => void },
+  ): Promise<T>;
 }
 
 interface PhoneTransport {
@@ -974,8 +1032,8 @@ const handlers: PhoneHandlers = {
     phoneLog.updates.push({ hostId: update.hostId, state: update.state, message: update.message });
     changed();
   },
-  onDiagnostic: (diagnostic) => {
-    phoneLog.diagnostics.push(diagnostic);
+  onDiagnostic: (step, detail) => {
+    phoneLog.diagnostics.push(detail ? `${step}: ${detail}` : step);
   },
   onPhase: (phase) => {
     phoneLog.phases.push(phase);
@@ -1128,8 +1186,7 @@ try {
 
   await step("Load the agents of the host", loadAgents, (agentCount) => ({ agentCount }));
 
-  const uploadLargeFile = async () => {
-    const bytes = new Uint8Array(randomBytes(LARGE_FILE_BYTES));
+  const uploadLargeFile = async (bytes = new Uint8Array(randomBytes(LARGE_FILE_BYTES))) => {
     const ref = `file:///${randomUUID()}.bin`;
     PhoneFile.contents.set(ref, bytes);
     try {
@@ -1203,6 +1260,79 @@ try {
       Object.assign(globalThis, { setTimeout: realSetTimeout, clearTimeout: realClearTimeout });
     }
   });
+
+  const compatibility = () =>
+    readTeamHostCompatibility(
+      () => transport.client.request("GET", TEAM_API_ROUTES.compatibility, (value) => value),
+      TEAM_WEB_CLIENT_PROTOCOL,
+    );
+  const downloadFile = (id: string, size: number, file: string, onProgress: (received: number) => void) =>
+    transport.client.request(
+      "GET",
+      TEAM_API_ROUTES.attachment(id),
+      (value) => value,
+      undefined,
+      undefined,
+      undefined,
+      { maxBytes: size, mimeType: "application/octet-stream", file },
+      { size, onProgress },
+    );
+
+  await step("Download files of all shapes without a decode in JavaScript", async () => {
+    await compatibility();
+    const results = [];
+    for (const size of DOWNLOAD_BYTES) {
+      const bytes = new Uint8Array(randomBytes(size));
+      const { id } = await uploadLargeFile(bytes);
+      const file = `file:///${randomUUID()}.bin`;
+      const progress: number[] = [];
+      Object.assign(PhoneFile.writes, { base64: 0, bytes: 0 });
+      packetDecodes.files = 0;
+      const answer = await downloadFile(id, size, file, (received) => progress.push(received));
+      const saved = PhoneFile.contents.get(file);
+      const inline = isDynamicRecord(answer) && isString(answer.base64) && answer.base64 !== "" ? answer.base64 : null;
+      assert.ok(
+        Buffer.from(saved ?? Buffer.from(inline ?? "", "base64")).equals(bytes),
+        `The file of ${size} bytes is different.`,
+      );
+      assert.ok(!PhoneFile.contents.has(`${file}.part`), "A partial file is left.");
+      if (saved) assert.equal(progress.at(-1), size);
+      assert.equal(packetDecodes.files, 0, "The library decoded file packets in JavaScript.");
+      assert.equal(PhoneFile.writes.bytes, 0, "File bytes were decoded in JavaScript.");
+      assert.ok(saved || size < MULTI_PART_BYTES, "A large file did not go to the disk.");
+      results.push({
+        size,
+        route: saved ? "saved" : "inline",
+        writes: { ...PhoneFile.writes },
+        progressSteps: progress.length,
+      });
+    }
+    return results;
+  });
+
+  await step("Cancel a running download and download the file again", async () => {
+    const updates = phoneLog.updates.length;
+    const bytes = new Uint8Array(randomBytes(LARGE_FILE_BYTES));
+    const { id } = await uploadLargeFile(bytes);
+    const file = `file:///${randomUUID()}.bin`;
+    let receivedAtCancel = 0;
+    await assert.rejects(
+      downloadFile(id, bytes.length, file, (received) => {
+        if (received < bytes.length / 4 || receivedAtCancel > 0) return;
+        receivedAtCancel = received;
+        transport.client.cancelDownload(file);
+      }),
+      { message: sourceText("error.remote.downloadStopped") },
+    );
+    assert.ok(receivedAtCancel > 0 && receivedAtCancel < bytes.length);
+    assert.ok(!PhoneFile.contents.has(file) && !PhoneFile.contents.has(`${file}.part`));
+    await downloadFile(id, bytes.length, file, () => undefined);
+    const saved = PhoneFile.contents.get(file);
+    assert.ok(saved && Buffer.from(saved).equals(bytes), "The second download is different.");
+    assert.equal(phoneLog.updates.length, updates, "The connection changed.");
+    return { receivedAtCancel, fileBytes: bytes.length };
+  });
+  if (FILES_ONLY) throw FILES_DONE;
 
   await step("Keep both ICE sockets on the test interface", async () => {
     const host = [...links.values()].find((link) => link.open);
@@ -1396,11 +1526,6 @@ try {
     return { newHostPeers: counts.hostPeers - peersBefore, agentCount, reply };
   });
 
-  const compatibility = () =>
-    readTeamHostCompatibility(
-      () => transport.client.request("GET", TEAM_API_ROUTES.compatibility, (value) => value),
-      TEAM_WEB_CLIENT_PROTOCOL,
-    );
   const verified = await compatibility();
   assert.equal(verified.support.appVersion, APP_VERSION);
 
@@ -1585,7 +1710,8 @@ try {
 
   report.passed = report.steps.every((entry) => entry.passed);
 } catch (error) {
-  if (!report.steps.some((entry) => !entry.passed))
+  if (error === FILES_DONE) report.passed = report.steps.every((entry) => entry.passed);
+  else if (!report.steps.some((entry) => !entry.passed))
     report.steps.push({ name: "setup", passed: false, error: error instanceof Error ? error.message : String(error) });
 } finally {
   report.counts = {

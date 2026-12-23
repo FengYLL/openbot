@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { watchTicketProofMessage } from "@openbot/contracts/signal-protocol/watch-relay";
 import { Schema } from "effect";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -1906,14 +1907,7 @@ async function main() {
     if (!keepCache) await rm(join(state, "v3", "cache"), { recursive: true, force: true });
     const config = await prepareConfig(app, directory, mode, vars);
     if (!migrated) {
-      const databases: { binding: string }[] = JSON.parse(await readFile(config, "utf8")).d1_databases;
-      for (const { binding } of databases) {
-        await run(
-          "bunx",
-          ["wrangler", "d1", "migrations", "apply", binding, "--local", "--persist-to", state, "--config", config],
-          app,
-        );
-      }
+      await applyLocalD1Migrations({ config, persistTo: state });
       migrated = true;
     }
     current = await startWorker(app, config, state, mode);

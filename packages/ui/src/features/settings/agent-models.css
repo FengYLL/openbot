@@ -23,7 +23,8 @@
   display: flex;
 }
 
-.provider-model-popover.agent-models-picker {
+.provider-model-popover.agent-models-picker,
+.ui-select-content.agent-models-effort-menu {
   z-index: calc(var(--openbot-layer-dialog-host) + 3);
 }
 

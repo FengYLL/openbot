@@ -6,9 +6,12 @@ import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import type { Plugin } from "vite";
 import { languageCatalogsOnDisk } from "./packages/i18n/src/disk-catalogs-plugin";
 import { lazyLanguageCatalogs } from "./packages/i18n/src/vite-plugin";
+import { holdElectronUntilServicesReady } from "./scripts/dev-services-ready-vite-plugin";
 import { devWorktree } from "./scripts/dev-worktree-vite-plugin";
 
 const rendererPort = readRendererPort(process.env.OPENBOT_DEV_RENDERER_PORT);
+
+delete process.env.MIMALLOC_PURGE_DELAY;
 
 const devWatch = { exclude: ["**/node_modules/**"] };
 
@@ -92,6 +95,7 @@ export default defineConfig({
       tailwindcss({ optimize: false }),
       lazyLanguageCatalogs(),
       devWorktree(resolve(".")),
+      holdElectronUntilServicesReady(process.env.OPENBOT_DEV_SERVICES_READY_FILE),
     ],
     optimizeDeps: {
       exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"],
@@ -99,7 +103,10 @@ export default defineConfig({
     resolve: {
       dedupe: ["solid-js", "@solidjs/web"],
     },
-    ...(rendererPort ? { server: { port: rendererPort, strictPort: true } } : {}),
+    server: {
+      warmup: { clientFiles: ["./src/index.tsx"] },
+      ...(rendererPort ? { port: rendererPort, strictPort: true } : {}),
+    },
     build: {
       rollupOptions: {
         input: {

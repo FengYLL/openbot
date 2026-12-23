@@ -43,6 +43,8 @@ export const messages = {
   "error.team.avatarUrlInvalid": "L’URL de l’avatar du compte n’est pas valide.",
   "error.team.serverNameLength": "Le nom du serveur doit contenir entre {min} et {max} caractères.",
   "error.team.serverNameHostname": "Le nom du serveur doit produire un nom d’hôte public valide.",
+  "error.team.serverNameControlCharacters":
+    "Retirez les sauts de ligne et les caractères de contrôle du nom du serveur.",
   "error.team.usernameInvalid":
     "Le nom d’utilisateur doit contenir de 3 à 32 lettres, chiffres, points, tirets ou traits de soulignement.",
   "error.team.passwordLength": "Le mot de passe doit contenir entre 12 et 256 caractères.",
@@ -52,6 +54,10 @@ export const messages = {
   "error.team.agentNotFound": "Agent introuvable.",
   "error.team.routeNotFound": "Route introuvable.",
   "error.team.requestFailed": "La requête a échoué.",
+  "error.team.browserPageNotOpened":
+    "Le navigateur du serveur n’a pas pu ouvrir cette page. Vérifiez que l’adresse fonctionne sur le serveur.",
+  "error.team.browserProfileProxyFailed":
+    "La page ne s’est pas ouverte, car le proxy de ce profil de navigateur ne répond pas ou a refusé l’identification. Un propriétaire ou un administrateur peut vérifier le proxy.",
   "error.team.tooManySignInAttempts": "Trop de tentatives de connexion. Réessayez plus tard.",
   "error.team.newAddressSignInLimit":
     "Cette adresse e-mail n’a pas encore de compte OpenBot, elle ne reçoit donc que quelques codes de connexion. Réessayez plus tard.",
@@ -175,6 +181,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Cette connexion ne prend pas en charge les serveurs sur cet ordinateur.",
   "error.team.routineResultsUnsupported": "Cette connexion ne prend pas en charge les destinations des routines.",
   "error.team.agentMemoryLimitUnsupported": "Cette connexion ne prend pas en charge la limite de souvenirs des agents.",
+  "error.team.retentionUnsupported": "Cette connexion ne prend pas en charge les réglages de conservation des données.",
   "error.team.agentMemoryArchiveUnsupported":
     "Ce serveur ne peut pas archiver les souvenirs. Mettez à jour le serveur.",
   "error.team.agentFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers des agents.",

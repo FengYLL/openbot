@@ -30,9 +30,10 @@ public disclosure.
 
 ## Current security model
 
-OpenBot is local-first but not sandboxed from the host on behalf of the user. Agents currently run with
-`danger-full-access` and `approvalPolicy: never`; they may access local files, execute commands, use
-the network, and control the embedded browser. This documented behavior alone is not a vulnerability.
+OpenBot is local-first but not sandboxed from the host on behalf of the user. By default, agents have
+Full access: they may access local files, execute commands, use the network, and control the embedded
+browser without asking. The user can select Workspace only or Ask first for an agent, where the
+provider and operating system support it. This documented behavior alone is not a vulnerability.
 
 Security boundaries that should hold include:
 

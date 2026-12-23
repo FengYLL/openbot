@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "Detail {name}",
   "skill.assignedDescription": "Keahlian yang ditetapkan untuk {name}",
   "skill.addFromMarketplace": "Tambahkan dari Marketplace",
+  "skill.showLocal": "Tampilkan keahlian lokal",
   "skill.limitReached":
     "Agen ini telah mencapai batas {limit} keahlian. Hapus satu keahlian sebelum menambahkan yang baru.",
   "skill.managedOnHost": "Keahlian agen ini dikelola di host.",

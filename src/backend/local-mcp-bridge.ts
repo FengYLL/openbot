@@ -92,6 +92,8 @@ const LOCAL_MCP_KEEP_ALIVE_MS = 95_000;
 
 const EXCHANGES_KEPT = 12;
 
+const MAX_CLOSED_ROUTES = 256;
+
 const TRAFFIC_EVENTS_KEPT = 64;
 
 const RPC_METHOD_PATTERN = /^[a-z][a-z/_]{0,63}$/i;
@@ -315,6 +317,10 @@ export class LocalMcpBridge {
     if (shareKey === null || this.#openShared.get(shareKey) !== route) return;
     this.#openShared.delete(shareKey);
     this.#closedShared.set(shareKey, route);
+    for (const oldest of this.#closedShared.keys()) {
+      if (this.#closedShared.size <= MAX_CLOSED_ROUTES) break;
+      this.#closedShared.delete(oldest);
+    }
   }
 
   #renewToken(route: BridgeRoute, member: BridgeMember): void {

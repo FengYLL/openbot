@@ -28,6 +28,7 @@ import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, type LogValue, registerSecretValue, toLogValue } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
+import { userErrorMessage } from "@openbot/user-errors";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
 import { AgentSettingsRefused } from "../backend/agent/agent-settings-refused";
 import {
@@ -43,6 +44,7 @@ import {
   requestModels,
   requireRunnableChange,
 } from "../backend/agent/model-tools";
+import { ProviderUnavailableError } from "../backend/agent/provider-unavailable";
 import type { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { writeFileAtomically } from "../backend/atomic-json-file";
 import { AUTOMATION_HEADERS_FILE, AUTOMATION_TOKEN_FILE, AUTOMATION_URL_FILE } from "../backend/automation-command";
@@ -56,6 +58,7 @@ import { approvalDecision, promptAnswers } from "./team-api/request-helpers";
 
 const logger = createOpenBotLogger("automation");
 
+const INTERNAL_ERROR = "internal error";
 const HOUR_MS = 60 * 60 * 1000;
 const BODY_LIMIT_BYTES = 32 * 1024;
 const RUN_PATH = /^\/v1\/agents\/([^/]+)\/routines\/([^/]+)\/run$/;
@@ -116,7 +119,7 @@ export interface AutomationServerOptions {
     routineId: string;
     payload: string;
     waitId?: string;
-  }) => Effect.Effect<Pick<RoutineRun, "id" | "deliveryId">, AgentLifecycleFailed>;
+  }) => Effect.Effect<Pick<RoutineRun, "id" | "deliveryId" | "status" | "error">, AgentLifecycleFailed>;
   now?: () => number;
   sendMessage: AgentService["sendQueuedMessage"];
   getLocalAttention: AgentService["getLocalAttention"];
@@ -266,7 +269,9 @@ export class AutomationServer {
       if (error instanceof RoutineInputError || error instanceof UnlistedPromptAnswer)
         return send(response, 400, { error: error.message });
       logger.warn("An automation request failed.", error);
-      if (!response.headersSent) send(response, 500, { error: "internal error" });
+      const message =
+        error instanceof ProviderUnavailableError ? userErrorMessage(error, INTERNAL_ERROR) : INTERNAL_ERROR;
+      if (!response.headersSent) send(response, 500, { error: message });
     }
   }
 
@@ -503,7 +508,7 @@ export class AutomationServer {
       return send(response, 404, { error: sourceText("error.backend.routineGone") });
     }
     const now = this.#takeSlot(agentId, true);
-    let run: Pick<RoutineRun, "id" | "deliveryId">;
+    let run: Pick<RoutineRun, "id" | "deliveryId" | "status" | "error">;
     try {
       run = await runCauseEffect(
         this.#options.runRoutine({ agentId, routineId, payload, ...(waitId === undefined ? {} : { waitId }) }),
@@ -514,7 +519,7 @@ export class AutomationServer {
       throw error;
     }
     logger.info(`A local script ran routine ${routineId} of agent ${agentId}.`);
-    send(response, 202, { runId: run.id, deliveryId: run.deliveryId });
+    send(response, 202, { runId: run.id, deliveryId: run.deliveryId, ...cancelledRunFields(run) });
   }
 
   #takeSlot(agentId: string, routine = false): number {
@@ -563,6 +568,11 @@ export class AutomationServer {
 
 function writeAutomationFile(path: string, content: string): Effect.Effect<void, AutomationServerFailed> {
   return writeFileAtomically(path, content).pipe(toAutomationServerFailed);
+}
+
+function cancelledRunFields(run: Pick<RoutineRun, "status" | "error">): { status?: "cancelled"; reason?: string } {
+  if (run.status !== "cancelled") return {};
+  return run.error ? { status: "cancelled", reason: run.error } : { status: "cancelled" };
 }
 
 function decodePathPart(value: string): string | null {

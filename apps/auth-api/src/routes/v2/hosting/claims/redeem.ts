@@ -18,7 +18,9 @@ export const Route = createFileRoute("/v2/hosting/claims/redeem")({
           Effect.gen(function* () {
             yield* requestAuthService().enforceHostedServerClaimRateLimit(requestSourceIp(request));
             const body = yield* readJsonObject(request);
-            return json(yield* requestHostedServerService().redeemClaim(body.claim));
+            return json(
+              yield* requestHostedServerService().redeemClaim(body.claim, body.acceptsAnyServerName === true),
+            );
           }),
           hostedServerErrorResponse,
         ),

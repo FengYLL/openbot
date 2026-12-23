@@ -1625,6 +1625,12 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   line-height: 0.96;
 }
 
+@media (min-width: 944px) {
+  .landing-title {
+    max-width: calc(100% - 160px);
+  }
+}
+
 .landing-title-brand {
   display: inline-flex;
   align-items: center;

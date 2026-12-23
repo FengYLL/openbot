@@ -218,6 +218,12 @@ export const messages = {
     other: "Cambiar {count} agentes",
   },
   "settings.agentModels.newModel": "Modelo nuevo",
+  "settings.agentModels.keepEffort": "Mantener el actual",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} agente pasa a {effort}, porque {model} no tiene su esfuerzo actual.",
+    many: "{count} agentes pasan a {effort}, porque {model} no tiene su esfuerzo actual.",
+    other: "{count} agentes pasan a {effort}, porque {model} no tiene su esfuerzo actual.",
+  },
   "settings.agentModels.alreadyUse": {
     one: "{count} agente ya lo usa.",
     many: "{count} agentes ya lo usan.",
@@ -990,6 +996,14 @@ export const messages = {
   "settings.voice.talkKey.reset": "Restablecer",
   "settings.tab.keyboard.title": "Teclado",
   "settings.tab.keyboard.description": "Cambia los atajos de teclado en este dispositivo.",
+  "settings.tab.readAloud.title": "Leer en voz alta",
+  "settings.tab.readAloud.description": "Escucha el texto que selecciones en cualquier aplicación de este equipo.",
+  "settings.readAloud.voice.title": "Voz de lectura",
+  "settings.readAloud.cloudNotice":
+    "OpenBot envía a {provider} el texto que escuchas. Antes elimina las contraseñas y claves de API que reconoce.",
+  "settings.readAloud.checkKey": "Comprueba la clave de API de {provider} en Ajustes > Leer en voz alta.",
+  "settings.readAloud.keepLoaded.title": "Mantener el modelo cargado",
+  "settings.readAloud.keepLoaded.description": "La lectura empieza antes, pero OpenBot usa más memoria.",
   "settings.shortcuts.section": "Atajos",
   "settings.shortcuts.fixed.section": "Atajos fijos",
   "settings.shortcuts.command.readSelection": "Leer en voz alta el texto seleccionado",
@@ -1033,6 +1047,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automática",
   "settings.voice.live.accountDescription":
     "La cuenta de ChatGPT que usa la voz en directo. Elige una cuenta cuyo plan incluya voz.",
+  "settings.voice.live.model": "Modelo",
+  "settings.voice.live.modelAutomatic": "Automático",
+  "settings.voice.live.modelDescription":
+    "Se aplica a tu próxima conversación de voz. Automático mantiene el modelo estándar. Un servidor con una versión anterior de OpenBot también usa el modelo estándar.",
   "settings.voice.recognition.title": "Reconocimiento de voz",
   "settings.voice.recognition.changeLabel": "Cambiar el modelo de reconocimiento de voz",
   "settings.voice.replyVoice.title": "Voz de las respuestas",

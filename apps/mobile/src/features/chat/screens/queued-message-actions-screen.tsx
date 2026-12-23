@@ -18,8 +18,9 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { ArrowUpToLine, CornerDownRight, ExternalLink, GitBranch, Pencil, Trash2 } from "@/shared/ui/icons";
-import { AttachmentThumbnail, showsAsImage, useAttachmentFile } from "../components/attachment-preview";
+import { AttachmentThumbnail, useAttachmentFile } from "../components/attachment-preview";
 import { useQueuedChat } from "../context/queued-messages-context";
+import { showsAsImage } from "../model/attachment-groups";
 import { queuedMessageLocks, queuedMessagePreview } from "../model/queued-message-view";
 
 const TASK_ROUTE = "task/[taskId]";
