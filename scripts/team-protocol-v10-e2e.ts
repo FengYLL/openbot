@@ -27,6 +27,7 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
+import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import {
   AGENT_SETUP_GUIDE_CAPABILITY,
   CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
@@ -64,6 +65,9 @@ import {
 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
+import { TEAM_PROTOCOL_V2_CHANNELS } from "@openbot/contracts/team-protocol/webrtc-framing";
+import { createRemoteTeamPeer } from "@openbot/team-client/remote-peer";
+import { TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import { type AgentBrowserHost, turnStoppedNotice } from "../src/backend/agent/turn-lifecycle";
@@ -322,6 +326,7 @@ const access = new AgentAccessStore(join(userData, AGENT_ACCESS_FILE));
 let agents: AgentService | null = null;
 let server: InstanceType<typeof TeamApiServer> | null = null;
 let protocol9Host: Server | null = null;
+const phoneCleanups: (() => Promise<unknown>)[] = [];
 const peers: InstanceType<typeof TeamWebRtcHostPeer>[] = [];
 
 try {
@@ -349,7 +354,7 @@ try {
     listAgents().map((agent) =>
       agent.id === source.id ? { ...agent, model: wideModel.id, reasoningEffort: "ultra" } : agent,
     );
-  server = new TeamApiServer({
+  const serverOptions: ConstructorParameters<typeof TeamApiServer>[0] = {
     store: team,
     agents,
     mailbox,
@@ -387,7 +392,8 @@ try {
     sidebarLayout: sidebar,
     agentAccess: access,
     appVersion: HOST_VERSION,
-  });
+  };
+  server = new TeamApiServer(serverOptions);
   const port = await Effect.runPromise(server.start());
   report.host.port = port;
   const apiUrl = `http://127.0.0.1:${port}`;
@@ -677,6 +683,181 @@ try {
       return bridge.rpcFrom(from, rpcResponse(requestId));
     }
     return { call };
+  }
+
+  async function connectPhone(localApiPort: number) {
+    const hostId = identity.serverId;
+    const peerId = "peer-phone";
+    const phoneLink = { localFingerprint: "PHONE-HOST-FINGERPRINT", remoteFingerprint: "PHONE-CLIENT-FINGERPRINT" };
+    const sdp = (fingerprint: string) => `v=0\r\na=fingerprint:sha-256 ${fingerprint}\r\n`;
+    const phoneChannels = new Map<string, PhoneDataChannel>();
+    const requestDecoder = new TeamWebRtcPayloadDecoder();
+    const presented = new Map<string, { sessionId: string; clientPublicKey: string }>();
+    const sessionExpiresAt = Math.floor(Date.now() / 1_000) + 3_600;
+    const member = { hostId, userId: `account-${memberId}`, membershipId: memberId, role: "member" as const };
+
+    class PhoneBridge extends TeamWebRtcBridge {
+      override readonly send = (_peerId: string, channel: TeamWebRtcChannel, data: string | ArrayBuffer) =>
+        Effect.sync(() => {
+          const label = channel === "desktop" ? channel : TEAM_PROTOCOL_V2_CHANNELS[channel];
+          queueMicrotask(() => phoneChannels.get(label)?.onmessage?.({ data }));
+        });
+
+      override readonly disconnectPeer = () => Effect.void;
+    }
+    const bridge = new PhoneBridge();
+    const hostPeer = new TeamWebRtcHostPeer(
+      {
+        bridge,
+        store: team,
+        appVersion: HOST_VERSION,
+        transferDirectory: join(root, "phone-transfers"),
+        pathChanged: () => {},
+        verifyClientTicket: (ticket) => {
+          const session = presented.get(ticket);
+          return session
+            ? Effect.succeed({ ...member, ...session, authEpoch: 1, sessionExpiresAt })
+            : Effect.fail(new RemoteWorkflowError({ cause: new Error("Unknown ticket.") }));
+        },
+      },
+      { peerId, hostId, localApiPort },
+    );
+    peers.push(hostPeer);
+
+    class PhoneDataChannel {
+      readyState: "connecting" | "open" | "closed" = "connecting";
+      binaryType = "arraybuffer";
+      bufferedAmount = 0;
+      bufferedAmountLowThreshold = 0;
+      onopen: (() => void) | null = null;
+      onmessage: ((event: { data: string | ArrayBuffer }) => void) | null = null;
+      onclose: (() => void) | null = null;
+
+      constructor(readonly label: string) {
+        phoneChannels.set(label, this);
+      }
+
+      send(data: string | ArrayBuffer): void {
+        const channel = (["rpc", "events", "files"] as const).find(
+          (name) => TEAM_PROTOCOL_V2_CHANNELS[name] === this.label,
+        );
+        const payload = channel === "rpc" ? requestDecoder.push(data) : data;
+        if (channel && payload !== undefined) queueMicrotask(() => bridge.emit("data", peerId, channel, payload));
+      }
+
+      close(): void {
+        this.readyState = "closed";
+        this.onclose?.();
+      }
+
+      addEventListener(): void {}
+
+      removeEventListener(): void {}
+    }
+
+    class PhonePeerConnection {
+      connectionState: "new" | "connected" | "closed" = "new";
+      iceConnectionState = "new";
+      iceGatheringState = "complete";
+      signalingState = "stable";
+      localDescription: { type: string; sdp: string } | null = null;
+      remoteDescription: { type: string; sdp: string } | null = null;
+      sctp = null;
+      onconnectionstatechange: (() => void) | null = null;
+
+      createDataChannel(label: string): PhoneDataChannel {
+        return new PhoneDataChannel(label);
+      }
+
+      async createOffer() {
+        return { type: "offer", sdp: sdp(phoneLink.remoteFingerprint) };
+      }
+
+      async setLocalDescription(description: { type: string; sdp: string }): Promise<void> {
+        this.localDescription = description;
+      }
+
+      async setRemoteDescription(description: { type: string; sdp: string }): Promise<void> {
+        this.remoteDescription = description;
+        const [session] = presented.values();
+        assert.ok(session, "The phone has no ticket.");
+        await Effect.runPromise(
+          hostPeer.incoming({
+            ...member,
+            connectionId: randomUUID(),
+            sessionId: session.sessionId,
+            sessionExpiresAt,
+          }),
+        );
+        bridge.emit("connected", peerId, phoneLink);
+        this.connectionState = "connected";
+        this.onconnectionstatechange?.();
+        for (const channel of phoneChannels.values()) {
+          channel.readyState = "open";
+          channel.onopen?.();
+        }
+      }
+
+      setConfiguration(): void {}
+
+      async addIceCandidate(): Promise<void> {}
+
+      restartIce(): void {}
+
+      async getStats() {
+        return new Map<string, never>();
+      }
+
+      close(): void {
+        this.connectionState = "closed";
+      }
+    }
+
+    const signal = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (request, bunServer) =>
+        bunServer.upgrade(request) ? undefined : new Response("upgrade required", { status: 426 }),
+      websocket: {
+        message(socket, message) {
+          const frame = JSON.parse(String(message));
+          const common = { version: 1, connectionId: "phone-connection" };
+          const iceServers = [{ urls: "stun:127.0.0.1:9" }];
+          if (frame.type === "hello")
+            socket.send(JSON.stringify({ ...common, type: "ready", resumeToken: "phone-resume", iceServers }));
+          if (frame.type === "offer")
+            socket.send(
+              JSON.stringify({ ...common, type: "answer", channel: "team", sdp: sdp(phoneLink.localFingerprint) }),
+            );
+        },
+      },
+    });
+    Object.assign(globalThis, { RTCPeerConnection: PhonePeerConnection });
+    const remote = createRemoteTeamPeer(
+      {
+        current: {
+          async getBootstrap(_hostId, clientPublicKey) {
+            const sessionId = randomUUID();
+            const ticket = `ticket-${randomUUID()}`;
+            presented.set(ticket, { sessionId, clientPublicKey });
+            return { sessionId, signalUrl: `ws://127.0.0.1:${signal.port}/`, ticket };
+          },
+          async endSession() {},
+          async onConnectionUpdate() {},
+          async onTeamEvent() {},
+        },
+      },
+      { clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "phone" },
+    );
+    phoneCleanups.push(() => remote.dispose().finally(() => signal.stop(true)));
+    const connected = await remote.execute({
+      id: "phone-connect",
+      type: "connect",
+      hostId,
+      hostPublicKey: identity.publicKey,
+    });
+    assert.ok(connected.ok, `The phone did not connect: ${JSON.stringify(connected)}`);
+    return remote;
   }
 
   const web = await connectWebRtc("peer-web");
@@ -1054,7 +1235,7 @@ try {
   });
 
   await step(
-    "a thread event keeps the request of a Health, Vault or location card, the admin actions, the reply steps, and the close reason of a question",
+    "a thread event and a thread read on the phone keep the request of a Health, Vault or location card, the admin actions, the reply steps, and the close reason of a question",
     async () => {
       const owner = await http(
         port,
@@ -1282,7 +1463,27 @@ try {
           current: [null, null, null, adminActionIds, replySteps, closedByMessage, answeredByTeammate],
           without: [null, null, null, null, null, { status: "cancelled" }, answeredByPerson],
         });
-        return { ...received, overWebRtc };
+        hostAgents.readTask = (agentId) => ({
+          agentId,
+          threadId: "thread-task-cards",
+          activeTurnId: "turn-card",
+          revision: 1,
+          messages,
+        });
+        const threadServer = new TeamApiServer({ ...serverOptions, agentTasks: hostAgents });
+        phoneCleanups.push(() => Effect.runPromise(threadServer.stop()));
+        const phonePeer = await connectPhone(await Effect.runPromise(threadServer.start()));
+        const thread = await phonePeer.execute({
+          id: "phone-thread-read",
+          type: "request",
+          method: "POST",
+          path: AGENT_TASKS_ROUTES.read,
+          body: { agentId: source.id, taskId: "task-cards" },
+        });
+        assert.equal(thread.status, 200, JSON.stringify(thread));
+        const onPhone = cardRequests({ type: "agent-task-conversation", taskId: "task-cards", snapshot: thread.body });
+        assert.deepEqual(onPhone, received.current, "The phone lost a card detail of a thread read.");
+        return { ...received, overWebRtc, onPhone };
       } finally {
         current.socket.close();
         without.socket.close();
@@ -1292,6 +1493,7 @@ try {
 
   report.passed = report.steps.every((entry) => entry.passed);
 } finally {
+  for (const cleanup of phoneCleanups.reverse()) await cleanup().catch(() => undefined);
   for (const peer of peers) await Effect.runPromise(peer.dispose()).catch(() => undefined);
   if (server) await Effect.runPromise(server.stop()).catch(() => undefined);
   protocol9Host?.close();
