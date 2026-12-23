@@ -1,6 +1,6 @@
 ---
 name: as
-description: Short name for /merge-as. Switch the current branch to a second GitHub account and approve its open pull request. Never merges. Use only when the user types /as.
+description: Short name for /merge-as. Switch the current branch to a second GitHub account that is already signed in to gh, which approves and merges the pull request when the user asks for the merge. Use only when the user types /as.
 disable-model-invocation: true
 ---
 
