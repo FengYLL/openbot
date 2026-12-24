@@ -523,14 +523,15 @@ export interface TurnHooks {
   turnModel(agentId: string, turnId: string): string | null;
   followProviderModel(agentId: string, from: string, to: string): void;
   turnAccount(agentId: string, turnId: string): RunAccount | undefined;
-  mayFailOver(agentId: string): boolean;
+  mayFailOver(agentId: string, turnId: string | null): boolean;
+  threadAgent(agent: AgentSummary, threadId: string): AgentSummary;
   runsOnBackup(agentId: string, model: string | null): boolean;
   automaticBackupReady(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
   blockedBackups(agentId: string): BlockedBackups | null;
   poolHasOtherAccount(agentId: string): boolean;
   poolMovesOffAccount(agentId: string): boolean;
-  mayContinueOnBackup(agentId: string): boolean;
+  mayContinueOnBackup(agentId: string, turnId: string): boolean;
   channelResultPosted(deliveryId: string): boolean;
   channelAnswerMissing(deliveryId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean, backupWait?: boolean): Effect.Effect<boolean>;
@@ -548,6 +549,7 @@ export interface TurnHooks {
   taskOpen(taskId: string): boolean;
   dropClosedTeammateQuestion(deliveryId: string): boolean;
   taskBackgroundLost(taskId: string): void;
+  taskReportsLostWork(taskId: string): boolean;
   taskReporting(taskId: string): boolean;
   reportBriefs(agentId: string): ReportBriefs;
   keepTurnsRead(agentId: string, turnIds: readonly string[], waitingSince: string | null): void;
@@ -1216,7 +1218,7 @@ export class TurnLifecycle {
         endedChildren.push(threadId);
       }
     const lostThreads = [...this.#waitingThreads].filter(([, work]) => work.client === client);
-    for (const [threadId, work] of lostThreads) this.#loseBackgroundWork(threadId, work.agentId);
+    for (const [threadId, work] of lostThreads) this.#loseBackgroundWork(threadId, work.agentId, client);
     if (lostThreads.length > 0) this.#hooks.emitRuntimeSnapshot();
     for (const [turnId, turn] of this.#runningTurns) {
       if (turn.client !== client) continue;
@@ -1374,11 +1376,13 @@ export class TurnLifecycle {
     });
   }
 
-  #loseBackgroundWork(threadId: string, agentId: string, waker: AgentClient | null = null): void {
+  #loseBackgroundWork(threadId: string, agentId: string, client: AgentClient, waker: AgentClient | null = null): void {
     this.#waitingThreads.delete(threadId);
     const taskId = this.#taskForThread(agentId, threadId);
-    if (taskId !== null && this.#hooks.taskOpen(taskId)) this.#hooks.taskBackgroundLost(taskId);
-    else if (taskId === null && waker?.wakeAfterLostWork)
+    if (taskId !== null && this.#hooks.taskOpen(taskId)) {
+      if (this.#hooks.taskReportsLostWork(taskId)) client.forgetBackgroundStop?.(threadId);
+      this.#hooks.taskBackgroundLost(taskId);
+    } else if (taskId === null && waker?.wakeAfterLostWork)
       Effect.runFork(
         waker.wakeAfterLostWork(threadId).pipe(
           Effect.catchCause((cause) =>
@@ -2702,10 +2706,10 @@ export class TurnLifecycle {
 
   #mayHoldError(agentId: string, turnId: string, causeCode: CauseCode): boolean {
     return (
-      this.#hooks.mayFailOver(agentId) ||
+      this.#hooks.mayFailOver(agentId, turnId) ||
       (causeCode === "usage_limit" &&
         this.#carriesWork(agentId, turnId, this.#runningTurns.get(turnId)) &&
-        this.#hooks.mayContinueOnBackup(agentId))
+        this.#hooks.mayContinueOnBackup(agentId, turnId))
     );
   }
 
@@ -3498,7 +3502,7 @@ export class TurnLifecycle {
             if (turn.threadId === threadId && turn.client === source) turn.startedBackgroundWork = true;
         const waited = this.#waitingThreads.has(threadId);
         if (!runs && isRecord(params) && params.closed === true)
-          this.#loseBackgroundWork(threadId, agentId, params.lost === true ? source : null);
+          this.#loseBackgroundWork(threadId, agentId, source, params.lost === true ? source : null);
         if (runs === waited) return;
         if (runs) this.#waitingThreads.set(threadId, { agentId, client: source, since: Date.now() });
         else this.#waitingThreads.delete(threadId);
@@ -3762,7 +3766,11 @@ export class TurnLifecycle {
           const failedTurn = this.#runningTurns.get(errorTurnId);
           if (failedTurn && isRecord(params) && params.credentialReplaced === true)
             failedTurn.credentialReplaced = true;
-          if (isRecord(params) && params.refusedRequest === true && !(agentId && this.#hooks.mayFailOver(agentId)))
+          if (
+            isRecord(params) &&
+            params.refusedRequest === true &&
+            !(agentId && this.#hooks.mayFailOver(agentId, errorTurnId))
+          )
             this.#refusedRequestTurns.add(errorTurnId);
           if (
             isCodexContextOverflow(source.provider, message, getString(error, "codexErrorInfo")) &&
@@ -3935,7 +3943,7 @@ export class TurnLifecycle {
           this.#runningTurns.has(errorTurnId) &&
           this.#observedCompactions.get(threadId) === errorTurnId &&
           COMPACTION_RETRY_CAUSES.has(context.causeCode) &&
-          !(this.#runningTurns.get(errorTurnId)?.acted === false && this.#hooks.mayFailOver(agentId))
+          !(this.#runningTurns.get(errorTurnId)?.acted === false && this.#hooks.mayFailOver(agentId, errorTurnId))
         ) {
           logger.warn("A provider compaction failed.", {
             provider: source.provider,
@@ -3980,7 +3988,7 @@ export class TurnLifecycle {
           runningFailure &&
           POOL_PASS_OVER_CAUSES.has(context.causeCode) &&
           !isRefusedGeminiToken(source.provider, message) &&
-          ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId)) ||
+          ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId, errorTurnId)) ||
             this.#hooks.poolHasOtherAccount(agentId));
         if (passedOver)
           yield* this.#markFailed(
@@ -4238,7 +4246,7 @@ export class TurnLifecycle {
       this.#channelTask(this.#conversation.publicThreadId(agentId, threadId), deliveries) ||
       deliveries.some(({ delivery }) => this.#failoverRetries.get(delivery.id)?.has(failedKey)) ||
       this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId) ||
-      !this.#hooks.mayFailOver(agentId)
+      !this.#hooks.mayFailOver(agentId, turnId)
     )
       return false;
     const atCapacity = causeCode === CAPACITY_CAUSE;
@@ -4910,7 +4918,7 @@ export class TurnLifecycle {
         limited &&
         carriesWork &&
         deliveries.length > 0 &&
-        (waitsHere || this.#hooks.mayContinueOnBackup(agentId)) &&
+        (waitsHere || this.#hooks.mayContinueOnBackup(agentId, turnId)) &&
         (yield* this.#channelsKeepDeliveries(deliveries, backupWait));
       if (continuesAfterRefusal) continuesAfterRefusal = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && deliveries.length > 0 && running !== undefined && (continuing || !running.acted);
@@ -4928,8 +4936,8 @@ export class TurnLifecycle {
       const channelTask = this.#channelTask(snapshot.threadId, deliveries);
       const movedUp = this.#usageLimits.movedUpTo(agentId, model, run);
       const backupTakes = () =>
-        ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId)) ||
-        (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId));
+        ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId, turnId)) ||
+        (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId, turnId));
       const movesToBackup =
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
@@ -5104,7 +5112,7 @@ export class TurnLifecycle {
       if (
         failover &&
         failedKey !== null &&
-        ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) ||
+        ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId, turnId)) ||
           (channelTask && channelRetry !== "scheduled" && backupTakes()) ||
           (movedUp && status === "failed") ||
           answeredOnly)
@@ -5970,7 +5978,7 @@ export class TurnLifecycle {
   ): boolean {
     const running = this.#runningTurns.get(turnId);
     if (!running) return false;
-    const backupTakes = FAILOVER_CAUSES.has(causeCode) && this.#hooks.mayFailOver(agentId);
+    const backupTakes = FAILOVER_CAUSES.has(causeCode) && this.#hooks.mayFailOver(agentId, turnId);
     if (this.#cancelledImageRequest(agentId, turnId, running.client.provider, message) !== null) return !backupTakes;
     if (!this.#stopsOnEarlierImage(agentId, threadId, turnId, running, message)) return false;
     const inChannel =
@@ -6457,8 +6465,9 @@ export class TurnLifecycle {
   }, Effect.uninterruptible);
 
   #usageSession(agentId: string, threadId: string, source: AgentClient) {
-    const agent = this.#store.get(agentId);
-    if (!agent) return undefined;
+    const saved = this.#store.get(agentId);
+    if (!saved) return undefined;
+    const agent = this.#hooks.threadAgent(saved, threadId);
     const session =
       this.#store.database
         .listProviderSessions(this.#conversation.publicThreadId(agentId, threadId))

@@ -87,6 +87,7 @@ interface IdleChatPlan {
 const INACTIVE_SNAPSHOT_TAIL = LATEST_PAGE_SIZE * 4;
 const OPEN_CHAT_RETAINED_MESSAGES = LATEST_PAGE_SIZE * 3;
 const RUNTIME_REPLY_READ_ATTEMPTS = 2;
+const LEAVE_OLD_MESSAGES_READ_ATTEMPTS = 4;
 
 type MissingMessageReads = Map<
   string,
@@ -1251,13 +1252,16 @@ const Conversation = createSimpleContext({
     async function loadLatestAgentMessages(agentId: string): Promise<void> {
       const request = (conversationPageRequests.get(agentId) ?? 0) + 1;
       conversationPageRequests.set(agentId, request);
-      const page = await conversationPort().agent.readConversationPage({
-        agentId,
-        anchor: { type: "latest" },
-        limit: latestPageSize(agentId, activeServer()?.kind === "remote"),
-      });
-      if (!scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
-      applyConversationPage(page, "replace", "latest");
+      for (let attempt = 0; attempt < LEAVE_OLD_MESSAGES_READ_ATTEMPTS; attempt += 1) {
+        const page = await conversationPort().agent.readConversationPage({
+          agentId,
+          anchor: { type: "latest" },
+          limit: latestPageSize(agentId, activeServer()?.kind === "remote"),
+        });
+        if (!scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
+        const applied = applyConversationPage(page, "replace", "latest");
+        if (applied || conversations[agentId]?.windowMode !== "around") return;
+      }
     }
 
     async function loadAgentMessagePage(agentId: string, messageId: string): Promise<ConversationPage | null> {

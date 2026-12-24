@@ -28,6 +28,7 @@ const PROVIDER_SETUP_KEYS: ReadonlySet<string> = new Set([
   "error.provider.copilotAccountRefused",
   "error.provider.mistralSignIn",
   "error.provider.hermesSignIn",
+  "error.provider.piSetup",
   "error.provider.piSignIn",
   "error.provider.museSignIn",
   "error.provider.museAuthUnverified",

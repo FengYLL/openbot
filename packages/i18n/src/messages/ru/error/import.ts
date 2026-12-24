@@ -90,6 +90,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: модель «{model}» здесь пока недоступна, поэтому агент использует модель по умолчанию. Выберите модель снова, когда её провайдер будет готов.",
   "error.import.transferSettingSkipped": "{name}: не импортировано. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: модель «{model}» регулярной задачи «{routine}» здесь пока недоступна, поэтому задача использует модель агента.",
   "error.import.transferRunsSkipped": "{name}: история запусков регулярной задачи «{routine}» не импортирована.",
   "error.import.transferSharedSkillsSkipped": "Не удалось прочитать общие навыки, поэтому их нет в файле.",
   "error.import.transferSharedSkillsNotAdded": "Не удалось добавить на этот сервер общие навыки из файла.",

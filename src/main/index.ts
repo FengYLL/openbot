@@ -141,6 +141,7 @@ import { referralIpcHandlers } from "./ipc/referral-handlers";
 import { setLocalServerAvailable } from "./ipc/route-to-server";
 import { routineFeedIpcHandlers } from "./ipc/routine-feed-handlers";
 import { routineIpcHandlers } from "./ipc/routine-handlers";
+import { routineModelIpcHandlers } from "./ipc/routine-model-handlers";
 import { routineResultIpcHandlers } from "./ipc/routine-result-handlers";
 import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { selectionSpeechIpcHandlers } from "./ipc/selection-speech-handlers";
@@ -1283,6 +1284,7 @@ function registerIpcHandlers({
     }),
     ...crmIpcHandlers({ crm, remoteServers }),
     ...emailIpcHandlers({ email, remoteServers, getMainWindow: getDialogParent, translate: language.translate }),
+    ...routineModelIpcHandlers({ service, remoteServers }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),

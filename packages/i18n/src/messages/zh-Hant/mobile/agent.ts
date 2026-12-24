@@ -358,6 +358,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API 金鑰 {number}",
   "mobile.agent.runtime.accountApiKey": "API 金鑰",
   "mobile.agent.runtime.accountUnsupported": "此主機無法透過遠端裝置更改智慧體帳號。",
+  "mobile.agent.record.model.agent": "與智慧體相同（{model}，{effort}）",
+  "mobile.agent.record.model.own": "其他模型",
   "mobile.agent.runtime.model": "模型",
   "mobile.agent.runtime.reasoning": "推理強度",
   "mobile.agent.runtime.effort.none": "無",

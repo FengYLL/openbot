@@ -103,6 +103,10 @@ export const queryKeys = {
     ...queryKeys.agentRecord(scope, serverId, agentId, "routines"),
     "end-times",
   ],
+  agentRoutineModels: (scope: QueryScope, serverId: string, agentId: string) => [
+    ...queryKeys.agentRecord(scope, serverId, agentId, "routines"),
+    "models",
+  ],
   agentRoutineResultDestination: (scope: QueryScope, serverId: string, agentId: string, routineId: string) => [
     ...queryKeys.agentRecord(scope, serverId, agentId, "routines"),
     "result-destination",

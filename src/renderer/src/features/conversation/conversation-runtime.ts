@@ -29,7 +29,7 @@ import type { SharedTableCalls } from "./conversation-port";
 import type { ConversationProps } from "./conversation-types";
 import type { AgentMemoriesApi } from "./memories-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
-import type { AgentRoutinesApi, RoutineResultsCalls } from "./routines-port";
+import type { AgentRoutinesApi, RoutineModelsCalls, RoutineResultsCalls } from "./routines-port";
 import type { CodexLivePort } from "./stores/codex-live-conversation-store";
 import type { GeminiLivePort } from "./stores/gemini-live-conversation-store";
 
@@ -138,6 +138,7 @@ export interface ConversationRuntime {
   agentFolders?: AgentFoldersApi | undefined;
   agentInstructions?: AgentInstructionsApi | undefined;
   routineResultCalls?: RoutineResultsCalls | undefined;
+  routineModelCalls?: RoutineModelsCalls | undefined;
   routineRunCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
   agentMemoryLimit?: (() => Promise<number>) | undefined;
   storageCalls?: FilesPort | undefined;

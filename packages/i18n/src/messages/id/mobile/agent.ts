@@ -357,6 +357,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "Kunci API {number}",
   "mobile.agent.runtime.accountApiKey": "Kunci API",
   "mobile.agent.runtime.accountUnsupported": "Host ini tidak dapat mengubah akun agen dari perangkat jarak jauh.",
+  "mobile.agent.record.model.agent": "Sama dengan agen ({model}, {effort})",
+  "mobile.agent.record.model.own": "Model lain",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Penalaran",
   "mobile.agent.runtime.effort.none": "Tidak ada",

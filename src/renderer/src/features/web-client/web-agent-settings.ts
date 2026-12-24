@@ -21,11 +21,13 @@ import {
   getHostAgentSkillLimit,
   getRoutineResultDestination,
   includeAgentFolder,
+  listRoutineModels,
   listRoutineResultOptions,
   readAgentFolders,
   readChannelFolders,
   removeAgentFolder,
   removeChannelFolder,
+  setRoutineModel,
   setRoutineResultDestination,
 } from "@openbot/team-client/team-admin-requests";
 import {
@@ -42,7 +44,7 @@ import { Effect } from "effect";
 import type { ChannelFoldersApi } from "../channels/channel-folders-port";
 import type { AgentFoldersApi, AgentInstructionsApi } from "../conversation/agent-folders-port";
 import type { AgentMemoriesApi } from "../conversation/memories-port";
-import type { RoutineResultsCalls } from "../conversation/routines-port";
+import type { RoutineModelsCalls, RoutineResultsCalls } from "../conversation/routines-port";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 
@@ -120,6 +122,13 @@ export function webAgentInstructionsApi(request: () => TeamApiRequest): AgentIns
         text,
         expected,
       }),
+  };
+}
+
+export function webRoutineModelsCalls(request: () => TeamApiRequest): RoutineModelsCalls {
+  return {
+    list: (input) => run(listRoutineModels(request(), input)),
+    set: (input) => run(setRoutineModel(request(), input)),
   };
 }
 

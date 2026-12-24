@@ -381,6 +381,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "Klucz API {number}",
   "mobile.agent.runtime.accountApiKey": "Klucz API",
   "mobile.agent.runtime.accountUnsupported": "Ten host nie może zmieniać konta agenta ze zdalnego urządzenia.",
+  "mobile.agent.record.model.agent": "Jak agent ({model}, {effort})",
+  "mobile.agent.record.model.own": "Inny model",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Rozumowanie",
   "mobile.agent.runtime.effort.none": "Brak",

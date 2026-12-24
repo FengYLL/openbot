@@ -841,6 +841,8 @@ export const messages = {
     "OpenBot model sağlayıcısına bağlanamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin, ardından tekrar deneyin.\n{detail}",
   "error.provider.piToolInvalid": "Araç geçersiz bir sonuç döndürdü.",
   "error.provider.piSignIn": "Ana makinede Pi içinde /login komutunu kullanın. Oturum açma tamamlanınca Pi'yi kapatın.",
+  "error.provider.piSetup":
+    "Pi'nin henüz modeli yok. Sağlayıcılar'ı açın (sunucuda Sunucunun ayarları > Model sağlayıcıları), “Kendi sağlayıcınız” satırını açın, “Ekle”ye tıklayın ve “Çalıştığı yer” alanını Pi yapın. Sunucuda bunu bir sahip veya yönetici masaüstü ya da web uygulamasında yapar. Ana makinede Pi içinde /login komutunu da kullanabilirsiniz. Oturum açma tamamlanınca Pi'yi kapatın.",
   "error.provider.museBusy": "Muse Code oturumu meşgul.",
   "error.provider.museStopped": "Muse Code istemcisi çalışmıyor.",
   "error.provider.museUnexpectedProvider": "Muse Code beklenmeyen bir model sağlayıcısı döndürdü.",

@@ -170,6 +170,10 @@ export class UsageLimitGate {
     return !agent || !this.#limits.has(limitKey(providerForAgent(agent), accountOf(agent), agent.model));
   }
 
+  atLimit(limit: UsageLimitKey): boolean {
+    return this.#limits.has(limitKey(limit.provider, limit.accountId, limit.model));
+  }
+
   waitsForBackup(agentId: string): boolean {
     const agent = this.#agent(agentId);
     return (

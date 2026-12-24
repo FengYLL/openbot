@@ -34,6 +34,7 @@ const config: KnipConfig = {
     "cloudflared",
     "sqlite3",
     "ditto",
+    "du",
     "say",
     "pgrep",
     "osascript",

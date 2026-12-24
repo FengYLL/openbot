@@ -244,6 +244,7 @@
     "./features/conversation/QueuePanel": "./src/features/conversation/QueuePanel.tsx",
     "./features/conversation/ReplyQuote": "./src/features/conversation/ReplyQuote.tsx",
     "./features/conversation/RichMessageText": "./src/features/conversation/RichMessageText.tsx",
+    "./features/conversation/RoutineModelField": "./src/features/conversation/RoutineModelField.tsx",
     "./features/conversation/RoutineResultDestinationField": "./src/features/conversation/RoutineResultDestinationField.tsx",
     "./features/conversation/RoutineRunHistory": "./src/features/conversation/RoutineRunHistory.tsx",
     "./features/conversation/RoutineWebhookCard": "./src/features/conversation/RoutineWebhookCard.tsx",

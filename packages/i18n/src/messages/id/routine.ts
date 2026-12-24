@@ -350,6 +350,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "Jelaskan apa yang harus dilakukan saluran ini.",
   "routine.settings.instructionNoUpdateHint":
     "Agar agen tetap diam jika tidak ada yang perlu dilaporkan, minta agen menjawab [[no-update]].",
+  "routine.settings.model.agent": "Sama dengan agen ({model}, {effort})",
+  "routine.settings.model.own": "Model lain",
+  "routine.settings.model.saveFailed": "Rutinitas disimpan, tetapi modelnya gagal disimpan. Coba lagi.",
   "routine.settings.limitPolicy": "Jika akun mencapai batas",
   "routine.settings.limitPolicy.wait": "Tunggu dan jalankan setelah reset",
   "routine.settings.limitPolicy.skip": "Lewati pelaksanaan ini",

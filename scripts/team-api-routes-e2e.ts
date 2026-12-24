@@ -158,6 +158,7 @@ import {
   withWhatsAppWorkingMessages,
   DISCONNECTED_GITHUB_CONNECTOR,
   type GitHubConnectorStatus,
+  type RoutineModelChoice,
 } from "@openbot/contracts/ipc";
 import { mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
 import { decodeMcpManagementState, MCP_LINK_CHECK_CAPABILITY } from "@openbot/contracts/openbot-mcp";
@@ -837,6 +838,7 @@ import {
   ROUTINE_END_TIMES_CAPABILITY,
   ROUTINE_END_TIMES_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-end-times-v1";
+import { ROUTINE_MODELS_CAPABILITY, ROUTINE_MODELS_ROUTES } from "@openbot/contracts/team-protocol/routine-models-v1";
 import { decodeEventRoutineRuns } from "@openbot/contracts/ipc-events";
 import { ROUTINE_QUIET_RUNS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-runs-v1";
 import {
@@ -2001,6 +2003,7 @@ dashboardPages.bindRoutines(dashboardPageRoutines);
 
 const routineRecordTimes = { createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-01T08:00:00.000Z" };
 const mainChatRoutines = new Set(["routine-ada", "routine-hook", "routine-once"]);
+const routineModels = new Map<string, RoutineModelChoice>();
 let routineRecords: OwnedRoutineRecord[] = [
   {
     id: "routine-ada",
@@ -2572,6 +2575,12 @@ const fakeAgents: TeamApiAgents = {
     record("restoreMemory", input);
   },
   mainChatRoutineIds: () => mainChatRoutines,
+  listRoutineModels: () => [...routineModels].map(([routineId, model]) => ({ routineId, model })),
+  setRoutineModel: ({ routineId, model }) => {
+    if (model) routineModels.set(routineId, model);
+    else routineModels.delete(routineId);
+    return model;
+  },
   listRoutines: (agentId) =>
     routineRecords
       .filter((routine) => routine.ownerId === agentId && routine.trigger.kind === "schedule")
@@ -24162,6 +24171,91 @@ try {
       [summary(gone), summary(missing)],
     );
     routineRecords = unchanged;
+  }
+
+  {
+    const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_MODELS_CAPABILITY];
+    const small = { provider: "codex", model: "gpt-6-luna", reasoningEffort: "low" } as const;
+    routineModels.set("routine-ada", small);
+    routineModels.set("routine-hook", { provider: "claude", model: "claude-opus-5-5" });
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises routine-models-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(compatibility.body, "capabilities")).includes(ROUTINE_MODELS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ROUTINE_MODELS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const send = (path: string, token: string, json: object) => call("POST", path, { token, json, capabilities });
+    const unsupported = await call("POST", ROUTINE_MODELS_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+    });
+    check(
+      "the routine model routes without the capability get 400 routineModelsUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.routineModelsUnsupported")),
+      summary(unsupported),
+    );
+    const member = await send(ROUTINE_MODELS_ROUTES.list, bobToken, { agentId: "agent-ada" });
+    const admin = await send(ROUTINE_MODELS_ROUTES.list, adaToken, { agentId: "agent-ada" });
+    check(
+      "a member reads the models of the schedule routines, and an admin also reads the webhook routines",
+      isDeepStrictEqual(member.body, { routines: [{ routineId: "routine-ada", model: small }] }) &&
+        isDeepStrictEqual(admin.body, {
+          routines: [
+            { routineId: "routine-ada", model: small },
+            { routineId: "routine-hook", model: { provider: "claude", model: "claude-opus-5-5" } },
+          ],
+        }),
+      [summary(member), summary(admin)],
+    );
+    accessLevels = { revision: 311, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewerSet = await send(ROUTINE_MODELS_ROUTES.set, bobToken, {
+      agentId: "agent-ada",
+      routineId: "routine-ada",
+      model: null,
+    });
+    accessLevels = { revision: 312, everyone: {}, roles: [] };
+    const cleared = await send(ROUTINE_MODELS_ROUTES.set, adaToken, {
+      agentId: "agent-ada",
+      routineId: "routine-ada",
+      model: null,
+    });
+    const kept = routineModels.has("routine-ada");
+    const saved = await send(ROUTINE_MODELS_ROUTES.set, adaToken, {
+      agentId: "agent-ada",
+      routineId: "routine-ada",
+      model: small,
+    });
+    check(
+      "a member who can only view the agent gets 403 on set, and an admin clears and sets a model",
+      viewerSet.status === 403 &&
+        isDeepStrictEqual(cleared.body, { model: null }) &&
+        !kept &&
+        isDeepStrictEqual(saved.body, { model: small }) &&
+        isDeepStrictEqual(routineModels.get("routine-ada"), small),
+      [summary(viewerSet), summary(cleared), summary(saved)],
+    );
+    const invalid = await send(ROUTINE_MODELS_ROUTES.set, adaToken, {
+      agentId: "agent-ada",
+      routineId: "routine-ada",
+      model: { provider: "codex", model: "not a model" },
+    });
+    const gone = await send(ROUTINE_MODELS_ROUTES.set, adaToken, {
+      agentId: "agent-ada",
+      routineId: "routine-none",
+      model: null,
+    });
+    const missing = await send(ROUTINE_MODELS_ROUTES.list, adaToken, { agentId: "agent-none" });
+    check(
+      "an invalid model gets 400, an unknown routine gets 404 routineGone, and an unknown agent gets 404",
+      invalid.status === 400 &&
+        errorIs(gone, 404, sourceText("error.backend.routineGone")) &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
+        isDeepStrictEqual(routineModels.get("routine-ada"), small),
+      [summary(invalid), summary(gone), summary(missing)],
+    );
+    routineModels.clear();
   }
 
   {

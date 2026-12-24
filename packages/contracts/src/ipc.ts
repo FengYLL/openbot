@@ -112,6 +112,7 @@ export * from "./ipc-remote-desktop-setup";
 export * from "./ipc-remote-sessions";
 export * from "./ipc-retention";
 export * from "./ipc-routine-flows";
+export * from "./ipc-routine-models";
 export * from "./ipc-routine-results";
 export * from "./ipc-routines";
 export * from "./ipc-screen-ask";

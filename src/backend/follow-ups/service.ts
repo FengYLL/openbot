@@ -122,6 +122,7 @@ import {
   FollowUpStore,
   initialState,
   mailPairs,
+  type UnreadableFollowUp,
 } from "./store";
 
 export interface FollowUpsOptions {
@@ -144,6 +145,7 @@ export interface FollowUpsOptions {
   redact(text: string): string;
   arm(): void;
   failed(): void;
+  removedUnreadable?(entries: readonly UnreadableFollowUp[]): void;
   now?(): number;
   idleMs?: number | undefined;
 }
@@ -226,7 +228,7 @@ export class FollowUps implements RoutineDueSource {
   readonly #reviewing = new Set<string>();
 
   constructor(private readonly options: FollowUpsOptions) {
-    this.#store = new FollowUpStore(options.database);
+    this.#store = new FollowUpStore(options.database, (entries) => options.removedUnreadable?.(entries));
     this.#now = options.now ?? Date.now;
     this.#assistance = new Assistance(options, {
       now: this.#now,
@@ -1515,10 +1517,7 @@ export class FollowUps implements RoutineDueSource {
           Effect.catchCause(() =>
             Effect.sync(() => {
               this.options.failed();
-              this.#background(() => {
-                const state = this.#store.read(memberId);
-                if (state) this.#store.write(memberId, state, iso(this.#now() + HOUR));
-              });
+              this.#background(() => this.#store.postpone(memberId, iso(this.#now() + HOUR)));
             }),
           ),
           Effect.ensuring(

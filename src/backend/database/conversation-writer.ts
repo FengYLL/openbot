@@ -10,7 +10,7 @@ import {
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { perfTimed } from "../perf-probe-hooks";
 import type { AgentRoster } from "./agent-roster";
-import { recordUsageMessage } from "./agent-usage";
+import { recordThreadUsageMessage } from "./agent-usage";
 import { type DatabaseCore, deleteReceiptsOf, deleteThreadAttachments } from "./database-core";
 import {
   databaseRow,
@@ -131,7 +131,7 @@ export class ConversationWriter {
           VALUES (?, 'thread-message', ?, ?, '', ?, ?, ?)
         `);
         snapshot.messages.forEach((message, ordinal) => {
-          recordUsageMessage(db, agent.id, message, agent.provider, agent.model);
+          recordThreadUsageMessage(db, agent, snapshot.threadId, message);
           upsert.run(
             snapshot.threadId,
             message.id,
@@ -282,7 +282,7 @@ export class ConversationWriter {
             );
         }
         refreshChangedOrder(db, threadId, orderBefore, [message.id]);
-        recordUsageMessage(db, agent.id, message, agent.provider, agent.model);
+        recordThreadUsageMessage(db, agent, threadId, message);
         this.#core
           .statement(
             `UPDATE projection_threads
@@ -350,7 +350,7 @@ export class ConversationWriter {
             sequence,
           );
         refreshChangedOrder(db, input.threadId, new Map(), [input.message.id]);
-        recordUsageMessage(db, agent.id, input.message, agent.provider, agent.model);
+        recordThreadUsageMessage(db, agent, input.threadId, input.message);
         for (const attachment of input.message.attachments ?? []) {
           this.#core
             .statement(
@@ -538,7 +538,7 @@ export class ConversationWriter {
             JSON.stringify(message),
             sequence,
           );
-          recordUsageMessage(db, agent.id, message, agent.provider, agent.model);
+          recordThreadUsageMessage(db, agent, input.threadId, message);
           deleteAttachments.run(`${input.threadId}:${message.id}`);
           for (const attachment of message.attachments ?? []) {
             insertAttachment.run(
@@ -782,7 +782,7 @@ export class ConversationWriter {
             sequence,
           );
         refreshChangedOrder(db, input.threadId, orderBefore, [message.id]);
-        recordUsageMessage(db, agent.id, message, agent.provider, agent.model);
+        recordThreadUsageMessage(db, agent, input.threadId, message);
         for (const attachment of message.attachments ?? []) {
           this.#core
             .statement(

@@ -1,4 +1,10 @@
-import type { Routine, RoutineResultDelivery, RoutineResultDestination, RoutineRun } from "@openbot/contracts/ipc";
+import type {
+  Routine,
+  RoutineModelChoice,
+  RoutineResultDelivery,
+  RoutineResultDestination,
+  RoutineRun,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
@@ -74,6 +80,35 @@ function RoutinesStory(props: {
     <main style={{ width: "380px", height: "720px", overflow: "auto", background: "var(--openbot-bg-canvas)" }}>
       <AgentRoutinesSettings
         port={agentRoutinesPort("chief", { localHost: props.localHost, api: mock.api.agent })}
+        onCountChange={fn()}
+        onBack={fn()}
+        onClose={fn()}
+      />
+    </main>
+  );
+}
+
+function RoutineModelStory(props: { model: RoutineModelChoice | null }) {
+  const previousApi = window.openbot;
+  const mock = createMockOpenBot({
+    routines: { chief: storyRoutines },
+    routineModels: props.model ? { [morningBrief.id]: props.model } : {},
+  });
+  window.openbot = mock.api;
+  onCleanup(() => {
+    mock.dispose();
+    window.openbot = previousApi;
+  });
+  return (
+    <main style={{ width: "380px", height: "720px", overflow: "auto", background: "var(--openbot-bg-canvas)" }}>
+      <AgentRoutinesSettings
+        port={agentRoutinesPort("chief", { localHost: true, api: mock.api.agent })}
+        modelPicker={{
+          agent: storyRuntimeSettings(STORY_AGENT),
+          agentStatus: STORY_AGENT_STATUS,
+          modelOptions: STORY_MODELS,
+        }}
+        selectionRequest={{ nonce: 1, routineId: morningBrief.id, routineName: morningBrief.name }}
         onCountChange={fn()}
         onBack={fn()}
         onClose={fn()}
@@ -328,6 +363,14 @@ export const CheckScript: Story = {
       runs={[storyRun("run-today", "succeeded", "scheduled", 0)]}
     />
   ),
+};
+
+export const ModelOfAgent: Story = {
+  render: () => <RoutineModelStory model={null} />,
+};
+
+export const OwnModel: Story = {
+  render: () => <RoutineModelStory model={{ provider: "claude", model: "claude-opus-5-5", reasoningEffort: "high" }} />,
 };
 
 export const EndTimes: Story = {

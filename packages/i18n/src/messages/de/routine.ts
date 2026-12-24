@@ -363,6 +363,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "Beschreibe, was dieser Kanal tun soll.",
   "routine.settings.instructionNoUpdateHint":
     "Damit der Agent still bleibt, wenn es nichts zu berichten gibt, bitte ihn, mit [[no-update]] zu antworten.",
+  "routine.settings.model.agent": "Wie der Agent ({model}, {effort})",
+  "routine.settings.model.own": "Anderes Modell",
+  "routine.settings.model.saveFailed": "Die Routine ist gespeichert, ihr Modell aber nicht. Versuche es erneut.",
   "routine.settings.limitPolicy": "Wenn die Kontogrenze erreicht ist",
   "routine.settings.limitPolicy.wait": "Warten und nach dem Zurücksetzen ausführen",
   "routine.settings.limitPolicy.skip": "Diese Ausführung überspringen",

@@ -356,6 +356,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API 密钥 {number}",
   "mobile.agent.runtime.accountApiKey": "API 密钥",
   "mobile.agent.runtime.accountUnsupported": "此主机无法通过远程设备更改智能体账号。",
+  "mobile.agent.record.model.agent": "与智能体相同（{model}，{effort}）",
+  "mobile.agent.record.model.own": "其他模型",
   "mobile.agent.runtime.model": "模型",
   "mobile.agent.runtime.reasoning": "推理强度",
   "mobile.agent.runtime.effort.none": "无",

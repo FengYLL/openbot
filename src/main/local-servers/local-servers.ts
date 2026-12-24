@@ -20,6 +20,7 @@ import { causeHelpers } from "../../backend/effect-boundary";
 import { stopWindowsProcessTree } from "../../backend/windows-process-tree";
 import { AuthApiError } from "../central-auth-manager";
 import type { RemoteMemberRecord } from "../central-auth-records";
+import { isTransportFailure } from "../hosted-site-service";
 import {
   formatLocalServerCommand,
   LOCAL_SERVER_CONTROL_FD,
@@ -41,6 +42,7 @@ import { validateServerName } from "../team-store";
 import { copyTelemetryPreference } from "../telemetry-preference";
 import type { DefaultServer, DefaultServerOwner } from "./default-server";
 import { LocalServerRegistry, type StoredLocalServer } from "./local-server-registry";
+import { allowedSiteRequest, isLocalServerSiteUrl, startedSiteUpload } from "./local-server-sites";
 
 export class LocalServerFailure extends Schema.TaggedError<LocalServerFailure>()("LocalServerFailure", {
   cause: Schema.Defect(),
@@ -153,6 +155,7 @@ function startFailure(): LocalServerFailure {
 
 interface RunningChild {
   readonly child: ChildProcess;
+  readonly siteUploads: Set<string>;
   stopping: boolean;
 }
 
@@ -170,7 +173,7 @@ interface LocalServerAccount {
   listMembers(hostId: string): Effect.Effect<RemoteMemberRecord[], RemoteWorkflowError>;
   remove(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
   apiOrigin: string;
-  requestAuthorized(path: string, init: RequestInit): Effect.Effect<unknown, RemoteWorkflowError>;
+  requestAuthorized(path: string, init: RequestInit, timeoutMs?: number): Effect.Effect<unknown, RemoteWorkflowError>;
   downloadAuthorized(path: string): Effect.Effect<Uint8Array, RemoteWorkflowError>;
 }
 
@@ -236,10 +239,11 @@ function allowedFeedbackWrite(
 
 type AccountErrorDetail = Pick<
   Extract<LocalServerCommand, { type: "marketplace" }>,
-  "status" | "code" | "retryAfterSeconds"
+  "status" | "code" | "retryAfterSeconds" | "transportFailure"
 >;
 
 function accountErrorDetail(cause: unknown): AccountErrorDetail {
+  if (isTransportFailure(cause)) return { transportFailure: cause.name };
   if (!(cause instanceof AuthApiError)) return {};
   return {
     status: cause.status,
@@ -281,18 +285,20 @@ function allowedConnectStart(
   }
 }
 
-function allowedMarketplaceRead(
-  request: LocalServerMarketplaceRequest,
-  apiOrigin: string,
-  hostId: string | null,
-): { path: string; init: RequestInit } | null {
-  let url: URL;
+function accountUrl(request: LocalServerMarketplaceRequest, apiOrigin: string): URL | null {
   try {
-    url = new URL(request.path, apiOrigin);
+    const url = new URL(request.path, apiOrigin);
+    return url.origin === apiOrigin && !url.pathname.includes("%") ? url : null;
   } catch {
     return null;
   }
-  if (url.origin !== apiOrigin || url.pathname.includes("%")) return null;
+}
+
+function allowedMarketplaceRead(
+  request: LocalServerMarketplaceRequest,
+  url: URL,
+  hostId: string | null,
+): { path: string; init: RequestInit } | null {
   if (CONNECT_STARTS.has(url.pathname))
     return url.search === "" ? allowedConnectStart(request, url.pathname, hostId) : null;
   const feedbackBody = FEEDBACK_WRITES.get(url.pathname);
@@ -654,18 +660,14 @@ export class LocalServers {
   }
 
   #readMarketplace(id: string, running: RunningChild, request: LocalServerMarketplaceRequest): void {
-    const read = allowedMarketplaceRead(
-      request,
-      this.#options.account.apiOrigin,
-      this.#ready.get(id)?.serverId ?? null,
-    );
-    if (!read)
-      this.#options.log.warn("A server on this computer asked for an account read that is not allowed.", {
-        method: request.method,
-        path: request.path,
-      });
+    const url = accountUrl(request, this.#options.account.apiOrigin);
+    if (url && isLocalServerSiteUrl(url)) {
+      this.#answerAccount(id, running, request, this.#requestSite(id, running, request, url));
+      return;
+    }
+    const read = url && allowedMarketplaceRead(request, url, this.#ready.get(id)?.serverId ?? null);
     const answer: Effect.Effect<LocalServerCommand, RemoteWorkflowError> = !read
-      ? Effect.succeed({ type: "marketplace", id: request.id, error: sourceText("error.team.requestFailed") })
+      ? Effect.sync(() => this.#refuseAccountRequest(request))
       : request.download
         ? this.#options.account.downloadAuthorized(read.path).pipe(
             Effect.map(
@@ -679,6 +681,51 @@ export class LocalServers {
         : this.#options.account
             .requestAuthorized(read.path, read.init)
             .pipe(Effect.map((value): LocalServerCommand => ({ type: "marketplace", id: request.id, value })));
+    this.#answerAccount(id, running, request, answer);
+  }
+
+  #refuseAccountRequest(request: LocalServerMarketplaceRequest): LocalServerCommand {
+    this.#options.log.warn("A server on this computer asked for an account read that is not allowed.", {
+      method: request.method,
+      path: request.path,
+    });
+    return { type: "marketplace", id: request.id, error: sourceText("error.team.requestFailed") };
+  }
+
+  #requestSite(
+    id: string,
+    running: RunningChild,
+    request: LocalServerMarketplaceRequest,
+    url: URL,
+  ): Effect.Effect<LocalServerCommand, RemoteWorkflowError> {
+    return Effect.suspend(() => {
+      const { account } = this.#options;
+      const hostId = this.#ready.get(id)?.serverId;
+      const machineToken = hostId === undefined ? null : account.credential(hostId);
+      if (hostId === undefined || machineToken === null)
+        return Effect.succeed<LocalServerCommand>({
+          type: "marketplace",
+          id: request.id,
+          error: sourceText("error.team.hostedSitesUnregistered"),
+        });
+      const allowed = allowedSiteRequest(request, url, { hostId, machineToken }, running.siteUploads);
+      if (!allowed) return Effect.succeed(this.#refuseAccountRequest(request));
+      return account.requestAuthorized(allowed.path, allowed.init, allowed.timeoutMs).pipe(
+        Effect.map((value): LocalServerCommand => {
+          const uploadId = allowed.startsUpload ? startedSiteUpload(value) : null;
+          if (uploadId !== null) running.siteUploads.add(uploadId);
+          return { type: "marketplace", id: request.id, value };
+        }),
+      );
+    });
+  }
+
+  #answerAccount(
+    id: string,
+    running: RunningChild,
+    request: LocalServerMarketplaceRequest,
+    answer: Effect.Effect<LocalServerCommand, RemoteWorkflowError>,
+  ): void {
     Effect.runFork(
       Effect.forkIn(
         answer.pipe(
@@ -838,7 +885,7 @@ export class LocalServers {
         },
       ),
     );
-    const running: RunningChild = { child, stopping: false };
+    const running: RunningChild = { child, siteUploads: new Set(), stopping: false };
     this.#running.set(entry.id, running);
     if (this.#options.telemetryOff() !== telemetryOff) this.#send(entry.id, { type: "telemetry", off: !telemetryOff });
     const ready = Deferred.makeUnsafe<LocalServerReady, LocalServerFailure>();

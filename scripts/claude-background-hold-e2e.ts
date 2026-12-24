@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -172,8 +173,12 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     return this.#real.holdsBackgroundWork(threadId);
   }
 
-  releaseThread(externalThreadId: string) {
-    return this.#real.releaseThread(externalThreadId);
+  releaseThread(externalThreadId: string, resumes?: boolean) {
+    return this.#real.releaseThread(externalThreadId, resumes);
+  }
+
+  forgetBackgroundStop(externalThreadId: string) {
+    this.#real.forgetBackgroundStop(externalThreadId);
   }
 
   releaseIdleThreads() {
@@ -550,6 +555,85 @@ try {
   step("a wake that answers with no words still shows", () => {
     assert.equal(reaction.shown, true);
     assert.equal(reaction.quiet, false);
+  });
+
+  const startWorker = async (name: string) => {
+    const before = starts().length;
+    const created = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Loses its background work when OpenBot closes its process.",
+        avatarSeed: name.toLowerCase().replaceAll(" ", "-"),
+        avatarHue: null,
+        initialMessage: "Start a background task.",
+        provider: "claude",
+        model: CLAUDE_MODEL,
+      }),
+    );
+    const process = await waitFor(`${name}'s process`, () => starts()[before]);
+    await waitFor(`${name}'s first turn`, () => idle(created.id));
+    return { agentId: created.id, ...process };
+  };
+  const nextPrompt = async (agentId: string, taskId?: string) => {
+    const text = `Continue ${randomUUID()} without background work.`;
+    const sent = await runCauseEffect(agents.sendMessage({ agentId, text, ...(taskId ? { taskId } : {}) }));
+    const id = sent.deliveries[0]?.id;
+    assert.ok(id, "No delivery for the message after the stop.");
+    await waitFor("the turn after the stop", () => mailbox.getDelivery(id)?.delivery.status === "completed");
+    const entry = entries().find((candidate) => candidate.event === "user" && candidate.line?.includes(text));
+    assert.ok(entry?.line, "The stand-in got no message after the stop.");
+    return { line: entry.line, resume: starts().find(({ pid }) => pid === entry.pid)?.resume };
+  };
+  const LOST_WORK = "openbot_lost_background_work";
+  const checkStop = async (name: string, cause: string, close: (pid: number) => Promise<unknown> | boolean) => {
+    const lostWorker = await startWorker(name);
+    const before = starts().length;
+    await close(lostWorker.pid);
+    await waitFor(`${name}'s process to close`, () => !live().includes(lostWorker.pid));
+    const started = starts().length - before;
+    const told = await nextPrompt(lostWorker.agentId);
+    const after = await nextPrompt(lostWorker.agentId);
+    step(`${name}: the next message tells the agent once which work stopped, and why`, () => {
+      assert.equal(started, 0, "The stop starts no turn.");
+      assert.equal(told.resume, lostWorker.sessionId, "The next message resumes the same session.");
+      assert.ok(told.line.includes(cause), told.line);
+      assert.equal(told.line.split(`<${LOST_WORK}>`).length, 2, "The message has one note.");
+      assert.ok(told.line.includes(`bg-${lostWorker.pid}`), "The note must name the stopped command.");
+      assert.ok(!after.line.includes(LOST_WORK), "The note comes only once.");
+    });
+  };
+  await checkStop("Changed tools", "MCP servers or tools that you can use changed", () =>
+    runCauseEffect(agents.refreshAllAgentRuntimes("now")),
+  );
+  await checkStop("Provider restart", "OpenBot stopped or restarted Claude Code", () =>
+    runCauseEffect(agents.restartProvider("claude")),
+  );
+
+  await checkStop("Clean exit", "exited unexpectedly", (pid) => process.kill(pid, "SIGTERM"));
+
+  const threadOwner = await startWorker("Thread owner");
+  const thread = await runCauseEffect(
+    agents.startTask({ agentId: threadOwner.agentId, text: "Start a background task in a thread." }),
+  );
+  const threadSession = await waitFor("the thread's session", () =>
+    store.database.listProviderSessions(thread.threadId).find((session) => session.state === "active"),
+  );
+  const threadProcess = await waitFor("the thread's process", () =>
+    starts().find((entry) => entry.sessionId === threadSession.externalSessionId),
+  );
+  await waitFor("the thread's first turn", () => {
+    const conversation = agents.readTask(threadOwner.agentId, thread.id);
+    return conversation.activeTurnId === null && JSON.stringify(conversation.messages).includes("Started.");
+  });
+  await runCauseEffect(agents.refreshAllAgentRuntimes("now"));
+  await waitFor("the thread's process to close", () => !live().includes(threadProcess.pid));
+  const threadPrompt = await nextPrompt(threadOwner.agentId, thread.id);
+  step("a thread of the user gets its own note", () => {
+    assert.ok(threadPrompt.line.includes(`bg-${threadProcess.pid}`), threadPrompt.line);
+    assert.ok(
+      !threadPrompt.line.includes(`bg-${threadOwner.pid}`),
+      "The main chat's work is not in the thread's note.",
+    );
   });
 
   await sample("critical");

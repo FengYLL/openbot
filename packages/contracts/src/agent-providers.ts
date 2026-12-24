@@ -362,7 +362,8 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     displayName: "Pi",
     cliName: "Pi CLI",
     onboardingDescription: "Included with OpenBot",
-    signInMessage: "Use /login in Pi on the host computer. Close Pi when sign-in is complete.",
+    signInMessage:
+      "Pi has no model yet. Open Providers (Server settings > Providers on a server), open “Custom provider”, click “Add” and set “Runs on” to Pi. On a server, an owner or admin does this in the desktop or web app. You can also use /login in Pi on the host computer. Close Pi when sign-in is complete.",
     installGuideLink: null,
     defaultModel: "",
     legacyModelPrefix: null,
@@ -632,6 +633,12 @@ export const UNPOOLED_ACCOUNT_PROVIDERS = ["antigravity"] as const satisfies rea
 
 export function poolsProviderAccounts(provider: AgentProviderRef): boolean {
   return !isOneOf(UNPOOLED_ACCOUNT_PROVIDERS, provider);
+}
+
+export const TOOLLESS_REFUSED_PROVIDERS = ["muse"] as const satisfies readonly AgentProviderId[];
+
+export function providerRunsToolless(provider: AgentProviderRef): boolean {
+  return !isOneOf(TOOLLESS_REFUSED_PROVIDERS, provider);
 }
 
 export const KEY_ONLY_PROVIDERS = ["inception", "deepseek", "openrouter"] as const satisfies readonly AgentProviderId[];

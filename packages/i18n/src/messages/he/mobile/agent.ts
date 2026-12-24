@@ -352,6 +352,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "מפתח API {number}",
   "mobile.agent.runtime.accountApiKey": "מפתח API",
   "mobile.agent.runtime.accountUnsupported": "המארח הזה לא יכול לשנות את חשבון הסוכן מהתקן מרוחק.",
+  "mobile.agent.record.model.agent": "כמו הסוכן ({model}, {effort})",
+  "mobile.agent.record.model.own": "מודל אחר",
   "mobile.agent.runtime.model": "מודל",
   "mobile.agent.runtime.reasoning": "חשיבה",
   "mobile.agent.runtime.effort.none": "ללא",

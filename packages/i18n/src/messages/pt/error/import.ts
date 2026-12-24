@@ -89,6 +89,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: o modelo “{model}” ainda não está disponível aqui, então o agente usa o modelo padrão. Escolha o modelo de novo quando o provedor dele estiver pronto.",
   "error.import.transferSettingSkipped": "{name} não foi importado. {reason}",
+  "error.import.transferRoutineModelMissing":
+    '{name}: o modelo "{model}" da rotina "{routine}" ainda não está disponível aqui, então a rotina usa o modelo do agente.',
   "error.import.transferRunsSkipped": '{name}: o histórico de execuções da rotina "{routine}" não é importado.',
   "error.import.transferSharedSkillsSkipped":
     "Não foi possível ler as habilidades compartilhadas, então elas não estão no arquivo.",

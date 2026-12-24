@@ -99,6 +99,8 @@ export const messages = {
   "error.import.transferChannelInstructionsCut":
     "{name}: hanya {limit} karakter pertama instruksi saluran yang ada dalam file karena saluran baru dapat memuat {limit} karakter.",
   "error.import.transferSettingSkipped": "{name} tidak diimpor. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: model “{model}” untuk rutinitas “{routine}” belum tersedia di sini, jadi rutinitas memakai model agen.",
   "error.import.transferRunsSkipped": "{name}: riwayat pelaksanaan rutinitas “{routine}” tidak diimpor.",
   "error.import.transferSharedSkillsSkipped": "Keahlian bersama gagal dibaca sehingga tidak disertakan dalam file.",
   "error.import.transferSharedSkillsNotAdded": "Gagal menambahkan keahlian bersama dalam file ke server ini.",

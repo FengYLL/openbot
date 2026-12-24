@@ -673,6 +673,12 @@ import type {
 } from "./ipc-remote-sessions";
 import type { RetentionPolicy, RetentionPreview } from "./ipc-retention";
 import type {
+  ListRoutineModelsInput,
+  RoutineModelChoice,
+  RoutineModelEntry,
+  SetRoutineModelInput,
+} from "./ipc-routine-models";
+import type {
   ResendRoutineResultInput,
   RoutineResultConnectionOption,
   RoutineResultDelivery,
@@ -2233,6 +2239,10 @@ export const IPC_ENDPOINTS = {
     messageLink: scopedRequest<EmailMessageLinkInput, EmailMessageLinkResult>()("email:message-link"),
     locate: scopedRequest<EmailLocateInput, EmailLocateResult>()("email:locate"),
   },
+  routineModels: {
+    list: scopedRequest<ListRoutineModelsInput, RoutineModelEntry[], "required">()("routine-models:list"),
+    set: scopedRequest<SetRoutineModelInput, RoutineModelChoice | null, "required">()("routine-models:set"),
+  },
   routineResults: {
     options: scopedQuery<RoutineResultConnectionOption[], "required">()("routine-results:options"),
     destination: scopedRequest<RoutineResultRoutineInput, RoutineResultDestination | null, "required">()(
@@ -2670,6 +2680,7 @@ export const IPC_GROUP_PATHS = {
   workflows: "workflows",
   crm: "crm",
   email: "email",
+  routineModels: "routineModels",
   routineResults: "routineResults",
   billing: "billing",
   referral: "referral",

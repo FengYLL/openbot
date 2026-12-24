@@ -863,6 +863,8 @@ export const messages = {
     "OpenBot n’a pas pu se connecter au fournisseur du modèle. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, puis réessayez.\n{detail}",
   "error.provider.piToolInvalid": "L’outil a renvoyé un résultat non valide.",
   "error.provider.piSignIn": "Utilisez /login dans Pi sur l’ordinateur hôte. Fermez Pi une fois la connexion terminée.",
+  "error.provider.piSetup":
+    "Pi n’a pas encore de modèle. Ouvrez Fournisseurs (Réglages du serveur > Fournisseurs sur un serveur), ouvrez « Fournisseur personnalisé », cliquez sur « Ajouter » et réglez « S’exécute avec » sur Pi. Sur un serveur, un propriétaire ou un administrateur le fait dans l’app de bureau ou web. Vous pouvez aussi utiliser /login dans Pi sur l’ordinateur hôte. Fermez Pi une fois la connexion terminée.",
   "error.provider.museBusy": "La session Muse Code est occupée.",
   "error.provider.museStopped": "Le client Muse Code n’est pas en cours d’exécution.",
   "error.provider.museUnexpectedProvider": "Muse Code a renvoyé un fournisseur de modèles inattendu.",

@@ -83,6 +83,8 @@ export const messages = {
   "error.import.transferChannelInstructionsCut":
     "{name}: ไฟล์มีเฉพาะ {limit} อักขระแรกของคำสั่งช่อง เนื่องจากช่องใหม่มีได้ {limit} อักขระ",
   "error.import.transferSettingSkipped": "ไม่ได้นำเข้า {name} {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: โมเดล “{model}” ของงานประจำ “{routine}” ยังใช้ที่นี่ไม่ได้ งานประจำจึงใช้โมเดลของเอเจนต์",
   "error.import.transferRunsSkipped": "{name}: ไม่ได้นำเข้าประวัติการทำงานของงานประจำ “{routine}”",
   "error.import.transferSharedSkillsSkipped": "อ่านสกิลที่แชร์ไม่สำเร็จ จึงไม่มีอยู่ในไฟล์",
   "error.import.transferSharedSkillsNotAdded": "เพิ่มสกิลที่แชร์ในไฟล์ลงในเซิร์ฟเวอร์นี้ไม่สำเร็จ",

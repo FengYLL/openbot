@@ -1813,18 +1813,21 @@ export async function createApplicationServices({
   const sharedGames = new SharedGamesStore(join(workspaceData, SHARED_GAMES_FILE));
   await runCauseEffect(sharedGames.initialize());
   const hostedSites = new HostedSiteDesktopService(
-    centralAuth,
+    localServerChild ? localServerMarketplace : centralAuth,
     () => {
       const hostId = teamStore.getIdentity()?.serverId;
       return hostId ? centralAuth.hostSiteCredential(hostId) : null;
     },
     (siteId) =>
       Effect.all([dashboardPages.clearPublicationForSite(siteId), sharedGames.forgetSite(siteId)], { discard: true }),
-    {
-      hostId: () => teamStore.getIdentity()?.serverId ?? null,
-      register: () => host.register(),
-      warn: (message, cause) => logger.warn(message, toLogValue(cause)),
-    },
+    localServerChild
+      ? null
+      : {
+          hostId: () => teamStore.getIdentity()?.serverId ?? null,
+          register: () => host.register(),
+          warn: (message, cause) => logger.warn(message, toLogValue(cause)),
+        },
+    localServerChild ? localServerMarketplace : null,
   );
   const billing = new BillingDesktopService(centralAuth, openLink);
   const referral = new ReferralDesktopService(centralAuth, openLink);
@@ -5590,8 +5593,8 @@ export async function createApplicationServices({
                 toRemoteWorkflowError,
               ),
             apiOrigin: new URL(centralAuth.resolveApiUrl("/")).origin,
-            requestAuthorized: (path, init) =>
-              centralAuth.requestAuthorized(path, init, (value) => value).pipe(toRemoteWorkflowError),
+            requestAuthorized: (path, init, timeoutMs) =>
+              centralAuth.requestAuthorized(path, init, (value) => value, timeoutMs).pipe(toRemoteWorkflowError),
             downloadAuthorized: (path) => centralAuth.downloadAuthorized(path).pipe(toRemoteWorkflowError),
           },
           log: {

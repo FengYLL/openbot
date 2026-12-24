@@ -75,6 +75,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบช่อง",
   "error.team.routineCheckScriptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสคริปต์ตรวจสอบของงานประจำ",
   "error.team.routineEndTimesUnsupported": "การเชื่อมต่อนี้ไม่รองรับเวลาสิ้นสุดของงานประจำ",
+  "error.team.routineModelsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเลือกโมเดลของงานประจำ",
   "error.team.historyDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบประวัติ",
   "error.team.channelTaskCancelUnsupported": "การเชื่อมต่อนี้ไม่รองรับการยกเลิกงานในช่อง",
   "error.team.membersCannotDeleteChannels": "สมาชิกไม่สามารถลบช่อง",

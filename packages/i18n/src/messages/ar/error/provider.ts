@@ -794,6 +794,8 @@ export const messages = {
     "تعذّر على OpenBot الاتصال بمزوّد النموذج. تحقق من اتصال الشبكة للحاسوب الذي يشغّل OpenBot، ثم أعد المحاولة.\n{detail}",
   "error.provider.piToolInvalid": "أرجعت الأداة نتيجة غير صالحة.",
   "error.provider.piSignIn": "استخدم /login في Pi على الحاسوب المضيف. أغلق Pi عند اكتمال تسجيل الدخول.",
+  "error.provider.piSetup":
+    "لا يملك Pi أي نموذج بعد. افتح المزوّدون (إعدادات الخادم > المزوّدون على الخادم)، وافتح «مزوّد مخصص»، وانقر «إضافة»، واضبط «يعمل على» على Pi. على الخادم، يفعل ذلك المالك أو المسؤول في تطبيق سطح المكتب أو تطبيق الويب. يمكنك أيضًا استخدام /login في Pi على الحاسوب المضيف. أغلق Pi عند اكتمال تسجيل الدخول.",
   "error.provider.museBusy": "جلسة Muse Code مشغولة.",
   "error.provider.museStopped": "عميل Muse Code لا يعمل.",
   "error.provider.museUnexpectedProvider": "أرجع Muse Code مزوّد نموذج غير متوقع.",

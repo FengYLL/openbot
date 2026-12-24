@@ -86,6 +86,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: モデル「{model}」はまだここで利用できないため、エージェントはデフォルトのモデルを使います。プロバイダーの準備ができたら、モデルを選択し直してください。",
   "error.import.transferSettingSkipped": "{name} はインポートされません。{reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: ルーティン「{routine}」のモデル「{model}」はここではまだ利用できないため、エージェントのモデルを使用します。",
   "error.import.transferRunsSkipped": "{name}: ルーティン「{routine}」の実行履歴はインポートされません。",
   "error.import.transferSharedSkillsSkipped": "共有スキルを読み込めなかったため、ファイルに含まれていません。",
   "error.import.transferSharedSkillsNotAdded": "ファイル内の共有スキルをこのサーバーに追加できませんでした。",

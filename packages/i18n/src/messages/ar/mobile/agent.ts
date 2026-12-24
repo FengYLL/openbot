@@ -384,6 +384,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "مفتاح API {number}",
   "mobile.agent.runtime.accountApiKey": "مفتاح API",
   "mobile.agent.runtime.accountUnsupported": "لا يستطيع هذا المضيف تغيير حساب الوكيل من جهاز بعيد.",
+  "mobile.agent.record.model.agent": "مثل الوكيل ({model}، {effort})",
+  "mobile.agent.record.model.own": "نموذج آخر",
   "mobile.agent.runtime.model": "النموذج",
   "mobile.agent.runtime.reasoning": "الاستدلال",
   "mobile.agent.runtime.effort.none": "بلا",

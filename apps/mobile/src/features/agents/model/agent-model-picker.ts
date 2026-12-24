@@ -15,6 +15,7 @@ export interface AgentModelPickerRequest {
   model: string | undefined;
   accountModels: readonly AgentModelOption[];
   shows: (option: AgentModelOption) => boolean;
+  anyProvider?: boolean;
   choose: (option: AgentModelOption) => void;
 }
 

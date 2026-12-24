@@ -361,6 +361,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
   "mobile.agent.runtime.accountApiKey": "API-sleutel",
   "mobile.agent.runtime.accountUnsupported": "Deze host kan het agentaccount niet wijzigen vanaf een extern apparaat.",
+  "mobile.agent.record.model.agent": "Zelfde als agent ({model}, {effort})",
+  "mobile.agent.record.model.own": "Ander model",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Redeneren",
   "mobile.agent.runtime.effort.none": "Geen",

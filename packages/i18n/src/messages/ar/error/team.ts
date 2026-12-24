@@ -83,6 +83,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "حذف القنوات غير مدعوم في هذا الاتصال.",
   "error.team.routineCheckScriptsUnsupported": "هذا الاتصال لا يدعم نصوص فحص المهام الدورية.",
   "error.team.routineEndTimesUnsupported": "هذا الاتصال لا يدعم وقت انتهاء المهام الدورية.",
+  "error.team.routineModelsUnsupported": "هذا الاتصال لا يدعم اختيار نموذج للمهام الدورية.",
   "error.team.historyDeleteUnsupported": "حذف السجل غير مدعوم في هذا الاتصال.",
   "error.team.channelTaskCancelUnsupported": "إلغاء مهام القنوات غير مدعوم في هذا الاتصال.",
   "error.team.membersCannotDeleteChannels": "لا يمكن للأعضاء حذف القنوات.",

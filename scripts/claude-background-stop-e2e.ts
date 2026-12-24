@@ -97,7 +97,10 @@ process.stdin.on("data", (chunk) => {
         }
       }
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: {} } });
-    } else if (message.type === "user") turn(line);
+    } else if (message.type === "user") {
+      log({ event: "user", line });
+      turn(line);
+    }
   }
 });
 process.stdin.on("end", () => exit("stdin"));
@@ -162,8 +165,8 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     return this.#real.stopBackgroundWork(threadId);
   }
 
-  releaseThread(externalThreadId: string) {
-    return this.#real.releaseThread(externalThreadId);
+  releaseThread(externalThreadId: string, resumes?: boolean) {
+    return this.#real.releaseThread(externalThreadId, resumes);
   }
 
   releaseIdleThreads() {
@@ -228,7 +231,8 @@ async function waitFor<T>(
 
 interface ProcessEntry {
   pid: number;
-  event: "start" | "exit" | "stop-task";
+  event: "start" | "exit" | "stop-task" | "user";
+  line?: string;
   resume?: string | null;
   sessionId?: string;
   taskId?: string;
@@ -307,6 +311,20 @@ try {
     assert.equal(exited(stopping.process.pid), false, "A job that stopped needs no process restart.");
   });
 
+  await runCauseEffect(agents.refreshAllAgentRuntimes("now"));
+  await waitFor("the process to close after a tools change", () => exited(stopping.process.pid));
+  const afterChange = await runCauseEffect(
+    agents.sendMessage({ agentId: stopping.agent.id, text: "After the change." }),
+  );
+  const afterChangeId = afterChange.deliveries[0]?.id;
+  assert.ok(afterChangeId, "No delivery for the message after the change.");
+  await waitFor("the turn after the change", () => mailbox.getDelivery(afterChangeId)?.delivery.status === "completed");
+  step("a tools change after Stop does not report the stopped job", () => {
+    const line = entries().find((entry) => entry.event === "user" && entry.line?.includes("After the change."))?.line;
+    assert.ok(line, "The stand-in got no message after the change.");
+    assert.ok(!line.includes("openbot_lost_background_work"), line);
+  });
+
   const stuck = await startAgent("Stuck", "Start a stuck background task.");
   const startsBeforeStop = starts().length;
   await runCauseEffect(agents.stopBackgroundWork(stuck.agent.id));
@@ -328,6 +346,11 @@ try {
   assert.equal(status, "completed", mailbox.getDelivery(deliveryId)?.delivery.error ?? status);
   step("the next message resumes the same session", () => {
     assert.equal(starts().at(-1)?.resume, stuck.process.sessionId);
+  });
+  step("the next message does not report work that the user stopped", () => {
+    const line = entries().find((entry) => entry.event === "user" && entry.line?.includes("Go on."))?.line;
+    assert.ok(line, "The stand-in got no next message.");
+    assert.ok(!line.includes("openbot_lost_background_work"), line);
   });
   report.passed = report.steps.every((entry) => entry.passed);
 } catch (error) {

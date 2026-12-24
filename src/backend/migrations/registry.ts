@@ -78,7 +78,8 @@ import { migration as migration0084 } from "./0084-deferred-message-search";
 import { migration as migration0085 } from "./0085-agent-memory-archive";
 import { migration as migration0086 } from "./0086-proactive-assistance";
 import { migration as migration0087 } from "./0087-agent-routine-end-time";
-import { migration as migration0088 } from "./0088-thread-message-recovery-index";
+import { migration as migration0088 } from "./0088-agent-routine-models";
+import { migration as migration0089 } from "./0089-thread-message-recovery-index";
 import type { OpenBotMigration } from "./migration";
 
 /** Every migration, in order. A new migration is a new file with the next version, added at the end. */
@@ -164,4 +165,5 @@ export const MIGRATIONS: readonly OpenBotMigration[] = [
   migration0086,
   migration0087,
   migration0088,
+  migration0089,
 ];

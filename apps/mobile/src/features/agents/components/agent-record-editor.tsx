@@ -56,6 +56,7 @@ import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import { Check } from "@/shared/ui/icons";
 import { InstructionsLimit, instructionsTooLong } from "./instructions-limit";
 import { RoutineEndTimeSection, routineEndTimePassed, sameRoutineEndTime } from "./routine-end-time";
+import { RoutineModelSection } from "./routine-model";
 import { type RoutineResultChoice, RoutineResultDestinationSection } from "./routine-result-destination";
 import { RoutineScheduleFields } from "./routine-schedule-fields";
 import { type RoutineTriggerChoice, RoutineTriggerPicker } from "./routine-trigger-picker";
@@ -538,6 +539,7 @@ export function RoutineEditor({
   const routineResults = useMobileWorkspaceSelector((current) => current.canManageRoutineResults(agent.serverId));
   const checkScripts = useMobileWorkspaceSelector((current) => current.canManageRoutineCheckScripts(agent.serverId));
   const endTimesSupported = useMobileWorkspaceSelector((current) => current.canUseRoutineEndTimes(agent.serverId));
+  const routineModels = useMobileWorkspaceSelector((current) => current.canUseRoutineModels(agent.serverId));
   const access = useAgentAccessLevels(agent.serverId);
   const managesAgent = !access.limited || access.level(agent.id) === "manage";
   const agentSecretSupported = useMobileWorkspaceSelector((current) =>
@@ -979,6 +981,14 @@ export function RoutineEditor({
             </Typography.Paragraph>
           </SettingsRow>
         </SettingsSection>
+      ) : null}
+      {routineModels && !port && routine ? (
+        <RoutineModelSection
+          agentId={agent.id}
+          serverId={agent.serverId}
+          routineId={routine.id}
+          disabled={disabled || !managesAgent}
+        />
       ) : null}
       {checkScripts && !port && routine ? (
         <RoutineCheckScriptSection agent={agent} routineId={routine.id} disabled={disabled} />

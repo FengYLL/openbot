@@ -48,6 +48,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "Langkah model hanya dapat membaca gambar PNG, JPEG, GIF, dan WebP. Hubungkan gambar dengan salah satu format tersebut.",
   "error.workflow.modelUnavailable": "Model pada langkah ini tidak tersedia. Pilih model lain untuk langkah ini.",
+  "error.workflow.providerNoSteps":
+    "{provider} tidak dapat menjalankan langkah alur kerja. Pilih model dari penyedia lain untuk langkah ini.",
   "error.workflow.providerBusy": "Penyedia sedang sibuk. Tunggu beberapa menit, lalu jalankan langkah ini lagi.",
   "error.workflow.providerOffline":
     "OpenBot gagal menghubungi penyedia. Periksa koneksi internet, lalu jalankan langkah ini lagi.",

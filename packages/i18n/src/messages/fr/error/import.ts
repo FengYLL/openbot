@@ -90,6 +90,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name} : le modèle « {model} » n’est pas encore disponible ici, donc l’agent utilise le modèle par défaut. Choisissez de nouveau le modèle quand son fournisseur est prêt.",
   "error.import.transferSettingSkipped": "{name} n’est pas importé. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name} : le modèle « {model} » de la routine « {routine} » n’est pas encore disponible ici. La routine utilise le modèle de l’agent.",
   "error.import.transferRunsSkipped":
     "{name} : l’historique des exécutions de la routine « {routine} » n’est pas importé.",
   "error.import.transferSharedSkillsSkipped":

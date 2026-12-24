@@ -1,9 +1,11 @@
-import { spawnSync } from "node:child_process";
+import { ChildProcess, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { siteLimitForPlan } from "@openbot/contracts/billing";
 import {
@@ -30,6 +32,9 @@ import { ProviderClientOperationError } from "../src/backend/provider-client-eff
 import { CentralAuthOperationError } from "../src/main/central-auth-effects";
 import { AuthApiError } from "../src/main/central-auth-manager";
 import { type HostedSiteAuthClient, HostedSiteDesktopService } from "../src/main/hosted-site-service";
+import { formatLocalServerReady, LocalServerMarketplace } from "../src/main/local-server-child";
+import { LocalServers } from "../src/main/local-servers/local-servers";
+import { toRemoteWorkflowError } from "../src/main/remote-service-effects";
 import { readAppsD1Truth, requireAppsD1TruthOnMain } from "./apps-d1-truth";
 import { developmentChildEnvironment } from "./development-environment";
 
@@ -52,6 +57,7 @@ const SCENARIOS = [
   "leaked-claim",
   "desktop-recovery",
   "own-site-recovery",
+  "extra-server",
 ] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
@@ -466,6 +472,7 @@ async function expectList(
 
 const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
   "own-site-recovery": recoverOwnSite,
+  "extra-server": publishFromExtraServer,
   async "free-pool"(account) {
     const first = account.addServer("first");
     const second = account.addServer("second");
@@ -1082,6 +1089,173 @@ async function recoverOwnSite(account: Account) {
     const shown = userErrorMessage(new Error(sourceText("error.site.notListedHere")), HIDDEN_FALLBACK, locale);
     const own = sourceTranslateFor(locale)("error.site.notListedHere");
     check(`the app shows the refusal (${locale})`, shown === own && own.length <= 300, `${own.length} characters`);
+  }
+}
+
+class PipeChild extends ChildProcess {
+  readonly input = new PassThrough();
+  readonly output = new PassThrough();
+  override stdin: ChildProcess["stdin"] = this.input;
+  override stdout: ChildProcess["stdout"] = this.output;
+  override stderr: ChildProcess["stderr"] = null;
+  override readonly stdio: ChildProcess["stdio"] = [this.input, this.output, null, undefined, undefined];
+
+  constructor(ready: string) {
+    super();
+    setImmediate(() => this.output.write(ready));
+  }
+
+  override kill(signal?: NodeJS.Signals | number): boolean {
+    setImmediate(() => this.emit("exit", null, typeof signal === "string" ? signal : null));
+    return true;
+  }
+}
+
+async function publishFromExtraServer(account: Account) {
+  const root = mkdtempSync(join(tmpdir(), "openbot-extra-server-"));
+  const server = account.addServer("extra");
+  const other = account.addServer("other");
+  const check = (step: string, passed: boolean, detail: string) => record("extra-server", step, passed, detail);
+  let fault: Fault | null = null;
+  let published = true;
+  const client = account.client(() => fault);
+  const child = new PipeChild(
+    formatLocalServerReady({
+      serverId: server.id,
+      serverName: "Extra server",
+      apiUrl: "http://127.0.0.1:45123",
+      fingerprint: "fingerprint",
+      publicKey: "public-key",
+      ownerMemberId: "owner",
+    }),
+  );
+  const desktop = new LocalServers({
+    registryPath: join(root, "servers.json"),
+    userDataRoot: join(root, "local-servers"),
+    agentRoot: join(root, "agents"),
+    runtimeRoot: join(root, "runtimes"),
+    cipher: { encrypt: (value) => Buffer.from(value), decrypt: (value) => Buffer.from(value).toString() },
+    remoteServers: {
+      setThisComputerServers: () => undefined,
+      setRegisteredThisComputerServers: () => undefined,
+      attachLocalServer: (input) =>
+        Effect.succeed({
+          notificationsMuted: false,
+          notificationsMutedUntil: null,
+          notificationLevel: "all",
+          id: input.serverId,
+          kind: "remote",
+          apiUrl: input.apiUrl,
+          remoteDesktopAvailable: false,
+          logoUrl: null,
+          name: "Extra",
+          role: "owner",
+          state: "online",
+          active: false,
+          thisComputer: true,
+        }),
+      detachLocalServer: () => Effect.void,
+    },
+    account: {
+      accountId: () => account.id,
+      accountPending: () => false,
+      register: () => Effect.void,
+      registerRetryAfterMs: () => null,
+      credential: () => server.token,
+      listMembers: () => Effect.succeed([]),
+      remove: () => Effect.void,
+      apiOrigin: new URL(account.api).origin,
+      requestAuthorized: (path, init, timeoutMs) =>
+        client.requestAuthorized(path, init, (value) => value, timeoutMs).pipe(toRemoteWorkflowError),
+      downloadAuthorized: () => Effect.succeed(new Uint8Array()),
+    },
+    command: { executable: "openbot", args: [] },
+    trash: () => Promise.resolve(),
+    log: { info: () => undefined, warn: () => undefined },
+    platform: "linux",
+    telemetryOff: () => false,
+    spawn: () => child,
+  });
+  const bridge = new LocalServerMarketplace(
+    (line) => child.output.write(line),
+    (path) => path,
+  );
+  bridge.setSignedIn(true);
+  createInterface({ input: child.input }).on("line", (line) => {
+    const command = JSON.parse(line);
+    if (command.type === "marketplace") bridge.answer(command);
+  });
+  const service = new HostedSiteDesktopService(
+    bridge,
+    () => (published ? { hostId: server.id, machineToken: "a token that the desktop app must replace" } : null),
+    undefined,
+    null,
+    bridge,
+  );
+  const failure = (operation: ReturnType<typeof service.publish> | ReturnType<typeof service.delete>) =>
+    runCauseEffect(operation).then(
+      () => "accepted",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+  try {
+    await Effect.runPromise(desktop.load());
+    await Effect.runPromise(desktop.initialize());
+    await runCauseEffect(desktop.create("Extra server", "device"));
+    const sourcePath = join(root, "site");
+    mkdirSync(sourcePath);
+    writeFileSync(join(sourcePath, "index.html"), "<!doctype html><title>Extra</title>");
+    writeFileSync(join(sourcePath, "picture.png"), randomBytes(10 * 1024 * 1024 - 1024));
+    const input = { sourcePath, title: "Extra", description: "A site of an extra server" };
+
+    const site = await runCauseEffect(service.publish(input));
+    check("a site of almost 10 MB is published", site.serverId === server.id, `${site.size} bytes`);
+    const title = "Second\u2028line\u2029end";
+    const replaced = await runCauseEffect(service.replace({ ...input, title, siteId: site.id }));
+    check("a replacement keeps the address", replaced.url === site.url, replaced.url);
+    check("a title with line separators arrives complete", replaced.title === title, JSON.stringify(replaced.title));
+
+    await account.publishMany(null, 1);
+    const listed = await runCauseEffect(service.list());
+    check(
+      "the list holds only the sites of this server",
+      listed.sites.length === 1 && listed.sites[0]?.id === site.id && listed.used === 1,
+      `${listed.sites.length} listed, used ${listed.used}`,
+    );
+
+    account.moveSite(site.id, other.id);
+    const foreignReplace = await failure(service.replace({ ...input, siteId: site.id }));
+    const foreignDelete = await failure(service.delete(site.id));
+    check(
+      "a site of another server is refused",
+      foreignReplace !== "accepted" && foreignDelete !== "accepted",
+      `${foreignReplace} / ${foreignDelete}`,
+    );
+    account.moveSite(site.id, server.id);
+
+    rmSync(join(sourcePath, "picture.png"));
+    fault = { step: "activate", kind: "connection-lost" };
+    const lost = await failure(service.publish({ ...input, title: "Lost" }));
+    fault = null;
+    const [unconfirmed = ""] = sourceText("error.site.uploadUnconfirmed", { minutes: 15, reason: "" }).split("15");
+    check("a lost connection keeps its explanation", lost.startsWith(unconfirmed), lost);
+
+    bridge.setSignedIn(false);
+    fault = { step: "all", kind: "offline" };
+    const offline = await failure(service.delete(site.id));
+    fault = null;
+    check("an account service outage does not ask for a sign-in", offline === "fetch failed", offline);
+    published = false;
+    const signedOut = await failure(service.publish(input));
+    check("a signed-out desktop app asks for a sign-in", signedOut === sourceText("error.auth.signInFirst"), signedOut);
+    bridge.setSignedIn(true);
+    published = true;
+
+    await runCauseEffect(service.delete(site.id));
+    const left = await runCauseEffect(service.list());
+    check("a deleted site leaves the list", !left.sites.some((entry) => entry.id === site.id), `used ${left.used}`);
+  } finally {
+    await Effect.runPromise(desktop.stop());
+    rmSync(root, { recursive: true, force: true });
   }
 }
 

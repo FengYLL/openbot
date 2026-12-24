@@ -96,6 +96,8 @@ export const messages = defineMessages("error.import", {
   "error.import.transferChannelInstructionsCut":
     "{name}: only the first {limit} characters of the channel instructions are in the file, because a new channel can have {limit}.",
   "error.import.transferSettingSkipped": "{name} is not imported. {reason}",
+  "error.import.transferRoutineModelMissing":
+    '{name}: the model "{model}" of routine "{routine}" is not available here yet, so the routine uses the agent\'s model.',
   "error.import.transferRunsSkipped": "{name}: the run history of the routine “{routine}” is not imported.",
   "error.import.transferSharedSkillsSkipped": "The shared skills could not be read, so they are not in the file.",
   "error.import.transferSharedSkillsNotAdded": "The shared skills in the file could not be added to this server.",

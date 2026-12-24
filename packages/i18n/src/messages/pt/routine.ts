@@ -356,6 +356,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "Explique o que este canal deve fazer.",
   "routine.settings.instructionNoUpdateHint":
     "Para ficar em silêncio quando não houver nada a reportar, peça ao agente para responder [[no-update]].",
+  "routine.settings.model.agent": "Igual ao agente ({model}, {effort})",
+  "routine.settings.model.own": "Outro modelo",
+  "routine.settings.model.saveFailed": "A rotina foi salva, mas o modelo não. Tente de novo.",
   "routine.settings.limitPolicy": "Se a conta estiver no limite",
   "routine.settings.limitPolicy.wait": "Aguardar e executar após a renovação do limite",
   "routine.settings.limitPolicy.skip": "Pular esta execução",

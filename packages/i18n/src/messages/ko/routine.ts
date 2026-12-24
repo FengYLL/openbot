@@ -365,6 +365,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "이 채널이 할 일을 설명해 주세요.",
   "routine.settings.instructionNoUpdateHint":
     "보고할 내용이 없을 때 조용히 있으려면 에이전트에게 [[no-update]]로 답하도록 요청하세요.",
+  "routine.settings.model.agent": "에이전트와 동일 ({model}, {effort})",
+  "routine.settings.model.own": "다른 모델",
+  "routine.settings.model.saveFailed": "루틴은 저장됐지만 모델은 저장되지 않았어요. 다시 시도해 주세요.",
   "routine.settings.limitPolicy": "계정이 한도에 도달했을 때",
   "routine.settings.limitPolicy.wait": "초기화될 때까지 기다렸다가 실행",
   "routine.settings.limitPolicy.skip": "이번 실행 건너뛰기",

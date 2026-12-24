@@ -99,6 +99,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: het model “{model}” is hier nog niet beschikbaar, dus de agent gebruikt het standaardmodel. Kies het model opnieuw als de aanbieder klaar is.",
   "error.import.transferSettingSkipped": "{name} is niet geïmporteerd. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: het model “{model}” van routine “{routine}” is hier nog niet beschikbaar. De routine gebruikt het model van de agent.",
   "error.import.transferRunsSkipped": "{name}: de rungeschiedenis van routine “{routine}” is niet geïmporteerd.",
   "error.import.transferSharedSkillsSkipped":
     "De gedeelde vaardigheden konden niet worden gelezen, dus ze staan niet in het bestand.",

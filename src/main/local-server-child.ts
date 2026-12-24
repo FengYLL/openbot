@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Socket } from "node:net";
 import { isAbsolute } from "node:path";
 import type { Readable } from "node:stream";
+import { HOSTED_SITE_RELEASE_ON_FAILURE_HEADER } from "@openbot/contracts/hosted-sites";
 import type { AgentSummary } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Schema, Semaphore } from "effect";
@@ -20,6 +21,9 @@ const LOCAL_SERVER_WORKING_DELAY_MS = 100;
 const LOCAL_SERVER_MEMBERS_TIMEOUT_MS = 30_000;
 const LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX = "OPENBOT_LOCAL_SERVER_REQUEST marketplace ";
 const LOCAL_SERVER_MARKETPLACE_TIMEOUT_MS = 60_000;
+const LOCAL_SERVER_ANSWER_MARGIN_MS = 20_000;
+const LOCAL_SERVER_CONCURRENT_FILES = 2;
+const LOCAL_SERVER_REQUEST_HEADERS = ["Content-Type", "Idempotency-Key", HOSTED_SITE_RELEASE_ON_FAILURE_HEADER];
 
 export const LOCAL_SERVER_CONTROL_FD = 3;
 
@@ -76,6 +80,7 @@ const localServerCommandSchema = Schema.Union([
     status: Schema.optional(Schema.Number),
     code: Schema.optional(Schema.String),
     retryAfterSeconds: Schema.optional(Schema.Number),
+    transportFailure: Schema.optional(Schema.String),
   }),
 ]);
 export type LocalServerCommand = typeof localServerCommandSchema.Type;
@@ -84,8 +89,13 @@ type ParsedLocalServerCommand =
   | { type: "members"; members: RemoteMemberRecord[] };
 const decodeLocalServerCommand = Schema.decodeUnknownSync(localServerCommandSchema);
 
+function jsonLine(value: LocalServerCommand | LocalServerMarketplaceRequest): string {
+  const json = JSON.stringify(value).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+  return `${json}\n`;
+}
+
 export function formatLocalServerCommand(command: LocalServerCommand): string {
-  return `${JSON.stringify(command)}\n`;
+  return jsonLine(command);
 }
 
 export function formatLocalServerMembersRequest(): string {
@@ -103,13 +113,16 @@ function parseLocalServerCommand(line: string): ParsedLocalServerCommand | null 
 
 const localServerMarketplaceRequestSchema = Schema.Struct({
   id: Schema.String,
-  method: Schema.Literals(["GET", "POST"]),
+  method: Schema.Literals(["GET", "POST", "PUT", "DELETE"]),
   path: Schema.String,
   download: Schema.Boolean,
   body: Schema.optional(Schema.String),
+  bytes: Schema.optional(Schema.String),
+  headers: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 export type LocalServerMarketplaceRequest = typeof localServerMarketplaceRequestSchema.Type;
 const decodeLocalServerMarketplaceRequest = Schema.decodeUnknownSync(localServerMarketplaceRequestSchema);
+const isLocalServerRequestMethod = Schema.is(localServerMarketplaceRequestSchema.fields.method);
 
 export function parseLocalServerMarketplaceRequest(line: string): LocalServerMarketplaceRequest | null {
   if (!line.startsWith(LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX)) return null;
@@ -170,7 +183,28 @@ function requestFailed(): CentralAuthOperationError {
   return new CentralAuthOperationError({ cause: new Error(sourceText("error.team.requestFailed")) });
 }
 
+function transportFailure(name: string, message: string): Error {
+  return name === "TypeError" ? new TypeError(message) : Object.assign(new Error(message), { name });
+}
+
+function requestTimedOut(): CentralAuthOperationError {
+  return new CentralAuthOperationError({
+    cause: transportFailure("TimeoutError", sourceText("error.team.requestFailed")),
+  });
+}
+
+export function pickHeaders(headers: HeadersInit | undefined, names: readonly string[]): Record<string, string> {
+  const sent = new Headers(headers);
+  return Object.fromEntries(
+    names.flatMap((name) => {
+      const value = sent.get(name);
+      return value === null ? [] : [[name, value]];
+    }),
+  );
+}
+
 function answerFailure(answer: LocalServerMarketplaceAnswer & { error: string }): Error {
+  if (answer.transportFailure !== undefined) return transportFailure(answer.transportFailure, answer.error);
   if (answer.status === undefined || answer.code === undefined) return new Error(answer.error);
   return new AuthApiError(answer.status, answer.code, answer.error, answer.retryAfterSeconds);
 }
@@ -179,6 +213,7 @@ export class LocalServerMarketplace {
   readonly #write: (line: string) => void;
   readonly #resolveApiUrl: (path: string) => string;
   readonly #pending = new Map<string, Deferred.Deferred<LocalServerMarketplaceAnswer, CentralAuthOperationError>>();
+  readonly #files = Semaphore.makeUnsafe(LOCAL_SERVER_CONCURRENT_FILES);
   #signedIn = false;
 
   constructor(write: (line: string) => void, resolveApiUrl: (path: string) => string) {
@@ -202,8 +237,9 @@ export class LocalServerMarketplace {
     path: string,
     init: RequestInit,
     decoder: (value: unknown) => T,
+    timeoutMs?: number,
   ): Effect.Effect<T, CentralAuthOperationError> {
-    return this.#ask(path, init, false).pipe(
+    return this.#ask(path, init, false, timeoutMs).pipe(
       Effect.flatMap((answer) =>
         Effect.try({ try: () => decoder(answer.value), catch: (cause) => new CentralAuthOperationError({ cause }) }),
       ),
@@ -237,10 +273,11 @@ export class LocalServerMarketplace {
     path: string,
     init: RequestInit,
     download: boolean,
+    timeoutMs?: number,
   ): Effect.Effect<LocalServerMarketplaceAnswer, CentralAuthOperationError> {
-    return Effect.suspend(() => {
+    const answer = Effect.suspend(() => {
       const method = init.method ?? "GET";
-      if (method !== "GET" && method !== "POST") return Effect.fail(requestFailed());
+      if (!isLocalServerRequestMethod(method)) return Effect.fail(requestFailed());
       const id = randomUUID();
       const pending = Deferred.makeUnsafe<LocalServerMarketplaceAnswer, CentralAuthOperationError>();
       this.#pending.set(id, pending);
@@ -250,16 +287,19 @@ export class LocalServerMarketplace {
         path,
         download,
         ...(typeof init.body === "string" ? { body: init.body } : {}),
+        ...(init.body instanceof ArrayBuffer ? { bytes: Buffer.from(init.body).toString("base64") } : {}),
+        headers: pickHeaders(init.headers, LOCAL_SERVER_REQUEST_HEADERS),
       };
-      this.#write(`${LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX}${JSON.stringify(request)}\n`);
+      this.#write(`${LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX}${jsonLine(request)}`);
       return Deferred.await(pending).pipe(
         Effect.timeoutOrElse({
-          duration: LOCAL_SERVER_MARKETPLACE_TIMEOUT_MS,
-          orElse: () => Effect.fail(requestFailed()),
+          duration: Math.max(LOCAL_SERVER_MARKETPLACE_TIMEOUT_MS, (timeoutMs ?? 0) + LOCAL_SERVER_ANSWER_MARGIN_MS),
+          orElse: () => Effect.fail(timeoutMs === undefined ? requestFailed() : requestTimedOut()),
         }),
         Effect.ensuring(Effect.sync(() => this.#pending.delete(id))),
       );
     });
+    return init.body instanceof ArrayBuffer ? this.#files.withPermit(answer) : answer;
   }
 }
 

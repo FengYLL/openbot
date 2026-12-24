@@ -2957,9 +2957,7 @@ export function createWebWorkspace(
       aroundReads.set(id, (aroundReads.get(id) ?? 0) + 1);
       setState((draft) => {
         const item = draft.conversations[id];
-        if (!item?.around) return;
-        item.around = false;
-        item.trimmed = true;
+        if (item?.around) item.trimmed = true;
       });
       return refresh();
     },

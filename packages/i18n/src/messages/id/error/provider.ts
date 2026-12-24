@@ -842,6 +842,8 @@ export const messages = {
     "OpenBot gagal terhubung ke penyedia model. Periksa koneksi jaringan komputer yang menjalankan OpenBot, lalu coba lagi.\n{detail}",
   "error.provider.piToolInvalid": "Alat mengembalikan hasil yang tidak valid.",
   "error.provider.piSignIn": "Gunakan /login di Pi pada komputer host. Tutup Pi setelah proses masuk selesai.",
+  "error.provider.piSetup":
+    "Pi belum memiliki model. Buka Penyedia (Pengaturan server > Penyedia di server), buka “Penyedia khusus”, klik “Tambah”, lalu atur “Berjalan di” ke Pi. Di server, pemilik atau admin melakukannya di aplikasi desktop atau web. Anda juga dapat menggunakan /login di Pi pada komputer host. Tutup Pi setelah proses masuk selesai.",
   "error.provider.museBusy": "Sesi Muse Code sedang sibuk.",
   "error.provider.museStopped": "Klien Muse Code tidak berjalan.",
   "error.provider.museUnexpectedProvider": "Muse Code mengembalikan penyedia model yang tidak sesuai.",

@@ -42,6 +42,7 @@ import {
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import { ROUTINE_END_TIMES_CAPABILITY } from "@openbot/contracts/team-protocol/routine-end-times-v1";
+import { ROUTINE_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-models-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -105,6 +106,7 @@ import {
   webAgentMemoriesApi,
   webAgentMemoryLimit,
   webAgentSkillLimit,
+  webRoutineModelsCalls,
   webRoutineResultsCalls,
 } from "./web-agent-settings";
 import { createWebAttachmentMedia, type WebAttachmentMedia } from "./web-attachment-media";
@@ -432,6 +434,7 @@ export function createWebConversationRuntime(
   const agentFolders = adminRequest ? webAgentFoldersApi(adminRequest) : undefined;
   const agentInstructions = adminRequest ? webAgentInstructionsApi(adminRequest) : undefined;
   const routineResults = adminRequest ? webRoutineResultsCalls(adminRequest) : undefined;
+  const routineModels = adminRequest ? webRoutineModelsCalls(adminRequest) : undefined;
   const agentMemoryLimit = adminRequest ? webAgentMemoryLimit(adminRequest) : undefined;
   const administers = (capability: string) => canAdminister?.(capability) === true;
   let nearWallet: NearWalletDesktopApi | undefined;
@@ -658,6 +661,9 @@ export function createWebConversationRuntime(
     },
     get routineResultCalls() {
       return administers(ROUTINE_RESULTS_CAPABILITY) ? routineResults : undefined;
+    },
+    get routineModelCalls() {
+      return hasCapability?.(ROUTINE_MODELS_CAPABILITY) === true ? routineModels : undefined;
     },
     get routineRunCommand() {
       if (!adminRequest || !administers(ROUTINE_RUN_COMMAND_CAPABILITY)) return undefined;

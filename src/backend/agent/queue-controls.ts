@@ -42,6 +42,7 @@ import { providerForAgent } from "./thread-items";
 export interface QueueControlsHooks {
   channelAssignment(deliveryId: string): ChannelAssignment | null;
   taskThreadId(deliveryId: string): string | null;
+  threadAgent(agent: AgentSummary, threadId: string | null): AgentSummary;
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
@@ -269,11 +270,12 @@ export class QueueControls {
     input: SteerQueuedMessageInput,
     busyModeSteer = false,
   ) {
-    const agent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
-    const { client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel } =
+    const savedAgent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
+    const { agent, client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel } =
       yield* queueStep(() => {
-        const client = this.#providers.requireReadyClientForAgent(agent);
         const taskThreadId = this.#hooks.taskThreadId(input.deliveryId);
+        const agent = this.#hooks.threadAgent(savedAgent, taskThreadId);
+        const client = this.#providers.requireReadyClientForAgent(agent);
         const publicThreadId = taskThreadId ?? agent.threadId;
         const snapshot = this.#conversation.ensureSnapshot(agent.id, taskThreadId ?? agent.threadId);
         const turnId = snapshot.activeTurnId;
@@ -298,7 +300,18 @@ export class QueueControls {
         const turnModel = this.#drain.modelForTurn(agent.id, turnId) ?? agent.model;
         if (!this.#endpoints.servesClient(turnModel, client.provider, this.#providers.configRevision(client)))
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
-        return { client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel };
+        return {
+          agent,
+          client,
+          session,
+          snapshot,
+          context,
+          turnId,
+          routineTurn,
+          routineRun,
+          publicThreadId,
+          turnModel,
+        };
       });
     const unsupported =
       routineTurn ||

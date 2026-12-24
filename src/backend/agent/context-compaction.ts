@@ -121,6 +121,7 @@ export interface ContextCompactionOptions {
   ): Effect.Effect<string | null, ThreadOperationFailed>;
   loadSession(agentId: string, client: AgentClient, threadId: string): Effect.Effect<boolean, ThreadOperationFailed>;
   rotatesSession(agentId: string, threadId: string): boolean;
+  threadAgent(agent: AgentSummary, threadId: string): AgentSummary;
   adoptPreparedSession?(
     agentId: string,
     client: AgentClient,
@@ -175,6 +176,7 @@ export class ContextCompaction {
   readonly #rotateSession: ContextCompactionOptions["rotateSession"];
   readonly #loadSession: ContextCompactionOptions["loadSession"];
   readonly #rotatesSession: ContextCompactionOptions["rotatesSession"];
+  readonly #threadAgent: ContextCompactionOptions["threadAgent"];
   readonly #adoptPreparedSession: ContextCompactionOptions["adoptPreparedSession"];
   readonly #compactionMode: (agent: AgentSummary) => AgentClient["contextCompaction"];
   readonly #isStopping: () => boolean;
@@ -221,6 +223,7 @@ export class ContextCompaction {
     this.#rotateSession = options.rotateSession;
     this.#loadSession = options.loadSession;
     this.#rotatesSession = options.rotatesSession;
+    this.#threadAgent = options.threadAgent;
     this.#adoptPreparedSession = options.adoptPreparedSession;
     this.#compactionMode = options.runningCompactionMode ?? (() => undefined);
     this.#isStopping = options.isStopping;
@@ -277,7 +280,8 @@ export class ContextCompaction {
     const agents = new Map(this.#store.list().map((agent) => [agent.id, agent]));
     return threads
       .flatMap(({ id: agentId, threadId }) => {
-        const agent = agents.get(agentId);
+        const saved = agents.get(agentId);
+        const agent = saved && this.#threadAgent(saved, threadId);
         const offersCompaction = agent !== undefined && this.#compactsTaskOnRequest(agent);
         if (!agent || (this.#display.size === 0 && !offersCompaction)) return [];
         const session = this.#store.database.activeProviderSession(threadId, agent.provider);
@@ -656,7 +660,8 @@ export class ContextCompaction {
     turnId: string | null = null,
     reason?: AgentContextCompactionReason,
   ): boolean {
-    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+    const saved = this.#store.list().find((candidate) => candidate.id === agentId);
+    const agent = saved && this.#threadAgent(saved, threadId);
     const client = agent ? this.#providers.clientForAgent(agent) : null;
     if (!agent || !client || !compactsWhenAsked(client, reason)) return false;
     if (client.contextCompaction === "handoff" && !this.#rotatesSession(agentId, threadId)) return false;
@@ -689,7 +694,8 @@ export class ContextCompaction {
     const reservation = this.#compacting.get(threadId);
     if (reservation) reservation.turnId = null;
     const budget = this.#budgets.get(threadId);
-    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+    const saved = this.#store.list().find((candidate) => candidate.id === agentId);
+    const agent = saved && this.#threadAgent(saved, threadId);
     const client = agent ? this.#providers.clientForAgent(agent) : null;
     if (
       budget?.phase !== "requested" ||

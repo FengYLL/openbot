@@ -125,9 +125,10 @@ export interface RoutineHooks {
   listAgents(): AgentSummary[];
   excludedAgents(): ReadonlySet<string>;
   isRunning(): boolean;
-  usageLimited(agentId: string): boolean;
+  usageLimited(agentId: string, routineId: string): boolean;
   awaitsRecovery?(deliveryId: string): boolean;
-  waitsForBackup?(agentId: string): boolean;
+  hasOwnModel?(agentId: string, routineId: string): boolean;
+  waitsForBackup?(agentId: string, routineId: string): boolean;
   routineThread(
     agentId: string,
     routineId: string,
@@ -1543,7 +1544,7 @@ export class RoutineScheduler implements RoutineDueSource {
           const openRunReason = this.#openRunSkipReason(current.agentId, current.id);
           const skipReason =
             openRunReason ??
-            (current.limitPolicy === "skip" && this.#hooks.usageLimited(current.agentId)
+            (current.limitPolicy === "skip" && this.#hooks.usageLimited(current.agentId, current.id)
               ? sourceText("status.agent.routineSkippedUsageLimit")
               : null);
           if (openRunReason) agentsWithOpenRuns.add(current.agentId);
@@ -1677,7 +1678,9 @@ export class RoutineScheduler implements RoutineDueSource {
     if (liveDeliveries.some((delivery) => delivery.status !== "queued"))
       return sourceText("status.agent.routineSkippedRunOpen");
     const hold = this.#hooks.queueHold(agentId, this.#mailbox.taskIdForDelivery(queued.deliveryId));
-    return queuedRunSkipReason(hold === "usage-limit" && this.#hooks.waitsForBackup?.(agentId) ? null : hold);
+    return queuedRunSkipReason(
+      hold === "usage-limit" && this.#hooks.waitsForBackup?.(agentId, routineId) ? null : hold,
+    );
   }
 
   readonly #dispatchRun = Effect.fn("RoutineScheduler.dispatchRun")(function* (
@@ -1782,7 +1785,7 @@ export class RoutineScheduler implements RoutineDueSource {
     if (endedFirst) return endedFirst;
     const skipped = yield* routineStep(() => {
       if (record?.limitPolicy !== "skip" || this.#deliveryIdOf(run) !== null) return null;
-      if (!this.#hooks.usageLimited(run.agentId)) return null;
+      if (!this.#hooks.usageLimited(run.agentId, run.routineId)) return null;
       const reason = sourceText("status.agent.routineSkippedUsageLimit");
       const cancelled = this.cards.endedBeforeStart(run, "cancelled", reason, sideThreadId);
       this.stateChanged(run.agentId);
@@ -1838,6 +1841,7 @@ export class RoutineScheduler implements RoutineDueSource {
       const mainChat =
         !waitThread &&
         record?.runIn === "chat" &&
+        this.#hooks.hasOwnModel?.(run.agentId, run.routineId) !== true &&
         (yield* routineStep(() => this.#routines.mainChatRoutineIds(agent.id, run.routineId).has(run.routineId)));
       const thread = mainChat
         ? null
@@ -2220,7 +2224,8 @@ export class RoutineScheduler implements RoutineDueSource {
     if (run.status !== "queued" || !run.deliveryId) return null;
     if (this.#mailbox.getDelivery(run.deliveryId)?.delivery.status !== "queued") return null;
     const hold = this.#hooks.queueHold(agentId, this.#mailbox.taskIdForDelivery(run.deliveryId));
-    if (hold === "usage-limit" && this.#hooks.waitsForBackup?.(agentId)) return queuedRunReason("backup-wait");
+    if (hold === "usage-limit" && this.#hooks.waitsForBackup?.(agentId, run.routineId))
+      return queuedRunReason("backup-wait");
     return hold ? queuedRunReason(hold) : null;
   }
 

@@ -361,6 +361,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "Beschrijf wat dit kanaal moet doen.",
   "routine.settings.instructionNoUpdateHint":
     "Wil je geen bericht als er niets te melden is? Vraag de agent dan te antwoorden met [[no-update]].",
+  "routine.settings.model.agent": "Zelfde als agent ({model}, {effort})",
+  "routine.settings.model.own": "Ander model",
+  "routine.settings.model.saveFailed": "De routine is opgeslagen, maar het model niet. Probeer het opnieuw.",
   "routine.settings.limitPolicy": "Als het account de limiet heeft bereikt",
   "routine.settings.limitPolicy.wait": "Wachten en na de reset uitvoeren",
   "routine.settings.limitPolicy.skip": "Deze run overslaan",

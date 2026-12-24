@@ -84,6 +84,7 @@ export interface BootRecoveryHooks {
   redactModelText(text: string): string;
   quietRunDelivery(deliveryId: string): boolean;
   isRoutineThread(threadId: string): boolean;
+  threadAgent(agent: AgentSummary, threadId: string | null | undefined): AgentSummary;
   emitError(code: string, error: unknown, agentId?: string): void;
   turnFailed?(agentId: string, turnId: string): void;
   continuesAfterProviderExit?(agentId: string, turnId: string, deliveryIds: readonly string[]): boolean;
@@ -160,7 +161,8 @@ export class BootRecovery {
   ): void {
     const agents = this.#store.list();
     for (const { delivery } of this.#mailbox.unresolvedDeliveries()) {
-      const agent = agents.find((candidate) => candidate.id === delivery.recipientAgentId);
+      const saved = agents.find((candidate) => candidate.id === delivery.recipientAgentId);
+      const agent = saved && this.#hooks.threadAgent(saved, this.#hooks.deliveryThreadId?.(delivery.id));
       if (agent && providerForAgent(agent) === provider && !runsOnOwnProcess(agent.id)) {
         this.#orphanForProviderExit(delivery.id, lowMemoryStop);
       }
@@ -378,9 +380,10 @@ export class BootRecovery {
     };
     const recovered = yield* Effect.gen({ self: this }, function* () {
       const { agent, client, session, threadId } = yield* recoveryStep(() => {
-        const agent = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
+        const saved = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
+        const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? saved?.threadId;
+        const agent = saved && this.#hooks.threadAgent(saved, threadId);
         const client = agent ? this.#providers.clientForAgent(agent) : null;
-        const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? agent?.threadId;
         const session = agent && threadId ? this.#store.database.activeProviderSession(threadId, agent.provider) : null;
         return { agent, client, session, threadId };
       });

@@ -26,6 +26,7 @@ import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, mapArray, onCleanup, untrack } from "solid-js";
 import { useShowAcpNotes } from "../../../acp-notes-preference";
+import { actionToast } from "../../../action-toast";
 import { foldActivityRows } from "../activity-group-timeline";
 import {
   groupAgentMessageMarkers,
@@ -670,16 +671,29 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     });
   }
 
+  const shownConversation = () => `${deps.props.server?.id ?? "local"}:${conversationOwnerId(deps.props) ?? ""}`;
+
   async function jumpToLatestMessage(): Promise<void> {
     const scrollElement = deps.elements.scrollElement();
     if (!scrollElement) return;
     deps.sticky.setStickToLatest(true);
     clearNewMessages();
     if (deps.props.discontinuous) {
+      const conversation = shownConversation();
       await deps.props.onLoadLatest?.();
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (shownConversation() !== conversation) return;
     }
     scrollToLatestMessage(scrollElement);
+  }
+
+  async function leaveOldMessages(): Promise<void> {
+    if (!deps.props.discontinuous) return;
+    try {
+      await jumpToLatestMessage();
+    } catch {
+      actionToast.error(currentText().t("app.errorStatus.messageLoad"));
+    }
   }
 
   return {
@@ -710,6 +724,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     jumpToUnreadMessages,
     takeUnreadJump,
     jumpToLatestMessage,
+    leaveOldMessages,
   };
 }
 

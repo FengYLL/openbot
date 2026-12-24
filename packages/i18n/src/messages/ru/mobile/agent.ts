@@ -383,6 +383,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API-ключ {number}",
   "mobile.agent.runtime.accountApiKey": "API-ключ",
   "mobile.agent.runtime.accountUnsupported": "Этот хост не позволяет менять аккаунт агента с удалённого устройства.",
+  "mobile.agent.record.model.agent": "Как у агента ({model}, {effort})",
+  "mobile.agent.record.model.own": "Другая модель",
   "mobile.agent.runtime.model": "Модель",
   "mobile.agent.runtime.reasoning": "Уровень рассуждения",
   "mobile.agent.runtime.effort.none": "Нет",

@@ -72,6 +72,7 @@ const LATER_TABLES = {
   thread_file_history: [],
   proactive_follow_ups: [],
   proactive_assistance: [],
+  agent_routine_models: [],
   proactive_assistance_accounts: [],
   projection_pinned_thread_messages: [],
   sync_message_changes: [],

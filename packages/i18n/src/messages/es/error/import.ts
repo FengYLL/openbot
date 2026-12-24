@@ -87,6 +87,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: el modelo «{model}» aún no está disponible aquí, así que el agente usa el modelo predeterminado. Vuelve a elegir el modelo cuando su proveedor esté listo.",
   "error.import.transferSettingSkipped": "{name} no se importa. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: el modelo «{model}» de la rutina «{routine}» aún no está disponible aquí, así que la rutina usa el modelo del agente.",
   "error.import.transferRunsSkipped": "{name}: no se importa el historial de ejecuciones de la rutina «{routine}».",
   "error.import.transferSharedSkillsSkipped":
     "No se pudieron leer las habilidades compartidas, así que no están en el archivo.",

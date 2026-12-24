@@ -370,6 +370,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API anahtarı {number}",
   "mobile.agent.runtime.accountApiKey": "API anahtarı",
   "mobile.agent.runtime.accountUnsupported": "Bu ana makine uzak bir cihazdan ajan hesabını değiştiremez.",
+  "mobile.agent.record.model.agent": "Ajanla aynı ({model}, {effort})",
+  "mobile.agent.record.model.own": "Başka model",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Muhakeme",
   "mobile.agent.runtime.effort.none": "Yok",

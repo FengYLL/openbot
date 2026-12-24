@@ -239,6 +239,8 @@ try {
     listAgents: () => agents,
     agentLimit: () => 100,
     listRoutines: () => [],
+    listRoutineModels: () => [],
+    setRoutineModel: ({ model }) => model,
     listRoutineRuns: () => [],
     importRoutineRuns: () => [],
     listChannelRoutineRuns: () => [],

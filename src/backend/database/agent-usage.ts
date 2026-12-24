@@ -508,7 +508,76 @@ export class AgentUsage {
   }
 }
 
-export function recordUsageMessage(
+interface ThreadRun {
+  provider: string;
+  model: string;
+}
+
+const threadRuns = new WeakMap<DatabaseSync, Map<string, ThreadRun>>();
+
+export function noteThreadRun(
+  db: DatabaseSync,
+  threadId: string,
+  { id: agentId, provider, model }: ThreadRun & { id: string },
+  messageIds: readonly string[],
+): void {
+  const runs = threadRuns.get(db) ?? new Map<string, ThreadRun>();
+  runs.set(threadId, { provider, model });
+  threadRuns.set(db, runs);
+  for (const messageId of messageIds)
+    cachedStatement(
+      db,
+      "UPDATE agent_usage_activity SET provider = ?, model = ? WHERE agent_id = ? AND activity_id = ?",
+    ).run(provider, model, agentId, `message:${messageId}`);
+}
+
+export function recordThreadUsageMessage(
+  db: DatabaseSync,
+  agent: { id: string; provider: string; model: string },
+  threadId: string | null,
+  message: ConversationMessage,
+): void {
+  const run = threadId === null ? undefined : threadRuns.get(db)?.get(threadId);
+  if (run) {
+    recordUsageMessage(db, agent.id, message, run.provider, run.model);
+    return;
+  }
+  const own = databaseRow(
+    cachedStatement(
+      db,
+      `SELECT COALESCE(session.provider, model.provider) AS provider,
+              CASE WHEN session.provider <> model.provider THEN session.model ELSE model.model END AS model
+       FROM projection_agent_threads AS thread
+       JOIN agent_routine_models AS model ON model.routine_id = thread.routine_id
+       LEFT JOIN projection_provider_sessions AS session
+         ON session.thread_id = thread.thread_id AND session.state = 'active'
+       WHERE thread.thread_id = ?`,
+    ).get(threadId),
+  );
+  const ran = own && message.turnId ? threadTurnRun(db, agent.id, threadId, message.turnId) : null;
+  const counted = ran ?? own;
+  recordUsageMessage(
+    db,
+    agent.id,
+    message,
+    counted ? String(counted.provider) : agent.provider,
+    counted ? String(counted.model) : agent.model,
+  );
+}
+
+function threadTurnRun(db: DatabaseSync, agentId: string, threadId: string | null, turnId: string) {
+  return databaseRow(
+    cachedStatement(
+      db,
+      `SELECT turn.provider, turn.model FROM projection_provider_sessions AS session
+       JOIN agent_usage_activity AS turn
+         ON turn.agent_id = ? AND turn.activity_id = 'turn:' || session.id || ':' || ?
+       WHERE session.thread_id = ?`,
+    ).get(agentId, turnId, threadId),
+  );
+}
+
+function recordUsageMessage(
   db: DatabaseSync,
   agentId: string,
   message: ConversationMessage,

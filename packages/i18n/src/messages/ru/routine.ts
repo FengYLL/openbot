@@ -411,6 +411,9 @@ export const messages = {
 
   "routine.settings.instructionNoUpdateHint":
     "Чтобы агент молчал, когда сообщать нечего, попросите его отвечать [[no-update]].",
+  "routine.settings.model.agent": "Как у агента ({model}, {effort})",
+  "routine.settings.model.own": "Другая модель",
+  "routine.settings.model.saveFailed": "Регулярная задача сохранена, но её модель — нет. Повторите попытку.",
   "routine.settings.limitPolicy": "Если достигнут лимит аккаунта",
   "routine.settings.limitPolicy.wait": "Дождаться сброса и запустить",
   "routine.settings.limitPolicy.skip": "Пропустить запуск",

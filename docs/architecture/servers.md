@@ -2953,6 +2953,15 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   wait, so a limit or a "not yours" withdrawal keeps its meaning. The desktop app writes
   `{ "type": "account", "signedIn": … }` when the child is ready and at each account change, so the
   feedback tool shows its approval card only while the desktop app is signed in (#19151).
+- **Sites.** The site requests of an extra server take the same way (#38101). `allowedSiteRequest`
+  (`src/main/local-servers/local-server-sites.ts`) permits only the list, publish, replace and delete
+  requests of `/v1/sites`. The desktop app adds the host ID and the machine token of that server itself and
+  drops the ones in the request, so a server reaches only its own sites and never the unlinked ones. It
+  sends the files and the activation of an upload only for an upload that the same child process started. A
+  file crosses the pipe as base64 in one line, up to 10 MB and at most two files at a time. The answer keeps the kind of
+  a network error, so `HostedSiteDesktopService` repeats and explains an upload as on the desktop app's own
+  server. While the desktop app is signed out, the tools and **Server settings → Sites** ask for a sign-in.
+  Publishing of Dashboard pages and sharing of App Studio games are not available on an extra server.
 - **Directory.** The account then lists the server. `reconcileWebRtcHosts` leaves out every server
   that `setThisComputerServers` names, so the desktop app keeps its loopback entry. Other computers
   and phones of the account list it as a WebRTC server.

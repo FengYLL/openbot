@@ -174,6 +174,7 @@ describe("agent thread migration", () => {
         thread_file_history: [],
         proactive_follow_ups: [],
         proactive_assistance: [],
+        agent_routine_models: [],
         proactive_assistance_accounts: [],
       });
       expect(threads(db)).toEqual(THREADS);

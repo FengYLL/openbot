@@ -78,6 +78,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "この接続ではチャンネルを削除できません。",
   "error.team.routineCheckScriptsUnsupported": "この接続はルーティンのチェックスクリプトに対応していません。",
   "error.team.routineEndTimesUnsupported": "この接続はルーティンの終了時刻に対応していません。",
+  "error.team.routineModelsUnsupported": "この接続はルーティンのモデル選択に対応していません。",
   "error.team.historyDeleteUnsupported": "この接続では履歴を削除できません。",
   "error.team.channelTaskCancelUnsupported": "この接続ではチャンネルのタスクを中止できません。",
   "error.team.membersCannotDeleteChannels": "メンバーはチャンネルを削除できません。",

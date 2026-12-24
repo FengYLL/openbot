@@ -351,6 +351,40 @@ released routine routes and the once routes do not carry the field, so the remot
 scripts from the capability's list route and send a removal to its remove route. Instance transfer
 keeps the script name.
 
+## Routine models
+
+An agent routine can have its own model (#3409). The table `agent_routine_models` (migration 88) holds
+one row for each routine with an explicit choice: provider, model, account and reasoning effort. A
+routine with no row follows its agent: a change of the agent's model, provider or effort applies to the
+next run. A routine with a row keeps its choice until a person clears it. Channel routines have no
+choice of their own. `RoutineModels` (`src/backend/agent/routine-models.ts`) owns the table.
+
+A run resolves its model when it starts, not when it is queued. A change thus applies to a queued
+run, so a person can start a run that waits at a limit on another model. #3409 asked for the opposite. `RoutineModels.runAgent` returns a copy
+of the agent with the model of the run. `DrainScheduler` uses that copy for the holds, the provider
+process and the turn of the routine's lane, so a run on another provider can work beside the main chat.
+An agent with its own provider process (Workspace only, an added account or withheld GitHub access) has
+one process. A run on another provider then waits until the other turns end, and the main chat waits for the run.
+
+`RoutineModels.lastRunAgent` gives the model that the last run started on. Use it, and not the agent,
+to find the session, the provider process or a running turn of a routine thread.
+A person can change the choice during a run, and the run then still ends on the model that it started on.
+
+A choice with no account uses the agent's account when the provider is the same. The value `default` names the
+own sign-in. When an account is removed, its routines use the own sign-in, as its agents do. A routine that an
+older client keeps in the main chat moves to its own thread when it gets a model. A run that continues a wait
+in another thread uses the agent's model, because that thread is not the routine's.
+
+A usage limit or a provider failure on the routine's own model does not move the agent. With automatic
+backup models, the run uses the first ready backup, and later runs return to the routine's model when its
+hold ends. With no ready backup, the run waits, or the routine skips it, as `limitPolicy` says.
+An agent with Workspace only access does not use a routine model of a provider that cannot enforce
+that access. The routine then follows the agent.
+
+Clients read and set the choice through the `routineModels` IPC group. A joined host uses the routes of
+`routine-models-v1`. An instance transfer keeps the choice, without the account, when the new server
+offers the model.
+
 ## Routine end times
 
 A temporary routine, such as a follow-up that waits for a reply or an event, has an end time (#34476).
@@ -654,6 +688,12 @@ Today once after a week. A snoozed item returns for 24 hours when its snooze end
 deadline stays in place. Changing the deadline ends this 24-hour return for an item that the
 user opened again or stopped snoozing. A pin keeps the item in Today. The host refreshes the
 date labels at local midnight without adding an alert.
+
+A saved entry that the host cannot read does not block the record. The host removes only that entry, or
+only its Undo copy when the entry is readable without it, and writes one log line with its list and
+position, not its content. The chat message or email behind it
+stays where it is. When the host cannot read the settings, it does not change the record and tries the
+check again after one hour.
 
 Turning a topic off hides its saved items and keeps them out of alerts and review prompts.
 The usual expiry dates still apply. The host checks topic selection again before delivery.

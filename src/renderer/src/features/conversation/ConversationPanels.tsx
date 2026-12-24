@@ -458,6 +458,13 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       ? props.server.id
       : undefined;
   });
+  const routineModelsServer = createMemo(() => {
+    if (props.server?.kind !== "remote") return undefined;
+    if (!props.runtime)
+      return serverSupportsCapability(props.server, "routine-models-v1") ? { id: props.server.id } : undefined;
+    const calls = props.runtime.routineModelCalls;
+    return calls ? { id: props.server.id, calls } : undefined;
+  });
   const memoryLimitServerId = createMemo(() => {
     if (props.runtime) return props.runtime.agentMemoryLimit ? props.server?.id : undefined;
     return props.server?.kind === "remote" && serverCanAdminister(props.server, AGENT_MEMORY_LIMIT_CAPABILITY)
@@ -1115,6 +1122,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 props.server?.kind === "remote" && serverSupportsCapability(props.server, "routine-end-times-v1")
               }
               routineResultsServerId={routineResultsServerId()}
+              routineModelsServer={routineModelsServer()}
               routineRunCommand={routineRunCommand()}
               folders={folderCalls()}
               instructionsFile={instructionsCalls()}

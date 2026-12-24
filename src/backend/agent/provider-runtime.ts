@@ -458,6 +458,7 @@ export interface ProviderHooks {
 export interface ProviderPort {
   isReady(): boolean;
   clientFor(provider: AgentProvider): AgentClient | null;
+  startsOwnProcess(agent: AgentSummary): boolean;
   clientForAgent(agent: AgentSummary): AgentClient | null;
   lastCompactionMode(agent: AgentSummary): AgentClient["contextCompaction"] | undefined;
   listModels(): AgentModelOption[];
@@ -3480,6 +3481,10 @@ export class ProviderRuntime implements ProviderPort {
     return client;
   }
 
+  startsOwnProcess(agent: AgentSummary): boolean {
+    return this.#ownProcessFor(agent) !== null && !this.#confined.has(agent.id);
+  }
+
   agentClientCurrent(agent: AgentSummary): boolean {
     if (this.#withholdsGitHub(agent) !== this.#shouldWithholdGitHub(agent)) return false;
     const current = this.#confined.get(agent.id);
@@ -4452,7 +4457,7 @@ export class ProviderRuntime implements ProviderPort {
     return (
       this.#customProviderSignInMessage(provider) ??
       (provider === "pi"
-        ? sourceText("error.provider.piSignIn")
+        ? sourceText("error.provider.piSetup")
         : provider === "muse"
           ? sourceText("error.provider.museSignIn")
           : provider === "inception"

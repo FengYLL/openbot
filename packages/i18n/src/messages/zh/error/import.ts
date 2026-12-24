@@ -84,6 +84,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}：模型“{model}”在这里暂不可用，因此该助手使用默认模型。待其服务商就绪后，请重新选择该模型。",
   "error.import.transferSettingSkipped": "{name} 没有导入。{reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}：自动化任务“{routine}”的模型“{model}”在此处尚不可用，因此该任务使用智能体的模型。",
   "error.import.transferRunsSkipped": "{name}：自动化任务“{routine}”的运行历史未导入。",
   "error.import.transferSharedSkillsSkipped": "无法读取共享技能，因此文件中不包含它们。",
   "error.import.transferSharedSkillsNotAdded": "无法将文件中的共享技能添加到此服务器。",

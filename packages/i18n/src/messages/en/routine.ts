@@ -377,6 +377,9 @@ export const messages = defineMessages("routine", {
   "routine.settings.instructionPlaceholderChannel": "Describe what this channel should do.",
   "routine.settings.instructionNoUpdateHint":
     "To stay silent when there is nothing to report, ask the agent to answer [[no-update]].",
+  "routine.settings.model.agent": "Same as agent ({model}, {effort})",
+  "routine.settings.model.own": "Another model",
+  "routine.settings.model.saveFailed": "The routine is saved, but its model is not. Try again.",
   "routine.settings.limitPolicy": "If the account is at its limit",
   "routine.settings.limitPolicy.wait": "Wait and run after the reset",
   "routine.settings.limitPolicy.skip": "Skip this run",

@@ -475,6 +475,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "صِف ما يجب أن تفعله هذه القناة.",
   "routine.settings.instructionNoUpdateHint":
     "للبقاء صامتًا عندما لا يوجد ما يُبلَّغ عنه، اطلب من الوكيل أن يجيب بـ [[no-update]].",
+  "routine.settings.model.agent": "مثل الوكيل ({model}، {effort})",
+  "routine.settings.model.own": "نموذج آخر",
+  "routine.settings.model.saveFailed": "حُفظت المهمة الدورية، لكن نموذجها لم يُحفظ. أعد المحاولة.",
   "routine.settings.limitPolicy": "إذا بلغ الحساب حده",
   "routine.settings.limitPolicy.wait": "الانتظار والتشغيل بعد إعادة التعيين",
   "routine.settings.limitPolicy.skip": "تخطي هذا التشغيل",

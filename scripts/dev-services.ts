@@ -31,7 +31,8 @@ import {
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
 import { stopGroupWhenSupervisorExits } from "./dev-automation/supervisor-guard";
-import { readDevIdleMinutes, stopWhenAppsAreUnused } from "./dev-idle-stop";
+import { readDevIdleMinutes, stopWhenAppsAreUnused, stopWhenWorktreeIsRemoved } from "./dev-idle-stop";
+import { saveProfileWorktree } from "./dev-profile-worktree";
 import { devServerCommand, devServerEnvironment } from "./dev-server-command";
 import { attachSlackTunnels } from "./dev-slack-tunnels";
 import { attachMobileTunnels } from "./dev-tunnels";
@@ -515,6 +516,7 @@ async function runDevelopmentServices(
   const apps = usedDevApps(specs);
   let stopping = false;
   let idleStop: { cancel(): void } | undefined;
+  let removalStop: { cancel(): void } | undefined;
 
   const unpublishInstances = (): void => {
     while (publishedInstances.length > 0) {
@@ -527,6 +529,7 @@ async function runDevelopmentServices(
     if (stopping) return;
     stopping = true;
     idleStop?.cancel();
+    removalStop?.cancel();
     unpublishInstances();
     rmSync(readyFile, { force: true });
     await stopOwnedProcesses([...processes.values()], signal);
@@ -621,8 +624,14 @@ async function runDevelopmentServices(
       ...(specs.some((spec) => spec.name === "app") ? [prepareVoiceRuntime(), seedNewDevelopmentProfile(specs)] : []),
     ]);
     if (stopping) return;
+    for (const { instanceId, profile } of publishedInstances)
+      saveProfileWorktree(join(resolveDevelopmentAppDataRoot(), profile), instanceId, projectRoot);
     mkdirSync(dirname(readyFile), { recursive: true });
     writeFileSync(readyFile, "");
+    removalStop = stopWhenWorktreeIsRemoved(projectRoot, () => {
+      logger.info(`Stopping: ${projectRoot} was removed.`);
+      void stopAll("SIGTERM").then(() => process.exit(0));
+    });
     idleStop = stopWhenAppsAreUnused(apps, idleMinutes, () => {
       logger.info(
         `Stopping: nothing used this dev app for ${idleMinutes} minutes. Start it again with bun run dev. ` +

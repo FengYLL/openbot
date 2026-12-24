@@ -47,11 +47,22 @@ the smoke test rules are in the [smoke skill](../.agents/skills/smoke/SKILL.md).
   New records then go to the next block. Stop the app with `bun run dev:stop` so that it writes
   the pending values.
 - **The disk is full.** Each worktree that ran `bun run dev` keeps the profiles
-  `OpenBot Dev wt-<hash>` and `OpenBot Dev Test Client wt-<hash>` in the application data folder,
-  and nothing removes them. `<hash>` is the SHA-256 of the worktree path
-  (`developmentInstanceIdForWorktree` in `src/main/development-profile.ts`). A profile whose hash
-  matches no worktree path and that no process has open is an orphan. These profiles free more
-  space than removed worktrees, whose `node_modules` are clones. Ask the owner before you delete one.
+  `OpenBot Dev wt-<hash>` and `OpenBot Dev Test Client wt-<hash>` in the application data folder.
+  `<hash>` is the SHA-256 of the worktree path (`developmentInstanceIdForWorktree` in
+  `src/main/development-profile.ts`). T3 Code removes old worktrees, but not these profiles.
+  `bun run worktree:clean` lists merged worktrees and the profiles of removed worktrees. Ask the
+  owner before you add `--apply`, which deletes them.
+  - `remove`: the commits are in a merged PR, or the worktree has no commits and its T3 thread is
+    settled. No process, open thread, open PR or other worktree uses it.
+  - `review`: it can hold something that is not in Git, such as a different `.env`, or a script, patch
+    or repository in `.openbot-build`. Look at the reason, then accept it with `--also=<name>`.
+  - `keep`: `--also` cannot accept it.
+  - A profile is deleted only when its worktree path is known: from T3, Git, or the file
+    `openbot-dev-worktree.txt` that `bun run dev` saves in the profile.
+  - Test output in `.openbot-build` (pictures, video, sound, JSON, logs and databases) does not
+    cause a `review`. Move results that you want to keep out of the worktree.
+  - The command stops when it cannot read GitHub, Git, T3 or the open files. It reads them again
+    before each deletion, so a stop in the middle leaves the other items.
 - **The computer is slow and `kernel_task`, `fseventsd` or `mds` use much CPU.** Look at memory
   first: `sysctl vm.swapusage` and the compressor lines of `vm_stat`. A full swap makes
   `kernel_task` compress and swap all the time. Dev stacks that nobody uses keep 1 to 4 GB each:
@@ -60,11 +71,12 @@ the smoke test rules are in the [smoke skill](../.agents/skills/smoke/SKILL.md).
   seconds after its supervisor dies, also after `SIGKILL`. A dev profile does not use the Chromium
   HTTP disk cache, because the renderer loads thousands of Vite modules and each cache write
   causes file events that `fseventsd` and Spotlight must process. Storybook stops after 30 minutes
-  with no open page. A dev app stack stops after 4 hours without use; `OPENBOT_DEV_IDLE_MINUTES`
+  with no open page. A dev app stack stops after 1 hour without use; `OPENBOT_DEV_IDLE_MINUTES`
   changes the time (5 or more), and `0` keeps it running. Each of these is a use: an agent that
   works, a client that was used in the last 5 minutes, input in a focused window, a
   `dev:automation` command, an open debugging connection, or an edit of a file that the renderer
-  loaded. Time in which the computer sleeps does not count. A stack with `--slack` or `--tunnel` does not stop by itself. Its profile stays, so
+  loaded. Time in which the computer sleeps does not count. A stack with `--slack` or `--tunnel` stops by itself only
+  when its worktree is removed; each stack does that within 1 minute. Its profile stays, so
   `bun run dev` continues where it stopped. To stop a stack sooner, use `bun run dev:stop`.
 - **E2E scripts on Storybook are slow and use much CPU.** The Storybook dev server sends thousands of
   modules for each page load, about 14 CPU-seconds. For a script with many page loads, use

@@ -742,6 +742,8 @@ export const messages = {
   "error.provider.piNetwork": "OpenBot 无法连接模型服务商。请检查运行 OpenBot 的电脑的网络连接后重试。\n{detail}",
   "error.provider.piToolInvalid": "该工具返回了无效的结果。",
   "error.provider.piSignIn": "请在主机电脑上的 Pi 中使用 /login。登录完成后关闭 Pi。",
+  "error.provider.piSetup":
+    "Pi 还没有模型。打开“服务商”（在服务器上为“服务器选项 > 提供商”），打开“自建服务商”，点击“新增”，并将“运行于”设为 Pi。在服务器上，由所有者或管理员在桌面应用或网页应用中完成该操作。你也可以在主机电脑上的 Pi 中使用 /login。登录完成后关闭 Pi。",
   "error.provider.museBusy": "Muse Code 会话正忙，请稍候。",
   "error.provider.museStopped": "Muse Code 客户端没有运行。",
   "error.provider.museUnexpectedProvider": "Muse Code 返回了意外的模型服务商。",

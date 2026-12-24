@@ -349,6 +349,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "คีย์ API {number}",
   "mobile.agent.runtime.accountApiKey": "คีย์ API",
   "mobile.agent.runtime.accountUnsupported": "โฮสต์นี้เปลี่ยนบัญชีของเอเจนต์จากอุปกรณ์ระยะไกลไม่ได้",
+  "mobile.agent.record.model.agent": "เหมือนเอเจนต์ ({model}, {effort})",
+  "mobile.agent.record.model.own": "โมเดลอื่น",
   "mobile.agent.runtime.model": "โมเดล",
   "mobile.agent.runtime.reasoning": "การใช้เหตุผล",
   "mobile.agent.runtime.effort.none": "ไม่มี",

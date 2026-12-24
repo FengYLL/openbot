@@ -76,6 +76,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "此連線不支援刪除頻道。",
   "error.team.routineCheckScriptsUnsupported": "此連線不支援自動化任務的檢查指令碼。",
   "error.team.routineEndTimesUnsupported": "此連線不支援自動化任務的結束時間。",
+  "error.team.routineModelsUnsupported": "此連線不支援為自動化任務選擇模型。",
   "error.team.historyDeleteUnsupported": "目前連線不支援刪除歷史記錄。",
   "error.team.channelTaskCancelUnsupported": "目前連線不支援取消頻道任務。",
   "error.team.membersCannotDeleteChannels": "成員沒有刪除頻道的權限。",

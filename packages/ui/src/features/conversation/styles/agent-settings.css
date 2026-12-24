@@ -1646,3 +1646,30 @@
     box-shadow: inset 0 0 0 2px var(--openbot-accent);
   }
 }
+
+.agent-routine-model .provider-model-picker {
+  margin-top: var(--openbot-space-2);
+}
+
+.agent-routine-model .provider-model-picker-field .provider-model-trigger-field {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  justify-content: space-between;
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-md);
+  background: transparent;
+  padding-inline: 10px;
+}
+
+.agent-routine-model .provider-model-picker-field .provider-model-trigger-field:hover:not(:disabled) {
+  background: var(--openbot-hover);
+}
+
+.agent-routine-model .provider-model-trigger-field .provider-model-trigger-value {
+  margin-inline-start: 0;
+}
+
+.agent-routine-model .provider-model-field-label {
+  display: none;
+}

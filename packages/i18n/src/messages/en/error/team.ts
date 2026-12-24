@@ -79,6 +79,7 @@ export const messages = defineMessages("error.team", {
   "error.team.channelDeleteUnsupported": "Channel deletion is not supported by this connection.",
   "error.team.routineCheckScriptsUnsupported": "Routine check scripts are not supported by this connection.",
   "error.team.routineEndTimesUnsupported": "Routine end times are not supported by this connection.",
+  "error.team.routineModelsUnsupported": "Routine models are not supported by this connection.",
   "error.team.historyDeleteUnsupported": "Deleting the history is not supported by this connection.",
   "error.team.channelTaskCancelUnsupported": "Cancelling channel tasks is not supported by this connection.",
   "error.team.membersCannotDeleteChannels": "Members cannot delete channels.",

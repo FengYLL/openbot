@@ -17,6 +17,7 @@ export interface DuplicationHooks {
   deleteAgentData(agent: AgentSummary): Effect.Effect<void, AgentDuplicationFailed>;
   hasAttentionFor(agentId: string): boolean;
   scheduleDrain(agentId: string): void;
+  routinesDuplicated(copies: ReadonlyMap<string, { id: string }>): void;
 }
 
 export interface DuplicationGateOptions {
@@ -92,6 +93,7 @@ export class DuplicationGate {
         this.#assertSourceUnchanged(sourceAgentId, signature);
         this.#memories.duplicate(sourceAgentId, copied.id);
         const routines = this.#routines.duplicate(sourceAgentId, copied.id, new Date());
+        this.#hooks.routinesDuplicated(routines);
         this.#assertSourceUnchanged(sourceAgentId, signature);
         if (source.marketplaceSource) {
           completedDuplicate = this.#store.setMarketplaceSource(copied.id, {

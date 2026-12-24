@@ -81,6 +81,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "A exclusão de canais não é compatível com esta conexão.",
   "error.team.routineCheckScriptsUnsupported": "Esta conexão não oferece suporte a scripts de verificação de rotinas.",
   "error.team.routineEndTimesUnsupported": "Esta conexão não oferece suporte ao horário de término das rotinas.",
+  "error.team.routineModelsUnsupported": "Esta conexão não oferece suporte a modelos para rotinas.",
   "error.team.historyDeleteUnsupported": "Esta conexão não oferece suporte à exclusão do histórico.",
   "error.team.channelTaskCancelUnsupported": "Esta conexão não oferece suporte ao cancelamento de tarefas de canais.",
   "error.team.membersCannotDeleteChannels": "Excluir canais não é permitido a membros.",

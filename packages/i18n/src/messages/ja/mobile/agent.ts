@@ -362,6 +362,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "APIキー",
   "mobile.agent.runtime.accountUnsupported":
     "このホストでは、リモートデバイスからエージェントのアカウントを変更できません。",
+  "mobile.agent.record.model.agent": "エージェントと同じ ({model}、{effort})",
+  "mobile.agent.record.model.own": "別のモデル",
   "mobile.agent.runtime.model": "モデル",
   "mobile.agent.runtime.reasoning": "推論",
   "mobile.agent.runtime.effort.none": "なし",

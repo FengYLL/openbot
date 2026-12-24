@@ -79,6 +79,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "Koneksi ini tidak mendukung penghapusan saluran.",
   "error.team.routineCheckScriptsUnsupported": "Koneksi ini tidak mendukung skrip pemeriksaan rutinitas.",
   "error.team.routineEndTimesUnsupported": "Koneksi ini tidak mendukung waktu selesai rutinitas.",
+  "error.team.routineModelsUnsupported": "Koneksi ini tidak mendukung model untuk rutinitas.",
   "error.team.historyDeleteUnsupported": "Koneksi ini tidak mendukung penghapusan riwayat.",
   "error.team.channelTaskCancelUnsupported": "Koneksi ini tidak mendukung pembatalan tugas saluran.",
   "error.team.membersCannotDeleteChannels": "Anggota tidak dapat menghapus saluran.",

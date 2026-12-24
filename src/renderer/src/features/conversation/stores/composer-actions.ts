@@ -144,6 +144,7 @@ export interface ComposerActionsDeps {
   clearSubmittedDraft: (target: ConversationTarget, submitted: ComposerDraft) => void;
   setConversationError: (target: ConversationTarget, message: string) => void;
   followSentMessage: () => void;
+  leaveOldMessages: () => Promise<void>;
   pendingSends: PendingSendStore;
   attachmentPicker: () => HTMLInputElement | undefined;
   persistQueueEdit: boolean;
@@ -905,6 +906,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const input = { draft, text, retrySafe, voiceRecordingDraftId, spoken, queued, sentDuringWelcome };
     deps.pendingSends.add(target, input, async (pending) => {
       rememberAttachmentKinds(pending.draft.attachments);
+      const sentFromOldMessages = onScreen() && deps.props.discontinuous === true;
       const result = await send(
         pending.text,
         pending.draft.attachments.map((item) => item.id),
@@ -917,6 +919,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       if ("messageId" in result) {
         dictatedSent?.(result.messageId);
         if (steer && onScreen()) steerQueued?.(result.messageId);
+        if (sentFromOldMessages && onScreen()) void deps.leaveOldMessages();
       } else {
         playActionSound("error");
         voice?.onFailed();

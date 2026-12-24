@@ -79,6 +79,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "מחיקת ערוצים אינה נתמכת בחיבור הזה.",
   "error.team.routineCheckScriptsUnsupported": "החיבור הזה לא תומך בסקריפטי בדיקה של שגרות.",
   "error.team.routineEndTimesUnsupported": "החיבור הזה לא תומך בשעת סיום של שגרות.",
+  "error.team.routineModelsUnsupported": "החיבור הזה לא תומך בבחירת מודל לשגרות.",
   "error.team.historyDeleteUnsupported": "מחיקת היסטוריה אינה נתמכת בחיבור הזה.",
   "error.team.channelTaskCancelUnsupported": "ביטול משימות ערוץ אינו נתמך בחיבור הזה.",
   "error.team.membersCannotDeleteChannels": "חברים אינם יכולים למחוק ערוצים.",
