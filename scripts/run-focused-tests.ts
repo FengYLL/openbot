@@ -4,6 +4,7 @@ import { join, matchesGlob, relative, resolve, sep } from "node:path";
 import {
   DOM_TESTS,
   EXCLUDED_TESTS,
+  FULL_RUN_INPUTS,
   INPUTS_OF_EVERY_TEST,
   NODE_TESTS,
   RENDERER_TESTS,
@@ -37,6 +38,13 @@ const PATHS_READ_BY_FILE: Readonly<Record<string, readonly string[]>> = {
   "src/backend/browser-profile-migration.test.ts": ["src/backend/released-schemas/"],
   "src/backend/pre-registry-schema-migration.test.ts": ["src/backend/released-schemas/"],
 };
+
+const TESTS_OF_EVERY_PULL_REQUEST = [
+  "scripts/anti-slop-rules.test.ts",
+  "scripts/ui-foundation-check.test.ts",
+  "src/main/ipc-channel-coverage.test.ts",
+  "src/backend/agent-data/agent-database-version.test.ts",
+];
 
 const NOTICE_FOR_EVERY_TEST = [...INPUTS_OF_EVERY_TEST, "**/package.json"];
 
@@ -105,8 +113,31 @@ function matchesAny(path: string, globs: readonly string[]): boolean {
   return globs.some((glob) => matchesGlob(path, glob));
 }
 
+function runVitest(options: readonly string[], tests: readonly string[]): Promise<number> {
+  return runCommand("node", [
+    join(ROOT, "node_modules/vitest/vitest.mjs"),
+    "run",
+    ...options,
+    ...tests.map((test) => join(ROOT, test)),
+  ]);
+}
+
+function runPullRequestTests(options: readonly string[]): Promise<number> {
+  const changed = new Set(gitPaths(ROOT, "diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"));
+  const fullRunInputs = [...changed].filter((path) => matchesAny(path, FULL_RUN_INPUTS));
+  if (fullRunInputs.length > 0) {
+    process.stdout.write(`Running every test file, because of ${fullRunInputs.join(", ")}.\n`);
+    return runVitest(options, []);
+  }
+  const selected = selectTests(readSourceFiles(ROOT), changed);
+  const tests = [...new Set([...selected, ...TESTS_OF_EVERY_PULL_REQUEST])];
+  process.stdout.write(`Running ${tests.length} test files.\n`);
+  return runVitest(options, tests);
+}
+
 async function main(): Promise<number> {
   const [mode, ...rest] = process.argv.slice(2);
+  if (mode === "pull-request") return runPullRequestTests(rest);
   if (mode !== "changed" && mode !== "related") throw new Error("Use test:changed or test:related.");
   const { paths, options } = splitArguments(rest);
   const sources = readSourceFiles(ROOT);
@@ -125,14 +156,7 @@ async function main(): Promise<number> {
     return 0;
   }
   process.stdout.write(`Running ${tests.length} test files.\n`);
-  return runCommand("node", [
-    join(ROOT, "node_modules/vitest/vitest.mjs"),
-    "run",
-    "--maxWorkers=1",
-    "--passWithNoTests",
-    ...options,
-    ...tests.map((test) => join(ROOT, test)),
-  ]);
+  return runVitest(["--maxWorkers=1", "--passWithNoTests", ...options], tests);
 }
 
 function containsAny(test: string, parts: readonly string[]): boolean {

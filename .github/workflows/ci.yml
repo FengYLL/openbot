@@ -437,8 +437,7 @@ jobs:
             exit
           fi
           git merge-base HEAD^1 HEAD
-          bun run test:desktop --changed HEAD^1 --passWithNoTests
-          bun run test:desktop scripts/anti-slop-rules.test.ts scripts/ui-foundation-check.test.ts src/main/ipc-channel-coverage.test.ts src/backend/agent-data/agent-database-version.test.ts
+          bun scripts/run-focused-tests.ts pull-request
 
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
@@ -504,16 +503,15 @@ jobs:
         with:
           install: ignore-scripts
 
-      - name: Run the Team API routes E2E test
-        run: bun run test:team-api-routes
+      - parallel:
+          - name: Run the Team API routes E2E test
+            run: bun run test:team-api-routes
 
-      - name: Run the joined-server sync E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:remote-sync
+          - name: Run the joined-server sync E2E test
+            run: bun run test:remote-sync
 
-      - name: Run the joined-server sync over WebRTC E2E test
-        if: ${{ !cancelled() }}
-        run: bun run test:remote-sync-webrtc
+          - name: Run the joined-server sync over WebRTC E2E test
+            run: bun run test:remote-sync-webrtc
 
       - name: Upload the Team API routes E2E report
         if: always()

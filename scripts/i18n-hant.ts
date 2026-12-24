@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, relative, resolve, sep } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import * as OpenCC from "opencc-js";
@@ -218,32 +219,57 @@ function convertCatalog(text: string, english: ReadonlyMap<string, string>): str
   return converted;
 }
 
-function formatted(text: string, source: string, path: string): string {
+function needsFormat(text: string, source: string): boolean {
   const sourceLines = source.split("\n");
-  if (text.split("\n").every((line, index) => line.length === sourceLines[index]?.length)) return text;
-  const result = Bun.spawnSync([BIOME, "format", `--stdin-file-path=${path}`], {
-    cwd: ROOT,
-    stdin: Buffer.from(text),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (!result.success) throw new Error(`Biome cannot format ${relative(ROOT, path)}: ${result.stderr.toString()}`);
-  return result.stdout.toString();
+  return text.split("\n").some((line, index) => line.length !== sourceLines[index]?.length);
+}
+
+function formatTogether(texts: ReadonlyMap<string, string>): Map<string, string> {
+  if (texts.size === 0) return new Map();
+  const directory = mkdtempSync(resolve(tmpdir(), "openbot-i18n-hant-"));
+  try {
+    const { formatter, javascript } = JSON.parse(readFileSync(resolve(ROOT, "biome.json"), "utf8"));
+    writeFileSync(resolve(directory, "biome.json"), JSON.stringify({ root: true, formatter, javascript }));
+    const copies = [...texts].map(([path, text]) => ({ path, text, copy: resolve(directory, relative(ROOT, path)) }));
+    for (const { copy, text } of copies) {
+      mkdirSync(dirname(copy), { recursive: true });
+      writeFileSync(copy, text);
+    }
+    const result = Bun.spawnSync([BIOME, "format", "--write"], {
+      cwd: directory,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (!result.success) throw new Error(`Biome cannot format the ${HANT_LOCALE} files: ${result.stderr.toString()}`);
+    return new Map(copies.map(({ path, copy }) => [path, readFileSync(copy, "utf8")]));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 function expectedCatalog(): Map<string, string> {
-  const expected = new Map<string, string>();
   const english = englishCatalog();
+  const converted = new Map<string, string>();
+  const unformatted = new Map<string, string>();
+  const add = (path: string, text: string, source: string) => {
+    converted.set(path, text);
+    if (needsFormat(text, source)) unformatted.set(path, text);
+  };
   for (const sourcePath of sourceFiles(SOURCE_DIRECTORY)) {
-    const target = resolve(TARGET_DIRECTORY, relative(SOURCE_DIRECTORY, sourcePath));
     const source = readFileSync(sourcePath, "utf8");
-    expected.set(target, HEADER + formatted(convertCatalog(source, english), source, target));
+    add(resolve(TARGET_DIRECTORY, relative(SOURCE_DIRECTORY, sourcePath)), convertCatalog(source, english), source);
   }
   const notesPath = resolve(WHATS_NEW, `${HANT_SOURCE_LOCALE}.json`);
-  const notesSource = readFileSync(notesPath, "utf8");
   const notesTarget = resolve(WHATS_NEW, `${HANT_LOCALE}.json`);
-  expected.set(notesTarget, formatted(convertNotes(notesSource, notesPath), notesSource, notesTarget));
-  return expected;
+  const notesSource = readFileSync(notesPath, "utf8");
+  add(notesTarget, convertNotes(notesSource, notesPath), notesSource);
+  const formatted = formatTogether(unformatted);
+  return new Map(
+    [...converted].map(([path, text]) => {
+      const result = formatted.get(path) ?? text;
+      return [path, path === notesTarget ? result : HEADER + result];
+    }),
+  );
 }
 
 function currentFiles(): string[] {

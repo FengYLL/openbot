@@ -23,6 +23,12 @@ export const INPUTS_OF_EVERY_TEST = [
   "**/src/renderer/src/setupTests.ts",
 ];
 
+export const FULL_RUN_INPUTS = [
+  ...INPUTS_OF_EVERY_TEST,
+  "**/src/backend/released-schemas/**",
+  "**/.github/workflows/ci.yml",
+];
+
 export const EXCLUDED_TESTS = [
   "apps/auth-api/**",
   "tests/visual/**",

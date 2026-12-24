@@ -164,7 +164,7 @@ Its main jobs are:
 | Browser smoke | `ubuntu-latest` | `xvfb-run -a bun run test:browser --skip-slow-script-page --skip-secret-handoff` in shard 1 and `xvfb-run -a bun run test:browser --scenario=secret-handoff` in shard 2, when the `browser` lane runs. The release check runs it with the slow script page, which waits 40 seconds |
 | Tests (desktop) | `ubuntu-latest` | `bun run test:desktop`. A pull request runs only the test files that import a changed file ([Focused tests](#focused-tests)) |
 | Signal E2E | `ubuntu-latest` | `bun run test:signal`, when the `remote` lane runs |
-| Team API routes E2E | `ubuntu-latest` | `test:team-api-routes`, `test:remote-sync` and `test:remote-sync-webrtc`, each with `bun run` in its own step, when desktop code changes |
+| Team API routes E2E | `ubuntu-latest` | `test:team-api-routes`, `test:remote-sync` and `test:remote-sync-webrtc`, each with `bun run` in its own step, at the same time, when desktop code changes |
 | Team API and reverse actions E2E | `ubuntu-latest` | `test:team-legacy-clients`, `test:team-protocol-v10`, `test:team-protocol-decoders`, `test:team-webrtc-wire-parity` and `test:team-session-revoke`, each with `bun run` in its own step, when the `desktop` lane runs |
 | Provider fakes E2E | `ubuntu-latest` | `test:provider-conformance` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `provider` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
 | Surfaces | `ubuntu-latest` | Parallel groups described below, then `bun run remote:check:compose`, `test:mobile-share-sender` and `test:mobile-stream-reconcile`. `test:mobile-chart-view` runs with the `mobile_charts` lane; `test:mobile-ota`, `test:mobile-ota-notes` and `test:mobile-release-announcement` run with the `mobile_ota` lane |
@@ -354,10 +354,11 @@ match takes about 1 second.
   `PATHS_READ_BY_FILE` in `run-focused-tests.ts` lists what they read. An entry for a helper applies to
   each test that imports it. Add a new file of that type there.
 
-On a pull request, CI job Tests (desktop) runs `vitest run --changed HEAD^1`, where `HEAD^1` is the base
-branch. Then it runs four test files that read the repository by path, because the import graph does not
-show what they read: add a new test of that type to the list in `ci.yml`. In CI, a change to a file of
-`FULL_RUN_INPUTS` in `vitest.config.ts` runs every test file. A push to `main` always runs every test file.
+On a pull request, CI job Tests (desktop) runs `scripts/run-focused-tests.ts pull-request`. It selects
+the tests from the files that differ from `HEAD^1`, the base branch. It adds four test files that read
+the repository by path, because the import graph does not show what they read: add a new test of that type
+to `TESTS_OF_EVERY_PULL_REQUEST` in `run-focused-tests.ts`. In CI, a change to a file of
+`FULL_RUN_INPUTS` in `tools/vitest/test-files.ts` runs every test file. A push to `main` always runs every test file.
 
 Locally, a change to a `package.json` or to a file of `INPUTS_OF_EVERY_TEST` in
 `tools/vitest/test-files.ts`, such as `bun.lock`, a `tsconfig*.json` or a patch, can change every test. A

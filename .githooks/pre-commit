@@ -20,7 +20,14 @@ hash_partly_staged() {
 
 hash_partly_staged >"$work/before"
 echo "Running staged format and lint checks..."
-bun run check:staged
+if merge_head=$(git rev-parse --quiet --verify MERGE_HEAD); then
+  git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR "$merge_head" >"$work/changed-from-merged"
+  grep -Fx -f "$work/changed-from-merged" "$work/staged" >"$work/resolved" || true
+  tr '\n' '\0' <"$work/resolved" |
+    xargs -0 -r bunx biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
+else
+  bun run check:staged
+fi
 if grep -Fxq .github/workflows/ci.yml "$work/staged"; then
   bun run check:ci-shards --fix
 fi
