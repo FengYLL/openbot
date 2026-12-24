@@ -57,6 +57,32 @@ function refuseTooLong(text: string): boolean {
   return true;
 }
 
+const CUT_SUMMARY = "Summarization failed: generation hit the token cap and the summary is incomplete";
+
+function failCompaction(reason: "overflow" | "threshold", errorMessage: string): void {
+  write({ type: "compaction_start", reason });
+  write({ type: "compaction_end", reason, aborted: false, willRetry: false, errorMessage });
+}
+
+function fullSession(name: string): void {
+  const marker = join(process.env.FAKE_DIR ?? process.cwd(), `full-${name}`);
+  if (name !== "AGAIN" && existsSync(marker)) {
+    done();
+    return;
+  }
+  writeFileSync(marker, sessionFile);
+  if (name === "ANSWERED") done();
+  else {
+    if (name.startsWith("STEP")) toolStep();
+    assistant([], name.endsWith("STOPPED") ? "stop" : "length");
+  }
+  if (name === "BUSY")
+    failCompaction("overflow", "Context overflow recovery failed: Summarization failed: 429 rate limit");
+  else if (["STOPPED", "STEPSTOPPED", "ANSWERED"].includes(name))
+    failCompaction("threshold", `Auto-compaction failed: ${CUT_SUMMARY}`);
+  else failCompaction("overflow", `Context overflow recovery failed: ${CUT_SUMMARY}`);
+}
+
 const guardrailMarker = join(process.env.FAKE_DIR ?? process.cwd(), "guardrail-sessions");
 
 function guardrailError(text: string): string | null {
@@ -104,7 +130,9 @@ function turn(text: string): void {
   const reactionTool = /REACT-WITH (\S+)/u.exec(text)?.[1];
   const answeredTool = /ANSWER-AFTER (\S+)/u.exec(text)?.[1];
   const blocked = guardrailError(text);
-  if (blocked) assistant([], "error", blocked);
+  const full = [...text.matchAll(/FULL-SESSION-([A-Z]+)/gu)].at(-1)?.[1];
+  if (full) fullSession(full);
+  else if (blocked) assistant([], "error", blocked);
   else if (text.includes("TOO-LONG")) {
     if (!refuseTooLong(text)) done();
   } else if (text.includes("OTHER-REFUSAL") && model !== "fake/backup")

@@ -383,6 +383,31 @@ try {
       report.failures.push(`${label}: the new session did not get the completed step.`);
   }
 
+  for (const [name, status, expectedErrors, lastAnswer, runs] of [
+    ["ONCE", "completed", [], "Done.", 2],
+    ["STEP", "completed", [], "Done.", 2],
+    ["STOPPED", "completed", [], "Done.", 2],
+    ["AGAIN", "failed", [NO_ANSWER], null, 2],
+    ["BUSY", "failed", [NO_ANSWER], null, 1],
+    ["ANSWERED", "completed", [], "Done.", 1],
+    ["STEPSTOPPED", "completed", [NO_ANSWER_AFTER_STEPS], null, 1],
+  ] as const) {
+    const text = `FULL-SESSION-${name}`;
+    const label = `a full session with no model error (${name})`;
+    const result = await runCase(text);
+    const sent = promptEntries().filter((entry) => entry.text.includes(text));
+    if (result.status !== status)
+      report.failures.push(`${label}: the message ended as ${result.status}, not ${status}.`);
+    if (JSON.stringify(result.errors) !== JSON.stringify(expectedErrors))
+      report.failures.push(`${label}: errors ${JSON.stringify(result.errors)}.`);
+    if (result.lastAnswer !== lastAnswer)
+      report.failures.push(`${label}: the last answer is ${JSON.stringify(result.lastAnswer)}.`);
+    if (sent.length !== runs || new Set(sent.map((entry) => entry.sessionFile)).size !== runs)
+      report.failures.push(`${label}: it ran in ${JSON.stringify(sent.map((entry) => entry.sessionFile))}.`);
+    if (name === "STEP" && !/\(completed\)/u.test(sent[1]?.text ?? ""))
+      report.failures.push(`${label}: the new session did not get the completed step.`);
+  }
+
   const guarded = await runCauseEffect(
     agents.createAgent({
       name: "Guarded",
@@ -490,7 +515,7 @@ try {
   );
   reopened.close();
   for (const [label, notices] of Object.entries(report.failureNotices)) {
-    const expected = label === "afterRestart" ? [...expectedNotices, tooLarge] : expectedNotices;
+    const expected = label === "afterRestart" ? [...expectedNotices, tooLarge, NO_ANSWER, NO_ANSWER] : expectedNotices;
     if (JSON.stringify(notices) !== JSON.stringify(expected))
       report.failures.push(`failure notices (${label}): ${JSON.stringify(notices)}, not ${JSON.stringify(expected)}.`);
   }

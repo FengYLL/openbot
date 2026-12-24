@@ -295,6 +295,8 @@ interface PiTurn {
   stop: AbortController;
   dialogsAfterStop: number;
   compacting: boolean;
+  compactionFailure: string | null;
+  cutShort: boolean;
   stalled: string | null;
   repeating: boolean;
   textWatch: RunawayRepetitionWatch;
@@ -1309,6 +1311,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       stop: new AbortController(),
       dialogsAfterStop: 0,
       compacting: false,
+      compactionFailure: null,
+      cutShort: false,
       stalled: null,
       repeating: false,
       textWatch: new RunawayRepetitionWatch(),
@@ -1558,6 +1562,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       turn.retried = true;
     } else if (record.type === "compaction_start" || record.type === "compaction_end") {
       turn.compacting = record.type === "compaction_start";
+      if (record.type === "compaction_end") this.#noteCompactionEnd(turn, record);
     } else if (record.type === "message_update") {
       const update = getRecord(record, "assistantMessageEvent");
       const kind = getString(update, "type");
@@ -1594,6 +1599,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       for (const key of turn.items.keys()) if (key.startsWith(`${id}:`)) turn.items.delete(key);
       const stop = getString(message, "stopReason");
       const toolsWillRun = stop !== "error" && stop !== "aborted";
+      turn.cutShort = stop === "length";
       if (turn.writesFileChange && !toolsWillRun)
         this.#notify("openbot/turn-progress", thread, { detail: sourceText("status.messaging.working") });
       turn.writesFileChange = false;
@@ -1647,6 +1653,17 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         filePaths: piToolFilePaths(item.tool, item.arguments, thread.cwd),
       });
     }
+  }
+
+  #noteCompactionEnd(turn: PiTurn, record: DynamicRecord): void {
+    const failure = getString(record, "errorMessage");
+    turn.compactionFailure = failure ? this.#redact(failure) : null;
+    if (turn.compactionFailure)
+      logger.warn("Pi could not compact a chat during a turn.", {
+        provider: this.provider,
+        reason: getString(record, "reason"),
+        error: turn.compactionFailure,
+      });
   }
 
   readonly #finish = Effect.fn("PiAgentClient.finishTurn")(function* (
@@ -1716,7 +1733,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     }
     if (thread.turn === turn) thread.turn = null;
     this.#notify("turn/completed", thread, {
-      turn: { id: turn.id, status, ...(handledCommand ? { handledCommand } : {}) },
+      turn: {
+        id: turn.id,
+        status,
+        ...(handledCommand ? { handledCommand } : {}),
+        ...(turn.compactionFailure !== null && endsUnfinished(turn)
+          ? { compactionFailure: turn.compactionFailure }
+          : {}),
+      },
     });
     const held = thread.heldRecords ?? [];
     thread.heldRecords = null;
@@ -2115,6 +2139,10 @@ function withSafeModelText(safe: LogValue, original: unknown, values: readonly s
       ? { summary: original.summary.map((part) => redactMcpModelText(part, values)) }
       : {};
   return { ...safe, ...text, ...summary };
+}
+
+function endsUnfinished(turn: PiTurn): boolean {
+  return turn.cutShort || ![...turn.items.values()].some((item) => item.type === "dynamicToolCall");
 }
 
 function isPiAnswer(item: ThreadItem): boolean {

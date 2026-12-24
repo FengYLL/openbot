@@ -303,7 +303,14 @@ function runsOnPiClient(provider: AgentProvider): boolean {
 }
 
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
-  return runsOnPiClient(provider) && (classifyFailure(message) === "context_too_long" || isUnreadRequestBody(message));
+  return (
+    runsOnPiClient(provider) &&
+    (classifyFailure(message) === "context_too_long" || isUnreadRequestBody(message) || isCutPiSummary(message))
+  );
+}
+
+function isCutPiSummary(message: string): boolean {
+  return /\bgeneration hit the token cap and the summary is incomplete\b/u.test(message);
 }
 
 function isUnreadRequestBody(message: string): boolean {
