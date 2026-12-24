@@ -355,7 +355,7 @@ export function ServerProviderSignInScreen() {
   }
 
   const started = useRef(false);
-  const offKnown = !admin?.providerUse || !offProviders.isPending;
+  const offKnown = !admin?.providerUse || offProviders.isFetched;
   const ready = Boolean(admin && row && status.data && offKnown);
   useEffect(() => {
     if (!ready || started.current) return;
