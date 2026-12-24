@@ -3,13 +3,23 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { SECRET_PARTS, SKIP_TASK_SCENARIOS_FLAG, TASK_SCENARIOS } from "./browser-smoke-tasks";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
 const scriptsRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = dirname(scriptsRoot);
+
+type Output = "inherit" | "filter-stderr" | string[];
+type RunApp = (args: string[]) => Promise<number>;
+type SmokeTask = { name: string; run: (app: RunApp) => Promise<number> };
+
+const FIRST_DISPLAY = 100;
+const DISPLAYS_PER_LANE = 50;
 const skipSlowScriptPage = process.argv.includes("--skip-slow-script-page");
+const jobs = jobCount();
 const outputRoot = await mkdtemp(join(tmpdir(), "openbot-browser-build-"));
 try {
   const outputPath = join(outputRoot, "browser-smoke.mjs");
@@ -27,69 +37,120 @@ try {
 
   const electron = join(projectRoot, "node_modules", ".bin", "electron");
   const electronFlags = process.platform === "linux" ? ["--no-sandbox"] : [];
-  const exitCode = await run(
-    electron,
-    [...electronFlags, outputPath, `--smoke-root=${smokeRoot}`, ...process.argv.slice(2)],
-    true,
-  );
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  } else if (!process.argv.some((argument) => argument.startsWith("--scenario="))) {
-    const persistenceServer = createServer((request, response) => {
-      const url = new URL(request.url ?? "/", "http://127.0.0.1");
-      if (url.pathname !== "/persistence") {
-        response.writeHead(404).end();
-        return;
-      }
-      const phase = url.searchParams.get("phase");
-      if (phase === "write") {
-        response.setHeader(
-          "set-cookie",
-          "openbot_persistence=kept; Max-Age=31536000; Expires=Tue, 19 Jan 2038 03:14:07 GMT; Path=/; SameSite=Lax",
-        );
-      } else if (phase === "clear") {
-        response.setHeader("set-cookie", "openbot_persistence=; Max-Age=0; Path=/; SameSite=Lax");
-      }
-      response.setHeader("content-type", "text/html; charset=utf-8");
-      response.end(persistencePage());
-    });
-    try {
-      const persistenceOrigin = await listen(persistenceServer);
-      for (const phase of ["write", "read-clear", "verify-cleared"]) {
-        const phaseExitCode = await run(
-          electron,
-          [
-            ...electronFlags,
-            outputPath,
-            `--smoke-root=${persistenceRoot}`,
-            `--persistence-origin=${persistenceOrigin}`,
-            `--persistence-phase=${phase}`,
-          ],
-          true,
-        );
-        if (phaseExitCode !== 0) {
-          process.exitCode = phaseExitCode;
-          break;
-        }
-      }
-    } finally {
-      await close(persistenceServer);
-    }
-    if (!skipSlowScriptPage && (process.exitCode === undefined || process.exitCode === 0)) {
-      process.exitCode = await run(
-        electron,
-        [
-          ...electronFlags,
-          outputPath,
+  const runApp: RunApp = (args) => run(electron, [...electronFlags, outputPath, ...args], "filter-stderr");
+  if (jobs !== null) {
+    const tasks: SmokeTask[] = [
+      {
+        name: "core",
+        run: (app) =>
+          app([`--smoke-root=${join(outputRoot, "core")}`, "--skip-secret-handoff", SKIP_TASK_SCENARIOS_FLAG]),
+      },
+      ...SECRET_PARTS.map((part) => scenarioTask("secret-handoff", `--secret-part=${part}`)),
+      ...(skipSlowScriptPage ? [] : [scenarioTask("slow-script-page")]),
+      ...TASK_SCENARIOS.map((scenario) => scenarioTask(scenario)),
+      { name: "persistence", run: (app) => runPersistencePhases(app, persistenceRoot) },
+    ];
+    process.exitCode = await runTasks(tasks, jobs, (args, display, lines) =>
+      run("xvfb-run", ["-n", String(display), "-a", electron, ...electronFlags, outputPath, ...args], lines),
+    );
+  } else {
+    const exitCode = await runApp([`--smoke-root=${smokeRoot}`, ...process.argv.slice(2)]);
+    if (exitCode !== 0) {
+      process.exitCode = exitCode;
+    } else if (!process.argv.some((argument) => argument.startsWith("--scenario="))) {
+      process.exitCode = await runPersistencePhases(runApp, persistenceRoot);
+      if (!skipSlowScriptPage && process.exitCode === 0) {
+        process.exitCode = await runApp([
           `--smoke-root=${join(outputRoot, "slow-script-page")}`,
           "--scenario=slow-script-page",
-        ],
-        true,
-      );
+        ]);
+      }
     }
   }
 } finally {
   await rm(outputRoot, { recursive: true, force: true });
+}
+
+function jobCount(): number | null {
+  const value = process.argv.find((argument) => argument.startsWith("--jobs="))?.slice("--jobs=".length);
+  if (value === undefined) return null;
+  const count = z.coerce.number().int().min(1).max(8).parse(value);
+  const others = process.argv.slice(2).filter((argument) => !/^--(jobs=.*|skip-slow-script-page)$/.test(argument));
+  if (others.length > 0) throw new Error(`--jobs runs every scenario. Remove ${others.join(", ")}.`);
+  if (process.platform !== "linux") {
+    throw new Error("--jobs needs Linux, because each process needs its own xvfb-run display to keep the focus.");
+  }
+  return count;
+}
+
+function scenarioTask(scenario: string, ...options: string[]): SmokeTask {
+  const name = [scenario, ...options.map((option) => option.slice(option.indexOf("=") + 1))].join("-");
+  return {
+    name,
+    run: (app) => app([`--smoke-root=${join(outputRoot, name)}`, `--scenario=${scenario}`, ...options]),
+  };
+}
+
+async function runTasks(
+  tasks: readonly SmokeTask[],
+  lanes: number,
+  start: (args: string[], display: number, lines: string[]) => Promise<number>,
+): Promise<number> {
+  const waiting = [...tasks];
+  const failed: string[] = [];
+  const runLane = async (lane: number): Promise<void> => {
+    for (let task = waiting.shift(); task; task = waiting.shift()) {
+      const lines: string[] = [];
+      const started = Date.now();
+      const exitCode = await task.run((args) => start(args, FIRST_DISPLAY + lane * DISPLAYS_PER_LANE, lines));
+      if (exitCode !== 0) failed.push(task.name);
+      const seconds = ((Date.now() - started) / 1_000).toFixed(1);
+      const result = exitCode === 0 ? "passed" : `failed with exit code ${exitCode}`;
+      process.stdout.write(`${[`Browser smoke task ${task.name} ${result} in ${seconds} s.`, ...lines].join("\n")}\n`);
+    }
+  };
+  await Promise.all(Array.from({ length: lanes }, (_, lane) => runLane(lane)));
+  process.stdout.write(
+    failed.length === 0
+      ? `All ${tasks.length} browser smoke tasks passed.\n`
+      : `Browser smoke tasks failed: ${failed.join(", ")}.\n`,
+  );
+  return failed.length === 0 ? 0 : 1;
+}
+
+async function runPersistencePhases(app: RunApp, root: string): Promise<number> {
+  const persistenceServer = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    if (url.pathname !== "/persistence") {
+      response.writeHead(404).end();
+      return;
+    }
+    const phase = url.searchParams.get("phase");
+    if (phase === "write") {
+      response.setHeader(
+        "set-cookie",
+        "openbot_persistence=kept; Max-Age=31536000; Expires=Tue, 19 Jan 2038 03:14:07 GMT; Path=/; SameSite=Lax",
+      );
+    } else if (phase === "clear") {
+      response.setHeader("set-cookie", "openbot_persistence=; Max-Age=0; Path=/; SameSite=Lax");
+    }
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(persistencePage());
+  });
+  try {
+    const persistenceOrigin = await listen(persistenceServer);
+    for (const phase of ["write", "read-clear", "verify-cleared"]) {
+      const exitCode = await app([
+        `--smoke-root=${root}`,
+        `--persistence-origin=${persistenceOrigin}`,
+        `--persistence-phase=${phase}`,
+      ]);
+      if (exitCode !== 0) return exitCode;
+    }
+    return 0;
+  } finally {
+    await close(persistenceServer);
+  }
 }
 
 function persistencePage(): string {
@@ -171,48 +232,46 @@ function close(server: ReturnType<typeof createServer>): Promise<void> {
   return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
 }
 
-function run(executable: string, arguments_: string[], filterExpectedElectronNoise = false): Promise<number> {
+function run(executable: string, arguments_: string[], output: Output = "inherit"): Promise<number> {
   return new Promise((resolve, reject) => {
+    const collected = Array.isArray(output) ? output : null;
     const child = spawn(executable, arguments_, {
-      stdio: filterExpectedElectronNoise ? ["inherit", "inherit", "pipe"] : "inherit",
+      stdio: ["inherit", collected ? "pipe" : "inherit", output === "inherit" ? "inherit" : "pipe"],
       env: withoutElectronRuntimeFlags(process.env),
     });
-    if (child.stderr) {
-      let pending = "";
-      let suppressTraceHint = false;
-      const flushLine = (line: string): void => {
-        const isExpectedAbort =
-          /^\(node:\d+\) electron: Failed to load URL: http:\/\/127\.0\.0\.1:\d+\/abort with error: ERR_EMPTY_RESPONSE$/.test(
-            line,
-          );
-        if (isExpectedAbort) {
-          suppressTraceHint = true;
-          return;
-        }
-        const isMacOsBackupServiceNoise =
-          /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+ Electron Helper\[\d+:\d+\] XPC error for connection com\.apple\.backupd\.sandbox\.xpc: Connection invalid$/.test(
-            line,
-          );
-        if (isMacOsBackupServiceNoise) return;
-        if (suppressTraceHint && line.startsWith("(Use `Electron --trace-warnings")) {
-          suppressTraceHint = false;
-          return;
-        }
-        suppressTraceHint = false;
-        process.stderr.write(`${line}\n`);
-      };
-      child.stderr.setEncoding("utf8");
-      child.stderr.on("data", (chunk: string) => {
-        pending += chunk;
-        const lines = pending.split("\n");
-        pending = lines.pop() ?? "";
-        for (const line of lines) flushLine(line);
-      });
-      child.stderr.once("end", () => {
-        if (pending.length > 0) flushLine(pending);
-      });
+    for (const stream of [child.stdout, child.stderr]) {
+      if (!stream) continue;
+      const writeLine = collected
+        ? (line: string) => collected.push(line)
+        : (line: string) => process.stderr.write(`${line}\n`);
+      createInterface({ input: stream }).on("line", withoutExpectedElectronNoise(writeLine));
     }
     child.once("error", reject);
-    child.once("exit", (code) => resolve(code ?? 1));
+    child.once(collected ? "close" : "exit", (code) => resolve(code ?? 1));
   });
+}
+
+function withoutExpectedElectronNoise(writeLine: (line: string) => unknown): (line: string) => void {
+  let suppressTraceHint = false;
+  return (line) => {
+    const isExpectedAbort =
+      /^\(node:\d+\) electron: Failed to load URL: http:\/\/127\.0\.0\.1:\d+\/abort with error: ERR_EMPTY_RESPONSE$/.test(
+        line,
+      );
+    if (isExpectedAbort) {
+      suppressTraceHint = true;
+      return;
+    }
+    const isMacOsBackupServiceNoise =
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+ Electron Helper\[\d+:\d+\] XPC error for connection com\.apple\.backupd\.sandbox\.xpc: Connection invalid$/.test(
+        line,
+      );
+    if (isMacOsBackupServiceNoise) return;
+    if (suppressTraceHint && line.startsWith("(Use `Electron --trace-warnings")) {
+      suppressTraceHint = false;
+      return;
+    }
+    suppressTraceHint = false;
+    writeLine(line);
+  };
 }

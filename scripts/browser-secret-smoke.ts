@@ -8,6 +8,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams } from "../src/backend/protocol";
 import { bitwardenLoginFixture, runBitwardenBrowserSmoke } from "./bitwarden-browser-smoke";
 import { waitForPresentedFrame } from "./browser-smoke-frames";
+import type { SecretPart } from "./browser-smoke-tasks";
 
 const FRAME_HOSTS = ["login.openbot.test", "login.other-site.test"];
 const FRAME_PASSWORD = "fixture-frame-password-201938";
@@ -1026,7 +1027,9 @@ export async function runSecretHandoffScenario(
   browser: BrowserHost,
   localOrigin: string,
   downloadsRoot?: string,
+  part?: SecretPart,
 ): Promise<void> {
+  const runs = (name: SecretPart) => part === undefined || part === name;
   const seed = await runCauseEffect(browser.open(localOrigin, "secret-thread", "secret-agent"));
   const seedContents = webContents.getAllWebContents().find((contents) => contents.getURL() === seed.url);
   if (!seedContents) throw new Error("Missing authentication fixture session.");
@@ -1258,9 +1261,21 @@ export async function runSecretHandoffScenario(
   });
   await runCauseEffect(browser.close(seed.id));
   try {
-    await runTranslatedCodeFieldScenario(browser);
-    await runStayedCodeScenario(browser);
-    await runCaptchaAfterPasswordScenario(browser);
+    if (runs("captcha")) {
+      await runTranslatedCodeFieldScenario(browser);
+      await runStayedCodeScenario(browser);
+      await runCaptchaAfterPasswordScenario(browser);
+    }
+    if (downloadsRoot && runs("recording")) await runRecordingScenario(browser, downloadsRoot);
+    if (runs("passcode")) await runPasscodeSignsInCase(browser);
+    if (runs("stuck-submit")) await runStuckSubmitScenario(browser);
+    if (runs("sign-in-pages")) {
+      await runLiveViewScenario(browser);
+      await runFrameScenario(browser);
+      await runHashSignInScenario(browser);
+      await runNewPasswordFieldScenario(browser);
+    }
+    if (!runs("forms")) return;
     await runBitwardenBrowserSmoke(browser);
     for (const [method, path] of [
       ["password", "login"],
@@ -1322,8 +1337,6 @@ export async function runSecretHandoffScenario(
         await runCauseEffect(browser.close(tab.id));
       }
     }
-    if (downloadsRoot) await runRecordingScenario(browser, downloadsRoot);
-    await runPasscodeSignsInCase(browser);
     for (const { selector, submission, vault } of [
       { selector: "#real-password", submission: "enter", vault: true },
       { selector: "#real-password", submission: "click", vault: true },
@@ -2252,11 +2265,6 @@ export async function runSecretHandoffScenario(
     await writeFile(".openbot-build/browser-secret-ended-fill.json", JSON.stringify(lostReport, null, 2));
     if (lostReport.status !== "passed")
       throw new Error(`A tab stayed locked after its saved login ended: ${JSON.stringify(lostReport)}`);
-    await runLiveViewScenario(browser);
-    await runFrameScenario(browser);
-    await runStuckSubmitScenario(browser);
-    await runHashSignInScenario(browser);
-    await runNewPasswordFieldScenario(browser);
     process.stdout.write("BrowserHost: secure password, OTP and authenticator handoff passed.\n");
   } finally {
     protocol.unhandle("https");

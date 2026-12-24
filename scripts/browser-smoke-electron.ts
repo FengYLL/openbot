@@ -30,6 +30,7 @@ import { answerLateDraw, runLateDrawScenario } from "./browser-late-draw";
 import { runSecretHandoffScenario } from "./browser-secret-smoke";
 import { answerSiteData, runSiteDataRestartScenario, runSiteDataScenario } from "./browser-site-data";
 import { waitForPresentedFrame } from "./browser-smoke-frames";
+import { SECRET_PARTS, SKIP_TASK_SCENARIOS_FLAG, type TaskScenario } from "./browser-smoke-tasks";
 import { parseBrowserToolText } from "./browser-snapshot-text";
 
 let cachedPageVersion = 1;
@@ -794,6 +795,15 @@ async function main(): Promise<void> {
   if (scenario !== undefined && !SCENARIOS.includes(scenario)) {
     throw new Error(`Unknown browser smoke scenario: ${scenario}. Use ${SCENARIOS.join(", ")}.`);
   }
+  const secretPartName = argumentValue("--secret-part=");
+  const secretPart = SECRET_PARTS.find((part) => part === secretPartName);
+  if (secretPartName !== null && (!secretPart || scenario !== "secret-handoff")) {
+    throw new Error(`Use --secret-part with --scenario=secret-handoff and one of ${SECRET_PARTS.join(", ")}.`);
+  }
+  const skipTaskScenarios = process.argv.includes(SKIP_TASK_SCENARIOS_FLAG);
+  const runUnlessTask = async (_name: TaskScenario, run: () => Promise<void>): Promise<void> => {
+    if (!skipTaskScenarios) await run();
+  };
   const googleLive = process.argv.includes("--google-live");
   const xLive = process.argv.includes("--x-live");
   const whatsappLive = process.argv.includes("--whatsapp-live");
@@ -872,7 +882,7 @@ async function main(): Promise<void> {
         } else if (scenario === "agent-tab-background") {
           await runAgentTabBackgroundScenario(browser, origin);
         } else if (scenario === "secret-handoff") {
-          await runSecretHandoffScenario(browser, origin, downloadsRoot);
+          await runSecretHandoffScenario(browser, origin, downloadsRoot, secretPart);
         } else if (scenario === "tool-boundary") {
           await runToolBoundaryScenario(browser, origin);
         } else if (scenario === "redirect-navigation") {
@@ -930,21 +940,23 @@ async function main(): Promise<void> {
             await runCauseEffect(browser.close(tab.id));
           }
         }
-        process.stdout.write(`BrowserHost: ${scenario} scenario passed.\n`);
+        process.stdout.write(`BrowserHost: ${[scenario, secretPart].filter(Boolean).join(" ")} scenario passed.\n`);
       } finally {
         await runCauseEffect(browser.destroy());
         window.destroy();
       }
       return;
     }
-    await trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin));
-    await runTypingFocusScenario(browser, origin);
-    await runTypingAtFocusScenario(browser, origin);
-    await runStuckPageTakeoverScenario(browser, origin);
-    await runStuckClickWithLiveViewScenario(browser, origin);
-    await runNoScriptsScenario(browser, origin);
-    await runLateDrawScenario(browser, origin);
-    await runSiteDataScenario(browser, origin);
+    await runUnlessTask("cookie-banner", () =>
+      trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin)),
+    );
+    await runUnlessTask("typing-focus", () => runTypingFocusScenario(browser, origin));
+    await runUnlessTask("typing-at-focus", () => runTypingAtFocusScenario(browser, origin));
+    await runUnlessTask("takeover-stuck-page", () => runStuckPageTakeoverScenario(browser, origin));
+    await runUnlessTask("stuck-click-live-view", () => runStuckClickWithLiveViewScenario(browser, origin));
+    await runUnlessTask("no-scripts", () => runNoScriptsScenario(browser, origin));
+    await runUnlessTask("late-draw", () => runLateDrawScenario(browser, origin));
+    await runUnlessTask("site-data", () => runSiteDataScenario(browser, origin));
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
     browser.onDocumentChanged((tabId, documentIds) => {
@@ -1004,11 +1016,11 @@ async function main(): Promise<void> {
     await waitForMouseInput(browser, tab.id, pageContents);
     process.stdout.write("BrowserHost: snapshot and actions passed.\n");
 
-    await runDoubleClickScenario(browser, origin);
+    await runUnlessTask("controls", () => runDoubleClickScenario(browser, origin));
     await runRedirectNavigationScenario(browser, origin);
-    await runSelectPostbackScenario(browser, origin);
+    await runUnlessTask("select-postback", () => runSelectPostbackScenario(browser, origin));
     await runFileInputPagesScenario(browser, origin, temporaryRoot);
-    await runHiddenCodeFieldScenario(browser, origin);
+    await runUnlessTask("hidden-code-field", () => runHiddenCodeFieldScenario(browser, origin));
     await runStalledOpenScenario(browser, origin);
     const v2Tab = await runCauseEffect(browser.open(`${origin}/v2`, "smoke-thread", "smoke-bot"));
     const v2Contents = webContents
@@ -1425,8 +1437,8 @@ async function main(): Promise<void> {
     const noDomRefs = await v2Contents.executeJavaScript("document.querySelector('[data-openbot-ref]') === null", true);
     if (noDomRefs !== true) throw new Error("V2 snapshot mutated the page DOM.");
     await runControlActions(browser, v2Tab.id, v2Contents);
-    await runKeyboardScenario(browser, origin, temporaryRoot);
-    await runCanvasGridScenario(browser, origin);
+    await runUnlessTask("controls", () => runKeyboardScenario(browser, origin, temporaryRoot));
+    await runUnlessTask("controls", () => runCanvasGridScenario(browser, origin));
     const blockedTab = await runCauseEffect(browser.open(`${origin}/blocking-frame`, "smoke-thread", "smoke-bot"));
     const blockedContents = webContents
       .getAllWebContents()
@@ -1866,7 +1878,7 @@ async function main(): Promise<void> {
       throw new Error("V2 frame upload input identity changed between CDP sessions.");
     }
     await runStagedUploadScenario(browser, v2Tab.id, v2Contents, uploadPath, join(temporaryRoot, "missing-upload.txt"));
-    await runChatUploadQuotaScenario(browser, origin, temporaryRoot);
+    await runUnlessTask("upload-quota", () => runChatUploadQuotaScenario(browser, origin, temporaryRoot));
     await runCauseEffect(browser.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 220, height: 560 } }));
     const narrowFillEnvironment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
@@ -2463,7 +2475,7 @@ async function main(): Promise<void> {
     }
     process.stdout.write("BrowserHost: stalled download release passed.\n");
     await runToolBoundaryScenario(browser, origin);
-    await runPopupScenario(browser, origin);
+    await runUnlessTask("popups", () => runPopupScenario(browser, origin));
     await runAgentTabBackgroundScenario(browser, origin);
     if (!process.argv.includes("--skip-secret-handoff")) await runSecretHandoffScenario(browser, origin);
     await runStyledRadioScenario(browser, origin);
@@ -2572,7 +2584,7 @@ async function main(): Promise<void> {
     }
     await runCauseEffect(legacyBrowser.destroy());
     legacyWindow.destroy();
-    await runSiteDataRestartScenario(origin, temporaryRoot);
+    await runUnlessTask("site-data", () => runSiteDataRestartScenario(origin, temporaryRoot));
     restoredWindow.destroy();
     process.stdout.write("BrowserHost smoke test passed.\n");
   } finally {

@@ -188,7 +188,7 @@ jobs:
           flags="$(jq -r '[.code, .docs, .desktop, .browser, .provider, .api, .api_tests, .remote, .storybook, .schema, .surfaces, .mobile_charts, .mobile_ota] | join(",")' <<<"$LANES")"
           tree="$(git rev-parse 'HEAD^2^{tree}')"
           declare -A lane=([check]=tree [lint]=code [released-schemas]=schema [browser]=browser [tests-desktop]=code [signal-e2e]=remote [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=provider [surfaces]=code [mobile-runtime]=code [api]=code [api-deployments]=api_tests [storybook]=storybook)
-          declare -A shards=([check]=1 [lint]=1 [released-schemas]=1 [browser]=2 [tests-desktop]=1 [signal-e2e]=1 [team-api-routes-e2e]=1 [reverse-actions-e2e]=1 [provider-fakes-e2e]=1 [surfaces]=1 [mobile-runtime]=1 [api]=1 [api-deployments]=1 [storybook]=1)
+          declare -A shards=([check]=1 [lint]=1 [released-schemas]=1 [browser]=1 [tests-desktop]=1 [signal-e2e]=1 [team-api-routes-e2e]=1 [reverse-actions-e2e]=1 [provider-fakes-e2e]=1 [surfaces]=1 [mobile-runtime]=1 [api]=1 [api-deployments]=1 [storybook]=1)
           keys='{}'
           passed='[]'
           found="$(mktemp -d)"
@@ -378,10 +378,6 @@ jobs:
     if: ${{ (needs.detect.outputs.browser == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'browser') }}
     runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2]' || '[0]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -398,12 +394,7 @@ jobs:
               sudo apt-get install --no-install-recommends --yes xvfb
 
       - name: Run the browser smoke test
-        if: matrix.shard == 1 || matrix.shard == 0
-        run: xvfb-run -a bun run test:browser --skip-slow-script-page --skip-secret-handoff
-
-      - name: Run the browser secret handoff smoke test
-        if: matrix.shard == 2 || matrix.shard == 0
-        run: xvfb-run -a bun run test:browser --scenario=secret-handoff
+        run: bun run test:browser --jobs=4 --skip-slow-script-page
 
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
