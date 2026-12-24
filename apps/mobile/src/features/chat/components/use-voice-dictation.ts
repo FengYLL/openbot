@@ -267,7 +267,7 @@ function useSystemDictation({
           current.fallback === "none" &&
           !current.heard &&
           phaseRef.current !== "stopping" &&
-          retriesWithSystemService(event.error)
+          retriesWithSystemService(event)
         ) {
           current.fallback = "pending";
           return;

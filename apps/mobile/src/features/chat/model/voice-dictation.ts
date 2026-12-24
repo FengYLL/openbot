@@ -1,5 +1,5 @@
 import type { MobileTextKey, MobileTranslate } from "@openbot/i18n/mobile";
-import type { ExpoSpeechRecognitionErrorCode } from "expo-speech-recognition";
+import type { ExpoSpeechRecognitionErrorCode, ExpoSpeechRecognitionErrorEvent } from "expo-speech-recognition";
 import { isIOS } from "@/shared/lib/platform";
 import { localeName } from "./language-names";
 
@@ -176,8 +176,16 @@ export function dictationNotice(code: ExpoSpeechRecognitionErrorCode): Dictation
   }
 }
 
-export function retriesWithSystemService(code: ExpoSpeechRecognitionErrorCode): boolean {
-  return ["audio-capture", "service-not-allowed", "client", "unknown"].includes(code) || (isIOS && code === "network");
+const IOS_LANGUAGE_NOT_ON_DEVICE = "On-device recognition is unavailable for this locale";
+
+export function retriesWithSystemService({
+  error,
+  message,
+}: Pick<ExpoSpeechRecognitionErrorEvent, "error" | "message">): boolean {
+  return (
+    ["audio-capture", "service-not-allowed", "client", "unknown"].includes(error) ||
+    (isIOS && (error === "network" || (error === "not-allowed" && message === IOS_LANGUAGE_NOT_ON_DEVICE)))
+  );
 }
 
 export interface ComposerControlsInput {
