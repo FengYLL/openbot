@@ -76,6 +76,7 @@ runuser -u runner -- env HOME=/home/runner \
   PATH="$TOOLS/node/$NODE_VERSION/x64/bin:/home/runner/.bun/bin:$PATH" \
   bash -euxc "cd $WARM && bun install --frozen-lockfile && git clean -ffdxq"
 chown -R runner:runner /home/runner
+runuser -u runner -- git -C "$WARM" update-index -q --refresh
 
 apt-get purge -y snapd unattended-upgrades needrestart || true
 apt-get autoremove -y

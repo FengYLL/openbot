@@ -1,8 +1,9 @@
 [Unit]
-Description=Weekly OpenBot CI base image rebuild
+Description=Daily OpenBot CI base image rebuild
 
 [Timer]
-OnCalendar=Sun 03:00 UTC
+OnCalendar=*-*-* 03:00 UTC
+RandomizedDelaySec=2h
 Persistent=true
 
 [Install]

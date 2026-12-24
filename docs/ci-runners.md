@@ -253,7 +253,7 @@ finish. `ci-host.sh check` fails on a host with `needrestart` and without this f
   each slot. A VM can open connections to the internet only. It cannot reach the host, private
   address ranges, Docker networks, or another VM. IPv6 is off on the bridge. When Docker is
   installed, `DOCKER-USER` also sends VM traffic to the same rules.
-- `openbot-ci-image.timer` builds a new base image each Sunday with the newest GitHub Actions
+- `openbot-ci-image.timer` builds a new base image each day with the newest GitHub Actions
   runner. `provision-image.sh` runs in the build VM, and the build keeps the image only when the
   script completes. The build VM uses the isolated port `ocitap0` (address `.250`), so the same
   firewall applies to the dependency scripts that run in it. A running VM keeps its old base image. The build keeps the two newest images and each

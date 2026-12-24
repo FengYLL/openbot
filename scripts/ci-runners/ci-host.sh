@@ -28,7 +28,7 @@ token=$(/opt/openbot-ci/github-token.sh 2>/dev/null) || true
 [ "${token:0:4}" = ghs_ ] && ok "App installation token" || bad "no App installation token"
 [ -e "$STATE/images/base.qcow2" ] && ok "image $(basename "$(readlink -f "$STATE/images/base.qcow2")")" || bad "no base image"
 systemctl is-active -q openbot-ci-net.service && ok "openbot-ci-net active" || bad "openbot-ci-net is not active"
-systemctl is-enabled -q openbot-ci-image.timer && ok "weekly image timer" || bad "image timer is not enabled"
+systemctl is-enabled -q openbot-ci-image.timer && ok "daily image timer" || bad "image timer is not enabled"
 active=0
 for i in $(seq 1 "$SLOTS"); do systemctl is-active -q "openbot-ci-runner@$i" && active=$((active + 1)); done
 [ "$active" -eq "$SLOTS" ] && ok "$active of $SLOTS slots active" || bad "$active of $SLOTS slots active"
