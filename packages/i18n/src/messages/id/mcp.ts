@@ -30,6 +30,7 @@ export const messages = {
   "mcp.signIn.pageDescription": "Halaman ini terbuka di browser di {host}. Masuk di sini.",
   "mcp.signIn.copyHint": "Jika halaman tidak dimuat, salin tautan dan buka di browser lain.",
   "mcp.signIn.copyLink": "Salin tautan",
+  "mcp.signIn.otherDevice": "Masuk di perangkat lain?",
   "mcp.signIn.pasteHint":
     "Jika Anda masuk di perangkat lain, salin alamat yang ditampilkan browser setelah selesai, lalu tempel di sini.",
   "mcp.test.connected": { other: "Terhubung · {count} alat" },
