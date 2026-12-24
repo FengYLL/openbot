@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { zipSync } from "fflate";
 import { AgentMarketplace } from "../src/server/agent-marketplace";
 import { assetKey } from "../src/server/hosted-site-records";
+import type { HostedSiteScope } from "../src/server/hosted-site-server";
 import { HostedSiteService } from "../src/server/hosted-site-service";
 import { SkillMarketplace } from "../src/server/skill-marketplace";
 import type { AuthUser } from "../src/server/types";
@@ -31,6 +32,7 @@ export type ProbeRequest =
   | { op: "seed-agent"; name: string }
   | { op: "publish-report"; body: string }
   | { op: "artifact"; label: string }
+  | { op: "sites-list"; scope: HostedSiteScope }
   | { op: "skills-list" }
   | { op: "skills-search"; query: string }
   | { op: "skills-get"; skillId: string }
@@ -239,6 +241,12 @@ async function run(env: ProbeEnv, database: D1Database, options: ProbeOptions, r
       );
     case "artifact":
       return outcome(sites.page(request.label));
+    case "sites-list":
+      return outcome(
+        sites
+          .list(request.scope)
+          .pipe(Effect.map((list) => ({ ids: list.sites.map((site) => site.id).sort(), used: list.used }))),
+      );
     case "skills-list":
       return listOutcome(skills.list({}), (value) => value.skills);
     case "skills-search":
@@ -296,6 +304,6 @@ export default {
         ? endUploadBeforeRecord(counted, env.DB, body.request.uploadId)
         : counted;
     const result = await run(env, database, body.options, body.request);
-    return Response.json({ ...result, d1: calls });
+    return Response.json({ ...result, d1: calls, rowsRead: count.rowsRead });
   },
 };

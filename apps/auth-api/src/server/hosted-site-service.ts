@@ -54,6 +54,7 @@ import {
   liveUploadClaimsSql,
   resolveHostedSiteBucket,
   scopeServerId,
+  siteOnServerSql,
 } from "./hosted-site-server";
 
 export interface HostedSiteUploadSession {
@@ -108,17 +109,16 @@ export class HostedSiteService {
 
       const now = this.now();
       const serverId = scopeServerId(scope);
-      const serverFilter = scope.kind === "account" ? "" : "AND s.server_id IS ?";
-      const binds: unknown[] = scope.kind === "account" ? [scope.userId, now] : [scope.userId, now, serverId];
+      const onServer = scope.kind === "account" ? null : siteOnServerSql(serverId, "s");
       const rows = yield* siteCall(() =>
         database
           .prepare(
             `SELECT s.*, COALESCE(d.file_count, 0) AS file_count, COALESCE(d.total_bytes, 0) AS total_bytes
          FROM hosted_sites s LEFT JOIN site_deployments d ON d.id = s.current_deployment_id
-         WHERE s.user_id = ? AND s.status IN ('active', 'blocked') AND s.expires_at > ? ${serverFilter}
+         WHERE s.user_id = ? AND s.status IN ('active', 'blocked') AND s.expires_at > ? ${onServer ? `AND ${onServer.sql}` : ""}
          ORDER BY s.updated_at DESC`,
           )
-          .bind(...binds)
+          .bind(scope.userId, now, ...(onServer?.binds ?? []))
           .all<SiteRow & { file_count: number; total_bytes: number }>(),
       );
       const bucket = yield* resolveHostedSiteBucket(database, scope.userId, serverId, now, this.main, this.hosts);

@@ -17,6 +17,10 @@ const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32"
 const OWNER = "catalog-owner";
 const SITE = "site-probe";
 const UPLOADS = ["up-off", "up-on", "up-end-off", "up-end-on", "up-gone-off", "up-gone-on", "up-race-on"] as const;
+const SITE_OWNER = "site-owner";
+const SITE_SERVER = "site-server";
+const NEIGHBOUR_SITES = 400;
+const OWN_SITE_READ_LIMIT = 60;
 const INDEX = { path: "index.html", body: "<h1>", mimeType: "text/html" };
 const SCRIPT = { path: "app.js", body: "go()", mimeType: "text/javascript" };
 const MANIFEST = [INDEX, SCRIPT].map((file) => ({
@@ -38,6 +42,7 @@ interface ProbeResult {
   ids?: SeedIds;
   paths?: string[];
   d1: D1Call[];
+  rowsRead: number;
 }
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -67,6 +72,24 @@ function seedSql(): string {
   for (const uploadId of UPLOADS)
     rows.push(
       `INSERT INTO site_deployments(id, site_id, user_id, status, file_count, total_bytes, manifest_json, site_title, site_description, site_framework, site_spa_fallback, idempotency_key, request_hash, created_at, upload_expires_at) VALUES (${quote(uploadId)}, ${quote(SITE)}, ${quote(OWNER)}, 'uploading', ${MANIFEST.length}, ${totalBytes}, ${quote(manifest)}, 'Probe', 'Probe site', 'vanilla', 0, ${quote(uploadId)}, 'hash', ${now}, ${expires});`,
+    );
+  for (const user of [SITE_OWNER, "site-neighbour"])
+    rows.push(
+      `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(user)}, ${quote(`email:${user}@example.test`)}, ${quote(`${user}@example.test`)}, ${quote(user)}, 1, 1);`,
+    );
+  const siteInsert =
+    "INSERT INTO hosted_sites(id, user_id, hostname, title, description, framework, status, created_at, updated_at, expires_at, server_id)";
+  rows.push(
+    `${siteInsert} WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${NEIGHBOUR_SITES}) SELECT 'neighbour-' || i, 'site-neighbour', 'neighbour-' || i, 'Neighbour', '', 'vanilla', 'active', ${now}, ${now}, ${expires}, NULL FROM n;`,
+  );
+  for (const [id, user, serverId] of [
+    ["own-unlinked-1", SITE_OWNER, null],
+    ["own-unlinked-2", SITE_OWNER, null],
+    ["own-linked", SITE_OWNER, SITE_SERVER],
+    ["neighbour-linked", "site-neighbour", SITE_SERVER],
+  ] as const)
+    rows.push(
+      `${siteInsert} VALUES (${quote(id)}, ${quote(user)}, ${quote(id)}, 'Site', '', 'vanilla', 'active', ${now}, ${now}, ${expires}, ${serverId === null ? "NULL" : quote(serverId)});`,
     );
   return rows.join("\n");
 }
@@ -407,6 +430,31 @@ async function longSearchesAnswer(probe: Probe, ids: Awaited<ReturnType<typeof s
   );
 }
 
+async function siteListsReadOwnSites(probe: Probe) {
+  const lists = [
+    { scope: { kind: "unlinked", userId: SITE_OWNER }, ids: ["own-unlinked-1", "own-unlinked-2"], used: 2 },
+    {
+      scope: { kind: "account", userId: SITE_OWNER },
+      ids: ["own-linked", "own-unlinked-1", "own-unlinked-2"],
+      used: 2,
+    },
+    { scope: { kind: "server", userId: SITE_OWNER, serverId: SITE_SERVER }, ids: ["own-linked"], used: 1 },
+  ] as const;
+  for (const { scope, ids, used } of lists) {
+    const result = await probe(UPLOADS_ON, { op: "sites-list", scope });
+    check(
+      `sites: the ${scope.kind} list has the sites of its owner`,
+      result.ok && JSON.stringify(result.value) === JSON.stringify({ ids, used }),
+      result.value,
+    );
+    check(
+      `sites: the ${scope.kind} list does not read the sites of other users`,
+      result.ok && result.rowsRead > 0 && result.rowsRead <= OWN_SITE_READ_LIMIT,
+      { rowsRead: result.rowsRead },
+    );
+  }
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const worker = await startProbe();
@@ -455,6 +503,7 @@ try {
   await uploadReads(probe);
   await endedUploadsStop(probe);
   await longSearchesAnswer(probe, ids);
+  await siteListsReadOwnSites(probe);
 } catch (error) {
   failure = error;
 } finally {

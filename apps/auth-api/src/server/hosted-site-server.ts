@@ -143,8 +143,14 @@ export interface SqlPart {
   binds: (string | number | null)[];
 }
 
+export function siteOnServerSql(serverId: string | null, alias: string): SqlPart {
+  return serverId === null
+    ? { sql: `+${alias}.server_id IS NULL`, binds: [] }
+    : { sql: `${alias}.server_id IS ?`, binds: [serverId] };
+}
+
 function bucketMemberSql(bucket: HostedSiteBucket, alias: string): SqlPart {
-  if (bucket.kind === "unlinked") return { sql: `${alias}.server_id IS NULL`, binds: [] };
+  if (bucket.kind === "unlinked") return siteOnServerSql(null, alias);
   if (bucket.kind === "server") return { sql: `${alias}.server_id = ?`, binds: [bucket.serverId] };
   const server = `${alias}.server_id`;
   const owner = `${alias}.user_id`;
@@ -230,15 +236,15 @@ export const hostedSiteSlots = Effect.fn("HostedSites.slots")(function* (
 ): Effect.fn.Return<HostedSiteSlots, import("./hosted-site-effects").HostedSiteFailure> {
   const bucketCount = bucketSlotCountSql(bucket, userId, null, now);
   const account = accountSlotCountSql(userId, null, now);
-  const serverId = bucketServerId(bucket);
+  const onServer = siteOnServerSql(bucketServerId(bucket), "z");
   const row = yield* siteCall(() =>
     database
       .prepare(
         `SELECT ${bucketCount.sql} AS bucket_used, ${account.sql} AS account_used,
           (SELECT COUNT(*) FROM hosted_sites z
-            WHERE z.user_id = ? AND z.server_id IS ? AND ${holdsSiteSlotSql("z")}) AS server_used`,
+            WHERE z.user_id = ? AND ${onServer.sql} AND ${holdsSiteSlotSql("z")}) AS server_used`,
       )
-      .bind(...bucketCount.binds, ...account.binds, userId, serverId, now, now)
+      .bind(...bucketCount.binds, ...account.binds, userId, ...onServer.binds, now, now)
       .first<{ bucket_used: number; account_used: number; server_used: number }>(),
   );
   const bucketUsed = row?.bucket_used ?? 0;
