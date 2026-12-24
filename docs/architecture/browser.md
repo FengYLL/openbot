@@ -1145,6 +1145,20 @@ not count toward the limits. The tool result tells the agent to keep the files a
 finishes. If a file changes after the page gets it, Chromium refuses to send it. OpenBot never deletes an
 original file. `bun run test:browser --scenario=upload-quota` covers both paths.
 
+### Several live views of one tab
+
+A tab can have more than one live view, for example on a phone and on a desktop. Chromium 156 refuses a
+second `Page.startScreencast` on the debugger session of a tab with "Screencast is already active"
+(#38182), so all views of a tab share one screencast in `browser-cdp.ts`:
+
+- The screencast starts again when a view joins, so a view of a page that does not change also gets a
+  picture. The engine does not keep the last picture for it, because the page can be protected since then.
+- The picture has the size that the largest view asked for. When that view closes, the screencast starts
+  again at the size of the largest view that stays. The last view to close stops it.
+- Each view keeps its own frame rate, page copy, dialogs and check for a protected page.
+
+The `live-view` scenario of `scripts/browser-smoke.ts` covers two views of one tab.
+
 ### File windows in the live view
 
 A click on an upload button opens the file window of the host's system. A member on a joined server
