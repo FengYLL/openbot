@@ -65,7 +65,7 @@ export interface AcpConfigurationOptions {
   label(): string;
   provider: AgentProvider;
   requestTimeoutMs: number;
-  discoveryCwd?: (() => string) | undefined;
+  discoveryCwd(): string;
   skipsModelEfforts?: boolean | undefined;
   processWideModel?: boolean;
   setsConfigOnlyOnChange?: boolean;
@@ -197,7 +197,7 @@ export class AcpConfiguration {
     connection: ClientSideConnection,
     deadline: number,
   ): Effect.Effect<SessionSetupResponse & { sessionId: string }, ProviderClientOperationError> {
-    const cwd = this.options.discoveryCwd?.() ?? process.cwd();
+    const cwd = this.options.discoveryCwd();
     const stillStarting = this.options.stillStarting;
     const opened = Effect.suspend(() => {
       let attemptStartedAt = 0;
