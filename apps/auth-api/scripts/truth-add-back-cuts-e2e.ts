@@ -48,6 +48,7 @@ const BATCH_CANDIDATES = candidates("h-batch-");
 const ACTIVITY_CANDIDATES = candidates("act-");
 const BATCH_REVOKE = "h-batch-revoke";
 const BATCH_MEMBER = "h-batch-member";
+const SINK_LIMIT_MS = 15_000;
 const LATE_SINK_MS = 18_000;
 const ACTIVITY_REVOKED = "act-revoked";
 const COPY_FAIL_TRIGGER = "probe_copy_fail";
@@ -740,7 +741,8 @@ async function runSide(side: SideName): Promise<SideResult> {
     check(
       "activity cut: when the sink does not answer in time, the object writes the use itself",
       false,
-      lateElapsedMs < LATE_SINK_MS &&
+      (side === "old" || lateElapsedMs >= SINK_LIMIT_MS) &&
+        lateElapsedMs < LATE_SINK_MS &&
         directRow?.last_used_at === usedAt &&
         lateActivity.activity?.objects[0]?.queued === 0,
       { activity: lateActivity.activity, elapsedMs: lateElapsedMs, row: directRow },
@@ -751,7 +753,7 @@ async function runSide(side: SideName): Promise<SideResult> {
     check(
       "activity cut: the late sink copy does not lower a newer use time",
       false,
-      lateCopy.lateCopied !== false && afterLateRow?.last_used_at === usedAt + 1,
+      (side === "old" || lateCopy.lateCopied === true) && afterLateRow?.last_used_at === usedAt + 1,
       { lateCopied: lateCopy.lateCopied, row: afterLateRow },
     );
 
