@@ -10,11 +10,13 @@ import { AgentGroupPage } from "./MarketplaceAgents";
 import { MarketplaceAppPage, MarketplaceServerPage } from "./MarketplaceAppPage";
 import { AppGroupPage, createBrowseLists, MarketplaceBrowse } from "./MarketplaceBrowse";
 import { MarketplaceNav } from "./MarketplaceNav";
+import { libraryEntry } from "./MarketplaceSkillLibrary";
 import { MarketplaceLocalSkillPage, MarketplaceSkillPage } from "./MarketplaceSkillPage";
 import { SkillGroupPage } from "./MarketplaceSkills";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
 import { createMovingNavigation } from "./marketplace-motion";
+import { onNewAgents, skillIdName } from "./marketplace-skill-state";
 import {
   MARKETPLACE_TAB_LABEL,
   type MarketplaceNavigation,
@@ -54,7 +56,10 @@ function viewTitle(scope: MarketplaceScope, view: MarketplaceView, fallback: str
         const skill = scope.model.installedSkill(agent.id, view.skillId);
         if (skill) return skill.name;
       }
-      return fallback;
+      return (
+        libraryEntry(scope.model, view.skillId)?.name ??
+        (onNewAgents(scope.model, view.skillId) ? skillIdName(view.skillId) : fallback)
+      );
   }
 }
 
@@ -210,7 +215,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
                   {(skillId) => <MarketplaceLocalSkillPage scope={scope} skillId={skillId} />}
                 </Match>
                 <Match when={view.kind === "server" && view} keyed>
-                  {(server) => <MarketplaceServerPage scope={scope} id={server.id} />}
+                  {(server) => <MarketplaceServerPage scope={scope} id={server.id} draft={server.draft} />}
                 </Match>
               </Switch>
             )}

@@ -20,6 +20,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
+import { AGENT_MODEL_FIXED_EFFORT_ROUTES } from "@openbot/contracts/team-protocol/agent-model-fixed-effort-v1";
 import { AGENT_MODEL_INPUTS_ROUTES } from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
@@ -27,6 +28,7 @@ import { AGENT_PENDING_RUNTIME_ROUTES } from "@openbot/contracts/team-protocol/a
 import { AGENT_PLAN_CARD_ROUTES } from "@openbot/contracts/team-protocol/agent-plan-card-v1";
 import { AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
+import { AGENT_SKILL_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-skill-limit-v1";
 import { AGENT_SPEED_ROUTES } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import { AGENT_TASK_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
@@ -39,6 +41,7 @@ import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agen
 import { AGENT_USAGE_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_ROUTES } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import { APP_STUDIO_SETTING_ROUTES } from "@openbot/contracts/team-protocol/app-studio-setting-v1";
 import { ATTENTION_QUEUE_ROUTES } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { BACKGROUND_COMPACTION_ROUTES } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import { BACKGROUND_PROCESSES_ROUTES } from "@openbot/contracts/team-protocol/background-processes-v1";
@@ -53,6 +56,7 @@ import { BROWSING_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/browsin
 import { CACHE_EXPIRY_COMPACTION_ROUTES } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_ROUTE } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
 import { CHANNEL_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/channel-folders-v1";
+import { CHANNEL_THREADS_ROUTES } from "@openbot/contracts/team-protocol/channel-threads-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CHAT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import { CLAUDE_COMPACT_WINDOW_ROUTES } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
@@ -63,13 +67,16 @@ import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protoco
 import { CONVERSATION_FILE_SEARCH_ROUTES } from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { CRM_ROUTES } from "@openbot/contracts/team-protocol/crm-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import { CUSTOM_PROVIDER_ALL_MODELS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-all-models-v1";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import { CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import { CUSTOM_PROVIDER_UNREADABLE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
 import { CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
+import { DEFAULT_MODEL_ROUTES } from "@openbot/contracts/team-protocol/default-model-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_LINK_ROUTES, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
@@ -81,6 +88,7 @@ import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-a
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_ROUTES } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_ROUTES } from "@openbot/contracts/team-protocol/host-release-v1";
+import { HOST_REMOTE_CONTROL_POLICY_ROUTES } from "@openbot/contracts/team-protocol/host-remote-control-policy-v1";
 import { HOST_SHARED_INSTRUCTIONS_ROUTES } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
@@ -97,11 +105,13 @@ import { MACHINE_RESOURCES_ROUTES } from "@openbot/contracts/team-protocol/machi
 import { MCP_SIGN_IN_ROUTES } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
 import { MEDIA_APPROVAL_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
+import { MEMBER_ACCOUNT_USAGE_ROUTES } from "@openbot/contracts/team-protocol/member-account-usage-v1";
 import { MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NEW_AGENT_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/new-agent-skills-v1";
 import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/password-managers-v1";
@@ -114,6 +124,7 @@ import { PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES } from "@openbot/contracts/team-p
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDER_DEFAULT_ROUTES } from "@openbot/contracts/team-protocol/provider-default-v1";
+import { PROVIDER_DOWNLOAD_ROUTES } from "@openbot/contracts/team-protocol/provider-download-v1";
 import { PROVIDER_ENVIRONMENT_ROUTES } from "@openbot/contracts/team-protocol/provider-environment-v1";
 import { PROVIDER_MODEL_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/provider-model-source-v1";
 import { PROVIDER_SIGN_OUT_ROUTES } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
@@ -124,12 +135,15 @@ import { PUSH_NOTIFICATION_THREADS_ROUTES } from "@openbot/contracts/team-protoc
 import { PUSH_NOTIFICATION_VOICE_CALL_ROUTES } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { ANDROID_PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-android-v1";
 import { PUSH_NOTIFICATIONS_ROUTES } from "@openbot/contracts/team-protocol/push-notifications-v1";
+import { RETENTION_ROUTES } from "@openbot/contracts/team-protocol/retention-v1";
+import { ROUTINE_CALENDAR_PAGE_ROUTE } from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
 import { ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import { ROUTINE_CALENDAR_WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { ROUTINE_CHECK_SCRIPTS_ROUTES } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import { ROUTINE_END_TIMES_ROUTES } from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import { ROUTINE_FLOW_STOP_ROUTES } from "@openbot/contracts/team-protocol/routine-flow-stop-v1";
 import { ROUTINE_FLOWS_ROUTES } from "@openbot/contracts/team-protocol/routine-flows-v1";
+import { ROUTINE_MODELS_ROUTES } from "@openbot/contracts/team-protocol/routine-models-v1";
 import { ROUTINE_PAUSE_REASONS_ROUTES } from "@openbot/contracts/team-protocol/routine-pause-reasons-v1";
 import { ROUTINE_RECOVERY_ROUTES } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_ROUTES } from "@openbot/contracts/team-protocol/routine-results-v1";
@@ -138,6 +152,7 @@ import { ROUTINE_RUN_PLACE_ROUTES } from "@openbot/contracts/team-protocol/routi
 import { ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
+import { SHARED_TABLE_ROWS_ROUTE } from "@openbot/contracts/team-protocol/shared-table-rows-v1";
 import { SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-tables-v1";
 import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
@@ -155,6 +170,7 @@ import { VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
+import { VAULT_V5_ROUTES } from "@openbot/contracts/team-protocol/vault-v5";
 import { VOICE_MESSAGE_AUDIO_ROUTES } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
@@ -174,6 +190,7 @@ import { WORKFLOWS_MEDIA_SERVICE_ACCOUNT_ROUTES } from "@openbot/contracts/team-
 import { WORKFLOWS_STEP_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/workflows-step-settings-v1";
 import { WORKFLOWS_SUNRA_ROUTES } from "@openbot/contracts/team-protocol/workflows-sunra-v1";
 import { WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
+import { WORKSPACE_PATH_FIND_ROUTE } from "@openbot/contracts/team-protocol/workspace-path-find-v1";
 
 export type SyncWriteScope = "workflows" | "crm" | "channels" | "messages" | "workspace";
 
@@ -183,6 +200,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   TEAM_API_ROUTES.browser.preview,
   TEAM_API_ROUTES.browser.visible,
   CHANNEL_ROUTES.read,
+  CHANNEL_THREADS_ROUTES.list,
   CHANNEL_ROUTES.memories,
   CHANNEL_ROUTES.routines,
   CHANNEL_ROUTES.routineRuns,
@@ -194,6 +212,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   ROUTINE_PAUSE_REASONS_ROUTES.list,
   ROUTINE_CHECK_SCRIPTS_ROUTES.list,
   ROUTINE_END_TIMES_ROUTES.list,
+  ROUTINE_MODELS_ROUTES.list,
   AGENT_ACTIVE_QUEUES_ROUTES.list,
   ROUTINES_ONCE_ROUTES.list,
   HOST_UPDATE_ROUTES.status,
@@ -207,7 +226,12 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   HOST_AGENT_LIMIT_ROUTES.settings,
   HOST_PERSONALITY_ROUTES.settings,
   HOST_SHARED_INSTRUCTIONS_ROUTES.settings,
+  HOST_REMOTE_CONTROL_POLICY_ROUTES.settings,
   AGENT_MEMORY_LIMIT_ROUTES.settings,
+  AGENT_SKILL_LIMIT_ROUTES.settings,
+  NEW_AGENT_SKILLS_ROUTES.settings,
+  RETENTION_ROUTES.settings,
+  RETENTION_ROUTES.preview,
   MEMORY_REVIEW_ROUTES.settings,
   SKILL_LEARNING_ROUTES.settings,
   BROWSING_MEMORY_ROUTES.settings,
@@ -216,6 +240,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   CONTEXT_COMPACTION_SIZES_ROUTES.settings,
   CACHE_EXPIRY_COMPACTION_ROUTES.settings,
   BACKGROUND_COMPACTION_ROUTES.settings,
+  APP_STUDIO_SETTING_ROUTES.settings,
   PROMPT_SUGGESTION_ROUTES.settings,
   MEDIA_APPROVAL_CREDITS_ROUTES.settings,
   GOOGLE_APPS_USAGE_ROUTES.usage,
@@ -228,6 +253,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   MODEL_STEERING_ROUTES.list,
   VOICE_MESSAGE_AUDIO_ROUTES.models,
   VOICE_MESSAGE_AUDIO_ROUTES.settings,
+  AGENT_MODEL_FIXED_EFFORT_ROUTES.list,
   AGENT_MODEL_INPUTS_ROUTES.list,
   PROVIDER_MODEL_SOURCE_ROUTES.list,
   PROVIDER_ACCOUNT_MODELS_ROUTES.list,
@@ -236,7 +262,9 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   LIVE_VOICE_ACCOUNT_ROUTES.settings,
   GEMINI_LIVE_VOICE_ROUTES.status,
   PROVIDER_DEFAULT_ROUTES.settings,
+  DEFAULT_MODEL_ROUTES.settings,
   PROVIDER_USE_ROUTES.list,
+  PROVIDER_DOWNLOAD_ROUTES.measure,
   LOCAL_SERVERS_ROUTES.list,
   DISCORD_ACCESS_ROUTES.access,
   WHATSAPP_CONNECTOR_ROUTES.overview,
@@ -255,10 +283,12 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   SERVER_AUDIT_ROUTES.read,
   SERVER_RECAP_ROUTES.recap,
   ROUTINE_CALENDAR_ROUTES.calendar,
+  ROUTINE_CALENDAR_PAGE_ROUTE,
   ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows,
   STORAGE_ROUTES.usage,
   STORAGE_DISK_ROUTES.disk,
   STORAGE_USER_FILES_ROUTES.disk,
+  WORKSPACE_PATH_FIND_ROUTE,
   LIBRARY_FOLDERS_ROUTES.read,
   DASHBOARD_ROUTES.read,
   DASHBOARD_PAGES_ROUTES.list,
@@ -311,12 +341,15 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   VAULT_V3_ROUTES.codes,
   VAULT_V4_ROUTES.list,
   VAULT_V4_ROUTES.codes,
+  VAULT_V5_ROUTES.list,
+  VAULT_V5_ROUTES.codes,
   AGENT_MEMORIES_PAGE_ROUTE,
   AGENT_MEMORY_SELECTION_PAGE_ROUTE,
   SKILLS_ADMIN_ROUTES.list,
   SKILL_LIBRARY_ROUTES.list,
   AGENT_PUBLISH_ROUTES.preview,
   SHARED_TABLES_ROUTES.list,
+  SHARED_TABLE_ROWS_ROUTE,
   HOSTED_SITES_ROUTES.list,
   PROVIDERS_ADMIN_ROUTES.apiKeyState,
   PROVIDERS_ADMIN_ROUTES.customList,
@@ -324,10 +357,13 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   CUSTOM_PROVIDER_EDIT_ROUTES.customList,
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customList,
   CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList,
+  CUSTOM_PROVIDER_ALL_MODELS_ROUTES.customList,
+  CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList,
   CUSTOM_AGENTS_ROUTES.list,
   PROVIDERS_ADMIN_ROUTES.runtimesStatus,
   PROVIDERS_RUNTIMES_V2_ROUTES.runtimesStatus,
   USAGE_CREDITS_ROUTES.list,
+  MEMBER_ACCOUNT_USAGE_ROUTES.list,
   AGENT_USAGE_LIMIT_ROUTES.list,
   AGENT_HIDDEN_ROUTES.read,
   SIDEBAR_FOLDERS_ROUTES.read,
@@ -427,7 +463,7 @@ const WORKFLOW_PATHS: ReadonlySet<string> = new Set(Object.values(WORKFLOWS_ROUT
 const WORKFLOW_PREFIXES = ["/v1/workflows/", "/v1/workflow-folders/", "/v1/workflow-builder/"] as const;
 const CRM_PATHS: ReadonlySet<string> = new Set(Object.values(CRM_ROUTES));
 const CRM_PREFIXES = ["/v1/crm/"] as const;
-const CHANNEL_PREFIXES = [`${CHANNEL_ROUTES.list}/`, "/v1/admin/channels/"] as const;
+const CHANNEL_PREFIXES = [`${CHANNEL_ROUTES.list}/`, "/v1/channel-threads/", "/v1/admin/channels/"] as const;
 const MESSAGE_PATHS: ReadonlySet<string> = new Set([
   ...Object.values(TEAM_API_ROUTES.respond),
   GEMINI_LIVE_VOICE_ROUTES.ask,
@@ -484,11 +520,13 @@ const WORKSPACE_PATHS: ReadonlySet<string> = new Set([
   PROVIDER_ACCOUNTS_ROUTES.remove,
   PROVIDER_ACCOUNT_POOL_ROUTES.update,
   PROVIDER_SIGN_OUT_ROUTES.signOut,
+  PROVIDER_DOWNLOAD_ROUTES.remove,
   PROVIDERS_ADMIN_ROUTES.customDelete,
   CUSTOM_PROVIDER_EDIT_ROUTES.customDelete,
   CUSTOM_PROVIDER_HARNESS_ROUTES.customDelete,
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customDelete,
   CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete,
+  CUSTOM_PROVIDER_ALL_MODELS_ROUTES.customDelete,
   BROWSER_PROFILES_ROUTES.delete,
 ]);
 const WORKSPACE_PREFIXES = [

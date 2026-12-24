@@ -61,6 +61,8 @@ export const messages = {
   "mobile.agent.menu.actionFailed": "El servidor no pudo completar esta acción. Inténtalo de nuevo.",
   "mobile.agent.menu.deleteTitle": "¿Eliminar {name}?",
   "mobile.agent.menu.deleteBody": "Esto quita el agente de este servidor.",
+  "mobile.agent.menu.deleteBodyWithProviderHistory":
+    "Esto elimina de la aplicación el agente y su conversación de OpenBot. Se eliminan su cola, recuerdos, rutinas y espacio de trabajo. El historial de sus chats que guarda el proveedor CLI conectado también se elimina. Codex solo archiva sus chats y parte del historial del proveedor puede quedar.",
   "mobile.agent.menu.markRead": "Marcar como leído",
   "mobile.agent.menu.markUnread": "Marcar como no leído",
   "mobile.agent.menu.mute": "Silenciar",
@@ -150,8 +152,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "Este host no admite habilidades. Actualiza OpenBot en el host.",
   "mobile.agent.info.noSkills": "Aún no hay habilidades.",
   "mobile.agent.info.skillsManaged": "Las habilidades de este agente se gestionan en el host.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Usa + para crear una habilidad con este agente. Añade habilidades del marketplace en OpenBot en un equipo o en la app web.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Usa + para crear una habilidad con este agente. Añade otras habilidades desde el Marketplace.",
   "mobile.agent.info.filesUnsupported": "Este host no admite la gestión de archivos. Actualiza OpenBot en el host.",
   "mobile.agent.info.memoryGone": "Este recuerdo ya no está disponible.",
   "mobile.agent.info.routineGone": "Esta rutina ya no está disponible.",
@@ -189,6 +191,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
   "mobile.agent.record.testFailed": "No se pudo iniciar la ejecución de prueba.",
   "mobile.agent.record.memory": "Recuerdo",
+  "mobile.agent.record.memoryTooLong":
+    "Acorta el recuerdo a {limit} caracteres o divídelo en varios recuerdos. Un recuerdo más largo no se guarda.",
   "mobile.agent.record.deleteMemoryTitle": "¿Eliminar el recuerdo?",
   "mobile.agent.record.deleteMemoryBody": "Este recuerdo se eliminará.",
   "mobile.agent.record.deleteMemory": "Eliminar recuerdo",
@@ -206,6 +210,8 @@ export const messages = {
   "mobile.agent.trigger.monthlyDescription": "Cada mes en un día elegido",
   "mobile.agent.trigger.yearlyDescription": "Cada año en una fecha elegida",
   "mobile.agent.trigger.customDescription": "Con una programación cron",
+  "mobile.agent.trigger.interval": "Intervalo",
+  "mobile.agent.trigger.intervalDescription": "A intervalos fijos",
   "mobile.agent.trigger.webhookDescription": "Cuando este webhook recibe una solicitud",
   "mobile.agent.record.eventType": "Tipo de evento",
   "mobile.agent.record.eventTypePlaceholder": "build.completed",
@@ -285,6 +291,11 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Se omiten los meses sin el día {day}.",
   "mobile.agent.record.cronHint":
     "Cinco campos: minuto, hora, día del mes, mes y día de la semana. Por ejemplo, 0 9 * * 1-5 se ejecuta a las 9:00 los días laborables.",
+  "mobile.agent.record.intervalMinutes": "Cada {amount} minutos",
+  "mobile.agent.record.intervalHours": "Cada {amount} horas",
+  "mobile.agent.record.intervalDays": "Cada {amount} días",
+  "mobile.agent.record.intervalFirstRun": "Primera ejecución: {start}",
+  "mobile.agent.record.intervalStarted": "Inicio: {start}",
   "mobile.agent.record.problem.invalidDate": "Este mes no tiene este día.",
   "mobile.agent.record.problem.cronRequired": "Introduce una expresión cron.",
   "mobile.agent.record.problem.cronTooLong": "La expresión cron es demasiado larga.",
@@ -347,6 +358,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "Clave de API",
   "mobile.agent.runtime.accountUnsupported":
     "Este host no puede cambiar la cuenta del agente desde un dispositivo remoto.",
+  "mobile.agent.record.model.agent": "Igual que el agente ({model}, {effort})",
+  "mobile.agent.record.model.own": "Otro modelo",
   "mobile.agent.runtime.model": "Modelo",
   "mobile.agent.runtime.reasoning": "Razonamiento",
   "mobile.agent.runtime.effort.none": "Ninguno",
@@ -358,6 +371,7 @@ export const messages = {
   "mobile.agent.runtime.effort.max": "Máximo",
   "mobile.agent.runtime.effort.ultra": "Ultra",
   "mobile.agent.runtime.effort.persistent": "Persistente",
+  "mobile.agent.runtime.effortFixed": "{effort}, fijado por {provider}",
   "mobile.agent.runtime.loadingModels": "Cargando modelos…",
   "mobile.agent.runtime.noModels": "No hay modelos disponibles para este proveedor.",
   "mobile.agent.runtime.searchModels": "Buscar modelos",
@@ -369,6 +383,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "Límite de uso alcanzado",
   "mobile.agent.runtime.usageLimitWindow": "Límite ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Se restablece el {time}",
+  "mobile.agent.runtime.pendingWait":
+    "Este modelo empieza cuando termine el trabajo actual del agente, también en los hilos laterales. Hasta entonces, los mensajes nuevos esperan.",
+  "mobile.agent.runtime.keepCurrent": "Mantener el modelo actual",
   "mobile.agent.access.title": "Acceso",
   "mobile.agent.access.label": "Acceso del agente",
   "mobile.agent.access.workspace": "Solo espacio de trabajo",
@@ -405,8 +422,13 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Cuando {model} alcanza su límite de uso antes de que {name} empiece a escribir, {name} te pregunta qué modelo usar.",
   "mobile.agent.backupModels.introAutomatic":
-    "Cuando {model} alcanza su límite de uso o de gasto, {name} cambia al primer modelo disponible del orden. {name} también cambia cuando {model} falla con un error del proveedor antes de que {name} empiece a escribir.",
+    "Cuando {model} alcanza su límite de uso o de gasto, {name} cambia al primer modelo disponible del orden. {name} también puede cambiar cuando {model} falla con un error del proveedor.",
+  "mobile.agent.backupModels.introLowUsage":
+    "Cuando a {model} le queda {percent} o menos de un límite de uso, {name} empieza el siguiente mensaje con el primer modelo disponible del orden. Vuelve a {model} después del restablecimiento. {name} también puede cambiar cuando {model} falla con un error del proveedor.",
   "mobile.agent.backupModels.ask": "Preguntar antes de cambiar",
+  "mobile.agent.backupModels.switchAt": "Cambiar con",
+  "mobile.agent.backupModels.switchAtLimit": "En el límite",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} restante",
   "mobile.agent.backupModels.order": "Orden",
   "mobile.agent.backupModels.empty": "Sin orden definido. {name} ofrece cada modelo disponible.",
   "mobile.agent.backupModels.add": "Añadir modelo de respaldo",
@@ -519,7 +541,7 @@ export const messages = {
   "mobile.agent.newChat.unsupported": "Este host no puede iniciar un nuevo chat desde un dispositivo remoto.",
   "mobile.agent.agentNewChat.title": "El agente inicia chats nuevos",
   "mobile.agent.agentNewChat.footer":
-    "Permite que el agente inicie un chat nuevo cuando su chat sea largo. Antes guarda notas.",
+    "Permite que el agente inicie un chat nuevo cuando su chat sea largo. Antes guarda notas. Otros agentes también pueden iniciar uno para él.",
   "mobile.agent.tables.title": "Tablas",
   "mobile.agent.tables.loading": "Cargando tablas…",
   "mobile.agent.tables.failed": "No se pudieron cargar las tablas.",
@@ -765,6 +787,7 @@ export const messages = {
   "mobile.agent.folders.inShared": "{folder} está en la carpeta compartida, así que {agent} ya puede modificarla",
   "mobile.agent.folders.inFolder": "{folder} está en {parent}, que ya está añadida",
   "mobile.agent.folders.protected": "No puedes añadir {folder}: contiene datos de OpenBot o archivos de otros agentes",
+  "mobile.agent.folders.wholeDrive": "{folder} es una unidad completa. Añade una carpeta dentro de ella",
   "mobile.agent.folders.missing": "{folder} no es una carpeta del ordenador anfitrión",
   "mobile.agent.folders.limit": {
     one: "Puedes añadir {count} carpeta como máximo",

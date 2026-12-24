@@ -3,6 +3,7 @@ import {
   type FollowUpPreferences,
   type FollowUpTopic,
 } from "@openbot/contracts/follow-up-preferences";
+import type { FollowUpControlsChange } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import {
   FOLLOW_UP_LIMITS,
   type FollowUpChange,
@@ -14,12 +15,17 @@ import {
   type FollowUpListRow,
   type FollowUpMove,
   type FollowUpView,
+  followUpAgentChoices,
+  followUpAgentScope,
+  followUpCleared,
   followUpCoverage,
   followUpDateFormat,
   followUpDescription,
+  followUpEventRows,
   followUpMove,
   followUpOverview,
   followUpScope,
+  followUpSnoozeText,
   followUpSummary,
   followUpTopics,
   followUpTopicTime,
@@ -61,6 +67,7 @@ import nextSteps from "../../assets/plush/proactivity-next-steps.webp";
 import replies from "../../assets/plush/proactivity-replies.webp";
 import { ServerLogo } from "../servers/ServerLogo";
 import { AlertSettings, AssistanceOffers, AssistancePanel } from "./AssistancePanel";
+import { AttentionSettings, ClearedFollowUps, ClearFollowUps, UpcomingMeetings } from "./FollowUpExtras";
 import { FollowUpRow } from "./FollowUpRow";
 import { FollowUpSources, type PersonalFollowUpControls, reveal } from "./PersonalFollowUpSettings";
 
@@ -81,6 +88,7 @@ export interface FollowUpSettingsAction extends PersonalFollowUpControls {
   error: string | null;
   target: { serverId: string; anchor?: AppTextKey | undefined };
   assistance: (serverId: string, command: AssistanceChange) => Promise<boolean>;
+  controls: (serverId: string, change: FollowUpControlsChange) => Promise<boolean>;
   retry: () => void;
   retryServer: (serverId: string) => void;
   include: (serverId: string, change: FollowUpInclusion) => Promise<boolean>;
@@ -205,6 +213,7 @@ export function FollowUpSettingsPanel(props: {
               selectMount={props.selectMount}
               save={(value) => void save(value)}
             />
+            <AttentionSettings {...props.settings} selectMount={props.selectMount} />
           </ItemGroup>
         </Tabs.Content>
         <Tabs.Content value="sources">
@@ -341,12 +350,30 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
     ...props.groups.map(({ id, name }) => ({ id, name })),
   ]);
   const filter = () => filters().find((server) => server.id === picked()) ?? null;
-  const groups = createMemo(() => followUpScope(props.groups, picked()));
-  const missing = () => !!picked() && !groups().length;
+  const [agentKey, setAgentKey] = createSignal("");
+  const scope = createMemo(() => followUpScope(props.groups, picked()));
+  const agents = createMemo(() => followUpAgentChoices(scope()));
+  const agentOption = (choice: ReturnType<typeof agents>[number]) => ({
+    key: choice.key,
+    label: scope().length > 1 ? `${choice.name} · ${choice.serverName}` : choice.name,
+  });
+  const agentOptions = createMemo(() => [{ key: "", label: t("followUps.anyAgent") }, ...agents().map(agentOption)]);
+  const agent = () => agents().find((choice) => choice.key === agentKey()) ?? null;
+  const hasAgentFilter = () => agents().length > 1 || !!agent();
+  const groups = createMemo(() => followUpAgentScope(scope(), agent()));
+  const [now, setNow] = createSignal(Date.now());
+  onSettled(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  });
+  const hasMeetings = () => current() !== "history" && followUpEventRows(groups(), now()).length > 0;
+  const hasNav = () =>
+    !!current() || alternatives().length > 0 || hasAgentFilter() || groups().some((server) => server.controls);
+  const missing = () => !!picked() && !scope().length;
   const topics = createMemo(() => followUpTopics(groups(), props.preferences));
   const [lastMove, setLastMove] = createSignal<FollowUpMove | null>(null);
   const recent = createMemo(() => movedFollowUp(groups(), lastMove(), current() ?? "today"));
-  const summary = createMemo(() => followUpSummary(groups()));
+  const summary = createMemo(() => followUpSummary(groups(), current()));
   async function changeItem(serverId: string, command: FollowUpChange) {
     const saved = await props.change(serverId, command);
     if (saved) {
@@ -393,6 +420,8 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
   const hasOffers = () => current() !== "history" && groups().some((server) => server.assistance?.offers.length);
   const showEmpty = () =>
     !hasOffers() &&
+    !hasMeetings() &&
+    !followUpCleared(props.groups, now()) &&
     (current() === "history" || !connected().some((server) => server.hasAssistance && !server.assistance)) &&
     current() &&
     !recent() &&
@@ -461,7 +490,7 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
       </Show>
       <Show when={!missing()}>
         <div class="follow-up-list">
-          <Show when={current() || alternatives().length}>
+          <Show when={hasNav()}>
             <div class="follow-up-nav">
               <Show when={current()}>
                 <IconButton variant="ghost" label={t("common.back")} onClick={() => selectView(null)}>
@@ -478,23 +507,45 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
                   </Button>
                 )}
               </For>
-              <Show when={current() && props.groups.length > 1}>
-                <SearchSelect
-                  class="settings-modal-select"
-                  size="sm"
-                  placement="bottom-end"
-                  mount={props.selectMount}
-                  aria-label={t("followUps.allServers")}
-                  options={filters()}
-                  value={filter()}
-                  label={(server) => server.name}
-                  optionValue={(server) => `server:${server.id}`}
-                  onChange={(server) => {
-                    setLastMove(null);
-                    setPicked(server.id);
-                  }}
-                />
-              </Show>
+              <div class="follow-up-filters">
+                <Show when={current() && props.groups.length > 1}>
+                  <SearchSelect
+                    class="settings-modal-select"
+                    size="sm"
+                    placement="bottom-end"
+                    mount={props.selectMount}
+                    aria-label={t("followUps.allServers")}
+                    options={filters()}
+                    value={filter()}
+                    label={(server) => server.name}
+                    optionValue={(server) => `server:${server.id}`}
+                    onChange={(server) => {
+                      setLastMove(null);
+                      setPicked(server.id);
+                    }}
+                  />
+                </Show>
+                <Show when={hasAgentFilter()}>
+                  <SearchSelect
+                    class="settings-modal-select"
+                    size="sm"
+                    placement="bottom-end"
+                    mount={props.selectMount}
+                    aria-label={t("followUps.anyAgent")}
+                    options={agentOptions()}
+                    value={agentOptions().find((option) => option.key === agentKey()) ?? agentOptions()[0] ?? null}
+                    label={(option) => option.label}
+                    optionValue={(option) => `agent:${option.key}`}
+                    onChange={(option) => {
+                      setLastMove(null);
+                      setAgentKey(option.key);
+                    }}
+                  />
+                </Show>
+                <Show when={current() !== "history"}>
+                  <ClearFollowUps {...props} groups={groups()} />
+                </Show>
+              </div>
             </div>
           </Show>
           <div class="follow-up-results">
@@ -579,7 +630,7 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
                 const title = () => (item().source === "github" ? sourceText(item().title) : item().title);
                 const status = () => {
                   const until = item().snoozedUntil;
-                  if (until) return t("followUps.snoozed", { time: date(until) });
+                  if (until) return followUpSnoozeText(until, props.preferences.timezone, t, format);
                   return t(item().state === "done" ? "common.done" : "followUps.dismissed");
                 };
                 return (
@@ -600,6 +651,7 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
                 );
               }}
             </Show>
+            <ClearedFollowUps {...props} groups={props.groups} now={now()} />
             <Show when={showEmpty()}>
               <div class="follow-up-empty" role="status">
                 <Show when={reviewing()} fallback={<CircleCheck aria-hidden="true" />}>
@@ -612,6 +664,9 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
               <For each={overview().rows} keyed={(row) => row.key}>
                 {(row) => renderRow(row)}
               </For>
+            </Show>
+            <Show when={current() && current() !== "history"}>
+              <UpcomingMeetings {...props} groups={groups()} now={now()} />
             </Show>
             <Show when={current() === "following"}>
               <For
@@ -689,11 +744,16 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
                 </For>
               </div>
             </Show>
+            <div class="follow-up-results">
+              <UpcomingMeetings {...props} groups={groups()} now={now()} />
+            </div>
             <Show
               when={
                 !topics().count &&
                 !hasOffers() &&
+                !hasMeetings() &&
                 !recent() &&
+                !followUpCleared(props.groups, now()) &&
                 !reviewing() &&
                 !summary().incomplete &&
                 !watches().length &&

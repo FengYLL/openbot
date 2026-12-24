@@ -10,13 +10,13 @@ import {
 } from "@openbot/contracts/team-protocol/v2";
 
 const FRAME_MAGIC = 0x4f425732;
-const FRAME_HEADER_BYTES = 17;
+export const FRAME_HEADER_BYTES = 17;
 const FRAME_TYPE_TEXT = 1;
 const FRAME_TYPE_BINARY = 2;
 const FRAME_TYPE_DEFLATE_JSON = 3;
 const MAXIMUM_ASSEMBLIES = 16;
 const MAXIMUM_BUFFERED_BYTES = 8 * 1024 * 1024;
-const ASSEMBLY_EXPIRY_MILLISECONDS = 30_000;
+const ASSEMBLY_IDLE_MILLISECONDS = 30_000;
 const textEncoder = new TextEncoder();
 
 interface Assembly {
@@ -68,13 +68,23 @@ export function encodeTeamWebRtcPayload(
   return frames;
 }
 
+export function readWholeBinaryFrame(start: Uint8Array, packetBytes: number): Uint8Array | null {
+  const view = new DataView(start.buffer, start.byteOffset, start.byteLength);
+  const whole =
+    packetBytes <= TEAM_PROTOCOL_V2_MAX_BINARY_FRAME_BYTES &&
+    view.getUint32(0) === FRAME_MAGIC &&
+    view.getUint32(8) === packetBytes - FRAME_HEADER_BYTES &&
+    view.getUint32(12) === 0 &&
+    start[16] === FRAME_TYPE_BINARY;
+  return whole ? start.subarray(FRAME_HEADER_BYTES) : null;
+}
+
 export class TeamWebRtcPayloadDecoder {
   readonly #assemblies = new Map<number, Assembly>();
   #bufferedBytes = 0;
 
   push(data: string | ArrayBuffer, now = Date.now()): string | ArrayBuffer | undefined {
     if (isString(data)) return data;
-    this.#prune(now);
     const frame = new Uint8Array(data);
     if (frame.byteLength < FRAME_HEADER_BYTES) throw new Error("The WebRTC payload frame is invalid.");
     const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
@@ -97,9 +107,8 @@ export class TeamWebRtcPayloadDecoder {
     let assembly = this.#assemblies.get(messageId);
     if (offset === 0) {
       if (assembly) this.#delete(messageId);
-      if (this.#assemblies.size >= MAXIMUM_ASSEMBLIES || this.#bufferedBytes + totalBytes > MAXIMUM_BUFFERED_BYTES) {
-        throw new Error("Too many WebRTC payloads are being assembled.");
-      }
+      if (!this.#hasRoomFor(totalBytes)) this.#dropIdle(now);
+      if (!this.#hasRoomFor(totalBytes)) throw new Error("Too many WebRTC payloads are being assembled.");
       assembly = { type, bytes: new Uint8Array(totalBytes), received: 0, updatedAt: now };
       this.#assemblies.set(messageId, assembly);
       this.#bufferedBytes += totalBytes;
@@ -130,9 +139,13 @@ export class TeamWebRtcPayloadDecoder {
     this.#bufferedBytes = 0;
   }
 
-  #prune(now: number): void {
+  #hasRoomFor(totalBytes: number): boolean {
+    return this.#assemblies.size < MAXIMUM_ASSEMBLIES && this.#bufferedBytes + totalBytes <= MAXIMUM_BUFFERED_BYTES;
+  }
+
+  #dropIdle(now: number): void {
     for (const [messageId, assembly] of this.#assemblies) {
-      if (now - assembly.updatedAt >= ASSEMBLY_EXPIRY_MILLISECONDS) this.#delete(messageId);
+      if (now - assembly.updatedAt >= ASSEMBLY_IDLE_MILLISECONDS) this.#delete(messageId);
     }
   }
 

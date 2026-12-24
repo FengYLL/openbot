@@ -23,7 +23,6 @@ interface RepeatableRowsProps<T> {
   rows: readonly T[];
   limit: number;
   busy: boolean;
-  sectionError?: string | undefined;
   rowError: (index: number) => string | undefined;
   onAdd: () => void;
   onRemove: (index: number) => void;
@@ -49,13 +48,6 @@ export function RepeatableRows<T>(props: RepeatableRowsProps<T>) {
       <div class="custom-provider-rows-heading">
         <Text variant="label-sm">{props.label}</Text>
         {props.action}
-        <Show when={props.sectionError}>
-          {(message) => (
-            <Text class="custom-provider-rows-error" tone="danger" variant="caption" role="alert">
-              {message()}
-            </Text>
-          )}
-        </Show>
       </div>
       {props.children}
       <Show when={props.table}>

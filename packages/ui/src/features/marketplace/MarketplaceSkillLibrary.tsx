@@ -18,9 +18,7 @@ import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { SkillMark } from "./MarketplaceParts";
 import type { MarketplaceAgent, MarketplaceModel } from "./marketplace-model";
-import { matches } from "./marketplace-skill-state";
-
-const NO_ICON = { iconUrl: null };
+import { matches, onNewAgents } from "./marketplace-skill-state";
 
 export function libraryEntry(model: MarketplaceModel, skillId: string): LibrarySkill | undefined {
   return model.librarySkills?.()?.find((skill) => skill.id === skillId);
@@ -63,7 +61,7 @@ function SkillsToDelete(props: { skills: readonly LibrarySkill[] }) {
         <For each={props.skills} keyed={(skill) => skill.id}>
           {(skill) => (
             <li>
-              <SkillMark skill={NO_ICON} size="sm" />
+              <SkillMark skill={{ iconUrl: skill().iconUrl ?? null }} size="sm" />
               <span class="marketplace-library-list-name">{skill().name}</span>
             </li>
           )}
@@ -117,16 +115,24 @@ export function LibraryDangerZone(props: { model: MarketplaceModel; skill: Libra
   );
 }
 
-export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: string }) {
+export function UnusedLibrarySkills(props: {
+  model: MarketplaceModel;
+  query: string;
+  onOpen: (skillId: string) => void;
+}) {
   const { t, format } = useText();
   const [state, setState] = createStore<{ picked: string[]; asking: boolean }>({ picked: [], asking: false });
   const unused = createMemo(() =>
     (props.model.librarySkills?.() ?? []).filter(
-      (skill) => skill.agentIds.length === 0 && matches(props.query, `${skill.name} ${skill.description}`),
+      (skill) =>
+        skill.agentIds.length === 0 &&
+        !onNewAgents(props.model, skill.id) &&
+        matches(props.query, `${skill.name} ${skill.description}`),
     ),
   );
   const picked = () => unused().filter((skill) => state.picked.includes(skill.id));
   const allPicked = () => unused().length > 0 && picked().length === unused().length;
+  const somePicked = () => !allPicked() && picked().length > 0;
   const toggle = (id: string, on: boolean) =>
     setState((draft) => {
       draft.picked = on ? [...draft.picked, id] : draft.picked.filter((one) => one !== id);
@@ -174,6 +180,7 @@ export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: str
                 <Checkbox
                   id="marketplace-skills-unused-all"
                   checked={allPicked()}
+                  mixed={somePicked()}
                   onChange={(event) =>
                     setState((draft) => {
                       draft.picked = event.currentTarget.checked ? unused().map((skill) => skill.id) : [];
@@ -197,7 +204,14 @@ export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: str
               <For each={unused()} keyed={(skill) => skill.id}>
                 {(skill) => (
                   <li class="marketplace-app-row marketplace-skill-row">
-                    <SkillMark skill={NO_ICON} size="md" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="marketplace-app-row-hit"
+                      aria-label={t("marketplace.open", { name: skill().name })}
+                      onClick={() => props.onOpen(skill().id)}
+                    />
+                    <SkillMark skill={{ iconUrl: skill().iconUrl ?? null }} size="md" />
                     <span class="marketplace-app-row-copy">
                       <span class="marketplace-skill-name">
                         <span class="marketplace-app-row-name">{skill().name}</span>

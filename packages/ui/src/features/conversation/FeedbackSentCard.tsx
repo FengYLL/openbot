@@ -1,8 +1,11 @@
+import { type FeedbackOutcome, feedbackIssueUrl } from "@openbot/contracts/feedback";
 import type { WithdrawFeedbackStatus } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { Badge, Button, buttonVariants, Check, ExternalLink, Pencil, Trash2 } from "@openbot/ui";
+import { Button, ExternalLink, MessageSquareText, Pencil, Trash2 } from "@openbot/ui";
 import { createSignal, createUniqueId, Show } from "solid-js";
 import { useText } from "../../text";
+import { UiBlockActions } from "./ui-blocks/UiBlockActions";
+import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 const WITHDRAW_FAILURES = {
   signedOut: "chat.feedbackSent.removeSignedOut",
@@ -13,6 +16,13 @@ const WITHDRAW_FAILURES = {
   moved: "chat.feedbackSent.removeMoved",
 } as const satisfies Record<Exclude<WithdrawFeedbackStatus, "withdrawn">, AppTextKey>;
 
+const CARD_TITLE = {
+  sent: "chat.feedbackSent.title",
+  known: "chat.feedbackKnown.title",
+  done: "chat.feedbackDone.title",
+  withdrawn: "chat.feedbackWithdrawn.title",
+} as const satisfies Record<string, AppTextKey>;
+
 type Step = "closed" | "choosing" | "confirming";
 
 export function FeedbackSentCard(props: {
@@ -20,6 +30,7 @@ export function FeedbackSentCard(props: {
   number: number;
   url: string;
   withdrawn?: boolean | undefined;
+  outcome?: FeedbackOutcome | null | undefined;
   onOpenLink?: ((url: string) => void) | undefined;
   onFix?: (() => void) | undefined;
   onWithdraw?: (() => Promise<WithdrawFeedbackStatus>) | undefined;
@@ -33,6 +44,29 @@ export function FeedbackSentCard(props: {
   const [composerFilled, setComposerFilled] = createSignal(false);
   const [failure, setFailure] = createSignal<AppTextKey | null>(null);
   const withdrawn = () => props.withdrawn === true || removed();
+  const state = () => {
+    if (withdrawn()) return "withdrawn";
+    return props.outcome?.kind ?? "sent";
+  };
+  const original = () => (props.outcome?.kind === "known" ? props.outcome.original : null);
+  const linkNumber = () => original() ?? props.number;
+  const linkUrl = () => {
+    const issue = original();
+    return issue === null ? props.url : feedbackIssueUrl(issue);
+  };
+  const body = () => {
+    const outcome = props.outcome;
+    if (withdrawn()) return t("chat.feedbackWithdrawn.body");
+    if (outcome?.kind === "known")
+      return outcome.original === null
+        ? t("chat.feedbackKnown.body")
+        : t("chat.feedbackKnown.issueBody", { number: String(outcome.original) });
+    if (outcome?.kind === "done")
+      return outcome.version === null
+        ? t("chat.feedbackDone.body")
+        : t("chat.feedbackDone.versionBody", { version: outcome.version });
+    return t("chat.feedbackSent.body");
+  };
   const canChange = () => props.onFix !== undefined && (props.onWithdraw ?? props.onAskRemove) !== undefined;
 
   const fillComposer = (fill: () => void) => {
@@ -66,34 +100,60 @@ export function FeedbackSentCard(props: {
   };
 
   return (
-    <section
-      class="approval-card conversation-interaction-card feedback-sent"
-      aria-label={t(withdrawn() ? "chat.feedbackWithdrawn.title" : "chat.feedbackSent.title")}
-    >
-      <header class="conversation-interaction-header">
-        <strong>{t(withdrawn() ? "chat.feedbackWithdrawn.title" : "chat.feedbackSent.title")}</strong>
-        <Show
-          when={withdrawn()}
-          fallback={
-            <Badge variant="success-light" class="conversation-interaction-status feedback-sent-badge">
-              <Check data-icon="inline-start" aria-hidden="true" />
-              {t("chat.feedbackSent.badge")}
-            </Badge>
-          }
-        >
-          <Badge variant="secondary" class="conversation-interaction-status">
-            {t("chat.feedbackWithdrawn.badge")}
-          </Badge>
+    <UiBlockCard
+      class="approval-card feedback-sent"
+      status="pending"
+      report
+      icon={<MessageSquareText />}
+      title={t(CARD_TITLE[state()])}
+      subtitle={
+        <Show when={props.title || !withdrawn()}>
+          <span class="feedback-sent-title">{props.title}</span>{" "}
+          <Show when={!withdrawn()}>
+            <a
+              class="feedback-sent-link"
+              href={linkUrl()}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                if (!props.onOpenLink) return;
+                event.preventDefault();
+                props.onOpenLink(linkUrl());
+              }}
+              aria-label={t("chat.feedbackSent.openNamed", { number: String(linkNumber()) })}
+            >
+              #{linkNumber()}
+              <ExternalLink aria-hidden="true" />
+            </a>
+          </Show>
         </Show>
-      </header>
-      <p class="feedback-sent-body">{t(withdrawn() ? "chat.feedbackWithdrawn.body" : "chat.feedbackSent.body")}</p>
+      }
+      actions={
+        <Show when={!withdrawn() && canChange() && step() !== "confirming"}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={step() === "closed" ? "false" : "true"}
+            aria-controls={step() === "closed" ? undefined : panelId}
+            onClick={() => {
+              setFailure(null);
+              setComposerFilled(false);
+              setStep(step() === "closed" ? "choosing" : "closed");
+            }}
+          >
+            {step() === "closed" ? t("chat.feedbackSent.fixOrRemove") : t("common.cancel")}
+          </Button>
+        </Show>
+      }
+    >
+      <p class="feedback-sent-outcome">{body()}</p>
       <Show when={composerFilled() && !withdrawn()}>
         <p class="feedback-sent-note" role="status">
           {t("chat.feedbackSent.composerFilled")}
         </p>
       </Show>
       <Show when={step() !== "closed" && !withdrawn()}>
-        <div class="feedback-sent-panel" id={panelId}>
+        <div class="feedback-sent-panel ui-block-wide" id={panelId}>
           <Show
             when={step() === "confirming"}
             fallback={
@@ -131,7 +191,7 @@ export function FeedbackSentCard(props: {
                   </p>
                 )}
               </Show>
-              <div class="feedback-sent-confirm-actions">
+              <UiBlockActions>
                 <Button variant="ghost" size="sm" disabled={removing()} onClick={() => setStep("choosing")}>
                   {t("chat.feedbackSent.keep")}
                 </Button>
@@ -144,50 +204,11 @@ export function FeedbackSentCard(props: {
                 >
                   {t("chat.feedbackSent.remove")}
                 </Button>
-              </div>
+              </UiBlockActions>
             </div>
           </Show>
         </div>
       </Show>
-      <footer class="feedback-sent-footer">
-        <Show when={props.title}>{(title) => <span class="feedback-sent-title">{title()}</span>}</Show>
-        <Show when={!withdrawn()}>
-          <span class="feedback-sent-actions">
-            <Show when={canChange()}>
-              <Button
-                variant="ghost"
-                size="sm"
-                class="feedback-sent-change"
-                aria-expanded={step() === "closed" ? "false" : "true"}
-                aria-controls={step() === "closed" ? undefined : panelId}
-                disabled={removing()}
-                onClick={() => {
-                  setFailure(null);
-                  setComposerFilled(false);
-                  setStep(step() === "closed" ? "choosing" : "closed");
-                }}
-              >
-                {t("chat.feedbackSent.fixOrRemove")}
-              </Button>
-            </Show>
-            <a
-              class={buttonVariants({ variant: "outline", size: "sm" })}
-              href={props.url}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(event) => {
-                if (!props.onOpenLink) return;
-                event.preventDefault();
-                props.onOpenLink(props.url);
-              }}
-              aria-label={t("chat.feedbackSent.openNamed", { number: String(props.number) })}
-            >
-              #{props.number}
-              <ExternalLink data-icon="inline-end" aria-hidden="true" />
-            </a>
-          </span>
-        </Show>
-      </footer>
-    </section>
+    </UiBlockCard>
   );
 }

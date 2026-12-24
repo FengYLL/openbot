@@ -1,6 +1,7 @@
 import {
   type AgentDefaults,
   type AgentMemoryLimitPreference,
+  type AgentSkillLimitPreference,
   type BusyMessageModePreference,
   type ContextCompactionSize,
   decodeContextCompactionSizes,
@@ -28,6 +29,7 @@ import { type GoogleAppsState, parseGoogleAppsState } from "./google-apps-allowa
 import {
   parseAgentDefaults,
   parseAgentMemoryLimitPreference,
+  parseAgentSkillLimitPreference,
   parseBusyMessageModePreference,
   parseMemoryReviewPreference,
 } from "./ipc/app-inputs";
@@ -47,6 +49,7 @@ export interface TransferServerPreferencePort {
   busyMessageMode: Preference<BusyMessageModePreference>;
   agentDefaults: Preference<AgentDefaults>;
   memoryLimit: Preference<AgentMemoryLimitPreference>;
+  skillLimit: Preference<AgentSkillLimitPreference>;
   memoryReview: Preference<MemoryReviewPreference>;
   skillLearning: Preference<SkillLearningPreference>;
   promptCacheTtl: Preference<PromptCacheTtl>;
@@ -55,6 +58,7 @@ export interface TransferServerPreferencePort {
   claudeUserSetup: Preference<boolean>;
   cacheExpiryCompaction: Preference<boolean>;
   backgroundCompaction: Preference<boolean>;
+  appStudio: Preference<boolean>;
   promptSuggestions: Preference<boolean>;
   mediaApprovalCredits: Preference<MediaApprovalCreditsSetting>;
   claudeCompactWindow: Preference<number | null>;
@@ -157,6 +161,7 @@ function savers(
     busyMessageMode: (value) => save(port.busyMessageMode, parseBusyMessageModePreference, value),
     agentDefaults: (value) => save(port.agentDefaults, parseAgentDefaults, value),
     memoryLimit: (value) => save(port.memoryLimit, parseAgentMemoryLimitPreference, value),
+    skillLimit: (value) => save(port.skillLimit, parseAgentSkillLimitPreference, value),
     memoryReview: (value) => save(port.memoryReview, parseMemoryReviewPreference, value),
     skillLearning: (value) => save(port.skillLearning, parseSkillLearning, value),
     promptCacheTtl: (value) => save(port.promptCacheTtl, parsePromptCacheTtl, value),
@@ -165,6 +170,7 @@ function savers(
     claudeUserSetup: (value) => save(port.claudeUserSetup, parseBoolean, value),
     cacheExpiryCompaction: (value) => save(port.cacheExpiryCompaction, parseBoolean, value),
     backgroundCompaction: (value) => save(port.backgroundCompaction, parseBoolean, value),
+    appStudio: (value) => save(port.appStudio, parseBoolean, value),
     promptSuggestions: (value) => save(port.promptSuggestions, parseBoolean, value),
     mediaApprovalCredits: (value) => save(port.mediaApprovalCredits, parseMediaApprovalCredits, value),
     claudeCompactWindow: (value) =>
@@ -184,6 +190,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "busyMessageMode",
   "agentDefaults",
   "memoryLimit",
+  "skillLimit",
   "memoryReview",
   "skillLearning",
   "promptCacheTtl",
@@ -192,6 +199,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "claudeUserSetup",
   "cacheExpiryCompaction",
   "backgroundCompaction",
+  "appStudio",
   "promptSuggestions",
   "mediaApprovalCredits",
   "claudeCompactWindow",
@@ -210,6 +218,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     busyMessageMode: port.busyMessageMode.get(),
     agentDefaults: port.agentDefaults.get(),
     memoryLimit: port.memoryLimit.get(),
+    skillLimit: port.skillLimit.get(),
     memoryReview: port.memoryReview.get(),
     skillLearning: port.skillLearning.get(),
     promptCacheTtl: port.promptCacheTtl.get(),
@@ -217,6 +226,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     claudeUserSetup: port.claudeUserSetup.get(),
     cacheExpiryCompaction: port.cacheExpiryCompaction.get(),
     backgroundCompaction: port.backgroundCompaction.get(),
+    appStudio: port.appStudio.get(),
     promptSuggestions: port.promptSuggestions.get(),
     mediaApprovalCredits: port.mediaApprovalCredits.get(),
     claudeCompactWindow: port.claudeCompactWindow.get(),

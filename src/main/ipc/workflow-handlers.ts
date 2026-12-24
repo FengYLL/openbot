@@ -1,5 +1,4 @@
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import {
   type ConversationMessageSender,
   fillWorkflowFileExport,
@@ -114,10 +113,11 @@ import {
   workflowMediaProvidersOf,
 } from "@openbot/team-client/workflow-decoding";
 import type { Effect } from "effect";
-import { app, type BrowserWindow, dialog, type SaveDialogOptions, type WebContents } from "electron";
+import { type BrowserWindow, dialog, type SaveDialogOptions, type WebContents } from "electron";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { WorkflowsHandle } from "../../backend/workflows/workflows";
+import { downloadsSaveDialogPath } from "../downloads-folder";
 import type { WorkflowGitHubDirectory } from "../github-rest";
 import type { HostEventsService } from "../host-events-service";
 import { decodeRemoteAgentTask } from "../remote-agent-decoding";
@@ -259,7 +259,7 @@ export function workflowIpcHandlers({
     const mainWindow = getMainWindow();
     const options: SaveDialogOptions = {
       title: translate("dialog.saveWorkflow"),
-      defaultPath: join(app.getPath("downloads"), name),
+      defaultPath: await downloadsSaveDialogPath(name),
       filters: [{ name: translate("dialog.filter.workflow"), extensions: ["json"] }],
       showsTagField: false,
     };

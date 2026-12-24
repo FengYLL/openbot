@@ -56,7 +56,9 @@ table, IPC channel or product string, or when a term in the code disagrees with 
   "Archived"; it is the task close (`closed`, `archived_at`). A **tab** is a device-local view of a
   thread; closing it does not change the thread. A **branch** is a side thread that starts with a
   copy of another thread through one finished turn (`AgentTaskBranch`, `branch_*` columns). It is
-  not a git branch.
+  not a git branch. A channel also has side threads (`ChannelSideThread`, `Channel.parentChannelId`):
+  each is a child row of the channel, not a `projection_agent_threads` row. A **channel thread** is
+  the execution thread of one agent in a channel or in its side thread.
 - **role**: a custom role of a server that sets which agents its members can use, and at which
   level (`AgentAccessRole`, `agent-access-v1`, `openbot-agent-access-v1.json`). The **Everyone** role
   applies to every member. It is not the team role (`TeamRole`: owner, admin, member), which the UI
@@ -83,5 +85,6 @@ table, IPC channel or product string, or when a term in the code disagrees with 
 - **shared table**: a table an agent created in the one file every agent shares
   (`~/OpenBot/Shared/Data/agent-data.db`, `SharedTable`, `AgentTables`). `openbot.db` is the
   application's database and holds none of these. **owner**: the agent whose id
-  `openbot_metadata` records for a table, and the only agent that can drop or alter it; every other
-  agent can still read and write its rows, and the user can delete any table in agent settings.
+  `openbot_metadata` records for a table, and the only agent that can drop or alter it while that agent exists;
+  every other agent can still read and write its rows, and the user can delete any table in agent
+  settings.

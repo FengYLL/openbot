@@ -19,10 +19,14 @@ import type { AgentStore } from "../agent-store";
 import { AgentThreadStore, agentThreadCreationKey, HIDDEN_ROUTINE_THREAD } from "../agent-threads/agent-thread-store";
 import { readCommandResults } from "../database/database-core";
 import type { MailboxStore } from "../mailbox-store";
-import type { ConversationRuntime, ConversationTransaction } from "./conversation-runtime";
+import type {
+  ConversationRuntime,
+  ConversationTransaction,
+  ConversationTransactionResult,
+} from "./conversation-runtime";
 import { isNoUpdateAnswer } from "./routine-quiet-runs";
 
-interface RoutineCardRoute {
+export interface RoutineCardRoute {
   sideThreadId: string | null;
   taskId: string;
   returnAnswer: boolean;
@@ -39,6 +43,19 @@ function threadOpenKey(threadId: string, readerId: string): string {
 
 function cardKey(runId: string): string {
   return `routine:card:${runId}`;
+}
+
+function cardMessage(run: RoutineRun, status: RoutineRun["status"]): ConversationMessage {
+  return {
+    id: routineCardMessageId(run.id),
+    author: "system",
+    source: "system",
+    text: run.routineName,
+    createdAt: run.createdAt,
+    status: "completed",
+    routine: { routineId: run.routineId, runId: run.id, name: run.routineName, scheduledFor: run.scheduledFor },
+    itemType: status === "queued" ? "routine" : routineRunConversationEventItemType(status, run.routineId, run.id),
+  };
 }
 
 function cardRoute(stored: unknown): RoutineCardRoute | null {
@@ -256,17 +273,7 @@ export class RoutineCards {
         run.status === status && run.error === error
           ? run
           : this.#routines.updateRunStatus(run.id, status, error, failure?.count);
-      const message: ConversationMessage = {
-        id,
-        author: "system",
-        source: "system",
-        text: run.routineName,
-        createdAt: run.createdAt,
-        status: "completed",
-        routine: { routineId: run.routineId, runId: run.id, name: run.routineName, scheduledFor: run.scheduledFor },
-        itemType: status === "queued" ? "routine" : routineRunConversationEventItemType(status, run.routineId, run.id),
-      };
-      const changedMessages = hide || mode === "notice-only" ? [] : [message];
+      const changedMessages = hide || mode === "notice-only" ? [] : [cardMessage(run, status)];
       if (failure?.notice) changedMessages.push(failure.notice);
       snapshot.messages = snapshot.messages.filter((entry) => entry.id !== id && entry.id !== failure?.notice?.id);
       snapshot.messages.push(...changedMessages);
@@ -281,9 +288,47 @@ export class RoutineCards {
       });
       return { result: updated, snapshot };
     };
-    if (!sideThreadId) return this.#conversation.withConversationTransaction(run.agentId, record);
-    this.#conversation.registerTaskThread(run.agentId, sideThreadId);
-    return this.#conversation.withThreadTransaction(run.agentId, sideThreadId, record);
+    return this.#inDestination(run.agentId, sideThreadId, record);
+  }
+
+  #inDestination<T>(
+    agentId: string,
+    sideThreadId: string | null,
+    work: (transaction: ConversationTransaction) => ConversationTransactionResult<T>,
+  ): T {
+    if (!sideThreadId) return this.#conversation.withConversationTransaction(agentId, work);
+    this.#conversation.registerTaskThread(agentId, sideThreadId);
+    return this.#conversation.withThreadTransaction(agentId, sideThreadId, work);
+  }
+
+  #quietlyRemovedCard(run: RoutineRun, threadId: string): ConversationMessage | null {
+    if (run.status !== "succeeded") return null;
+    const card = cardMessage(run, run.status);
+    const database = this.#store.database;
+    if (database.readConversationMessages(run.agentId, threadId, [card.id]).length) return null;
+    return database.deletedConversationMessageIds(threadId).has(card.id) ? null : card;
+  }
+
+  lacksCard(run: RoutineRun, route: RoutineCardRoute): boolean {
+    const threadId = route.sideThreadId ?? this.#store.ensureThreadIdNow(run.agentId);
+    return this.#quietlyRemovedCard(run, threadId) !== null;
+  }
+
+  restoreCard(run: RoutineRun, route: RoutineCardRoute): void {
+    if (!this.hasSource(run.agentId, route) || !this.lacksCard(run, route)) return;
+    this.#inDestination(run.agentId, route.sideThreadId, ({ threadId, snapshot }) => {
+      const card = cardMessage(run, run.status);
+      snapshot.messages = [...snapshot.messages.filter((message) => message.id !== card.id), card];
+      snapshot.revision = this.#store.database.persistConversationChanges({
+        agentId: run.agentId,
+        threadId,
+        activeTurnId: snapshot.activeTurnId,
+        changedMessages: [card],
+        eventType: "routine.card-restored",
+        detail: { routineId: run.routineId, runId: run.id },
+      });
+      return { result: undefined, snapshot };
+    });
   }
 
   readonly report = Effect.fn("RoutineCards.report")(function* (
@@ -354,16 +399,16 @@ export class RoutineCards {
         return markReported();
       }
       const cardId = routineCardMessageId(run.id);
-      const replyTo =
-        snapshot.messages.at(-1)?.id !== cardId && snapshot.messages.some((message) => message.id === cardId)
-          ? cardId
-          : null;
+      const card = this.#quietlyRemovedCard(current, threadId);
+      const shown = card ? [...snapshot.messages, card] : snapshot.messages;
+      if (card) sortConversationMessages(shown);
+      const replyTo = shown.at(-1)?.id !== cardId && shown.some((message) => message.id === cardId) ? cardId : null;
       const reports = reportMessages(id, answer, originals, files, replyTo);
       if (!reports.length) {
         yield* discard();
         return null;
       }
-      this.#publish(snapshot, threadId, run, reports, staged);
+      this.#publish(snapshot, threadId, run, card ? [card, ...reports] : reports, staged);
       return markReported();
     }).pipe(Effect.onError(discard));
   });
@@ -372,7 +417,7 @@ export class RoutineCards {
     snapshot: ConversationSnapshot,
     threadId: string,
     run: RoutineRun,
-    reports: ConversationMessage[],
+    added: ConversationMessage[],
     staged: string[],
   ): void {
     const detail = { routineId: run.routineId, runId: run.id };
@@ -381,12 +426,12 @@ export class RoutineCards {
         agentId: run.agentId,
         threadId,
         activeTurnId: snapshot.activeTurnId,
-        changedMessages: reports,
+        changedMessages: added,
         eventType: "routine.report",
         detail,
       }),
     );
-    snapshot.messages.push(...reports);
+    snapshot.messages.push(...added);
     sortConversationMessages(snapshot.messages);
     this.#conversation.publishConversation(snapshot);
   }

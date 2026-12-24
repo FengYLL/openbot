@@ -1,15 +1,21 @@
 import type { OpenBotDesktopApi, VoiceLiveEvent } from "@openbot/contracts/ipc";
+import { type GoodbyeWait, voiceCallEnding, waitForGoodbye } from "@openbot/contracts/voice-call-ending";
 import { toast } from "@openbot/ui";
 import type { VoicePhase } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
 import { createStore, onCleanup } from "solid-js";
-import { SPEECH_LEVEL_COUNT } from "../../speech/speech-playback";
+import { isCodexMissing } from "../live-voice-fallback";
 import { voiceCaptureError } from "../voice-status";
 import { createTalkControl } from "../voice-talk-mode";
+import {
+  LEVEL_INTERVAL_MS,
+  type LiveConversationDeps,
+  type LiveState,
+  type LiveStep,
+  loudness,
+  quietLevels,
+} from "./live-voice-levels";
 
-const LEVEL_INTERVAL_MS = 80;
-const LEVEL_FLOOR_DB = -60;
-const LEVEL_RANGE_DB = 50;
 const EVENTS_CHANNEL = "oai-events";
 
 export type CodexLivePort = Pick<OpenBotDesktopApi["voice"], "startLive" | "stopLive" | "onLiveEvent">;
@@ -18,29 +24,9 @@ function codexLivePort(): CodexLivePort {
   return window.openbot.voice;
 }
 
-type LiveStep = "starting" | "listening" | "thinking" | "speaking";
-
-interface LiveState {
-  step: LiveStep;
-  muted: boolean;
-  error: string | null;
-  levels: number[];
-}
-
-function quietLevels(): number[] {
-  return new Array(SPEECH_LEVEL_COUNT).fill(0);
-}
-
-function loudness(analyser: AnalyserNode, samples: Float32Array<ArrayBuffer>): number {
-  analyser.getFloatTimeDomainData(samples);
-  let sum = 0;
-  for (const sample of samples) sum += sample * sample;
-  const rms = Math.sqrt(sum / samples.length);
-  const db = rms > 0 ? 20 * Math.log10(rms) : Number.NEGATIVE_INFINITY;
-  return Math.min(1, Math.max(0, (db - LEVEL_FLOOR_DB) / LEVEL_RANGE_DB));
-}
-
-export function createCodexLiveConversation(deps: { agentId: string; serverId: string; port?: CodexLivePort }) {
+export function createCodexLiveConversation(
+  deps: LiveConversationDeps & { port?: CodexLivePort; onCodexMissing?: ((muted: boolean) => void) | undefined },
+) {
   const port = deps.port ?? codexLivePort();
   const [state, setState] = createStore<LiveState>({
     step: "starting",
@@ -69,6 +55,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
   let silenceNextReply = false;
   let holding = false;
   let awaitingAgent = false;
+  let ending: GoodbyeWait | null = null;
 
   function setStep(next: LiveStep): void {
     step = next;
@@ -93,6 +80,10 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
   }
 
   function failEnded(error: string | null): void {
+    if (ending) {
+      deps.end();
+      return;
+    }
     const { t, errorMessage } = currentText();
     fail(null);
     toast.error(
@@ -110,8 +101,20 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
     if (event.type === "ended") {
       sessionId = null;
       failEnded(event.error);
+      return;
     }
+    if (event.type === "transcript" && event.role === "user" && event.final) endWhenAsked(event.text);
   });
+
+  function endWhenAsked(heard: string): void {
+    if (ending || !voiceCallEnding(heard, deps.agentName())) return;
+    ending = waitForGoodbye(deps.end, step === "speaking");
+    updateMicrophone();
+  }
+
+  function updateMicrophone(): void {
+    for (const track of microphone?.getAudioTracks() ?? []) track.enabled = !muted && !ending;
+  }
 
   function onModelEvent(data: unknown): void {
     if (typeof data !== "string") return;
@@ -138,6 +141,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
     } else if (event.type === "turn.done" && turn.role === "user") {
       if (step !== "speaking" && !silenceNextReply) setStep("thinking");
     } else if (event.type === "turn.created" && turn.role === "assistant") {
+      ending?.replyStarted();
       currentReply = turn.id;
       if (silenceNextReply) {
         silenceNextReply = false;
@@ -146,6 +150,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       }
       setStep("speaking");
     } else if (event.type === "turn.done" && turn.role === "assistant") {
+      if (turn.id === currentReply) ending?.replyDone();
       if (silencedTurn === turn.id) {
         silencedTurn = null;
         reply.muted = false;
@@ -194,7 +199,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       release();
       return;
     }
-    for (const track of microphone.getAudioTracks()) track.enabled = !muted;
+    updateMicrophone();
     try {
       context = new AudioContext();
       microphoneMeter = meter(microphone);
@@ -213,9 +218,12 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       if (!offer.sdp) throw new Error(currentText().t("conversation.voice.error"));
       starting = true;
       endedEarly.clear();
-      const session = await port.startLive({ agentId: deps.agentId, sdp: offer.sdp }, deps.serverId).finally(() => {
-        starting = false;
-      });
+      const thread = deps.taskId === null ? {} : { taskId: deps.taskId };
+      const session = await port
+        .startLive({ agentId: deps.agentId, sdp: offer.sdp, ...thread }, deps.serverId)
+        .finally(() => {
+          starting = false;
+        });
       if (disposed) {
         void port.stopLive({ sessionId: session.sessionId }).catch(() => undefined);
         return;
@@ -232,12 +240,20 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       setStep("listening");
     } catch (error) {
       if (disposed) return;
+      if (deps.onCodexMissing && isCodexMissing(error)) {
+        const wasMuted = muted;
+        fail(null);
+        deps.onCodexMissing(wasMuted);
+        return;
+      }
       const { t, errorMessage } = currentText();
       fail(errorMessage(error, t("conversation.voice.error")));
     }
   }
 
   function release(): void {
+    ending?.cancel();
+    ending = null;
     if (meterTimer) clearInterval(meterTimer);
     meterTimer = undefined;
     if (sessionId) void port.stopLive({ sessionId }).catch(() => undefined);
@@ -285,7 +301,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
 
   function applyMute(disableInput: boolean): void {
     muted = disableInput;
-    for (const track of microphone?.getAudioTracks() ?? []) track.enabled = !disableInput;
+    updateMicrophone();
     setState((draft) => {
       draft.muted = disableInput;
     });
@@ -301,6 +317,10 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
   }
 
   function interrupt(): void {
+    if (ending) {
+      deps.end();
+      return;
+    }
     if (step !== "speaking" && step !== "thinking") return;
     if (step === "speaking") silencedTurn = currentReply;
     else silenceNextReply = true;

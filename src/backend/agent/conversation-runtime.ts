@@ -5,6 +5,7 @@ import {
   CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
   type ConversationMessage,
   type ConversationSnapshot,
+  type QueueDelivery,
   type QueueDeliveryStatus,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -16,6 +17,7 @@ import { withTransaction } from "../database/sqlite-transaction";
 import { MAILBOX_CONVERSATION_MESSAGE_LIMIT } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import { perfCount, perfTimed } from "../perf-probe-hooks";
+import { rememberNewest } from "../remember-newest";
 import { conversationContentSignature, conversationMessageHash } from "./delivery-content";
 
 interface TransactionScope {
@@ -28,6 +30,7 @@ export const CONVERSATION_CACHE_BYTES_LIMIT = 8 * 1024 * 1024;
 export const CONVERSATION_CACHE_TOTAL_BYTES_LIMIT = 64 * 1024 * 1024;
 
 const UNSTORED_SENDS_WARNING_COUNT = 10;
+const FORGOTTEN_THREAD_LIMIT = 4_096;
 const UNSTORED_SENDS_WARNING_INTERVAL_MS = 60_000;
 const REPLACED_MESSAGE_EMIT_INTERVAL_MS = 250;
 
@@ -153,6 +156,7 @@ export class ConversationRuntime {
   readonly #taskThreads = new Set<string>();
   readonly #channelThreads = new Map<string, string>();
   readonly #routineSessions = new Map<string, string>();
+  readonly #chatSessions = new Set<string>();
   readonly #beforePublishListeners = new Set<(snapshot: ConversationSnapshot) => void>();
   readonly #replacedMessageEmits = new Map<ConversationSnapshot, PendingReplacedMessageEmit>();
 
@@ -245,7 +249,7 @@ export class ConversationRuntime {
       try {
         this.evictIdleSnapshots();
       } catch {
-        this.dispose();
+        this.#stopEvictionTimer();
       }
     }, CONVERSATION_SNAPSHOT_IDLE_MS);
     this.#evictionTimer.unref?.();
@@ -400,12 +404,16 @@ export class ConversationRuntime {
       this.#snapshotUsedAt.delete(agentId);
       this.#evictedSnapshots.set(agentId, evictedSnapshot(snapshot.threadId, snapshot, cached));
     }
-    if (this.#snapshots.size === 0) this.dispose();
+    if (this.#snapshots.size === 0) this.#stopEvictionTimer();
+  }
+
+  #stopEvictionTimer(): void {
+    if (this.#evictionTimer) clearInterval(this.#evictionTimer);
+    this.#evictionTimer = null;
   }
 
   dispose(): void {
-    if (this.#evictionTimer) clearInterval(this.#evictionTimer);
-    this.#evictionTimer = null;
+    this.#stopEvictionTimer();
     for (const snapshot of [...this.#replacedMessageEmits.keys()]) this.#takeReplacedMessageEmit(snapshot);
   }
 
@@ -524,6 +532,17 @@ export class ConversationRuntime {
     }
     this.#keepSnapshot(agentId, snapshot);
     return this.#snapshots.get(agentId) ?? snapshot;
+  }
+
+  messageRepliedToByUser(
+    { agentId, threadId, messages }: ConversationSnapshot,
+    { sender, replyToMessageId }: Pick<QueueDelivery, "sender" | "replyToMessageId">,
+  ): ConversationMessage | undefined {
+    if (sender.kind !== "user" || !replyToMessageId) return undefined;
+    return (
+      messages.find((message) => message.id === replyToMessageId) ??
+      this.#store.database.readConversationMessages(agentId, threadId, [replyToMessageId])[0]
+    );
   }
 
   publicThreadId(agentId: string, fallback: string): string {
@@ -772,6 +791,7 @@ export class ConversationRuntime {
   }
 
   unbindThread(externalThreadId: string): void {
+    this.#chatSessions.delete(externalThreadId);
     this.#threadToAgent.delete(externalThreadId);
     this.#publicThreads.delete(externalThreadId);
   }
@@ -850,8 +870,16 @@ export class ConversationRuntime {
     return this.#routineSessions.has(externalThreadId);
   }
 
+  registerChatSession(externalThreadId: string): void {
+    this.#chatSessions.add(externalThreadId);
+  }
+
+  isChatSession(externalThreadId: string): boolean {
+    return this.#chatSessions.has(externalThreadId);
+  }
+
   forgetExecutionThread(threadId: string): void {
-    this.#forgottenExecutionThreads.add(threadId);
+    rememberNewest(this.#forgottenExecutionThreads, threadId, FORGOTTEN_THREAD_LIMIT);
     this.#taskThreads.delete(threadId);
     this.#channelThreads.delete(threadId);
     this.#executionSnapshots.delete(threadId);

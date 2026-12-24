@@ -47,6 +47,7 @@ export const messages = {
   "sidebar.topbar.forward": "ไปข้างหน้า",
   "sidebar.topbar.forwardTo": "ไปข้างหน้าที่ {name}",
   "sidebar.empty.noAgents": "ยังไม่มีเอเจนต์",
+  "sidebar.empty.notConnected": "ไม่ได้เชื่อมต่อ",
   "sidebar.empty.firstAgent": "สร้างเอเจนต์แรกของคุณ",
   "sidebar.section.layoutUnsupported": "เซิร์ฟเวอร์นี้ไม่รองรับการเปลี่ยนเลย์เอาต์แถบข้าง",
   "sidebar.section.actions": "การทำงานของโฟลเดอร์",
@@ -149,6 +150,8 @@ export const messages = {
   "sidebar.delete.title": "ลบ {name} ไหม",
   "sidebar.delete.agentDescription":
     "การดำเนินการนี้จะนำเอเจนต์และบทสนทนา OpenBot ของเอเจนต์ออกจากแอป คิว ความจำ งานประจำ และเวิร์กสเปซของเอเจนต์จะถูกลบ ประวัติที่ผู้ให้บริการ CLI ที่เชื่อมต่อเก็บแยกไว้จะไม่ถูกลบ",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "การดำเนินการนี้จะนำเอเจนต์และบทสนทนา OpenBot ของเอเจนต์ออกจากแอป คิว ความจำ งานประจำ และเวิร์กสเปซของเอเจนต์จะถูกลบ ประวัติแชทที่ผู้ให้บริการ CLI ที่เชื่อมต่อเก็บไว้จะถูกลบด้วย Codex จะเก็บแชทไว้ในคลังเท่านั้น และประวัติบางส่วนของผู้ให้บริการอาจยังอยู่",
   "sidebar.delete.channelDescription":
     "การดำเนินการนี้จะหยุดช่อง ประวัติของช่องจะอยู่ใน “ช่องที่ลบแล้ว” เพื่อดูตัวอย่างเท่านั้น คุณกู้คืนได้จากที่นั่น เอเจนต์สมาชิกจะยังคงอยู่",
   "sidebar.delete.sectionDescription": "แชทและโฟลเดอร์ในโฟลเดอร์นี้จะย้ายขึ้นหนึ่งระดับ ไม่มีเอเจนต์หรือช่องใดถูกลบ",

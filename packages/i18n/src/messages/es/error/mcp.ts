@@ -2,6 +2,19 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "La dirección HTTPS pública no está lista. Inténtalo de nuevo en un minuto.",
+  "error.mcp.linkOwner":
+    "No se pueden vincular estos servidores. Comprueba que ambos estén publicados en la misma cuenta de propietario.",
+  "error.mcp.linkCheckFailed":
+    "OpenBot no pudo verificar las cuentas de los servidores. Vuelve a intentarlo más tarde.",
+  "error.mcp.linkCallNotSent":
+    "La llamada no se ejecutó porque este servidor no pudo conectarse con el servidor enlazado. Puedes volver a intentarlo sin riesgo. Si el problema continúa, comprueba que el otro servidor esté en línea y que siga enlazado en «Server links».",
+  "error.mcp.linkCallUnconfirmed":
+    "La respuesta del servidor enlazado no llegó. Es posible que la acción se haya completado. Comprueba primero el resultado. Si no se ejecutó, repite la llamada con el mismo requestId.",
+  "error.mcp.linkCallUnlinked":
+    "La llamada no se ejecutó porque el otro servidor ya no está enlazado con este servidor. Una persona puede volver a activar el enlace en «Server links».",
+  "error.mcp.linkDataTooLarge":
+    "La solicitud o su respuesta es demasiado grande para un enlace entre servidores. Envía o lee menos datos en cada llamada. Si la llamada hace un cambio, comprueba primero el resultado.",
   "error.mcp.redirectByName": "No se puede acceder a esta dirección por nombre.",
   "error.mcp.redirectNotSignIn": "Esta dirección no forma parte de un inicio de sesión.",
   "error.mcp.redirectRefused": "Se rechazó el inicio de sesión. Vuelve a OpenBot e inténtalo de nuevo.",

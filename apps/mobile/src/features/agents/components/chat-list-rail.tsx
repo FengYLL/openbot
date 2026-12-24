@@ -112,7 +112,6 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
             avatarUrl={agent.avatarUrl}
             size={AVATAR_SIZE}
             animateIdle={false}
-            rings
             thinkingDots={false}
             activityMood={mood}
           />

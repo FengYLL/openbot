@@ -38,8 +38,8 @@ mode map.
 4. Control availability:
    - To list the pane in the launcher and the Add menu, add a rule to `sidePanelPanes`. The rule
      must be true only when the content can show, for example only when an agent is open.
-   - A pane that opens from one place only, such as a side question or a subagent, is not in
-     `sidePanelPanes`. Its entry point checks availability before it calls `openSidePanelPane`.
+   - A pane that opens from one place only, such as a side question, a subagent or the thread of a
+     teammate, is not in `sidePanelPanes`. Its entry point checks availability before it calls `openSidePanelPane`.
 5. Add an entry to `sidePanelPaneActions` only when the pane must do more than show its mode:
    - `open` runs in place of the mode change. The Browser pane uses it to start a tab.
    - `release` runs before the tab closes. The question pane uses it to delete its question.
@@ -65,6 +65,12 @@ The question pane keeps one side question for the agent's chat and one for each 
 the host answers from that thread. A draft thread has no messages yet, so it shows the chat's side
 question. Close tab deletes all side questions of the agent.
 
+The teammate pane shows one thread of another agent beside the chat of the agent that started it. A
+row in the list above the message field opens it, and the tab has the title of the thread. It shows the
+side thread view (`ConversationSideThread.tsx`) with the threads of the teammate
+(`TeammateThreads.threads`). The parts that belong to the agent of the chat stay off there: pins,
+branches, subagents, tags, settings links and queue edits. When the thread is deleted, the pane closes.
+
 The panel keeps its tabs while it is collapsed. Each agent and each channel has its own tabs.
 The panel stays open or closed when the user opens another agent or channel on the same server
 (`keepSidePanelShown` in `conversation-scope.ts`). An open panel shows the last tab of the new chat,
@@ -88,7 +94,6 @@ these in the real app:
 `scripts/side-panel-panes-e2e.ts` checks the launcher and Add menu order, selection, close, collapse,
 maximize, an agent change with the panel open and closed, and the side question release in the
 `App/Playground` story.
-`scripts/web-side-panel-e2e.ts` compares the web and desktop panels in Storybook.
 
 An agent change closes Agent settings, Files, and a file preview (`resetPanelsForAgent` in
 `conversation-scope.ts`). The tabs stay. When the panel stays open, it then shows the last tab again.
@@ -108,5 +113,20 @@ its user can view.
 - A read with `exactPath`, such as an inline picture that loads with no click, keeps the agent's
   limits: the workspace and the added folders, or all files with Full access.
 - Other members read only the agent's workspace (`resolveWorkspaceFile`).
+- A folder in Shared can be a link (a symlink or a Windows junction) to a different place. A link to a file
+  behind it, as the path in Shared or as the real location, opens on this computer and for an owner or
+  admin on a joined computer (`resolveSharedFile` with `followLinks`). The real location opens only when a
+  link directly in Shared points to a folder that contains it. Other members do not leave Shared. A
+  spreadsheet behind a link opens, but its cells cannot be edited.
+- `attach_files_to_response` follows a linked folder in the workspace or in Shared only for an agent with Full
+  access (`attachment-gateway.ts`). That agent can already copy the file and attach the copy. The same check
+  applies to the files that an answer names and to files for chat apps, so each person in that chat gets
+  the file, also a member who cannot open the link. A Workspace only agent gets a
+  refusal that names the Folders setting. A file that is itself a link is always refused.
+- When a click finds no file, the client asks the host to search the subfolders of the workspace
+  (`findWorkspacePath`) and opens the path that the host answers. The tab keeps that path. A refresh, a
+  reopened tab and a cell edit do not search. The host answers a path only when one file matches. It
+  skips hidden folders and `node_modules`, does not follow folder links, and stops after 100,000 entries.
 
-`scripts/workspace-file-viewer-access-e2e.ts` checks these rules with a real host.
+`scripts/workspace-file-viewer-access-e2e.ts` checks these rules with a real host. `scripts/library-folders-e2e.ts`
+checks the attachment rules.

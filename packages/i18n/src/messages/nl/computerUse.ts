@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Staat de schakelaar al aan? Verwijder OpenBot dan met − uit Toegankelijkheid en voeg het opnieuw toe.",
   "computerUse.permission.accessibility.pane": "Toegankelijkheid",
+  "computerUse.permission.accessibility.newName":
+    "In macOS 27 is de naam van ‘Toegankelijkheid’ ‘Opheffing systeem- en appbeveiliging’.",
   "computerUse.error.check": "OpenBot kan Computerbesturing niet controleren.",
   "computerUse.error.openSettings": "OpenBot kan Systeeminstellingen niet openen.",
   "computerUse.error.startDriver": "OpenBot kan het stuurprogramma voor Computerbesturing niet starten.",

@@ -3,8 +3,7 @@ import {
   isReservedDesktopShortcut,
   isSelectionSpeechId,
   isSpeechLevel,
-  isSpeechSpeed,
-  isSpeechVoice,
+  parseSelectionSpeechControls,
   SELECTION_POPUP_ACTIONS,
   SELECTION_SPEECH_OUTCOMES,
   type SelectionPopupAction,
@@ -22,7 +21,7 @@ import { isObject } from "./validation";
 interface SelectionSpeechIpcDependencies {
   selectionSpeech: Pick<
     SelectionSpeech,
-    "configure" | "speak" | "finish" | "popupRendererId" | "popupReady" | "popupAction" | "publishLevel"
+    "configure" | "keys" | "speak" | "finish" | "popupRendererId" | "popupReady" | "popupAction" | "publishLevel"
   >;
   mainRendererIds: () => ReadonlySet<number>;
 }
@@ -83,18 +82,24 @@ export function selectionSpeechIpcHandlers({
           if (input === null) return null;
           if (
             !isObject(input) ||
+            typeof input.keepLoaded !== "boolean" ||
             (input.shortcut !== null &&
               (!isGlobalShortcutKey(input.shortcut) ||
                 isReservedDesktopShortcut(input.shortcut, process.platform === "darwin")))
           )
-            throw new Error("Invalid selection speech shortcut.");
-          const { shortcut, controls } = input;
-          if (controls === null) return { shortcut, controls };
-          if (!isObject(controls) || !isSpeechSpeed(controls.speed) || !isSpeechVoice(controls.voice))
-            throw new Error("Invalid selection speech controls.");
-          return { shortcut, controls: { speed: controls.speed, voice: controls.voice } };
+            throw new Error("Invalid selection speech configuration.");
+          const { shortcut, keepLoaded } = input;
+          if (input.controls === null) return { shortcut, controls: null, keepLoaded };
+          const controls = parseSelectionSpeechControls(input.controls);
+          if (!controls) throw new Error("Invalid selection speech controls.");
+          return { shortcut, controls, keepLoaded };
         },
         (_event, input) => selectionSpeech.configure(input),
+      ),
+      keys: authorizedHandler(
+        fromMain,
+        () => undefined,
+        () => selectionSpeech.keys(),
       ),
       popupReady: authorizedHandler(
         fromPopup,

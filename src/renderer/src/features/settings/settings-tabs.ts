@@ -17,6 +17,7 @@ import {
   Smartphone,
   Sparkles,
   UserRound,
+  Volume2,
 } from "@openbot/ui";
 import { SHORTCUT_COMMANDS, SHORTCUT_TITLES } from "@openbot/ui/features/settings/keyboard-shortcuts";
 import { screenShortcut, selectionShortcut } from "../../global-shortcut-preference";
@@ -31,6 +32,7 @@ export type SettingsTab =
   | "keyboard"
   | "dynamic-island"
   | "agent-dock"
+  | "read-aloud"
   | "computer-use"
   | "profile"
   | "billing"
@@ -54,7 +56,6 @@ export function settingsRowShown(
 ): boolean {
   if (row.titleKey === "chat.meet.modelSection" && !meetEnabled) return false;
   if (row.titleKey === SHORTCUT_TITLES.askScreen && !screenShortcut.available()) return false;
-  if (row.titleKey === SHORTCUT_TITLES.readSelection && !selectionShortcut.available()) return false;
   if (row.windows !== undefined && row.windows !== (platform === "win32")) return false;
   return row.macOS === undefined || row.macOS === (platform === "darwin");
 }
@@ -85,6 +86,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
         descriptionKey: "settings.compactMessageActions.description",
       },
       { titleKey: "settings.externalLinks.title", descriptionKey: "settings.externalLinks.description" },
+      { titleKey: "settings.linkSource.title", descriptionKey: "settings.linkSource.description" },
       { titleKey: "settings.analytics.title", descriptionKey: "settings.analytics.description" },
     ],
   },
@@ -152,11 +154,11 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "followUps.list", searchKeys: ["followUps.reminders"] },
       {
         titleKey: "followUps.alerts",
-        searchKeys: ["followUps.alertsTab", "followUps.contactFrom", "followUps.contactTo"],
+        searchKeys: ["followUps.alertsTab", "followUps.contactFrom", "followUps.contactTo", "followUps.attention"],
       },
       {
         titleKey: "followUps.sources",
-        searchKeys: ["followUps.email", "followUps.github", "followUps.data", "followUps.forget"],
+        searchKeys: ["followUps.email", "followUps.calendar", "followUps.github", "followUps.data", "followUps.forget"],
       },
     ],
   },
@@ -208,11 +210,6 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     icon: Keyboard,
     rows: [
       { titleKey: SHORTCUT_TITLES.askScreen, descriptionKey: "agent.screenAsk.shortcut" },
-      {
-        titleKey: SHORTCUT_TITLES.readSelection,
-        descriptionKey: "settings.shortcuts.readSelection.description",
-        searchKeys: ["settings.voice.speech.speed.title", "settings.voice.speech.voice.title"],
-      },
       ...SHORTCUT_COMMANDS.map((command) => ({ titleKey: SHORTCUT_TITLES[command] })),
     ],
   },
@@ -294,7 +291,8 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
         descriptionKey: "settings.notch.show.description",
         macOS: false,
       },
-      { titleKey: "settings.notch.idle.title", descriptionKey: "settings.notch.idle.description" },
+      { titleKey: "settings.notch.idle.title", descriptionKey: "settings.notch.idle.descriptionNotch", macOS: true },
+      { titleKey: "settings.notch.idle.title", descriptionKey: "settings.notch.idle.description", macOS: false },
       { titleKey: "settings.notch.displays.title", descriptionKey: "settings.notch.displays.description" },
       { titleKey: "settings.notch.haptics.title", descriptionKey: "settings.notch.haptics.description", macOS: true },
       { titleKey: "settings.notch.servers.title", descriptionKey: "settings.notch.servers.description" },
@@ -313,6 +311,21 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.agentDock.display.title", descriptionKey: "settings.agentDock.display.description" },
       { titleKey: "settings.agentDock.size.title", descriptionKey: "settings.agentDock.size.description" },
       { titleKey: "settings.agentDock.agents.title" },
+    ],
+  },
+  {
+    value: "read-aloud",
+    titleKey: "settings.tab.readAloud.title",
+    descriptionKey: "settings.tab.readAloud.description",
+    icon: Volume2,
+    group: "settings.sections.group.thisComputer",
+    rows: [
+      {
+        titleKey: SHORTCUT_TITLES.readSelection,
+        descriptionKey: "settings.shortcuts.readSelection.description",
+        searchKeys: ["settings.voice.speech.speed.title", "settings.voice.speech.voice.title"],
+      },
+      { titleKey: "settings.readAloud.voice.title", searchKeys: ["settings.readAloud.keepLoaded.title"] },
     ],
   },
   {
@@ -367,6 +380,7 @@ export function settingsTabShown(
   if (tab === "proactivity") return window.proactivity === true;
   if (tab === "dynamic-island") return dynamicIslandSettingsShown(window.platform, window.chatWindow);
   if (tab === "agent-dock") return window.platform !== undefined && !window.chatWindow;
+  if (tab === "read-aloud") return selectionShortcut.available();
   return true;
 }
 

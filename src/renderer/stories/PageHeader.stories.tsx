@@ -34,6 +34,11 @@ export const Controls: Story = {
   ),
 };
 
+export const ScreenReaderTitle: Story = {
+  ...Controls,
+  args: { title: "Usage", hideTitle: true, frame: "window" },
+};
+
 export const Path: Story = {
   args: {
     title: "GitHub",

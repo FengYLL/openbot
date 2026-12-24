@@ -74,13 +74,22 @@ export function compactionLanguageReminder(sample: string | undefined): string {
   ].join("\n");
 }
 
-export const COMPACTION_LANGUAGE_REMINDER = compactionLanguageReminder(undefined);
-
 export const OPENBOT_REPLY_LANGUAGE_RULE =
   "Write all user text, also after tool results, OpenBot notes, or teammate messages, in your instructions' reply language, else the user's chat language, else your earlier language.";
 
 export const CHANNEL_LANGUAGE_RULE =
   "Write each line for people in this channel in their message language, not the language of OpenBot notes, tool results, or other members. If channel or agent instructions name a language, use it.";
+
+const WAKE_LANGUAGE_LINE =
+  "Write each line for the user in the language that the routine task names for this run, else your instructions' reply language, else the user's chat language.";
+
+export function backgroundTaskLanguageReminder(channel: boolean): string {
+  return [
+    REPLY_LANGUAGE_START,
+    `A background task notification woke you. ${channel ? CHANNEL_LANGUAGE_RULE : WAKE_LANGUAGE_LINE} Do not use the notification's language.`,
+    "</openbot_reply_language>",
+  ].join("\n");
+}
 
 export const ROUTINE_LANGUAGE_LINE =
   "Write each line for the user, also the first one, in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages, else the language of the routine task. Do not use the language of this OpenBot note.";
@@ -174,8 +183,10 @@ export function openBotVoicePersonality(name: string, replies: "agent" | "conver
       ? "Do not speak first; wait silently if the user pauses mid-sentence, then pass the full request once. " +
         "Never answer from your own knowledge; wait for the agent's result and add no extra facts. "
       : "Do not speak first. Wait silently if the user pauses mid-sentence. Respond to each complete request once. ") +
-    "Match the user's spoken language and regional variety (e.g., European or Brazilian Portuguese), also for short words. " +
+    "In your own words, match the user's spoken language and regional variety (e.g., European or Brazilian Portuguese), also for short words. " +
     "Keep that language when a short or unclear phrase sounds like a different one. " +
-    "If the user asks you to speak a different language or variety, use it."
+    "If the user asks you to speak a different language or variety, use it. " +
+    "Say the agent's answers, and your summary of a long answer, in the language the answer is written in, also when the user speaks a different language; never translate them. " +
+    "OpenBot notes about the queue, an empty, stopped or failed request, and the note that the agent gave a long answer are your own words."
   );
 }

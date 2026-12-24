@@ -5,4 +5,5 @@ export const messages = {
   "error.storage.unsupported": "هذا الخادم لا يدعم التخزين.",
   "error.storage.agentMissing": "الوكيل غير موجود.",
   "error.storage.unreadableFile": "لا يمكن لـ OpenBot قراءة {path}. الملف تالف.",
+  "error.storage.studioToolsInUse": "يستخدم App Studio أدواته الآن. حاول مرة أخرى عندما ينتهي.",
 } as const satisfies PartialTranslation<typeof source>;

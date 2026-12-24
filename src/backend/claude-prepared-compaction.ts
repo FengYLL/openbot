@@ -241,6 +241,45 @@ export async function appendClaudeCompaction(
   }
 }
 
+function withoutTokenCounts(entry: Entry): Entry {
+  const { message } = entry;
+  if (!isRecord(message) || !isRecord(message.usage)) return entry;
+  const usage = {
+    ...message.usage,
+    input_tokens: 0,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0,
+    output_tokens: 0,
+  };
+  return { ...entry, message: { ...message, usage } };
+}
+
+function tailWithParallelCalls(chain: readonly Entry[], after: readonly Entry[], cutPoint: string): Entry[] | null {
+  const onChain = new Set([cutPoint, ...chain.map(uuidOf)]);
+  const branched = after.filter((entry) => isChainEntry(entry) && !onChain.has(uuidOf(entry)));
+  const lastOfMessage = new Map<string, Entry>();
+  const messageOfCall = new Map<string, string>();
+  for (const entry of chain) {
+    const message = messageIdOf(entry);
+    if (message !== undefined) lastOfMessage.set(message, entry);
+  }
+  for (const entry of [...chain, ...branched]) {
+    const message = messageIdOf(entry);
+    if (message !== undefined) for (const id of blockIds(entry, "tool_use")) messageOfCall.set(id, message);
+  }
+  const callsAfter = new Map<Entry, Entry[]>();
+  const resultsAfter = new Map<Entry, Entry[]>();
+  for (const entry of branched) {
+    const answered = new Set(blockIds(entry, "tool_result").map((id) => messageOfCall.get(id)));
+    const message = messageIdOf(entry) ?? (answered.size === 1 ? [...answered][0] : undefined);
+    const last = message === undefined ? undefined : lastOfMessage.get(message);
+    if (last === undefined) return null;
+    const placed = entry.type === "assistant" ? callsAfter : resultsAfter;
+    placed.set(last, [...(placed.get(last) ?? []), entry]);
+  }
+  return chain.flatMap((entry) => [entry, ...(callsAfter.get(entry) ?? []), ...(resultsAfter.get(entry) ?? [])]);
+}
+
 export function claudePreparedCompactionTail(input: {
   sourceFromCut: readonly Entry[];
   copy: ClaudeCompactedCopy;
@@ -251,10 +290,9 @@ export function claudePreparedCompactionTail(input: {
 }): string[] | null {
   const [cutEntry, ...after] = input.sourceFromCut;
   if (cutEntry === undefined || uuidOf(cutEntry) !== input.cutPoint || after.some(isCompactionEntry)) return null;
-  const tail = activeChain(input.sourceFromCut, input.cutPoint);
-  if (tail === null) return null;
-  const onChain = new Set([input.cutPoint, ...tail.map(uuidOf)]);
-  if (after.some((entry) => isChainEntry(entry) && !onChain.has(uuidOf(entry)))) return null;
+  const chain = activeChain(input.sourceFromCut, input.cutPoint);
+  const tail = chain && tailWithParallelCalls(chain, after, input.cutPoint);
+  if (!tail) return null;
   let parentUuid = input.copy.head;
   const calls = new Set<string>();
   const results = new Set<string>();
@@ -262,7 +300,6 @@ export function claudePreparedCompactionTail(input: {
   for (const entry of tail) {
     const uuid = uuidOf(entry);
     if (uuid === undefined || uuids.has(uuid) || entry.sessionId !== input.sourceSessionId) return null;
-    if (getString(entry.attachment, "type") === "queued_command") return null;
     uuids.add(uuid);
     for (const id of blockIds(entry, "tool_use")) {
       if (calls.has(id)) return null;
@@ -281,7 +318,7 @@ export function claudePreparedCompactionTail(input: {
     if (sourceUuid === undefined) return null;
     const uuid = input.newUuid();
     copiedUuids.set(sourceUuid, uuid);
-    const { logicalParentUuid: _logicalParentUuid, sourceToolAssistantUUID, ...rest } = entry;
+    const { logicalParentUuid: _logicalParentUuid, sourceToolAssistantUUID, ...rest } = withoutTokenCounts(entry);
     const toolAssistant =
       typeof sourceToolAssistantUUID === "string" ? copiedUuids.get(sourceToolAssistantUUID) : undefined;
     lines.push(

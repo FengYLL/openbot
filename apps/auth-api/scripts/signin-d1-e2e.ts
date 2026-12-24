@@ -4,6 +4,7 @@ import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Schema } from "effect";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -15,6 +16,8 @@ const SCIM_TOKEN = `obscim_${"s".repeat(43)}`;
 const RATE_WINDOW_MS = 15 * 60_000;
 const START_EMAIL_LIMIT = 5;
 const SLOW_MS = 2_500;
+const MINUTE_MS = 60_000;
+const EARLIER_CODE_EXPIRED = "This code expired. Use the code from your newest email.";
 const PROBE_MODULE = "signin-d1-probe.js";
 const GATEWAY_MODULE = "signin-d1-gateway.js";
 const CONTROL_PATH = "/__signin-d1/control";
@@ -270,7 +273,9 @@ const decodeStarted = Schema.decodeUnknownSync(
   Schema.Struct({ challengeId: Schema.NonEmptyString, developmentCode: Schema.NonEmptyString }),
 );
 const decodeVerified = Schema.decodeUnknownSync(Schema.Struct({ sessionToken: Schema.NonEmptyString }));
-const decodeErrorCode = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.Struct({ code: Schema.String }) }));
+const decodeError = Schema.decodeUnknownSync(
+  Schema.Struct({ error: Schema.Struct({ code: Schema.String, message: Schema.String }) }),
+);
 const decodeMe = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.NonEmptyString }));
 const decodeScimUser = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.NonEmptyString }));
 const decodeCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Number }));
@@ -516,9 +521,9 @@ function nextIp(): string {
 async function request(
   worker: Worker,
   path: string,
-  init: { method?: string; json?: Json; token?: string } = {},
+  init: { method?: string; json?: Json; token?: string; ip?: string } = {},
 ): Promise<{ status: number; body: Json }> {
-  const headers = new Headers({ [TEST_IP_HEADER]: nextIp() });
+  const headers = new Headers({ [TEST_IP_HEADER]: init.ip ?? nextIp() });
   if (init.json !== undefined) headers.set("Content-Type", "application/json");
   if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
   const response = await fetch(`${worker.origin}${path}`, {
@@ -531,7 +536,15 @@ async function request(
 
 function errorCode(body: Json): string | null {
   try {
-    return decodeErrorCode(body).error.code;
+    return decodeError(body).error.code;
+  } catch {
+    return null;
+  }
+}
+
+function errorMessage(body: Json): string | null {
+  try {
+    return decodeError(body).error.message;
   } catch {
     return null;
   }
@@ -547,8 +560,8 @@ function idHashOf(challengeId: string): string {
   return createHash("sha256").update(challengeId).digest("base64url");
 }
 
-async function startCode(worker: Worker, email: string): Promise<Code> {
-  const answer = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email } });
+async function startCode(worker: Worker, email: string, ip = nextIp()): Promise<Code> {
+  const answer = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email }, ip });
   if (answer.status !== 200) {
     throw new Error(`Email start on ${worker.config} answered ${answer.status} ${errorCode(answer.body)}.`);
   }
@@ -556,9 +569,21 @@ async function startCode(worker: Worker, email: string): Promise<Code> {
   return { challengeId: started.challengeId, code: started.developmentCode, idHash: idHashOf(started.challengeId) };
 }
 
+async function ageCode(worker: Worker, code: Code, milliseconds: number): Promise<void> {
+  for (const database of ["main", "signin"] as const) {
+    await sql(
+      worker,
+      database,
+      "UPDATE email_login_challenges SET created_at = created_at - ?, expires_at = expires_at - ? WHERE id_hash = ?",
+      [milliseconds, milliseconds, code.idHash],
+    );
+  }
+}
+
 interface Verified {
   status: number;
   code: string | null;
+  message: string | null;
   token: string | null;
 }
 
@@ -567,8 +592,10 @@ async function verify(worker: Worker, code: Code, value = code.code): Promise<Ve
     method: "POST",
     json: { challengeId: code.challengeId, code: value },
   });
-  if (answer.status !== 200) return { status: answer.status, code: errorCode(answer.body), token: null };
-  return { status: 200, code: null, token: decodeVerified(answer.body).sessionToken };
+  if (answer.status !== 200) {
+    return { status: answer.status, code: errorCode(answer.body), message: errorMessage(answer.body), token: null };
+  }
+  return { status: 200, code: null, message: null, token: decodeVerified(answer.body).sessionToken };
 }
 
 async function startStatus(worker: Worker, email: string): Promise<string> {
@@ -679,23 +706,7 @@ async function scenario(app: string) {
   };
   try {
     for (const binding of ["DB", "BILLING_DB", "SIGNIN_DB"]) {
-      await run(
-        "bunx",
-        [
-          "wrangler",
-          "d1",
-          "migrations",
-          "apply",
-          binding,
-          "--local",
-          "--persist-to",
-          state,
-          "--config",
-          configs.config("off"),
-        ],
-        app,
-        { ...process.env, CI: "1" },
-      );
+      await applyLocalD1Migrations({ config: configs.config("off"), persistTo: state, database: binding });
     }
 
     const signInWorks = async (worker: Worker, label: string) => {
@@ -729,6 +740,114 @@ async function scenario(app: string) {
 
       const scim = await scimCheck(worker);
       check(`${mode}: SCIM deactivation consumes an earlier code`, scim.passed, scim.detail);
+
+      await lateCodeChecks(worker);
+    };
+
+    const resent = async (worker: Worker, label: string, later: { ip?: string; age?: number } = {}) => {
+      const target = email(`${label}-${worker.config}`);
+      const ip = nextIp();
+      const earlier = await startCode(worker, target, ip);
+      await ageCode(worker, earlier, later.age ?? 2 * MINUTE_MS);
+      const newest = await startCode(worker, target, later.ip ?? ip);
+      return { target, ip, earlier, newest };
+    };
+
+    const lateCodeChecks = async (worker: Worker) => {
+      const mode = worker.config;
+      const late = await resent(worker, "late", { age: 31 * MINUTE_MS });
+      const lateFirst = await verify(worker, late.newest, late.earlier.code);
+      const lateAgain = await verify(worker, late.newest, late.earlier.code);
+      const lateOther = await verify(worker, late.newest);
+      check(
+        `${mode}: a code from an earlier email signs in once and uses up the newest code`,
+        lateFirst.status === 200 && lateAgain.status !== 200 && lateOther.status !== 200,
+        { first: lateFirst.status, again: lateAgain.status, other: lateOther.status },
+      );
+
+      const left = await resent(worker, "left");
+      const leftNewest = await verify(worker, left.newest);
+      await ageCode(worker, left.newest, 2 * MINUTE_MS);
+      const leftNext = await startCode(worker, left.target, left.ip);
+      const leftOther = await verify(worker, leftNext, left.earlier.code);
+      const leftOwn = await verify(worker, left.earlier);
+      check(
+        `${mode}: after a sign-in, an earlier code works only on the device that asked for it`,
+        leftNewest.status === 200 && leftOther.code === "invalid_sign_in_code" && leftOwn.status === 200,
+        { newest: leftNewest.status, other: leftOther.code, own: leftOwn.status },
+      );
+
+      const moved = await resent(worker, "moved", { ip: nextIp() });
+      const movedEarlier = await verify(worker, moved.newest, moved.earlier.code);
+      const movedNewest = await verify(worker, moved.newest);
+      check(
+        `${mode}: a code from another network is refused, and the newest code works`,
+        movedEarlier.code === "invalid_sign_in_code" && movedNewest.status === 200,
+        { earlier: movedEarlier.code, newest: movedNewest.status },
+      );
+
+      const old = await resent(worker, "old", { age: 61 * MINUTE_MS });
+      const oldEarlier = await verify(worker, old.newest, old.earlier.code);
+      const oldNewest = await verify(worker, old.newest);
+      check(
+        `${mode}: an expired earlier code says so, and the newest code works`,
+        oldEarlier.code === "invalid_sign_in_code" &&
+          oldEarlier.message === EARLIER_CODE_EXPIRED &&
+          oldNewest.status === 200,
+        { code: oldEarlier.code, message: oldEarlier.message, newest: oldNewest.status },
+      );
+
+      const guessed = await resent(worker, "guessed");
+      for (let attempt = 0; attempt < 5; attempt += 1) await verify(worker, guessed.newest, "ZZZZ-9999");
+      const afterGuesses = await verify(worker, guessed.newest, guessed.earlier.code);
+      check(`${mode}: wrong codes also lock the earlier codes`, afterGuesses.code === "too_many_code_attempts", {
+        code: afterGuesses.code,
+      });
+
+      const devices = await resent(worker, "devices");
+      const firstDevice = await verify(worker, devices.earlier);
+      const secondDevice = await verify(worker, devices.newest);
+      check(
+        `${mode}: a sign-in keeps the newer code of another device`,
+        firstDevice.status === 200 && secondDevice.status === 200,
+        { first: firstDevice.status, second: secondDevice.status },
+      );
+
+      const raced = await resent(worker, "raced");
+      const races = await Promise.all([
+        verify(worker, raced.newest, raced.earlier.code),
+        verify(worker, raced.newest, raced.earlier.code),
+      ]);
+      const raceUses = races.filter((entry) => entry.status === 200).length;
+      check(`${mode}: two uses of an earlier code at the same time give one sign-in`, raceUses === 1, {
+        statuses: races.map((entry) => entry.status),
+      });
+
+      const single = await startCode(worker, email(`single-${mode}`));
+      await ageCode(worker, single, 90 * MINUTE_MS);
+      await scheduled(worker, RETENTION_CRON);
+      const expired = await verify(worker, single);
+      check(`${mode}: a late code says "expired" after the cleanup`, expired.code === "sign_in_code_expired", {
+        code: expired.code,
+      });
+    };
+
+    const earlierFallbackCode = async (worker: Worker) => {
+      const target = email(`earlier-fallback-${worker.config}`);
+      const ip = nextIp();
+      await control(worker, "error");
+      const earlier = await startCode(worker, target, ip);
+      await control(worker, "none");
+      await ageCode(worker, earlier, 2 * MINUTE_MS);
+      const newest = await startCode(worker, target, ip);
+      const first = await verify(worker, newest, earlier.code);
+      const again = await verify(worker, newest, earlier.code);
+      const other = await verify(worker, newest);
+      check(
+        `${worker.config}: an earlier code from a SIGNIN_DB outage signs in once`,
+        first.status === 200 && again.status !== 200 && other.status !== 200,
+        { first: first.status, again: again.status, other: other.status },
+      );
     };
 
     const rateCheck = async (current: () => Worker, switchAfterThree?: () => Promise<void>) => {
@@ -983,6 +1102,7 @@ async function scenario(app: string) {
     await basicChecks(worker);
     worker = await failureChecks(worker);
     worker = await fallbackAfterRecovery(worker);
+    await earlierFallbackCode(worker);
     worker = await slowCreate(worker, false);
     worker = await slowCreate(worker, true);
     await scimOutage(worker);
@@ -1076,6 +1196,7 @@ async function scenario(app: string) {
     await basicChecks(worker);
     worker = await failureChecks(worker);
     worker = await fallbackAfterRecovery(worker);
+    await earlierFallbackCode(worker);
     await control(worker, "error");
     const outageRate = await rateCheck(() => worker);
     await control(worker, "none");

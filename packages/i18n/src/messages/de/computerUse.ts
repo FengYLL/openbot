@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Ist der Schalter schon an, entferne OpenBot mit − aus „Bedienungshilfen“ und füge es erneut hinzu.",
   "computerUse.permission.accessibility.pane": "Bedienungshilfen",
+  "computerUse.permission.accessibility.newName":
+    "In macOS 27 heißt die Seite „Bedienungshilfen“ jetzt „Umgehen von Schutzfunktionen für System und Apps“.",
   "computerUse.error.check": "OpenBot konnte die Computersteuerung nicht prüfen.",
   "computerUse.error.openSettings": "OpenBot konnte die Systemeinstellungen nicht öffnen.",
   "computerUse.error.startDriver": "OpenBot konnte den Treiber für die Computersteuerung nicht starten.",

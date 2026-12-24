@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from "./input-limits";
 export const SKILL_CATEGORIES = [
   "productivity",
   "documents",
@@ -21,7 +22,6 @@ export const SKILL_CATEGORY_LABELS: Record<SkillCategory, string> = {
   automation: "Automation",
   other: "Other",
 };
-export type SkillReviewStatus = "pending" | "approved" | "rejected";
 export type InstalledSkillState = "installed" | "update-available" | "modified" | "needs-repair";
 
 export interface MarketplaceSkillSummary {
@@ -64,38 +64,6 @@ export interface MarketplaceSkillQuery {
   sort?: MarketplaceSkillSort | undefined;
   cursor?: string | undefined;
   limit?: number;
-}
-
-export interface SkillSubmission {
-  showCreatorAvatar?: boolean;
-  id: string;
-  skillId: string;
-  slug: string;
-  name: string;
-  description: string;
-  category: SkillCategory;
-  version: number;
-  status: SkillReviewStatus;
-  rejectionNote: string | null;
-  iconUrl: string | null;
-  createdAt: string;
-}
-
-export interface SkillPackagePreview {
-  draftId: string;
-  name: string;
-  description: string;
-  slug: string;
-  files: string[];
-  size: number;
-}
-
-export interface SubmitSkillInput {
-  showCreatorAvatar?: boolean;
-  draftId: string;
-  category: SkillCategory;
-  icon: { mimeType: "image/png" | "image/jpeg" | "image/webp"; bytes: Uint8Array } | null;
-  skillId?: string;
 }
 
 export const INSTALLED_SKILL_ORIGINS = ["marketplace", "managed", "local", "workspace"] as const;
@@ -174,6 +142,15 @@ export interface LibrarySkill {
   name: string;
   description: string;
   agentIds: string[];
+  iconUrl?: string;
+}
+
+export const LIBRARY_SKILL_ICON_MAX_LENGTH = 700_000;
+
+export function libraryIconUrl(value: unknown): string | undefined {
+  return isString(value) && value.startsWith("data:image/png;base64,") && value.length <= LIBRARY_SKILL_ICON_MAX_LENGTH
+    ? value
+    : undefined;
 }
 
 export const LIBRARY_SKILL_DELETE_LIMIT = 100;
@@ -232,8 +209,14 @@ export function decodeLibrarySkills(value: unknown): LibrarySkill[] {
       name: requiredString(skill, "name"),
       description: isString(skill.description) ? skill.description : "",
       agentIds: [...skill.agentIds],
+      ...withLibraryIcon(skill.iconUrl),
     };
   });
+}
+
+export function withLibraryIcon(value: unknown): Pick<LibrarySkill, "iconUrl"> {
+  const iconUrl = libraryIconUrl(value);
+  return iconUrl ? { iconUrl } : {};
 }
 
 export function decodeLibrarySkillList(value: unknown): LibrarySkill[] {
@@ -323,6 +306,64 @@ export interface LocalSkillRevisionInput {
   revision?: number | undefined;
 }
 export type InstallLocalSkillInput = LocalSkillRevisionInput & { agentId: string; revision: number };
+
+export const AGENT_SKILL_LIMITS = [32, 64, 128, INPUT_LIMITS.agentSkills] as const;
+export type AgentSkillLimit = (typeof AGENT_SKILL_LIMITS)[number];
+export const DEFAULT_AGENT_SKILL_LIMIT: AgentSkillLimit = 128;
+export const FIXED_AGENT_SKILL_LIMIT: AgentSkillLimit = 32;
+
+export function isAgentSkillLimit(value: unknown): value is AgentSkillLimit {
+  return isOneOf(AGENT_SKILL_LIMITS, value);
+}
+
+export interface AgentSkillLimitPreference {
+  limit: AgentSkillLimit;
+}
+
+export interface HostAgentSkillLimit {
+  limit: number;
+  choices: number[];
+}
+
+export function hostAgentSkillLimit({ limit }: AgentSkillLimitPreference): HostAgentSkillLimit {
+  return { limit, choices: [...AGENT_SKILL_LIMITS] };
+}
+
+export function decodeHostAgentSkillLimit(value: unknown): HostAgentSkillLimit {
+  const count = (item: unknown): item is number => typeof item === "number" && Number.isSafeInteger(item) && item > 0;
+  if (!isDynamicRecord(value) || !count(value.limit) || !Array.isArray(value.choices) || !value.choices.every(count))
+    throw new Error("Invalid agent skill limit.");
+  return { limit: value.limit, choices: [...value.choices] };
+}
+
+export interface HostNewAgentSkills {
+  skillIds: string[];
+}
+
+export interface SetNewAgentSkillInput {
+  skillId: string;
+  enabled: boolean;
+}
+
+const isNewAgentSkillId = (value: unknown): value is string =>
+  isString(value) && value.length > 0 && value.length <= 512;
+
+export function decodeHostNewAgentSkills(value: unknown): HostNewAgentSkills {
+  if (
+    !isDynamicRecord(value) ||
+    !Array.isArray(value.skillIds) ||
+    value.skillIds.length > INPUT_LIMITS.agentSkills ||
+    !value.skillIds.every(isNewAgentSkillId)
+  )
+    throw new Error("Invalid skills for new agents.");
+  return { skillIds: [...value.skillIds] };
+}
+
+export function decodeSetNewAgentSkillInput(value: unknown): SetNewAgentSkillInput {
+  if (!isDynamicRecord(value) || !isNewAgentSkillId(value.skillId) || !isBoolean(value.enabled))
+    throw new Error("A skill for new agents is required.");
+  return { skillId: value.skillId, enabled: value.enabled };
+}
 
 export const SKILL_LEARNING_MODES = ["automatic", "ask", "off"] as const;
 export type SkillLearningMode = (typeof SKILL_LEARNING_MODES)[number];

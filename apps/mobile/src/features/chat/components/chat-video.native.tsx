@@ -4,11 +4,13 @@ import * as Sharing from "expo-sharing";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
+  type AnimatedRef,
   type CSSTransitionProperties,
   cubicBezier,
+  type SharedValue,
   useAnimatedRef,
   useAnimatedStyle,
   useSharedValue,
@@ -48,7 +50,7 @@ const MAX_POSTERS = 24;
 const POSTER_PIXELS = 720;
 const POSTER_WAIT_MS = 8000;
 
-interface VideoPoster {
+export interface VideoPoster {
   thumbnail: VideoThumbnail;
   duration: number | null;
 }
@@ -64,7 +66,7 @@ function rememberPoster(key: string, poster: VideoPoster) {
   }
 }
 
-function useVideoPoster(key: string, uri: string | null) {
+export function useVideoPoster(key: string, uri: string | null) {
   const [poster, setPoster] = useState(() => posters.get(key) ?? null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
@@ -166,6 +168,88 @@ export function shareMediaFile(uri: string, attachment: AttachmentSummary, text:
   );
 }
 
+export function VideoCoverPoster({
+  posterKey,
+  uri,
+  onPoster,
+}: {
+  posterKey: string;
+  uri: string | null;
+  onPoster: (poster: VideoPoster) => void;
+}) {
+  const { poster } = useVideoPoster(posterKey, uri);
+  const latestOnPoster = useRef(onPoster);
+  latestOnPoster.current = onPoster;
+  useEffect(() => {
+    if (poster) latestOnPoster.current(poster);
+  }, [poster]);
+  return poster ? (
+    <View pointerEvents="none" style={FILL}>
+      <Image source={poster.thumbnail} contentFit="cover" transition={220} accessible={false} style={FILL} />
+    </View>
+  ) : null;
+}
+
+export function VideoFileViewer({
+  uri,
+  attachment,
+  poster,
+  origin,
+  originRadius,
+  hiddenSource,
+  onDismissed,
+}: {
+  uri: string;
+  attachment: AttachmentSummary;
+  poster: VideoPoster | null;
+  origin: AnimatedRef;
+  originRadius: number;
+  hiddenSource: SharedValue<boolean>;
+  onDismissed: () => void;
+}) {
+  const text = useText();
+  const { t } = text;
+  const [busy, setBusy] = useState(false);
+
+  async function share() {
+    setBusy(true);
+    await shareMediaFile(uri, attachment, text);
+    setBusy(false);
+  }
+
+  async function saveToPhotos() {
+    setBusy(true);
+    const saved = await runFileAction(
+      async () => {
+        const MediaLibrary = await import("expo-media-library").catch(() => null);
+        if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
+        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted) throw new PhotosAccessDenied();
+        await MediaLibrary.Asset.create(uri);
+      },
+      t("mobile.chat.video.saveFailed"),
+      text,
+    );
+    setBusy(false);
+    return saved;
+  }
+
+  return (
+    <VideoViewer
+      uri={uri}
+      name={attachment.name}
+      size={poster?.thumbnail ?? knownImageDimensions(attachment.id)}
+      poster={poster?.thumbnail ?? null}
+      origin={origin}
+      originRadius={originRadius}
+      hiddenSource={hiddenSource}
+      busy={busy}
+      onShare={() => void share()}
+      onSave={saveToPhotos}
+      onDismissed={onDismissed}
+    />
+  );
+}
+
 export function ChatVideoAttachment({
   attachment,
   serverId,
@@ -187,7 +271,6 @@ export function ChatVideoAttachment({
   const { poster, missing } = useVideoPoster(`${serverId}:${attachment.id}`, settled ? uri : null);
   const [posterLoaded, setPosterLoaded] = useState(false);
   const [viewing, setViewing] = useState(false);
-  const [busy, setBusy] = useState(false);
   const origin = useAnimatedRef();
   const hiddenSource = useSharedValue(false);
   const hiddenStyle = useAnimatedStyle(() => ({ opacity: hiddenSource.get() ? 0 : 1 }));
@@ -213,30 +296,6 @@ export function ChatVideoAttachment({
   const percent = Math.floor(progress * 100);
   const finishing = loading && received !== null && received >= attachment.size;
   const swapScale = (shown: boolean) => (shown || reducedMotion ? 1 : 0.9);
-
-  async function share() {
-    if (!uri) return;
-    setBusy(true);
-    await shareMediaFile(uri, attachment, text);
-    setBusy(false);
-  }
-
-  async function saveToPhotos() {
-    if (!uri) return false;
-    setBusy(true);
-    const saved = await runFileAction(
-      async () => {
-        const MediaLibrary = await import("expo-media-library").catch(() => null);
-        if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
-        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted) throw new PhotosAccessDenied();
-        await MediaLibrary.Asset.create(uri);
-      },
-      t("mobile.chat.video.saveFailed"),
-      text,
-    );
-    setBusy(false);
-    return saved;
-  }
 
   return (
     <View className={`max-w-full gap-2 ${alignment === "right" ? "items-end" : "items-start"}`}>
@@ -351,17 +410,13 @@ export function ChatVideoAttachment({
         </Button>
       ) : null}
       {viewing && uri ? (
-        <VideoViewer
+        <VideoFileViewer
           uri={uri}
-          name={attachment.name}
-          size={poster?.thumbnail ?? knownImageDimensions(attachment.id)}
-          poster={poster?.thumbnail ?? null}
+          attachment={attachment}
+          poster={poster}
           origin={origin}
           originRadius={FRAME_RADIUS}
           hiddenSource={hiddenSource}
-          busy={busy}
-          onShare={() => void share()}
-          onSave={saveToPhotos}
           onDismissed={() => setViewing(false)}
         />
       ) : null}

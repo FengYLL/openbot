@@ -4,6 +4,7 @@ export const messages = defineMessages("channel", {
   "channel.retry.backupModel": "Backup model",
   "channel.parallel.label": "Agents at once",
   "channel.parallel.default": "{count} (default)",
+  "channel.handoffs.label": "Handoffs per request",
   "channel.retry.when": "No reply from an agent",
   "channel.retry.wait": "Wait for me",
   "channel.retry.backup": "Retry, then use a backup model",
@@ -33,10 +34,13 @@ export const messages = defineMessages("channel", {
   "channel.stoppedTask.label": "Stopped task for {name}",
   "channel.stoppedTask.reassignLabel": "Reassign the stopped task of {name}",
   "channel.stoppedTask.cancel": "Cancel task",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} passed this task between them too many times. It stopped to prevent a loop.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "The members passed this task between them too many times. It stopped to prevent a loop.",
+  "channel.stoppedTask.handoffs": { one: "Stopped after {count} handoff", other: "Stopped after {count} handoffs" },
+  "channel.stoppedTask.continueLonger": "Continue for longer",
+  "channel.stoppedTask.handoffMenu": "Handoffs before this channel stops",
+  "channel.stoppedTask.handoffsNow": {
+    one: "This channel now stops after {count} handoff.",
+    other: "This channel now stops after {count} handoffs.",
+  },
   "channel.conversation.noMembers": "Add agents in channel settings to start work.",
   "channel.conversation.waitFull": "Waiting - {name} starts when a running task ends",
   "channel.conversation.waitPlace": "Waiting - {name} starts when a place is free. Working now: {working}",
@@ -47,6 +51,10 @@ export const messages = defineMessages("channel", {
   "channel.conversation.waitLimitReset": "Waiting - {name} is at its usage limit until {reset}",
   "channel.conversation.askSomeoneElse": "Ask someone else",
   "channel.conversation.waitWork": "Waiting - {name} starts when its current work ends",
+  "channel.conversation.waitStart": "Waiting - {name} has not started yet",
+  "channel.conversation.waitRestart": "Waiting - {name} starts when it has restarted",
+  "channel.conversation.waitServerBusy": "Waiting - {name} starts when this computer can run another thread",
+  "channel.conversation.waitOneTurn": "Waiting - the provider of {name} runs one turn at a time",
   "channel.conversation.waitingCount": { one: "{count} waiting", other: "{count} waiting" },
   "channel.conversation.waitReasonHere": "Finishes another task first",
   "channel.conversation.waitReasonElsewhere": "Is working in {channel}",
@@ -55,6 +63,10 @@ export const messages = defineMessages("channel", {
   "channel.conversation.waitReasonFolder": "{holder} uses the folder {folder} first",
   "channel.conversation.waitReasonBrowser": "{holder} uses the browser first",
   "channel.conversation.waitReasonWork": "Starts when its current work ends",
+  "channel.conversation.waitReasonStart": "Has not started yet",
+  "channel.conversation.waitReasonRestart": "Starts when it has restarted",
+  "channel.conversation.waitReasonServerBusy": "Starts when this computer can run another thread",
+  "channel.conversation.waitReasonOneTurn": "Its provider runs one turn at a time",
   "channel.conversation.waitReasonLimit": "Is at its usage limit",
   "channel.conversation.waitReasonLimitReset": "Is at its usage limit until {reset}",
   "channel.conversation.workingNow": "Working now: {names}",
@@ -90,6 +102,8 @@ export const messages = defineMessages("channel", {
   "channel.settings.compact.description":
     "The members keep a short summary of their channel session and use fewer tokens.",
   "channel.settings.compact.failed": "Could not compact the channel context.",
+  "channel.settings.compact.started":
+    "Compaction started. The members make their channel context shorter in the background.",
   "channel.settings.deleteHistory.title": "Delete history",
   "channel.settings.deleteHistory.description":
     "The messages go, and the members forget them. The channel setup stays.",

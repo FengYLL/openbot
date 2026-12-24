@@ -1,23 +1,14 @@
 import { Image } from "expo-image";
 import { useThemeColor } from "heroui-native/hooks";
-import { useEffect } from "react";
 import { View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  type SharedValue,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { Easing, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 import ballLilac from "@/assets/plush/ball-lilac.webp";
 import ballMint from "@/assets/plush/ball-mint.webp";
 import ballPink from "@/assets/plush/ball-pink.webp";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
-import { useMotionPreference } from "@/shared/lib/motion";
-import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
+import { useLoopingMotionPreference } from "@/shared/lib/motion";
+import { createRestingClock, useRestingClock } from "@/shared/lib/resting-clock";
 
 const BALLS = [
   { source: ballLilac, delay: 0 },
@@ -37,6 +28,10 @@ const BOTTOM = -1 / DESKTOP_AVATAR;
 const RING = 3 / LARGEST_BADGE_AVATAR;
 
 const HOP_MS = 960;
+const HOP_STEPS = 22;
+const HOP_STEP_MS = 40;
+const HOP_RUN_MS = HOP_STEPS * HOP_STEP_MS;
+const hopClock = createRestingClock({ steps: HOP_STEPS, stepMs: HOP_STEP_MS, restMs: 1_200 });
 const HOP_EASING = Easing.bezierFn(0.5, 0, 0.5, 1);
 const LIFT_STOPS = [0, 0.26, 0.44, 0.62, 1];
 const LIFT_VALUES = [0, -1, 0, 0, 0];
@@ -71,7 +66,7 @@ function HoppingBall({
   clock: SharedValue<number>;
 }) {
   const style = useAnimatedStyle(() => {
-    const progress = (clock.get() - delay / HOP_MS + 1) % 1;
+    const progress = Math.min(1, Math.max(0, (clock.get() * HOP_RUN_MS - delay) / HOP_MS));
     return {
       transform: [
         { translateY: keyframe(progress, LIFT_STOPS, LIFT_VALUES) * hop },
@@ -98,18 +93,8 @@ export function AgentWorkingBadge({
 }) {
   const [background] = useThemeColor(["background"]);
   const [surface] = useCSSVariable(["--openbot-bg-surface"]);
-  const wantsHop = useMotionPreference("agentFaces") && !still;
-  const hopping = useScreenFocusedWhile(wantsHop) && wantsHop;
-  const clock = useSharedValue(0);
-  useEffect(() => {
-    if (!hopping) {
-      cancelAnimation(clock);
-      clock.set(0);
-      return;
-    }
-    clock.set(withRepeat(withTiming(1, { duration: HOP_MS, easing: Easing.linear }), -1, false));
-    return () => cancelAnimation(clock);
-  }, [clock, hopping]);
+  const wantsHop = useLoopingMotionPreference("agentFaces") && !still;
+  const clock = useRestingClock(hopClock, wantsHop);
   const scale = Math.min(avatarSize, LARGEST_BADGE_AVATAR);
   const width = Math.round(scale * PILL_WIDTH);
   const height = Math.round(scale * PILL_HEIGHT);

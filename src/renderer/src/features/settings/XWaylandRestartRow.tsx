@@ -14,7 +14,7 @@ export function XWaylandRestartRow(props: {
   keys: {
     title: AppTextKey;
     description: AppTextKey;
-    unsupported: AppTextKey;
+    unsupported: RowText;
     restart: AppTextKey;
     noCompositor?: RowText;
   };
@@ -30,10 +30,8 @@ export function XWaylandRestartRow(props: {
     const support = props.support;
     if (support === undefined) return undefined;
     if (support === "no-compositor") return props.keys.noCompositor;
-    return {
-      title: props.keys.title,
-      description: support === "restart" ? props.keys.description : props.keys.unsupported,
-    };
+    if (support === "unsupported") return props.keys.unsupported;
+    return { title: props.keys.title, description: props.keys.description };
   };
   return (
     <Show when={text()}>

@@ -19,6 +19,15 @@ import { SiteHeader } from "./SiteHeader";
 import { useSitePath } from "./SiteText";
 import { TeamsSection } from "./TeamsSection";
 
+const BEAM_POSITION = 0.78;
+const BEAM_PREVIEW_EDGE_INSET = 24;
+
+function beamPositionInside(preview: HTMLElement | undefined): number {
+  if (!preview) return BEAM_POSITION;
+  const lastPosition = 0.5 + (preview.offsetWidth / 2 - BEAM_PREVIEW_EDGE_INSET) / window.innerWidth;
+  return Math.min(BEAM_POSITION, lastPosition);
+}
+
 function latch(): { open: () => void; opened: Promise<void> } {
   let open = () => {};
   const opened = new Promise<void>((resolve) => {
@@ -88,7 +97,7 @@ function LandingPageContent() {
             surface={() => preview}
             source={() => download}
             avoid={() => (copy ? [...copy.children] : [])}
-            beamPosition={0.78}
+            beamPosition={beamPositionInside(preview)}
             color="#a46cf5"
             start={previewReady.opened}
             onImpact={beamImpact.open}

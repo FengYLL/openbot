@@ -33,7 +33,7 @@ import { RollingPrice } from "../../rolling-price";
 import { useText } from "../../text";
 import { cx } from "../../utils";
 import { CustomServerDialog, type CustomServerOptions } from "./CustomServerDialog";
-import { formatMinorMoney } from "./money";
+import { formatMinorMoney, yearlyDiscountPercent } from "./money";
 import "./order-form.css";
 
 export type OrderFormOrder = PricingOrder;
@@ -83,15 +83,6 @@ export function planMonthlyPrice(
   const prices = plan.prices[currency];
   if (!prices) return 0;
   return interval === "month" ? prices.month : Math.round(prices.year / 12);
-}
-
-export function yearlyDiscountPercent(plans: readonly HostedServerCatalogPlan[], currency: BillingCurrency): number {
-  const discounts = plans.map((plan) => {
-    const prices = plan.prices[currency];
-    const twelveMonths = (prices?.month ?? 0) * 12;
-    return prices && twelveMonths > 0 ? Math.floor(((twelveMonths - prices.year) * 100) / twelveMonths) : 0;
-  });
-  return discounts.length === 0 ? 0 : Math.max(0, Math.min(...discounts));
 }
 
 function clamp(value: number, min: number, max: number): number {

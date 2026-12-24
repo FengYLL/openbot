@@ -9,6 +9,7 @@ import { z } from "zod";
 import { developmentInstanceIdForWorktree, developmentUserDataName } from "../src/main/development-profile";
 import { readDevStackRecords } from "./dev-automation/stack-registry";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
+import { OPEN_T3_THREAD_CONDITION, T3_STATE_FILE } from "./t3-threads";
 
 const logger = createOpenBotLogger("dev-remote");
 
@@ -18,16 +19,12 @@ const USAGE = [
   "       bun run dev:remote <ssh host> --prune [--dry-run]",
 ].join("\n");
 const DEFAULT_REMOTE_ROOT = "~/.t3/worktrees/openbot";
-const T3_STATE_DATABASE = '"file:$HOME/.t3/userdata/statev2.sqlite?mode=ro"';
+const T3_STATE_DATABASE = `"file:$HOME/${T3_STATE_FILE}?mode=ro"`;
 const OPEN_THREADS_QUERY = [
   "select title, json_extract(payload_json, '$.worktreePath') as worktree",
   "from orchestration_v2_projection_threads",
-  "where deleted_at is null and archived_at is null",
+  `where ${OPEN_T3_THREAD_CONDITION}`,
   "and json_extract(payload_json, '$.worktreePath') is not null",
-  "and coalesce(json_extract(payload_json, '$.lineage.relationshipToParent'), '') <> 'subagent'",
-  "and coalesce(json_extract(payload_json, '$.lineage.sideChat'), 0) <> 1",
-  "and coalesce(json_extract(payload_json, '$.settledOverride'), '') <> 'settled'",
-  "and (json_extract(payload_json, '$.settledOverride') = 'unsettled' or json_extract(payload_json, '$.settledAt') is null)",
   "order by updated_at desc",
 ].join(" ");
 const openThreadsSchema = z.array(z.object({ title: z.string(), worktree: z.string() }));

@@ -1,4 +1,5 @@
 import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
+import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "@openbot/contracts/dashboard-page-document";
 import {
   DASHBOARD_LIMITS,
   DASHBOARD_SIZES,
@@ -59,12 +60,12 @@ import {
 import { DashboardChart, DashboardChartToggle } from "./DashboardChart";
 import {
   createDashboardPageDraft,
+  type DashboardChatLinkAgent,
   type DashboardModelPicker,
   DashboardPageDocument,
   type DashboardPagePublishing,
 } from "./DashboardPageDocument";
 import { type DashboardPageTabs, DashboardTabs } from "./DashboardTabs";
-import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "./dashboard-pages";
 import { createClock, relativeTime } from "./dashboard-time";
 
 export type { DashboardModelPicker, DashboardPageTabs };
@@ -83,6 +84,7 @@ export type DashboardViewProps = Readonly<{
   onRefresh?: ((card: DashboardCard) => Promise<boolean>) | undefined;
   onAskUpdate?: ((card: DashboardCard) => void) | undefined;
   onOpenLink: (url: string) => void;
+  chatLinkAgent?: DashboardChatLinkAgent | undefined;
   onOpenWindow?: (() => void) | undefined;
   pages?: readonly DashboardPageSummary[] | undefined;
   selectedPageId?: string | null | undefined;
@@ -653,6 +655,7 @@ function CardBody(props: {
   showTable: boolean;
   height: number;
   onOpenLink: (url: string) => void;
+  chatLinkAgent?: DashboardChatLinkAgent | undefined;
 }) {
   const body = () => props.card.body;
   const stat = () => {
@@ -697,6 +700,7 @@ function CardBody(props: {
               agents={[]}
               onSelectAgent={() => undefined}
               onOpenLink={props.onOpenLink}
+              chatLinkAgent={props.chatLinkAgent}
             />
           </div>
         )}
@@ -736,6 +740,7 @@ function DashboardGridCard(props: {
   onRefresh: DashboardViewProps["onRefresh"];
   onAskUpdate: ((card: DashboardCard) => void) | undefined;
   onOpenLink: (url: string) => void;
+  chatLinkAgent?: DashboardChatLinkAgent | undefined;
 }) {
   const { t, format } = useText();
   const agent = () => props.agentName(props.card.agentId);
@@ -854,6 +859,7 @@ function DashboardGridCard(props: {
           showTable={showTable()}
           height={height()}
           onOpenLink={props.onOpenLink}
+          chatLinkAgent={props.chatLinkAgent}
         />
         <Show when={props.canChange}>
           <Button
@@ -1005,6 +1011,7 @@ function DashboardCards(props: DashboardViewProps & { grid: DashboardGrid }) {
               onRefresh={props.onRefresh}
               onAskUpdate={props.onAskUpdate}
               onOpenLink={props.onOpenLink}
+              chatLinkAgent={props.chatLinkAgent}
             />
           )}
         </For>
@@ -1077,6 +1084,7 @@ function DashboardPageArea(
           onSetIcon={setIcon()}
           onOpenChat={openChat()}
           onOpenLink={props.onOpenLink}
+          chatLinkAgent={props.chatLinkAgent}
           publishing={publishing()}
           remoteContent={props.remoteContent}
           htmlSource={props.pageSource}

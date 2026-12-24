@@ -1,13 +1,16 @@
 import {
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
 } from "@openbot/contracts/ipc";
 import { CHANNEL_BROWSER_CAPABILITY } from "@openbot/contracts/team-protocol/channel-browser-v1";
+import { CHANNEL_COMPACT_START_CAPABILITY } from "@openbot/contracts/team-protocol/channel-compact-start-v1";
 import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHANNEL_ISOLATION_CAPABILITY } from "@openbot/contracts/team-protocol/channel-isolation-v1";
 import { CHANNEL_PICTURE_CAPABILITY } from "@openbot/contracts/team-protocol/channel-picture-v1";
+import { CHANNEL_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-threads-v1";
 import { CHAT_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/chat-history-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
@@ -20,16 +23,24 @@ import { createContext, onSettled, type ParentProps, untrack, useContext } from 
 import { noteAgentRequest } from "../../agent-requests";
 import { useAuth } from "../account/account-context";
 import { useAgents } from "../agents/agents-context";
+import { cancelChatLinkRequest } from "../chat-links/chat-link-requests";
 import { useDirectMessages } from "../conversation/direct-messages-context";
 import { saveRemoteFrameChannels } from "../servers/remote-workspace-frame";
 import { serverRoleCanAdminister } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useWindowPage } from "../window/window-page-context";
 import { readChannelSelection, writeChannelSelection } from "./channel-selection";
+import { type ChannelThreadTabs, createChannelThreadTabs } from "./channel-thread-tabs";
 import { type ChannelsController, createChannelsController } from "./channels-controller";
 import { type ChannelsPort, channelsPort } from "./channels-port";
 
 const ChannelsContext = createContext<ChannelsController>(undefined, { name: "Channels" });
+
+const ChannelThreadTabsContext = createContext<ChannelThreadTabs>(undefined, { name: "ChannelThreadTabs" });
+
+export function useChannelThreadTabs(): ChannelThreadTabs {
+  return useContext(ChannelThreadTabsContext);
+}
 
 export function useChannels(): ChannelsController {
   try {
@@ -65,12 +76,15 @@ export function ChannelsProvider(props: ParentProps) {
       agent: {
         ...base.agent,
         channelCommand: (command) => {
-          const page = controller.state.page;
-          if (command.type === "send" && page?.channel.id === command.channelId) {
-            for (const member of page.channel.members) noteAgentRequest(selectionServerId, member.agentId);
+          if (command.type === "send") {
+            const channelId = controller.parentOf(command.channelId) ?? command.channelId;
+            const channel = controller.state.channels.find((entry) => entry.id === channelId);
+            for (const member of channel?.members ?? []) noteAgentRequest(selectionServerId, member.agentId);
           }
-          return base.agent.channelCommand(command);
+          return base.agent.channelCommand(command, selectionServerId);
         },
+        channelThreadCommand: (command) =>
+          base.agent.channelThreadCommand?.(command, selectionServerId) ?? Promise.resolve(),
       },
     };
   };
@@ -90,6 +104,7 @@ export function ChannelsProvider(props: ParentProps) {
     },
     remote: () => remoteServer() !== undefined,
     supported: () => activeServerSupportsCapability(CHANNEL_CHATS_CAPABILITY),
+    threadsSupported: () => activeServerSupportsCapability(CHANNEL_THREADS_CAPABILITY),
     deletionSupported: () => {
       const server = remoteServer();
       return !server || serverRoleCanAdminister(server);
@@ -97,6 +112,7 @@ export function ChannelsProvider(props: ParentProps) {
     taskCancelSupported: () => activeServerSupportsCapability(CHANNEL_TASK_CANCEL_CAPABILITY),
     taskRetrySupported: () => activeServerSupportsCapability(CHANNEL_TASK_RETRY_CAPABILITY),
     parallelLimitSupported: () => activeServerSupportsCapability(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
+    assignmentLimitSupported: () => activeServerSupportsCapability(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY),
     isolationSupported: () => activeServerSupportsCapability(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => activeServerSupportsCapability(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => activeServerSupportsCapability(MESSAGE_DELETE_CAPABILITY),
@@ -105,6 +121,8 @@ export function ChannelsProvider(props: ParentProps) {
       activeServer()?.kind === "local" || activeServerSupportsCapability(CHANNEL_PICTURE_CAPABILITY),
     contextActionsSupported: () =>
       activeServer() !== undefined && activeServerSupportsCapability(CHAT_HISTORY_CAPABILITY),
+    compactStartConfirmed: () =>
+      activeServer()?.kind === "local" || activeServerSupportsCapability(CHANNEL_COMPACT_START_CAPABILITY),
     foldersMode: () => {
       const server = activeServer();
       if (server?.kind === "local") return "local";
@@ -120,6 +138,7 @@ export function ChannelsProvider(props: ParentProps) {
       clearDirectSelection();
       windowPage.showAgents();
     },
+    onUserOpen: cancelChatLinkRequest,
     canMarkRead: () => document.hasFocus() && !windowPage.conversationCovered(),
     onList: (channels) => {
       const server = remoteServer();
@@ -131,7 +150,7 @@ export function ChannelsProvider(props: ParentProps) {
     window.openbot.agent.onSyncChanged((change) => {
       if (change.serverId !== selectionServerId) return;
       if (change.name === CHANNELS_SYNC_COLLECTION.name) {
-        void controller.refresh(undefined, false);
+        void controller.refresh(undefined, false, true, false);
         return;
       }
       const synced = parseSyncName(change.name);
@@ -142,5 +161,10 @@ export function ChannelsProvider(props: ParentProps) {
         void controller.changed(synced.param, false);
     }),
   );
-  return <ChannelsControllerProvider controller={controller}>{props.children}</ChannelsControllerProvider>;
+  const threadTabs = createChannelThreadTabs(controller, selectionServerId);
+  return (
+    <ChannelThreadTabsContext value={threadTabs}>
+      <ChannelsControllerProvider controller={controller}>{props.children}</ChannelsControllerProvider>
+    </ChannelThreadTabsContext>
+  );
 }

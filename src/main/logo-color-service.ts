@@ -1,8 +1,14 @@
-import { type AppLogoColorPreference, DEFAULT_APP_LOGO_COLOR, isAppLogoColor } from "@openbot/contracts/ipc";
+import {
+  type AppLogoColor,
+  type AppLogoColorPreference,
+  DEFAULT_APP_LOGO_COLOR,
+  isAppLogoColor,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Semaphore } from "effect";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
+export const LOGO_COLOR_PREFERENCE_FILE = "openbot-logo-color-preference-v1.json";
 const DEFAULT_PREFERENCE: AppLogoColorPreference = { color: DEFAULT_APP_LOGO_COLOR };
 
 const readLogoColorPreference = Effect.fn("LogoColorPreference.read")((path: string) =>
@@ -11,6 +17,10 @@ const readLogoColorPreference = Effect.fn("LogoColorPreference.read")((path: str
     return { color: parsed.color };
   }).pipe(Effect.catch(() => Effect.succeed(null))),
 );
+
+export function readSavedLogoColor(path: string): Effect.Effect<AppLogoColor> {
+  return readLogoColorPreference(path).pipe(Effect.map((saved) => (saved ?? DEFAULT_PREFERENCE).color));
+}
 
 const writeLogoColorPreference = Effect.fn("LogoColorPreference.write")(function* (
   path: string,

@@ -1,5 +1,6 @@
 import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
+import type { GameEngineStatus } from "@openbot/contracts/game-studio";
 import {
   type AgentEvent,
   type AgentRuntimeSnapshot,
@@ -18,6 +19,7 @@ import {
   type NotificationRules,
   type ServerNotificationLevel,
   type SpeechModelStatus,
+  type UpdateStatus,
   type VoiceLiveEvent,
   type VoiceModelStatus,
   type VoiceServerSettings,
@@ -26,6 +28,10 @@ import {
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import {
+  CHANNEL_THREADS_CAPABILITY,
+  CHANNEL_THREADS_ROUTES,
+} from "@openbot/contracts/team-protocol/channel-threads-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
@@ -48,10 +54,12 @@ import {
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
 import {
-  channelForThread,
   channelReplyNotifications,
+  eventChannelIn,
   newChannelReplies,
+  withSideThreadSummaries,
 } from "@openbot/team-client/channel-notifications";
+import { decodeChannelThreadPage, readChannelThreadPages } from "@openbot/team-client/channel-thread-pages";
 import { notificationRulesAllow } from "@openbot/team-client/notification-rules";
 import { BrowserWindow, Notification } from "electron";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
@@ -290,14 +298,23 @@ export function createRendererForwarders({
   }
 
   async function readChannels(serverId: string): Promise<ChannelSummary[] | null> {
-    if (serverId === LOCAL_SERVER_ID) return getHostService()?.listChannels() ?? null;
+    if (serverId === LOCAL_SERVER_ID) {
+      const host = getHostService();
+      return host ? withSideThreadSummaries(host.listChannels(), host.listChannelThreads()) : null;
+    }
     const remoteManager = getRemoteServerManager();
     const server = remoteManager?.list().find((candidate) => candidate.id === serverId);
     if (!remoteManager || !server?.compatibility?.capabilities.includes(TEAM_CHANNEL_ATTENTION_CAPABILITY)) return null;
-    return (
+    const channels =
       remoteManager.sync.channels.values(serverId) ??
-      runCauseEffect(remoteManager.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries))
+      (await runCauseEffect(remoteManager.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries)));
+    if (!server.compatibility.capabilities.includes(CHANNEL_THREADS_CAPABILITY)) return channels;
+    const threads = await readChannelThreadPages((body) =>
+      runCauseEffect(
+        remoteManager.request(serverId, CHANNEL_THREADS_ROUTES.list, decodeChannelThreadPage, { method: "POST", body }),
+      ),
     );
+    return withSideThreadSummaries(channels, threads);
   }
 
   async function notifyChannelReplies(serverId: string, next: ChannelSummary[]): Promise<void> {
@@ -337,7 +354,8 @@ export function createRendererForwarders({
         ),
     );
     for (const reply of replies) {
-      const key = `${serverId}\n${reply.channelId}`;
+      const channelId = reply.sideThreadId ?? reply.channelId;
+      const key = `${serverId}\n${channelId}`;
       const notification = new Notification({ title: reply.title, body: reply.body });
       const shown = channelNotifications.get(key);
       if (shown) closeRetainedNotification(shown);
@@ -354,10 +372,10 @@ export function createRendererForwarders({
           serverId,
           agentId: reply.agentId,
           threadId: null,
-          channelId: reply.channelId,
+          channelId,
         });
       });
-      trackChatNotification(serverId, { channelId: reply.channelId }, notification);
+      trackChatNotification(serverId, { channelId }, notification);
       showRetainedNotification(notification);
     }
   }
@@ -369,11 +387,11 @@ export function createRendererForwarders({
     const threadId = agentEventRequestThread(event);
     if (threadId === null) return null;
     if (serverId === LOCAL_SERVER_ID) return getHostService()?.channelForThread(threadId) ?? null;
-    const cached = channelForThread(channelLists.get(serverId) ?? [], threadId);
+    const cached = eventChannelIn(channelLists.get(serverId) ?? [], threadId);
     if (cached) return cached;
     return readChannels(serverId)
       .catch(() => null)
-      .then((channels) => (channels ? channelForThread(channels, threadId) : null));
+      .then((channels) => (channels ? eventChannelIn(channels, threadId) : null));
   }
 
   const remoteAgents = new Map<string, ClientAgentSummary[]>();
@@ -563,6 +581,7 @@ export function createRendererForwarders({
             channel,
           );
     if (!content || (requestKey && !requestNotifications.has(requestKey))) return;
+    const openedChannelId = content.channelId && (channel?.sideThreadId ?? content.channelId);
     const notification = new Notification({ title: content.title, body: content.body });
     if (requestKey) {
       const previous = requestNotifications.get(requestKey);
@@ -585,11 +604,11 @@ export function createRendererForwarders({
         serverId,
         agentId: content.agentId,
         threadId: content.threadId,
-        ...(content.channelId ? { channelId: content.channelId } : {}),
+        ...(openedChannelId ? { channelId: openedChannelId } : {}),
       });
     });
     const ownThreadId = agents.find((agent) => agent.id === content.agentId)?.threadId ?? null;
-    if (content.channelId) trackChatNotification(serverId, { channelId: content.channelId }, notification);
+    if (openedChannelId) trackChatNotification(serverId, { channelId: openedChannelId }, notification);
     else if (ownThreadId === content.threadId || (!routineTaskId && ownThreadId === null))
       trackChatNotification(serverId, { agentId: content.agentId }, notification);
     showRetainedNotification(notification);
@@ -714,8 +733,30 @@ export function createRendererForwarders({
     }
   }
 
-  function forwardUpdateStatus(status: import("@openbot/contracts/ipc").UpdateStatus): void {
-    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.update.event, status);
+  const missedUpdateStatuses = new WeakMap<BrowserWindow, UpdateStatus>();
+
+  function sendUpdateStatus(window: BrowserWindow, status: UpdateStatus): void {
+    if (sendToRenderer(window, IPC_ENDPOINTS.update.event, status)) {
+      missedUpdateStatuses.delete(window);
+      return;
+    }
+    if (window.isDestroyed() || window.webContents.isDestroyed() || !window.webContents.isLoadingMainFrame()) return;
+    const waiting = missedUpdateStatuses.has(window);
+    missedUpdateStatuses.set(window, status);
+    if (waiting) return;
+    window.webContents.once("did-stop-loading", () => {
+      const missed = missedUpdateStatuses.get(window);
+      missedUpdateStatuses.delete(window);
+      if (missed) sendUpdateStatus(window, missed);
+    });
+  }
+
+  function forwardUpdateStatus(status: UpdateStatus): void {
+    for (const window of appWindows()) sendUpdateStatus(window, status);
+  }
+
+  function forwardComputerUseState(state: import("@openbot/contracts/ipc").ComputerUseState): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.computerUse.stateChanged, state);
   }
 
   function forwardUpdatePreference(preference: import("@openbot/contracts/ipc").UpdatePreference): void {
@@ -724,6 +765,10 @@ export function createRendererForwarders({
 
   function forwardVoiceModelStatus(status: VoiceModelStatus): void {
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.voice.modelStatus, status);
+  }
+
+  function forwardGameEngineStatus(status: GameEngineStatus): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.gameStudio.engineStatus, status);
   }
 
   function forwardSpeechModelStatus(status: SpeechModelStatus): void {
@@ -848,6 +893,13 @@ export function createRendererForwarders({
     for (const target of appWindows()) sendToRenderer(target, IPC_ENDPOINTS.instanceTransfer.uploadProgress, progress);
   }
 
+  function forwardInstanceTransferDownloadProgress(
+    progress: import("@openbot/contracts/ipc").InstanceTransferUploadProgress,
+  ): void {
+    for (const target of appWindows())
+      sendToRenderer(target, IPC_ENDPOINTS.instanceTransfer.downloadProgress, progress);
+  }
+
   function forwardOwnerTransfersChanged(): void {
     const window = getMainWindow();
     if (!window || window.isDestroyed()) return;
@@ -874,12 +926,14 @@ export function createRendererForwarders({
     forwardMachineAlert,
     forwardBrowserDisplayState,
     forwardUpdateStatus,
+    forwardComputerUseState,
     forwardUpdatePreference,
     forwardVoiceModelStatus,
     forwardVoiceStreamTranscript,
     forwardVoiceLiveEvent,
     forwardGeminiLiveEvent,
     forwardSpeechModelStatus,
+    forwardGameEngineStatus,
     forwardVoiceServerSettings,
     forwardProviderRuntimeStatus,
     forwardGitHubConnectorStatus,
@@ -899,6 +953,7 @@ export function createRendererForwarders({
     forwardAttachmentDownload,
     forwardAttachmentImportProgress,
     forwardInstanceTransferUploadProgress,
+    forwardInstanceTransferDownloadProgress,
     forwardOwnerTransfersChanged,
     forwardExtensionSignInRequestsChanged,
   };

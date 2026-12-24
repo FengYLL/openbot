@@ -7,6 +7,8 @@ export const messages = {
   "error.email.auth": "邮件服务器不接受此用户名和密码。",
   "error.email.appPassword":
     "此服务商需要应用专用密码，而不是你的普通密码。请在账户设置中创建应用专用密码，并在这里使用。",
+  "error.email.appPasswordRefused":
+    "服务商不接受此用户名或应用专用密码。请检查这两项：普通密码无法使用，而且“服务器设置”中的用户名可能与你的邮箱地址不同。",
   "error.email.oauthOnly": "此服务商只接受自己的登录方式，不接受密码。OpenBot 暂时无法连接它。",
   "error.email.network": "OpenBot 无法连接到邮件服务器。请检查服务器名称、端口和网络连接。",
   "error.email.tls": "邮件服务器没有提供有效的安全连接。请检查服务器名称和安全设置。",

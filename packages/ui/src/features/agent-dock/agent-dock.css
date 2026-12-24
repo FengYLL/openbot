@@ -550,80 +550,12 @@
   margin: 0;
 }
 
-.agent-dock-card .ui-block-card.ui-bubble > .ui-block-content > .ui-block-card-footer > .ui-block-actions {
-  flex: 1 1 100%;
-}
-
-.agent-dock-card .ui-block-card.ui-bubble > .ui-block-content > .ui-block-card-footer > .ui-block-actions > .ui-button {
-  flex: 1 1 0;
-}
-
-.agent-dock-card .ui-block-footer-select,
-.agent-dock-card .ui-block-footer-select > .ui-select,
-.agent-dock-card .ui-block-footer-select .ui-select-trigger {
-  width: 100%;
-  flex: 1 1 100%;
-}
-
-.agent-dock-card .question-prompt-footer {
-  padding-inline: var(--openbot-space-2);
-}
-
-.agent-dock-card .ui-block-header > .ui-block-icon {
+.agent-dock-card :is(.browser-secret-card .browser-takeover-preview, .browser-takeover-preview-viewport) {
   display: none;
-}
-
-.agent-dock-card .ui-block-header:has(> .ui-block-status):has(> .ui-block-icon) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-@container ui-block (width < 360px) {
-  .agent-dock-card
-    .ui-block-card.ui-bubble
-    > .ui-block-content
-    > .ui-block-header:has(> .ui-block-status):has(> .ui-block-icon) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.agent-dock-card .browser-takeover-preview {
-  display: flex;
-  align-items: stretch;
-}
-
-.agent-dock-card .browser-secret-card .browser-takeover-preview,
-.agent-dock-card
-  :is(.browser-takeover-preview-skeleton, .browser-takeover-preview-fallback, .browser-takeover-preview-viewport img) {
-  display: none;
-}
-
-.agent-dock-card .browser-takeover-preview-bar {
-  min-width: 0;
-  flex: 1;
-  border-bottom: 0;
 }
 
 .agent-dock-card .browser-takeover-preview-bar small {
   display: none;
-}
-
-.agent-dock-card .browser-takeover-preview-open.ui-button {
-  width: auto;
-  flex: none;
-  aspect-ratio: auto;
-  border-inline-start: 1px solid var(--openbot-border);
-  background: var(--openbot-bg-surface-raised);
-}
-
-.agent-dock-card .browser-takeover-preview-open.ui-button:hover {
-  background: var(--openbot-hover);
-}
-
-.agent-dock-card .browser-takeover-preview-open-label {
-  border-radius: 0;
-  background: none;
-  padding: 0 var(--openbot-space-3);
-  opacity: 1;
 }
 
 .agent-dock-author {

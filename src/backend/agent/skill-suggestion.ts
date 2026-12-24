@@ -12,10 +12,6 @@ const WORK_STEP_LIMIT = 80;
 const WORK_STEP_CHARACTERS = 300;
 const CLEARED_CHAT_CHARACTERS = 24_000;
 
-export function skillSuggestionMessages(messages: readonly ConversationMessage[]): ConversationMessage[] {
-  return messages.filter((message) => skillSuggestionTarget(message) !== null);
-}
-
 export function skillSuggestionSaved(messages: readonly ConversationMessage[], index: number): boolean {
   const suggestion = messages[index];
   const target = suggestion ? skillSuggestionTarget(suggestion) : null;
@@ -131,7 +127,7 @@ function clearedChat(messages: readonly ConversationMessage[], clearedAt: number
 }
 
 function clearedChatBlocks(agentName: string, chat: readonly ConversationMessage[]): string[] {
-  const transcript = chatTranscript({ name: agentName }, chat, CLEARED_CHAT_CHARACTERS);
+  const transcript = chatTranscript({ name: agentName }, chat, { budget: CLEARED_CHAT_CHARACTERS });
   if (!transcript.length) return [];
   const steps = workSteps(chat);
   return [

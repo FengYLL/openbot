@@ -119,7 +119,6 @@ export interface DetailHeaderProps {
 
 export interface IntegrationPageSlots {
   tagline?: string | undefined;
-  intro?: JSX.Element;
   details?: JSX.Element;
 }
 
@@ -132,6 +131,7 @@ export function IntegrationPage(
       failure?: { title: string; message: string } | null | undefined;
       lead?: JSX.Element;
       alert?: JSX.Element;
+      intro?: JSX.Element;
       danger?: JSX.Element;
       children?: JSX.Element;
     },
@@ -198,13 +198,13 @@ export function DangerZone(props: {
         <Item class="settings-modal-row">
           <ItemContent>
             <ItemTitle>{props.title}</ItemTitle>
-            <ItemDescription>{props.description}</ItemDescription>
+            <ItemDescription class="integration-danger-description">{props.description}</ItemDescription>
           </ItemContent>
           <ItemActions>
             <Button
               type="button"
               size="sm"
-              variant="destructive-ghost"
+              variant="destructive"
               loading={props.busy ?? false}
               onClick={() => (props.confirm ? setConfirming(true) : props.onAction())}
             >

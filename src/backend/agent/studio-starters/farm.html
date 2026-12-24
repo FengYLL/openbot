@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+:root {
+  --ink: #54302a;
+  --paper: #fff9ea;
+  --berry: #cf4030;
+  --berry-shade: #96281f;
+  --sun: #ffc93f;
+  --focus: #1f5fbf;
+  --gap: clamp(8px, 1.8vmin, 18px);
+  --round: clamp(18px, 3.4vmin, 32px);
+  --bounce: cubic-bezier(0.3, 1.6, 0.5, 1);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; overflow: hidden; margin: 0; color: var(--ink); background: #bfe8f1; }
+body { font: 800 1em/1.15 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; text-align: center; text-wrap: balance; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+svg { display: block; overflow: visible; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.ink { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.tube { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.eyes-happy, .mouth-happy { display: none; }
+.happy .eyes-happy, .happy .mouth-happy { display: inline; }
+.happy .eyes-open, .happy .mouth-calm { display: none; }
+.happy .beak-low { transform: rotate(-9deg) translateY(4px); }
+.animal, .breathe { transform-origin: 120px 228px; }
+.animal .head, .animal .tail, .breathe, .sway { animation: nod 3.4s ease-in-out var(--beat, 0s) infinite alternate; }
+.animal .tail { animation-name: wag; animation-duration: 1.5s; }
+.animal .breathe { animation-name: breathe; animation-duration: 1.7s; }
+.animal .eye { animation: blink 4.6s linear var(--beat, 0s) infinite; }
+.animal .ear-left, .animal .ear-right { animation: twitch 5.2s ease-in-out var(--beat, 0s) infinite; }
+.animal .ear-right { animation-duration: 6.4s; }
+@keyframes breathe { to { transform: scale(1.012, 0.982); } }
+@keyframes nod { from { transform: rotate(-1.6deg); } to { transform: translateY(2px) rotate(1.8deg); } }
+@keyframes wag { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes twitch { 0%, 82%, 100% { transform: rotate(0deg); } 86%, 94% { transform: rotate(-9deg); } 90% { transform: rotate(6deg); } }
+@keyframes jump {
+  16% { transform: scale(1.1, 0.86); }
+  42% { transform: translateY(-34px) scale(0.95, 1.07); }
+  70% { transform: scale(1.09, 0.89); }
+}
+@keyframes dance {
+  0%, 100% { transform: rotate(-6deg) scale(1.06, 0.92); }
+  25%, 75% { transform: translateY(-26px) scale(0.97, 1.05); }
+  50% { transform: rotate(6deg) scale(1.06, 0.92); }
+}
+@keyframes drift { from { transform: translateX(-70px); } to { transform: translateX(90px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(2deg); } }
+.cloud { animation: drift 38s ease-in-out infinite alternate; will-change: transform; }
+.cloud:nth-child(even) { animation-duration: 52s; animation-direction: alternate-reverse; }
+.blades { animation: spin 26s linear infinite; will-change: transform; }
+.sway { animation-name: sway; }
+#herd { transition: transform 0.7s cubic-bezier(0.3, 1.25, 0.5, 1), visibility 0s; }
+#herd.away { transform: translateY(620px); visibility: hidden; transition: transform 0.5s cubic-bezier(0.6, -0.3, 0.8, 0.6), visibility 0s 0.5s; }
+#herd.dancing .animal { animation: dance 1.3s ease-in-out var(--step, 0s) infinite; }
+#hud { position: fixed; inset: 0; padding: var(--gap); }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 5px solid var(--focus); outline-offset: 4px; }
+.hero, .card-number { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.hero {
+  height: 54%;
+  gap: clamp(6px, 2vmin, 20px);
+}
+.hero > * { animation: pop 0.55s var(--bounce) backwards; }
+.hero > :nth-child(n + 2) { animation-delay: 0.1s; }
+.title {
+  max-width: 92vw;
+  font-size: calc(clamp(38px, min(13vw, 14.5vh), 128px) * var(--fit));
+  font-weight: 900;
+  line-height: 1;
+  color: var(--paper);
+  -webkit-text-stroke: 0.17em var(--ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0.06em 0 var(--ink));
+}
+[dir="rtl"] .title { line-height: 1.2; }
+.goal {
+  max-width: min(88vw, 34em);
+  padding: 0.4em 1.1em;
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: clamp(15px, 3vmin, 30px);
+}
+.big-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42em 1.15em 0.46em;
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  background: var(--berry);
+  --depth: 6px;
+  box-shadow: inset 0 0.12em 0 #f0705c, inset 0 -0.14em 0 var(--berry-shade), 0 var(--depth) 0 var(--ink);
+  color: #fff;
+  font-size: clamp(24px, 5.4vmin, 48px);
+  font-weight: 900;
+  transition: transform 0.16s var(--bounce), box-shadow 0.12s;
+}
+.big-button svg { width: 0.8em; height: 0.8em; fill: currentColor; }
+.big-button:hover, .sound-button:hover { transform: translateY(-3px) scale(1.04); }
+.big-button:active { transform: translateY(5px); --depth: 1px; }
+.controls { display: flex; align-items: center; gap: 7px; padding: 5px 12px 8px; border-radius: 18px; background: rgb(255 249 234 / 0.6); }
+.key, .sound-button, .card-art { display: grid; place-items: center; }
+.key {
+  min-width: 1.9em;
+  height: 1.9em;
+  border: 2.5px solid var(--ink);
+  border-radius: 0.5em;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: clamp(13px, 2vmin, 17px);
+}
+.controls svg { width: 34px; height: 34px; margin-inline-start: 8px; }
+.sound-button {
+  position: absolute;
+  z-index: 3;
+  top: var(--gap);
+  inset-inline-end: var(--gap);
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.16s;
+}
+.sound-button svg { width: 26px; height: 26px; }
+.sound-button .waves { display: none; }
+.sound-button[aria-pressed="true"] .waves { display: inline; }
+.sound-button[aria-pressed="true"] .cross { display: none; }
+.quiz {
+  height: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  display: grid;
+  grid-template: 48px minmax(0, 5fr) minmax(0, 7fr) / minmax(0, 1fr);
+  gap: calc(var(--gap) * 1.3);
+}
+.stars { display: flex; align-items: center; justify-content: center; gap: clamp(1px, 0.6vmin, 6px); }
+.quiz .stars { padding-inline: 56px; }
+.star { width: clamp(24px, 5.6vmin, 46px); aspect-ratio: 1; }
+.star path, .spark path { fill: rgb(255 249 234 / 0.75); stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; }
+.star.now { animation: beckon 1.1s ease-in-out infinite alternate; }
+.star.now path { fill: #fff; }
+.star.done path { fill: #d9c3a0; }
+.star.won path { fill: var(--sun); }
+.star.fresh { animation: pop 0.5s var(--bounce); }
+@keyframes beckon { from { transform: scale(1); } to { transform: scale(1.16); } }
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.board, .card { border: 4px solid var(--ink); border-radius: var(--round); background: var(--paper); box-shadow: 0 6px 0 var(--ink); }
+.board {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3vmin, 32px);
+  justify-self: center;
+  max-width: 100%;
+  min-height: 0;
+  padding: var(--gap) clamp(16px, 4vmin, 44px);
+}
+.board.fresh { animation: pop 0.45s var(--bounce); }
+.clue { height: 100%; min-height: 0; border-radius: 22px; }
+.clue svg { width: 100%; height: 100%; }
+.clue.prop, .clue.shadow { aspect-ratio: 1; }
+.clue.count { aspect-ratio: 1.7; max-width: 100%; overflow: hidden; border: 3px solid var(--ink); }
+.clue.shadow svg { filter: url(#silhouette); }
+.clue.shadow.revealed svg { filter: none; }
+.clue.shadow:not(.revealed) * { animation: none; }
+.clue.revealed .animal { animation: jump 0.7s ease-in-out; }
+.question { max-width: 15em; font-size: clamp(19px, min(4.6vmin, 4vw), 42px); font-weight: 800; overflow-wrap: anywhere; }
+.feedback {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: 92%;
+  padding: 0.28em 1em 0.34em;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sun);
+  font-size: clamp(16px, 3vmin, 26px);
+  transform: translate(-50%, -16%) scale(0);
+  transition: transform 0.28s var(--bounce);
+}
+.feedback.shown { transform: translate(-50%, -16%) scale(1); }
+.feedback.right { background: #a7dc6c; }
+.cards { min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding-bottom: 6px; }
+.card {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  transition: transform 0.2s var(--bounce), box-shadow 0.12s;
+}
+.cards.fresh .card { animation: deal 0.5s var(--bounce) calc(var(--order) * 70ms) backwards; }
+@keyframes deal { from { transform: translateY(60px) scale(0.7); opacity: 0; } }
+.card-art {
+  flex: 1;
+  min-height: 0;
+  padding: 5% 4% 0;
+  border-radius: calc(var(--round) - 4px) calc(var(--round) - 4px) 0 0;
+  background: radial-gradient(130% 62% at 50% 108%, var(--grass) 62%, transparent 63%), var(--tint);
+}
+.card-art svg { width: 100%; height: 100%; min-height: 0; }
+.card:nth-child(1) { --tint: #cdeef3; --grass: #a5d272; }
+.card:nth-child(2) { --tint: #ffe6b0; --grass: #b5d574; }
+.card:nth-child(3) { --tint: #ffd9cd; --grass: #a5d272; }
+.card:nth-child(4) { --tint: #e3dcf5; --grass: #b5d574; }
+.card-name { padding: 0.2em 0.3em 0.3em; font-size: clamp(15px, 3vmin, 27px); overflow-wrap: anywhere; }
+.card .key { position: absolute; z-index: 1; top: 8px; inset-inline-start: 8px; box-shadow: none; }
+.card-number { flex: 1; min-height: 0; font-size: clamp(46px, min(15vmin, 11vw), 140px); font-weight: 900; line-height: 1; border-radius: calc(var(--round) - 4px); background: var(--tint); }
+.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.06em; width: 0.96em; height: 0.34em; margin-top: 0.12em; }
+.dots i { width: 0.14em; height: 0.14em; border-radius: 50%; background: var(--berry); }
+@media (hover: hover) {
+  .card:not([aria-disabled="true"]):hover { transform: translateY(-8px); box-shadow: 0 14px 0 -2px var(--ink); }
+}
+.card:not([aria-disabled="true"]):active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.card > span { transition: opacity 0.3s; }
+.cards .card.wrong { animation: wobble 0.5s ease-in-out; }
+.card.wrong > span { opacity: 0.28; }
+.card.rest > span { opacity: 0.5; }
+.card.right { z-index: 2; background: #c9ee97; transform: scale(1.05); }
+.card.right .animal { animation: jump 0.7s ease-in-out 2; }
+.card.right .card-number { animation: bump 0.45s ease-in-out 2; }
+@keyframes bump { 40% { transform: scale(1.22); } }
+@keyframes wobble { 20% { transform: rotate(-3deg) translateX(-7px); } 45% { transform: rotate(2.6deg) translateX(6px); } 70% { transform: rotate(-1.6deg) translateX(-3px); } }
+.finish .star { width: clamp(34px, min(8.6vmin, 10.6vw), 76px); animation: pop 0.5s var(--bounce) calc(0.3s + var(--order) * 0.12s) backwards; }
+.spark { position: fixed; z-index: 5; left: 0; top: 0; pointer-events: none; }
+.spark path { fill: var(--color); }
+@media (pointer: coarse) { .card .key, .controls { display: none; } }
+@media (max-aspect-ratio: 1/1) {
+  .quiz { grid-template-rows: 48px minmax(0, 4fr) minmax(0, 7fr); max-width: 760px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board { flex-direction: column; gap: 8px; }
+  .clue { flex: 1 1 0; }
+  .question { max-width: 20em; }
+  .card-number { font-size: min(24vmin, 15vh); }
+  .hero { height: 50%; padding-top: 28px; }
+}
+@media (max-height: 480px) {
+  .controls { display: none; }
+  .hero { gap: 7px; height: 56%; }
+  .title { font-size: calc(14vh * var(--fit)); }
+  .goal { padding-block: 0.2em; }
+  .big-button { font-size: 25px; padding-block: 0.2em 0.26em; }
+  .quiz { grid-template-rows: 40px minmax(0, 4fr) minmax(0, 7fr); }
+  .card-art { padding-top: 2%; }
+  .card-name { padding-block: 0 0.1em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .blades, .sway, .star.now, .card.wrong, .animal, .animal *, .card.right .card-number { animation: none !important; }
+  #herd.dancing .breathe { animation: nod 1.6s ease-in-out var(--step, 0s) infinite alternate !important; }
+  #herd, #herd.away { transition-duration: 0.01s; }
+  .cards.fresh .card, .board.fresh, .hero > *, .finish .star, .star.fresh { animation: fade 0.3s backwards; }
+}
+@keyframes fade { from { opacity: 0; } }
+</style>
+</head>
+<body>
+<script id="words" type="application/json">{}</script>
+
+<svg id="scene" data-label="scene" role="img" aria-label="Farm Quiz" preserveAspectRatio="xMidYMax slice">
+  <defs id="defs"></defs>
+  <g id="sky"></g>
+  <g id="land"></g>
+  <g id="herd"></g>
+  <g id="fence"></g>
+  <g id="garden"></g>
+</svg>
+
+<main id="hud">
+  <button class="sound-button" id="sound" type="button" aria-pressed="true" data-label="sound">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z" fill="currentColor"/>
+      <path class="waves" d="M15.5 9.5q2 2.5 0 5M18.5 7q3.8 5 0 10"/>
+      <path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/>
+    </svg>
+  </button>
+
+  <section class="hero" id="start">
+    <h1 class="title" data-word="title">Farm Quiz</h1>
+    <p class="goal" data-word="goal"></p>
+    <button class="big-button" id="play" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5Q5 1 7.5 2.3L21 10.2Q23.5 12 21 13.8L7.5 21.7Q5 23 5 20.5Z"/></svg>
+      <span data-word="play"></span>
+    </button>
+    <div class="controls" id="controls" aria-hidden="true"></div>
+  </section>
+
+  <section class="quiz" id="quiz" hidden>
+    <div class="stars" id="progress" role="img"></div>
+    <div class="board" id="board">
+      <div class="clue" id="clue" aria-hidden="true"></div>
+      <h2 class="question" id="question">…</h2>
+      <p class="feedback" id="feedback" aria-hidden="true"></p>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="hero finish" id="finish" hidden>
+    <h2 class="title" data-word="finish">…</h2>
+    <div class="stars" id="reward" role="img"></div>
+    <button class="big-button" id="again" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-3.6a5.4 5.4 0 1 1-5.4-5.4V10l6.5-5L12 0Z"/></svg>
+      <span data-word="again"></span>
+    </button>
+  </section>
+
+  <p class="sr-only" id="announcer" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const element = (id) => document.getElementById(id);
+
+const FACTS_PER_GAME = 4;
+const NEXT_QUESTION_DELAY = 1900;
+const CHICK_RANGE = [3, 9];
+const SUNFLOWER_RANGE = [3, 8];
+const SOUND_VOLUME = 0.16;
+const CONFETTI_COLORS = ["#ffc93f", "#ee5a4b", "#8cc455", "#7fd0e6", "#ffb3b8"];
+
+const ANIMALS = ["cow", "sheep", "hen", "pig", "horse", "duck"];
+
+const FACTS = [
+  { word: "askMilk", prop: "milk", answer: "cow", unfair: ["sheep", "horse"] },
+  { word: "askWool", prop: "wool", answer: "sheep", unfair: [] },
+  { word: "askEggs", prop: "eggs", answer: "hen", unfair: ["duck"] },
+  { word: "askMud", prop: "mud", answer: "pig", unfair: ["horse"] },
+  { word: "askRide", prop: "ride", answer: "horse", unfair: ["cow"] },
+  { word: "askSwim", prop: "swim", answer: "duck", unfair: [] },
+];
+
+const WIDE_HERD = [
+  { kind: "sheep", x: -0.86, y: -84, size: 1.24, flip: true },
+  { kind: "cow", x: -0.5, y: -78, size: 1.42, flip: true },
+  { kind: "hen", x: -0.16, y: -164, size: 0.98, flip: true, perched: true },
+  { kind: "horse", x: 0.16, y: -86, size: 1.48 },
+  { kind: "pig", x: 0.53, y: -92, size: 1.26 },
+  { kind: "duck", x: 0.87, y: -164, size: 0.96, perched: true },
+];
+
+const TALL_HERD = [
+  { kind: "cow", x: -0.62, y: -300, size: 1.3, flip: true },
+  { kind: "horse", x: 0.6, y: -300, size: 1.36 },
+  { kind: "sheep", x: 0, y: -226, size: 1.16 },
+  { kind: "hen", x: -0.76, y: -164, size: 0.94, flip: true, perched: true },
+  { kind: "pig", x: -0.02, y: -84, size: 1.12 },
+  { kind: "duck", x: 0.74, y: -164, size: 0.94, perched: true },
+];
+
+const INK = "#54302a";
+
+const TONES = {
+  milk: ["#fffaf0", "#ecd9c6"],
+  cocoa: ["#a0603f", "#84492f"],
+  blush: ["#ffb9b0", "#f0958f"],
+  horn: ["#ffe7b8", "#e8c283"],
+  hoof: ["#7b5145", "#643e35"],
+  wool: ["#fff6e6", "#e8d3bd"],
+  sand: ["#f3cba6", "#dfa983"],
+  umber: ["#8a5f50", "#70493d"],
+  pink: ["#ffb3b8", "#f28f9b"],
+  rose: ["#ff97a3", "#e87789"],
+  berry: ["#d9687c", "#c2566b"],
+  chestnut: ["#cd8048", "#ad6335"],
+  bay: ["#a65f37", "#8c4c2b"],
+  straw: ["#ffe09a", "#efbd66"],
+  cream: ["#fff0d8", "#ecd0ac"],
+  rust: ["#e58a45", "#c96a33"],
+  ember: ["#c9632f", "#ab4d26"],
+  comb: ["#ee5a4b", "#cb4038"],
+  beak: ["#ffb03b", "#ec8a26"],
+  butter: ["#ffdc6b", "#f3b740"],
+  honey: ["#fbc548", "#e6a02f"],
+  gold: ["#ffcf4d", "#e6a02c"],
+  water: ["#7fd0e6", "#54b0d0"],
+  leaf: ["#8cc455", "#5f9c3a"],
+};
+
+const LIGHT_SHIFT = "translate(-8 -7)";
+const clipShapes = new Map();
+
+function solid(name, d, tone, details = "") {
+  clipShapes.set(name, d);
+  const [lit, shade] = TONES[tone];
+  return `${patch(d, shade)}<g clip-path="url(#clip-${name})"><path d="${d}" fill="${lit}" transform="${LIGHT_SHIFT}"/>${details}</g><path d="${d}" class="ink"/>`;
+}
+
+function tube(d, width, tone) {
+  return stroke(d, width + 9) + stroke(d, width, TONES[tone][0]);
+}
+
+function blob(cx, cy, rx, ry, fill, opacity = 1) {
+  return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" opacity="${opacity}"/>`;
+}
+
+function patch(d, fill, opacity = 1) {
+  return `<path d="${d}" fill="${fill}" opacity="${opacity}"/>`;
+}
+
+function place(x, y, scale, content) {
+  return `<g transform="translate(${x} ${y}) scale(${scale})">${content}</g>`;
+}
+
+function stroke(d, width = 4, color = INK) {
+  return `<path d="${d}" class="tube" stroke="${color}" stroke-width="${width}"/>`;
+}
+
+function moving(part, x, y, content) {
+  return `<g class="${part}" style="transform-origin:${x}px ${y}px">${content}</g>`;
+}
+
+function pair(part, x, y, axis, left, right = left) {
+  return `${moving(`${part}-left`, x, y, left)}<g transform="translate(${axis * 2} 0) scale(-1 1)">${moving(`${part}-right`, x, y, right)}</g>`;
+}
+
+function cloudPath(cx, cy, rx, ry, bumps, turn = 0) {
+  const points = Array.from({ length: bumps }, (_, index) => {
+    const angle = turn + (index / bumps) * Math.PI * 2;
+    return [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry];
+  });
+  const arcs = points.map(([x, y], index) => {
+    const [nextX, nextY] = points[(index + 1) % bumps];
+    const radius = (Math.hypot(nextX - x, nextY - y) * 0.56).toFixed(1);
+    return `A${radius} ${radius} 0 0 1 ${nextX.toFixed(1)} ${nextY.toFixed(1)}`;
+  });
+  return `M${points[0]}${arcs.join("")}Z`;
+}
+
+function eyes(leftX, rightX, y) {
+  const open = (x) =>
+    moving("eye", x, y, `${blob(x, y, 10, 13, "#3a201d")}${blob(x + 1, y + 6, 6.5, 4.5, "#8a5140", 0.8)}
+      ${blob(x - 3, y - 5, 4, 4.6, "#fff")}${blob(x + 3.5, y + 4, 1.7, 1.7, "#fff")}`);
+  const smiling = (x) => stroke(`M${x - 10} ${y + 4}Q${x} ${y - 11} ${x + 10} ${y + 4}`, 5);
+  return `<g class="eyes-open">${open(leftX)}${open(rightX)}</g>
+    <g class="eyes-happy">${smiling(leftX)}${smiling(rightX)}</g>`;
+}
+
+function cheeks(leftX, rightX, y) {
+  return blob(leftX, y, 11, 7.5, "#ff7f73", 0.5) + blob(rightX, y, 11, 7.5, "#ff7f73", 0.5);
+}
+
+function mouth(x, y, width = 11) {
+  return `<g class="mouth-calm">${stroke(`M${x - width} ${y}q${width / 2} 8 ${width} 0q${width / 2} 8 ${width} 0`)}</g>
+    <g class="mouth-happy"><path d="M${x - width - 1} ${y - 2}h${width * 2 + 2}q0 17 ${-width - 1} 17t${-width - 1}-17Z" fill="#8e2f35" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    ${blob(x, y + 10, width * 0.55, 4, "#ff8d8d")}</g>`;
+}
+
+function hooves(tone = "hoof", top = 214) {
+  return `<rect x="50" y="${top}" width="180" height="24" fill="${TONES[tone][1]}"/>`;
+}
+
+const STURDY_BODY =
+  "M74 144C74 114 104 104 142 104C188 104 212 122 212 160L211 218Q211 228 201 228H185Q175 228 175 218L174 193Q142 200 110 193L109 218Q109 228 99 228H84Q74 228 74 218Z";
+
+function farLegs(name, tone, hoofTone) {
+  return solid(
+    name,
+    "M117 170H137V214Q137 222 129 222H125Q117 222 117 214ZM148 170H168V214Q168 222 160 222H156Q148 222 148 214Z",
+    tone,
+    hooves(hoofTone, 208),
+  );
+}
+
+function drawCow() {
+  const brown = TONES.cocoa[0];
+  const ear = (name, tone) => solid(name, "M50 58C34 44 12 50 8 64C14 82 36 86 50 78Z", tone, patch("M44 62C32 56 20 58 16 66C24 74 36 76 44 72Z", TONES.blush[0]));
+  return `
+    ${moving("tail", 206, 128, tube("M204 126C226 126 230 146 224 168", 6, "milk") + solid("cow-tuft", "M224 160C238 168 238 188 224 198C212 188 212 170 224 160Z", "cocoa"))}
+    ${farLegs("cow-far-legs", "wool")}
+    ${solid("cow-udder", "M134 184H172C174 204 164 210 153 210C142 210 132 204 134 184Z", "blush")}
+    ${solid("cow-body", STURDY_BODY, "milk", `${patch("M150 96C190 92 216 116 214 146C200 158 178 152 170 136C164 124 146 122 150 96Z", brown)}${patch("M206 172C190 172 182 184 188 196C194 206 206 206 216 200V172Z", brown)}${hooves()}`)}
+    ${moving("head", 92, 150, `
+      ${pair("ear", 48, 66, 92, ear("cow-ear", "milk"), ear("cow-ear", "cocoa"))}
+      ${pair("horn", 56, 40, 92, solid("cow-horn", "M56 50C42 42 40 26 48 14C54 26 64 32 74 36Z", "horn"))}
+      ${solid("cow-head", "M92 32C126 32 142 54 142 82C142 96 152 104 152 120C152 144 126 154 92 154C58 154 32 144 32 120C32 104 42 96 42 82C42 54 58 32 92 32Z", "milk", `${patch("M102 26C150 18 166 84 144 100C118 110 98 98 98 70Z", brown)}${blob(92, 130, 66, 32, TONES.blush[0])}${patch("M20 128C40 168 140 168 164 118V170H20Z", TONES.blush[1], 0.55)}`)}
+      ${solid("cow-hair", "M74 40C74 26 86 20 94 26C102 18 114 26 110 40C104 50 98 46 92 54C88 46 78 48 74 40Z", "cocoa")}
+      ${cheeks(50, 134, 102)}${eyes(69, 115, 82)}
+      ${blob(74, 118, 6, 4.5, "#b25a5c")}${blob(110, 118, 6, 4.5, "#b25a5c")}
+      ${mouth(92, 131)}
+    `)}
+    ${solid("cow-bell", "M104 158H122L128 180H98Z", "gold")}${blob(113, 183, 5, 4, INK)}`;
+}
+
+function drawSheep() {
+  const curl = (x, y) => stroke(`M${x} ${y}c-2 -12 16 -12 14 0c-1 7 -9 6 -9 1`, 3.6, TONES.wool[1]);
+  return `
+    ${moving("tail", 206, 136, solid("sheep-tail", cloudPath(214, 138, 14, 13, 6), "wool"))}
+    ${farLegs("sheep-far-legs", "umber")}
+    ${solid("sheep-near-legs", "M86 176H111V219Q111 228 102 228H95Q86 228 86 219ZM172 176H197V219Q197 228 188 228H181Q172 228 172 219Z", "umber", hooves())}
+    ${solid("sheep-body", cloudPath(140, 146, 68, 44, 13, 0.1), "wool", `${curl(152, 126)}${curl(180, 142)}${curl(146, 166)}${curl(176, 176)}${curl(112, 176)}`)}
+    ${moving("head", 92, 150, `
+      ${pair("ear", 54, 82, 92, solid("sheep-ear", "M58 72C40 64 18 74 14 94C28 106 50 100 60 88Z", "sand", patch("M50 78C38 74 28 82 24 92C34 96 46 92 52 86Z", TONES.blush[0])))}
+      ${solid("sheep-head", "M92 46C124 46 136 66 134 92C133 126 118 150 92 150C66 150 51 126 50 92C48 66 60 46 92 46Z", "sand", blob(92, 136, 30, 22, TONES.cream[0], 0.75))}
+      ${solid("sheep-cap", cloudPath(92, 48, 42, 20, 9, 0.2), "wool", curl(70, 44) + curl(98, 40))}
+      ${cheeks(62, 122, 112)}${eyes(72, 112, 92)}
+      ${patch("M83 116H101C101 124 96 127 92 127C88 127 83 124 83 116Z", "#a3574f")}
+      ${mouth(92, 131, 9)}
+    `)}`;
+}
+
+function drawPig() {
+  return `
+    ${moving("tail", 208, 134, tube("M206 140C218 146 236 138 232 124C228 112 212 116 216 128C220 138 236 136 241 122", 6, "pink"))}
+    ${farLegs("pig-far-legs", "rose", "berry")}
+    ${solid("pig-body", STURDY_BODY, "pink", `${blob(142, 196, 46, 18, "#ffd0cf", 0.7)}${hooves("rose")}`)}
+    ${moving("head", 92, 150, `
+      ${solid("pig-head", "M92 36C132 36 158 62 158 96C158 132 130 154 92 154C54 154 26 132 26 96C26 62 52 36 92 36Z", "pink", blob(66, 56, 22, 11, "#fff", 0.35))}
+      ${pair("ear", 58, 50, 92, solid("pig-ear", "M32 78C14 62 6 40 14 24C36 18 64 26 80 44C64 50 46 60 32 78Z", "rose", patch("M34 62C22 50 18 40 22 33C36 30 54 36 64 44C52 48 42 54 34 62Z", TONES.blush[1])))}
+      ${cheeks(46, 138, 112)}${eyes(62, 122, 88)}
+      ${solid("pig-snout", "M92 92C114 92 124 100 124 112C124 124 112 131 92 131C72 131 60 124 60 112C60 100 70 92 92 92Z", "rose", blob(80, 100, 12, 4, "#fff", 0.35))}
+      ${blob(81, 112, 5, 7, "#a8455a")}${blob(103, 112, 5, 7, "#a8455a")}
+      ${mouth(92, 138, 9)}
+    `)}`;
+}
+
+function drawHorse() {
+  const strand = (d) => stroke(d, 3.6, TONES.straw[1]);
+  return `
+    ${moving("tail", 204, 124, solid("horse-tail", "M198 118C216 100 240 112 243 142C246 172 240 192 222 208C224 194 220 186 214 178C220 160 214 142 200 140Z", "straw", strand("M212 122C230 132 234 164 228 190")))}
+    ${farLegs("horse-far-legs", "bay")}
+    ${solid("horse-body", "M76 116C84 96 112 92 130 108C148 118 172 108 190 114C208 120 211 138 210 158L207 218Q207 228 198 228H187Q178 228 178 218L172 178Q142 188 110 178L107 218Q107 228 98 228H87Q78 228 78 218Z", "chestnut", `${patch("M138 92H180V138Q158 150 138 138Z", "#5fa3b8")}${patch("M138 132Q158 144 180 132V142Q158 154 138 142Z", TONES.cream[0])}${hooves()}`)}
+    ${moving("head", 88, 160, `
+      ${solid("horse-mane", "M92 12C128 0 152 22 146 50C160 62 160 80 150 90C160 104 156 122 144 130C146 144 134 156 118 152L96 90Z", "straw", strand("M130 30C138 44 138 58 132 70M140 68C144 82 140 94 134 102M140 108C138 120 132 128 126 134"))}
+      ${pair("ear", 64, 34, 88, solid("horse-ear", "M52 42C42 22 44 2 54 -8C68 0 78 16 78 32Z", "chestnut", patch("M58 34C52 20 52 8 56 0C66 8 70 20 70 30Z", TONES.blush[0])))}
+      ${solid("horse-head", "M88 22C116 22 128 42 126 70C125 92 131 110 131 130C131 155 112 168 88 168C64 168 45 155 45 130C45 110 51 92 50 70C48 42 60 22 88 22Z", "chestnut", `${patch("M88 30C100 48 95 88 103 120H73C81 88 76 48 88 30Z", TONES.cream[0])}${blob(88, 148, 54, 34, TONES.cream[0])}${patch("M38 146C56 178 120 178 138 134V182H38Z", TONES.cream[1], 0.7)}`)}
+      ${solid("horse-forelock", "M66 24C74 6 102 4 112 22C110 40 100 48 90 62C88 48 72 44 66 24Z", "straw", strand("M90 18C95 30 93 40 91 48"))}
+      ${cheeks(57, 119, 106)}${eyes(67, 109, 82)}
+      ${blob(72, 134, 5, 6.5, "#8a5140")}${blob(104, 134, 5, 6.5, "#8a5140")}
+      ${mouth(88, 148)}
+    `)}`;
+}
+
+function birdFeet(name, toes) {
+  return solid(name, `M100 196H112V212${toes(106)}V196ZM142 196H154V212${toes(148)}V196Z`, "beak");
+}
+
+function drawHen() {
+  const feather = (x, y) => stroke(`M${x - 7} ${y}q7 8 14 0`, 3.6, TONES.rust[1]);
+  const claw = (x) => `L${x + 16} 226Q${x + 10} 230 ${x + 6} 224L${x} 229L${x - 6} 224Q${x - 10} 230 ${x - 16} 226L${x - 6} 212`;
+  return `
+    ${moving("tail", 188, 130, solid("hen-tail-back", "M168 118C176 74 204 52 222 62C230 70 226 80 220 86C236 88 240 102 230 112C238 122 230 136 206 146Z", "ember", stroke("M190 112C196 96 206 84 216 78M200 124C210 116 218 112 226 108", 3.6, TONES.ember[1])))}
+    ${birdFeet("hen-feet", claw)}
+    ${solid("hen-body", "M88 34C116 34 134 54 136 82C138 104 154 112 176 108C202 104 216 122 210 146C202 186 170 208 128 208C80 208 48 180 44 140C42 118 42 100 42 82C42 54 60 34 88 34Z", "rust", `${blob(80, 172, 50, 50, TONES.cream[0], 0.9)}${feather(74, 146)}${feather(96, 158)}${feather(78, 172)}`)}
+    ${moving("wing", 128, 134, solid("hen-wing", "M118 138C122 120 148 116 168 124C186 130 196 138 200 144C196 152 190 154 184 154C184 164 174 170 166 168C162 178 146 182 134 174C120 166 114 154 118 138Z", "ember", stroke("M140 150C152 158 166 156 180 152", 3.6, TONES.ember[1])))}
+    ${moving("head", 90, 130, `
+      ${moving("ear-left", 88, 40, solid("hen-comb", "M58 46C48 28 60 16 72 22C74 4 96 2 98 18C110 8 126 20 118 42C102 34 74 34 58 46Z", "comb"))}
+      ${cheeks(58, 124, 92)}${eyes(66, 110, 68)}
+      ${solid("hen-wattle", "M68 106C56 116 56 136 68 138C76 138 79 130 79 124C82 132 90 136 96 130C102 122 96 112 90 104Z", "comb")}
+      ${moving("beak-low", 90, 98, solid("hen-beak-low", "M46 104C64 108 86 104 98 98C98 112 86 118 72 117C60 116 50 111 46 104Z", "ember"))}
+      ${solid("hen-beak", "M82 80C97 81 105 91 101 101C80 108 48 108 24 101C38 90 60 79 82 80Z", "beak", blob(58, 92, 14, 3, "#fff", 0.45))}
+    `)}`;
+}
+
+function drawDuck() {
+  const web = (x) => `L${x + 18} 224Q${x + 12} 231 ${x + 7} 226Q${x} 232 ${x - 7} 226Q${x - 12} 231 ${x - 18} 224L${x - 6} 212`;
+  return `
+    ${birdFeet("duck-feet", web)}
+    ${solid("duck-body", "M92 26C122 26 140 48 138 76C138 94 134 104 142 112C158 118 178 116 196 98C206 90 220 92 224 102C230 122 222 140 214 154C202 188 172 208 128 208C78 208 48 184 48 148C48 128 56 116 56 104C48 96 46 88 46 76C46 48 62 26 92 26Z", "butter", `${blob(88, 178, 46, 40, TONES.cream[0], 0.7)}${blob(72, 46, 16, 9, "#fff", 0.45)}`)}
+    ${moving("wing", 122, 146, solid("duck-wing", "M112 148C116 128 142 124 164 132C180 138 194 140 206 136C204 150 198 156 190 160C190 170 180 176 172 174C164 186 144 188 130 180C116 172 110 162 112 148Z", "honey", stroke("M136 158C150 166 170 164 186 158", 3.6, TONES.honey[1])))}
+    ${moving("head", 92, 110, `
+      ${moving("ear-left", 94, 28, solid("duck-tuft", "M82 30C76 16 86 6 96 8C94 14 98 16 104 10C114 12 112 26 104 32Z", "butter"))}
+      ${cheeks(60, 126, 84)}${eyes(69, 113, 62)}
+      ${moving("beak-low", 100, 98, solid("duck-beak-low", "M38 104C54 100 84 100 102 96C102 112 86 120 68 119C54 119 44 113 38 104Z", "ember"))}
+      ${solid("duck-beak", "M88 78C104 79 113 90 107 101C90 111 66 106 48 110C30 115 13 111 13 98C13 88 24 87 34 89C46 91 54 88 62 84C70 80 79 77 88 78Z", "beak", blob(46, 95, 15, 3, "#fff", 0.5))}
+      ${blob(76, 89, 3.2, 2.4, "#b8601a")}${blob(92, 88, 3.2, 2.4, "#b8601a")}
+    `)}`;
+}
+
+function drawChick() {
+  return `
+    ${solid("chick-feet", "M44 104H52V116L62 122Q56 127 50 123Q46 128 42 123Q36 126 32 122L44 116ZM74 104H82V116L92 122Q86 127 80 123Q76 128 72 123Q66 126 62 122L74 116Z", "beak")}
+    ${solid("chick-tuft", "M50 20C44 8 54 2 60 8C64 0 76 4 70 18Z", "butter")}
+    ${solid("chick-body", "M60 12C86 12 98 32 98 54C108 64 112 76 104 90C94 106 78 112 62 112C36 112 16 98 16 74C16 64 22 58 22 50C24 28 38 12 60 12Z", "butter", blob(54, 92, 28, 20, TONES.cream[0], 0.7))}
+    ${solid("chick-wing", "M74 72C84 64 100 66 110 72C108 88 96 96 84 92C74 88 70 80 74 72Z", "honey")}
+    ${blob(30, 62, 8, 5, "#ff7f73", 0.5)}${blob(84, 60, 8, 5, "#ff7f73", 0.5)}
+    ${eyes(40, 74, 46)}
+    ${solid("chick-beak", "M56 54C66 54 72 60 70 66C62 73 50 73 42 66C42 60 48 54 56 54Z", "beak")}`;
+}
+
+function drawSunflower() {
+  const petals = (count, radius, size, fill, turn) =>
+    Array.from({ length: count }, (_, index) => {
+      const angle = (index / count) * 360 + turn;
+      return `<g transform="rotate(${angle})">${blob(0, -radius, size, size * 1.9, fill)}</g>`;
+    }).join("");
+  const seeds = [[-9, -7], [3, -11], [11, -1], [-1, 1], [-12, 5], [7, 10], [-3, 12]].map(([x, y]) => blob(x, y, 2.4, 2.4, "#c98946")).join("");
+  return `${stroke("M0 0C6 50 -6 90 0 170", 11, "#4d8a35")}
+    ${patch("M0 110C20 74 52 76 66 88C52 114 24 122 0 118ZM0 136C-20 104 -48 104 -62 116C-48 138 -22 146 0 142Z", "#6fae44")}
+    ${petals(13, 36, 11, "#f09a22", 14)}${petals(13, 33, 10.5, "#ffc93f", 0)}
+    ${blob(0, 0, 26, 26, "#6f4029")}${blob(-3, -3, 21, 21, "#8f5733")}${seeds}`;
+}
+
+const PROP_ART = {
+  milk: `${solid("milk-glass", "M46 10H74V30C74 40 88 44 88 60V100Q88 112 76 112H44Q32 112 32 100V60C32 44 46 40 46 30Z", "milk", `${patch("M20 8H100V48H20Z", "#cfe9ee", 0.9)}${blob(46, 72, 5, 18, "#fff", 0.9)}`)}${solid("milk-lid", "M42 6H78V22H42Z", "comb")}`,
+  wool: `${solid("wool-ball", "M56 18C82 18 102 38 102 62C102 88 82 106 56 106C32 106 12 88 12 62C12 38 32 18 56 18Z", "blush", stroke("M14 48C40 28 70 28 98 46M12 66C42 44 74 46 104 64M20 88C44 66 70 66 94 84M36 20C24 48 28 82 44 106M58 16C48 44 54 80 70 106", 4, TONES.rose[1]))}${tube("M88 98C100 110 108 104 112 94", 5, "blush")}`,
+  eggs: `${[[36, 1], [84, 1], [60, 1.2]].map(([x, size]) => place(x, 56, size, solid("egg", "M0 -34C12 -34 20 -14 20 0H-20C-20 -14 -12 -34 0 -34Z", "milk"))).join("")}${solid("egg-basket", "M8 52H112L100 100Q98 108 88 108H32Q22 108 20 100Z", "chestnut", stroke("M8 70H112M12 88H108M34 52L42 108M60 52V108M86 52L78 108", 4, TONES.bay[1]))}`,
+  mud: `${solid("mud-puddle", "M20 74C10 60 30 50 46 54C54 40 84 42 88 56C108 54 118 72 104 82C108 100 74 108 60 100C40 110 8 98 20 74Z", "umber", blob(52, 72, 20, 6, "#fff", 0.25) + blob(82, 86, 10, 3.5, "#fff", 0.2))}${[[60, 26, 1], [26, 36, 0.75], [94, 32, 0.75]].map(([x, y, size]) => place(x, y, size, solid("mud-drop", "M0 -14C8 -2 10 4 6 10C2 14 -4 14 -7 10C-10 4 -6 -4 0 -14Z", "umber"))).join("")}`,
+  ride: `${solid("horseshoe", "M30 18C38 14 46 18 46 26C42 44 38 58 42 72C48 88 72 88 78 72C82 58 78 44 74 26C74 18 82 14 90 18C104 40 110 66 102 84C92 114 28 114 18 84C10 66 16 40 30 18Z", "gold", blob(26, 48, 4, 16, "#fff", 0.45))}${[[31, 34], [26, 58], [31, 82], [48, 97], [72, 97], [89, 82], [94, 58], [89, 34]].map(([x, y]) => blob(x, y, 4, 4, INK)).join("")}`,
+  swim: `${solid("pond-water", "M22 82C2 64 22 42 46 44C62 30 96 34 100 50C120 58 118 86 96 90C80 106 36 104 22 82Z", "water", `${stroke("M34 64q8 -7 16 0t16 0M58 84q7 -6 14 0t14 0", 4, "#e9fbff")}`)}${solid("pond-leaf", "M84 54C98 52 106 60 102 68C94 76 76 74 72 66L86 64Z", "leaf")}${tube("M26 58V22", 4, "leaf")}${solid("pond-reed", "M20 12Q26 4 32 12V32Q26 38 20 32Z", "bay")}`,
+};
+
+const ANIMAL_ART = { cow: drawCow(), sheep: drawSheep(), hen: drawHen(), pig: drawPig(), horse: drawHorse(), duck: drawDuck() };
+const CHICK_ART = drawChick();
+const SUNFLOWER_ART = drawSunflower();
+const STAR_PATH = "M50 8L62 36L92 39L69 59L76 90L50 74L24 90L31 59L8 39L38 36Z";
+
+function animalGroup(kind, beat = 0) {
+  return `<g class="animal" style="--beat:${-beat}s"><g class="breathe">${ANIMAL_ART[kind]}</g></g>`;
+}
+
+function animalPicture(kind, beat = 0) {
+  return `<svg viewBox="-2 -14 252 250">${animalGroup(kind, beat)}</svg>`;
+}
+
+function starPicture(className = "") {
+  return `<svg class="star ${className}" viewBox="0 0 100 100"><path d="${STAR_PATH}"/></svg>`;
+}
+
+const HILLS = {
+  far: (x) => -36 - 46 * Math.sin(x / 260 + 0.9) - 16 * Math.sin(x / 97),
+  middle: (x) => 44 - 34 * Math.sin(x / 330 + 2.5) - 10 * Math.sin(x / 140),
+  near: (x) => 128 - 26 * Math.sin(x / 390 + 0.4) - 8 * Math.sin(x / 170),
+  meadow: (x) => 226 - 18 * Math.sin(x / 300 + 1.8),
+};
+
+function hillPath(contour) {
+  let path = "M-1500 2600";
+  for (let x = -1500; x <= 1500; x += 25) path += `L${x} ${contour(x).toFixed(1)}`;
+  return `${path}L1500 2600Z`;
+}
+
+function hill(name, fill, rim, details = "") {
+  const d = hillPath(HILLS[name]);
+  clipShapes.set(`hill-${name}`, d);
+  return `<path d="${d}" fill="${fill}"/><g clip-path="url(#clip-hill-${name})">${details}<path d="${d}" class="tube" stroke="${rim}" stroke-width="14"/></g>`;
+}
+
+function drawCloud() {
+  const puffs = cloudPath(0, 0, 92, 26, 9, 0.3);
+  return `<path d="${puffs}" fill="#dcf0f2" transform="translate(5 9)"/>${patch(puffs, "#fffdf6")}`;
+}
+
+function drawSun() {
+  return `${blob(0, 0, 210, 210, "#fff3c4", 0.28)}${blob(0, 0, 140, 140, "#fff0b0", 0.45)}${blob(0, 0, 82, 82, "#ffd65c")}${blob(-10, -10, 66, 66, "#ffe382")}`;
+}
+
+function drawTree(leaf, light) {
+  return `${patch("M-9 0Q-4 -40 -8 -70H8Q4 -40 10 0Z", "#7a5038")}
+    ${patch(cloudPath(0, -112, 50, 54, 9, 0.2), leaf)}${patch(cloudPath(-12, -126, 28, 30, 7, 0.5), light)}`;
+}
+
+function drawBush(leaf, light) {
+  return `${patch(cloudPath(0, -14, 50, 22, 8, 0.1), leaf)}${patch(cloudPath(-12, -21, 28, 11, 6, 0.4), light)}`;
+}
+
+function drawBarn() {
+  const trim = "#fff1d8";
+  const planks = [-66, -44, -22, 0, 22, 44, 66].map((x) => `M${x} 0V-230`).join("");
+  const front = "M-90 0V-130L-62 -190L0 -232L62 -190L90 -130V0Z";
+  clipShapes.set("barn-front", front);
+  return `
+    ${patch("M150 -20V-262H206V-20Z", "#e9d9bd")}${patch("M184 -20V-262H206V-20Z", "#cdb692")}
+    ${patch("M144 -256Q146 -304 178 -306Q210 -304 212 -256Z", "#8a5a53")}
+    ${patch("M90 0V-134L200 -148V-8Z", "#a8362c")}
+    <path d="M124 -52L166 -57V-98L124 -92Z" fill="${trim}"/>${patch("M130 -58L160 -62V-91L130 -87Z", "#5a3a44")}<path d="M145 -58V-91M130 -73L160 -76" stroke="${trim}" stroke-width="4"/>
+    ${patch("M0 -240L64 -196L178 -210L112 -254Z", "#9c6259")}${patch("M62 -196L96 -126L208 -140L178 -212Z", "#84504a")}
+    ${patch(front, "#dd5442")}
+    <g clip-path="url(#clip-barn-front)"><path d="${planks}" stroke="#c44536" stroke-width="3"/>${patch("M30 0V-240H95V0Z", "#b83c30", 0.28)}</g>
+    <path d="M-97 -124L-66 -194L0 -239L66 -194L97 -124" class="tube" stroke="${trim}" stroke-width="13"/>
+    <path d="M-24 -132V-166Q0 -190 24 -166V-132Z" fill="#5a3034" stroke="${trim}" stroke-width="7"/>
+    ${patch("M-20 -136Q-16 -152 -8 -146Q0 -158 8 -146Q17 -152 20 -136Z", "#f2c552")}
+    <path d="M-42 0V-92H42V0Z" fill="#b83c30" stroke="${trim}" stroke-width="8"/>
+    <path d="M0 0V-92M-40 -2L0 -90M0 -2L-40 -90M0 -2L40 -90M40 -2L0 -90" stroke="${trim}" stroke-width="6"/>`;
+}
+
+function drawWindmill() {
+  const blade = `${patch("M-3 -10L-4 -136H4L3 -10Z", "#7a5038")}${patch("M4 -34H34V-134H4Z", "#fff6e2")}
+    <path d="M4 -34H34V-134H4ZM19 -34V-134M4 -54H34M4 -74H34M4 -94H34M4 -114H34" fill="none" stroke="#c79a6a" stroke-width="3.5"/>`;
+  return `
+    ${patch("M-50 0L-30 -196H30L50 0Z", "#fff0d4")}${patch("M10 0L6 -196H30L50 0Z", "#e6cda3")}
+    ${patch("M-40 -190Q-34 -244 0 -248Q34 -244 40 -190Z", "#c64a3c")}${patch("M10 -190Q16 -230 0 -248Q34 -244 40 -190Z", "#a4372d")}
+    ${patch("M-17 0V-38Q0 -58 17 -38V0Z", "#8a5a3f")}<path d="M-10 -108Q0 -124 10 -108V-92H-10Z" fill="#6b8f9c" stroke="#fffaf0" stroke-width="4"/>
+    <g transform="translate(-4 -206)"><g class="blades">${[20, 110, 200, 290].map((angle) => `<g transform="rotate(${angle})">${blade}</g>`).join("")}</g>
+    ${blob(0, 0, 13, 13, "#7a5038")}</g>`;
+}
+
+function drawHayBale() {
+  return `${blob(0, 2, 62, 9, "#4d8a35", 0.35)}${patch("M-18 -62H34Q56 -60 56 -30T34 0H-18Z", "#dca63f")}
+    ${blob(-18, -31, 30, 31, "#f6cf62")}${stroke("M-18 -50a19 19 0 1 1 -14 32M-18 -40a9 10 0 1 1 -6 16", 4, "#d09a35")}`;
+}
+
+function drawPond() {
+  return `${blob(0, 4, 236, 48, "#5b9a38")}${blob(0, 0, 222, 42, "#5bb6d6")}${blob(-12, -4, 196, 33, "#86d3e8")}
+    ${stroke("M-110 -8h54M10 8h74M60 -14h40", 5, "#d9f6fb")}${blob(-60, 14, 26, 8, "#6fae44")}${blob(126, 6, 22, 7, "#6fae44")}`;
+}
+
+function drawCropField() {
+  const rows = Array.from({ length: 15 }, (_, index) => `M${190 + index * 30} 0Q${150 + index * 44} 90 ${90 + index * 62} 200`).join("");
+  return `${patch("M180 -30H640V40Q700 110 780 200H60Q170 100 180 -30Z", "#f4cf66")}<path d="${rows}" class="tube" stroke="#dcab45" stroke-width="6"/>`;
+}
+
+function drawFence() {
+  const posts = [];
+  for (let x = -1430; x <= 1430; x += 130) {
+    posts.push(`${patch(`M${x - 14} 0V-146Q${x} -166 ${x + 14} -146V0Z`, "#fff4dd")}${patch(`M${x + 5} 0V-157Q${x + 12} -152 ${x + 14} -146V0Z`, "#dfc095")}${blob(x - 3, -116, 3, 3, "#b98f62")}${blob(x - 3, -62, 3, 3, "#b98f62")}`);
+  }
+  const rail = (y) => `<rect x="-1500" y="${y}" width="3000" height="24" fill="#fff0d2"/><rect x="-1500" y="${y + 16}" width="3000" height="8" fill="#dfc095"/>`;
+  return rail(-128) + rail(-74) + posts.join("");
+}
+
+function drawGrass() {
+  let front = "M-1500 140V-16";
+  for (let x = -1500; x < 1500; x += 30) {
+    const height = 16 + ((x * x) % 17);
+    front += `Q${x + 6} ${-14 - height} ${x + 12} -16Q${x + 20} ${-8 - height * 0.7} ${x + 30} -16`;
+  }
+  const flowers = Array.from({ length: 34 }, (_, index) => {
+    const x = -1440 + index * 87;
+    const y = -8 + ((index * 37) % 22);
+    const color = ["#fffaf0", "#ffd65c", "#ffa7a0"][index % 3];
+    const petals = [0, 72, 144, 216, 288].map((angle) => `<circle cy="-6" r="4.5" fill="${color}" transform="rotate(${angle})"/>`).join("");
+    return place(x, y, 1, `${petals}<circle r="4" fill="#e8963a"/>`);
+  });
+  return `<path d="${front}V140Z" fill="#4f8f36"/><path d="${front}V140Z" fill="#62a53f" transform="translate(9 12)"/>${flowers.join("")}`;
+}
+
+const NATURE = {
+  darkTree: drawTree("#5d9b52", "#77b35c"),
+  brightTree: drawTree("#6fae4c", "#8fc75a"),
+  bush: drawBush("#5b9a45", "#7ab954"),
+};
+
+const skyLayer = element("sky");
+const landLayer = element("land");
+const herdLayer = element("herd");
+const fenceLayer = element("fence");
+const gardenLayer = element("garden");
+const scene = element("scene");
+
+const view = { width: 1600, height: 900, tall: false };
+
+function measureView() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  view.tall = aspect < 1;
+  view.width = view.tall ? 740 : 900 * aspect;
+  view.height = view.width / aspect;
+  scene.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`);
+}
+
+function paintSky(horizon) {
+  const half = view.width / 2;
+  const bands = ["#a9dfef", "#bfe8f1", "#d6f0ee", "#eef5df", "#fdf0c9"];
+  const bandHeight = horizon / bands.length;
+  const stripes = bands.map((fill, index) => {
+    const top = index * bandHeight - 40;
+    return `<path d="M${-half - 10} ${top}Q${-half / 2} ${top - 34} 0 ${top}T${half + 10} ${top}V${horizon + 60}H${-half - 10}Z" fill="${fill}"/>`;
+  });
+  const clouds = [[-0.12, 0.17, 0.8], [0.3, 0.2, 1.1], [-0.42, 0.5, 0.75], [0.12, 0.52, 0.6]].map(
+    ([x, y, size]) => `<g class="cloud">${place(x * view.width, y * horizon, size, drawCloud())}</g>`,
+  );
+  skyLayer.setAttribute("transform", `translate(${half} 0)`);
+  skyLayer.innerHTML = `${stripes.join("")}
+    ${place(-half * 0.7, horizon * 0.26, 0.92, drawSun())}<g>${clouds.join("")}</g>`;
+}
+
+function paintLand(horizon) {
+  const half = view.width / 2;
+  const barnX = -half * (view.tall ? 0.56 : 0.6);
+  const millX = half * (view.tall ? 0.68 : 0.72);
+  const on = (name, x, scale, art) => place(x, HILLS[name](x) + 6, scale, art);
+  landLayer.setAttribute("transform", `translate(${half} ${horizon})`);
+  landLayer.innerHTML = `
+    ${hill("far", "#a5d3ac", "#bfe2b8")}
+    ${[-0.98, -0.9, -0.2, -0.13, 0.36, 0.43, 0.94].map((x, index) => on("far", x * half, 0.36 + (index % 3) * 0.07, NATURE.darkTree)).join("")}
+    ${hill("middle", "#a3cf66", "#bfe07c", drawCropField())}
+    ${on("middle", millX, 1.12, drawWindmill())}
+    ${on("middle", millX - 74, 0.8, NATURE.bush)}${on("middle", millX + 66, 0.9, NATURE.bush)}
+    ${on("middle", barnX - 150, 0.95, NATURE.darkTree)}
+    ${place(barnX, HILLS.middle(barnX) + 40, 1.08, `${blob(50, 0, 176, 14, "#4d8a35", 0.35)}${drawBarn()}${place(-92, 8, 0.7, NATURE.bush)}${place(196, 0, 0.8, NATURE.bush)}`)}
+    ${hill("near", "#87bf50", "#a4d463")}
+    ${on("near", -half * 0.96, 1.1, NATURE.brightTree)}${on("near", barnX + 210, 0.8, NATURE.bush)}
+    ${place(half * 0.42, HILLS.near(half * 0.42) + 34, 0.8, drawHayBale())}${on("near", half * 0.97, 1.2, NATURE.brightTree)}
+    ${hill("meadow", "#72b044", "#8cc655")}${view.height > 1350 ? place(half * 0.2, HILLS.meadow(0) + 92, 1, drawPond()) : ""}`;
+}
+
+function paintGarden() {
+  const half = view.width / 2;
+  const flowers = view.tall
+    ? [[-0.95, -190, 0.9], [0.95, -190, 0.9]]
+    : [[-0.98, -250, 1.35], [-0.88, -170, 1], [0.98, -245, 1.3], [0.89, -165, 0.95]];
+  fenceLayer.setAttribute("transform", `translate(${half} ${view.height - 34})`);
+  gardenLayer.setAttribute("transform", `translate(${half} ${view.height - 20})`);
+  fenceLayer.innerHTML = drawFence();
+  gardenLayer.innerHTML = `
+    ${flowers.map(([x, y, size], index) => place(x * half, y, size, `<g class="sway" style="transform-origin:0 170px;--beat:${-index * 1.3}s">${SUNFLOWER_ART}</g>`)).join("")}
+    ${drawGrass()}`;
+}
+
+function herdSpot({ kind, x, y, size, flip, perched }, index) {
+  const reach = Math.min(view.width / 2 - 100, 760);
+  const side = flip ? -size : size;
+  const left = view.width / 2 + x * reach - 122 * side;
+  const top = view.height + y - 228 * size;
+  return `<g transform="translate(${left} ${top}) scale(${side} ${size})" style="--step:${-(index % 2) * 0.65}s">
+    ${perched ? "" : blob(130, 228, 86, 11, "#2f6128", 0.35)}${animalGroup(kind, index * 0.83)}</g>`;
+}
+
+function danceSpots() {
+  const columns = view.tall ? 3 : ANIMALS.length;
+  return ANIMALS.map((kind, index) => {
+    const column = index % columns;
+    const backRow = view.tall && index < columns;
+    return { kind, x: ((column / (columns - 1)) * 2 - 1) * (view.tall ? 0.84 : 0.92), y: backRow ? -300 : -44, size: view.tall ? 0.94 : 1.12, flip: column < columns / 2 };
+  });
+}
+
+function paintHerd(dancing) {
+  const narrow = view.tall ? 1 : Math.min(1, 0.36 + view.width / 2500);
+  const spots = dancing ? danceSpots() : view.tall ? TALL_HERD : WIDE_HERD;
+  herdLayer.innerHTML = spots.map((spot, index) => herdSpot({ ...spot, size: spot.size * narrow }, index)).join("");
+  herdLayer.classList.toggle("dancing", dancing);
+  if (dancing) gardenLayer.after(herdLayer);
+  else landLayer.after(herdLayer);
+}
+
+function paintScene() {
+  measureView();
+  const horizon = view.height * (view.tall ? 0.46 : 0.45);
+  paintSky(horizon);
+  paintLand(horizon);
+  paintGarden();
+  paintHerd(game.phase === "finish");
+  element("defs").innerHTML = `${[...clipShapes].map(([name, d]) => `<clipPath id="clip-${name}"><path d="${d}"/></clipPath>`).join("")}
+    <filter id="silhouette"><feFlood flood-color="#4b3a5e"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
+}
+
+const words = JSON.parse(document.getElementById("words").textContent);
+const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const screens = { start: element("start"), quiz: element("quiz"), finish: element("finish") };
+const board = element("board");
+const clue = element("clue");
+const cards = element("cards");
+const feedback = element("feedback");
+const announcer = element("announcer");
+const soundButton = element("sound");
+
+const game = { phase: "start", questions: [], results: [], index: 0, firstTry: true, locked: false };
+
+function say(key, values = {}) {
+  return words[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+}
+
+function shuffle(list) {
+  const mixed = [...list];
+  for (let index = mixed.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [mixed[index], mixed[other]] = [mixed[other], mixed[index]];
+  }
+  return mixed;
+}
+
+function randomBetween([low, high]) {
+  return low + Math.floor(Math.random() * (high - low + 1));
+}
+
+function animalOptions(answer, unfair) {
+  const others = ANIMALS.filter((kind) => kind !== answer && !unfair.includes(kind));
+  return shuffle([answer, ...shuffle(others).slice(0, 3)]);
+}
+
+function factQuestion(fact) {
+  return { type: "prop", word: fact.word, prop: fact.prop, answer: fact.answer, options: animalOptions(fact.answer, fact.unfair) };
+}
+
+function shadowQuestion(kind) {
+  return { type: "shadow", word: "askShadow", answer: kind, options: animalOptions(kind, []) };
+}
+
+function countQuestion(word, art, range) {
+  const answer = randomBetween(range);
+  const first = Math.max(1, answer - randomBetween([0, 3]));
+  return { type: "count", word, art, answer, options: [0, 1, 2, 3].map((step) => first + step) };
+}
+
+function makeQuestions() {
+  const facts = shuffle(FACTS).slice(0, FACTS_PER_GAME);
+  const asked = facts.map((fact) => fact.answer);
+  const extras = shuffle([
+    ...ANIMALS.filter((kind) => !asked.includes(kind)).map(shadowQuestion),
+    countQuestion("askChicks", "chick", CHICK_RANGE),
+    countQuestion("askSunflowers", "sunflower", SUNFLOWER_RANGE),
+  ]);
+  return facts.flatMap((fact, index) => [factQuestion(fact), extras[index]]);
+}
+
+const audio = { context: null, output: null, on: true };
+
+function wakeAudio() {
+  if (!audio.context) {
+    audio.context = new AudioContext();
+    audio.output = audio.context.createGain();
+    audio.output.gain.value = SOUND_VOLUME;
+    audio.output.connect(audio.context.destination);
+  }
+  if (audio.context.state === "suspended") audio.context.resume();
+}
+
+function playNote(frequency, delay, length, type = "triangle", loudness = 1) {
+  if (!audio.on || !audio.context) return;
+  const start = audio.context.currentTime + delay;
+  const voice = audio.context.createOscillator();
+  const envelope = audio.context.createGain();
+  voice.type = type;
+  voice.frequency.value = frequency;
+  envelope.gain.setValueAtTime(0, start);
+  envelope.gain.linearRampToValueAtTime(loudness, start + 0.015);
+  envelope.gain.exponentialRampToValueAtTime(0.001, start + length);
+  voice.connect(envelope).connect(audio.output);
+  voice.start(start);
+  voice.stop(start + length + 0.05);
+}
+
+const SOUNDS = {
+  tap: () => playNote(523, 0, 0.12),
+  right: () => [659, 784, 988, 1319].forEach((note, index) => { playNote(note, index * 0.085, 0.35); }),
+  wrong: () => [247, 196].forEach((note, index) => { playNote(note, index * 0.14, 0.32, "sine", 0.9); }),
+  star: () => playNote(1568, 0, 0.4, "sine", 0.5),
+  finish: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((note, index) => { playNote(note, index * 0.13, 0.45); }),
+};
+
+function countPicture(art, amount) {
+  const columns = 5;
+  const slots = shuffle(Array.from({ length: columns * 2 }, (_, index) => index)).slice(0, amount).sort((a, b) => a - b);
+  const items = slots.map((slot) => {
+    const row = Math.floor(slot / columns);
+    const x = 36 + (slot % columns) * 60 + (row ? 14 : 0) + Math.random() * 8;
+    const y = 44 + row * 72 + Math.random() * 10;
+    if (art === "chick") return place(x - 32, y - 26, 0.54, CHICK_ART);
+    return place(x, y - 8, 0.42, SUNFLOWER_ART);
+  });
+  return `<svg viewBox="0 0 340 200">
+    <path d="M-200 -200H540V400H-200Z" fill="#cdeef3"/><path d="M-200 40Q60 -14 170 24T540 20V400H-200Z" fill="#b5dc7c"/><path d="M-200 118Q90 74 220 104T540 90V400H-200Z" fill="#9ccf62"/>${items.join("")}</svg>`;
+}
+
+const CLUES = {
+  prop: ({ prop }) => `<svg viewBox="-4 -2 128 124">${PROP_ART[prop]}</svg>`,
+  shadow: ({ answer }) => animalPicture(answer),
+  count: ({ art, answer }) => countPicture(art, answer),
+};
+
+function cardMarkup(option, order) {
+  const key = `<span class="key" aria-hidden="true">${order + 1}</span>`;
+  const face = typeof option === "number"
+    ? `<span class="card-number">${option}<span class="dots" aria-hidden="true">${"<i></i>".repeat(option)}</span></span>`
+    : `<span class="card-art" aria-hidden="true">${animalPicture(option, order * 1.1)}</span><span class="card-name">${words[option]}</span>`;
+  return `<button class="card" type="button" data-option="${option}" style="--order:${order}">${key}${face}</button>`;
+}
+
+function restartAnimation(target, className = "fresh") {
+  target.classList.remove(className);
+  void target.getBoundingClientRect();
+  target.classList.add(className);
+}
+
+function showProgress(freshIndex = -1) {
+  element("progress").innerHTML = game.questions
+    .map((_, index) => {
+      const result = game.results[index] ?? (index === game.index ? "now" : "");
+      return starPicture(`${result} ${index === freshIndex ? "fresh" : ""}`);
+    })
+    .join("");
+  element("progress").setAttribute("aria-label", say("progress", { number: game.index + 1, total: game.questions.length }));
+}
+
+function showScreen(phase) {
+  game.phase = phase;
+  for (const [name, screen] of Object.entries(screens)) screen.hidden = name !== phase;
+}
+
+function showQuestion() {
+  const question = game.questions[game.index];
+  const focusedCard = [...cards.children].indexOf(document.activeElement);
+  game.firstTry = true;
+  game.locked = false;
+  feedback.classList.remove("shown");
+  clue.className = `clue ${question.type}`;
+  clue.innerHTML = CLUES[question.type](question);
+  element("question").textContent = say(question.word);
+  cards.innerHTML = question.options.map(cardMarkup).join("");
+  showProgress();
+  restartAnimation(board);
+  restartAnimation(cards);
+  announcer.textContent = `${element("progress").getAttribute("aria-label")}. ${say(question.word)}`;
+  if (focusedCard >= 0) cards.children[focusedCard].focus();
+}
+
+function showFeedback(key) {
+  feedback.textContent = say(key);
+  feedback.classList.toggle("right", key === "right");
+  restartAnimation(feedback, "shown");
+}
+
+function centerOf(target) {
+  const box = target.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2, size: Math.min(box.width, box.height) };
+}
+
+function throwStar(from, to, size, color, duration, delay = 0) {
+  const holder = document.createElement("div");
+  holder.className = "spark";
+  holder.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 100 100"><path d="${STAR_PATH}"/></svg>`;
+  holder.style.setProperty("--color", color);
+  document.body.append(holder);
+  const at = ({ x, y }, scale, turn) => `translate(${x - size / 2}px, ${y - size / 2}px) scale(${scale}) rotate(${turn}deg)`;
+  const halfway = { x: from.x + (to.x - from.x) * 0.7, y: from.y + (to.y - from.y) * 0.75 };
+  const flight = holder.animate(
+    [
+      { transform: at(from, 0.2, 0) },
+      { transform: at(halfway, 1.1, 130), opacity: 1, offset: 0.55 },
+      { transform: at(to, to.scale ?? 0.2, 260), opacity: to.scale ? 1 : 0 },
+    ],
+    { duration, delay, easing: "ease-out", fill: "backwards" },
+  );
+  flight.onfinish = () => holder.remove();
+  return flight;
+}
+
+function sparkle(target) {
+  if (calmMotion.matches) return;
+  const { x, y, size } = centerOf(target);
+  for (let index = 0; index < 14; index += 1) {
+    const angle = (index / 14) * Math.PI * 2;
+    const away = (reach) => ({ x: x + Math.cos(angle) * size * reach, y: y + Math.sin(angle) * size * reach });
+    throwStar(away(0.3), away(0.62 + (index % 3) * 0.14), 18 + (index % 3) * 8, CONFETTI_COLORS[index % CONFETTI_COLORS.length], 800 + (index % 4) * 120);
+  }
+}
+
+function celebrate() {
+  if (calmMotion.matches) return;
+  for (let index = 0; index < 44; index += 1) {
+    const x = Math.random() * window.innerWidth;
+    const end = { x: x + (Math.random() - 0.5) * 240, y: window.innerHeight * (0.7 + Math.random() * 0.4) };
+    throwStar({ x, y: -30 }, end, 16 + Math.random() * 18, CONFETTI_COLORS[index % CONFETTI_COLORS.length], 2200 + Math.random() * 1600, Math.random() * 1400);
+  }
+}
+
+function awardStar(card) {
+  const landed = () => {
+    if (game.phase !== "quiz") return;
+    showProgress(game.index);
+    SOUNDS.star();
+  };
+  if (calmMotion.matches) return landed();
+  const slot = centerOf(element("progress").children[game.index]);
+  throwStar(centerOf(card), { ...slot, scale: slot.size / 60 }, 60, CONFETTI_COLORS[0], 750).finished.then(landed);
+}
+
+function answerRight(card, question) {
+  game.locked = true;
+  game.results[game.index] = game.firstTry ? "won" : "done";
+  for (const other of cards.children) {
+    other.setAttribute("aria-disabled", "true");
+    if (other !== card && !other.classList.contains("wrong")) other.classList.add("rest");
+  }
+  card.classList.add("right", "happy");
+  clue.classList.add("revealed", "happy");
+  SOUNDS.right();
+  sparkle(card);
+  showFeedback("right");
+  announcer.textContent = `${say("right")} ${words[question.answer] ?? question.answer}`;
+  if (game.firstTry) awardStar(card);
+  else showProgress(game.index);
+  setTimeout(nextQuestion, NEXT_QUESTION_DELAY);
+}
+
+function answerWrong(card) {
+  game.firstTry = false;
+  card.classList.add("wrong");
+  card.setAttribute("aria-disabled", "true");
+  SOUNDS.wrong();
+  showFeedback("wrong");
+  announcer.textContent = "";
+  requestAnimationFrame(() => (announcer.textContent = say("wrong")));
+}
+
+function chooseCard(card) {
+  if (!card || game.locked || card.getAttribute("aria-disabled") === "true") return;
+  const question = game.questions[game.index];
+  if (card.dataset.option === String(question.answer)) answerRight(card, question);
+  else answerWrong(card);
+}
+
+function nextQuestion() {
+  if (document.hidden) {
+    document.addEventListener("visibilitychange", nextQuestion, { once: true });
+    return;
+  }
+  game.index += 1;
+  if (game.index < game.questions.length) showQuestion();
+  else finishGame();
+}
+
+function startGame() {
+  wakeAudio();
+  SOUNDS.tap();
+  Object.assign(game, { questions: makeQuestions(), results: [], index: 0 });
+  herdLayer.classList.add("away");
+  showScreen("quiz");
+  showQuestion();
+  cards.children[0].focus({ preventScroll: true });
+}
+
+function finishGame() {
+  const won = game.results.filter((result) => result === "won").length;
+  const reward = element("reward");
+  showScreen("finish");
+  paintHerd(true);
+  herdLayer.classList.add("happy");
+  requestAnimationFrame(() => herdLayer.classList.remove("away"));
+  reward.innerHTML = [...game.results].sort((a, b) => (a === b ? 0 : a === "won" ? -1 : 1)).map(starPicture).join("");
+  [...reward.children].forEach((star, order) => { star.style.setProperty("--order", order); });
+  reward.setAttribute("aria-label", say("stars", { number: won }));
+  announcer.textContent = `${say("finish")} ${say("stars", { number: won })}`;
+  SOUNDS.finish();
+  celebrate();
+  element("again").focus({ preventScroll: true });
+}
+
+function toggleSound() {
+  audio.on = !audio.on;
+  soundButton.setAttribute("aria-pressed", String(audio.on));
+  wakeAudio();
+  SOUNDS.tap();
+}
+
+function pressKey(event) {
+  const onButton = event.target instanceof HTMLButtonElement;
+  const pressing = event.key === "Enter" || event.key === " ";
+  if (event.key.startsWith("Arrow") || (pressing && (event.repeat || !onButton))) event.preventDefault();
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (game.phase === "quiz" && /^[1-4]$/.test(event.key)) {
+    wakeAudio();
+    chooseCard(cards.children[Number(event.key) - 1]);
+  }
+  if (game.phase !== "quiz" && !onButton && pressing) startGame();
+}
+
+function fillWords() {
+  document.title = words.title;
+  for (const target of document.querySelectorAll("[data-word]")) {
+    const word = words[target.dataset.word];
+    target.textContent = word;
+    target.style.setProperty("--fit", Math.min(1, Math.sqrt(11 / word.length)));
+  }
+  for (const target of document.querySelectorAll("[data-label]")) target.setAttribute("aria-label", words[target.dataset.label]);
+  element("controls").innerHTML = `${[1, 2, 3, 4].map((key) => `<span class="key">${key}</span>`).join("")}
+    <svg viewBox="0 0 40 40"><path d="M9 5L31 20L21 22.5L27 34L21 37L15.5 25L8 32Z" fill="#fff9ea" stroke="#54302a" stroke-width="3" stroke-linejoin="round"/></svg>`;
+}
+
+element("play").addEventListener("click", startGame);
+element("again").addEventListener("click", startGame);
+soundButton.addEventListener("click", toggleSound);
+cards.addEventListener("click", (event) => {
+  wakeAudio();
+  chooseCard(event.target.closest(".card"));
+});
+window.addEventListener("pointerdown", () => window.focus());
+window.addEventListener("keydown", pressKey);
+window.addEventListener("resize", paintScene);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) audio.context?.suspend();
+  else audio.context?.resume();
+});
+
+fillWords();
+paintScene();
+</script>
+</body>
+</html>

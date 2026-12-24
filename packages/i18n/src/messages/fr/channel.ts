@@ -5,6 +5,7 @@ export const messages = {
   "channel.retry.backupModel": "Modèle de secours",
   "channel.parallel.label": "Agents en même temps",
   "channel.parallel.default": "{count} (par défaut)",
+  "channel.handoffs.label": "Transferts par demande",
   "channel.retry.when": "Aucune réponse de l’agent",
   "channel.retry.wait": "M’attendre",
   "channel.retry.backup": "Réessayer, puis utiliser le modèle de secours",
@@ -34,10 +35,13 @@ export const messages = {
   "channel.stoppedTask.label": "Tâche arrêtée de {name}",
   "channel.stoppedTask.reassignLabel": "Réattribuer la tâche arrêtée de {name}",
   "channel.stoppedTask.cancel": "Annuler la tâche",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} se sont passé cette tâche trop de fois. Elle a été arrêtée pour éviter une boucle.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Les membres se sont passé cette tâche trop de fois. Elle a été arrêtée pour éviter une boucle.",
+  "channel.stoppedTask.handoffs": { one: "Arrêtée après {count} transfert", other: "Arrêtée après {count} transferts" },
+  "channel.stoppedTask.continueLonger": "Continuer plus longtemps",
+  "channel.stoppedTask.handoffMenu": "Transferts avant l’arrêt de ce canal",
+  "channel.stoppedTask.handoffsNow": {
+    one: "Ce canal s’arrête maintenant après {count} transfert.",
+    other: "Ce canal s’arrête maintenant après {count} transferts.",
+  },
   "channel.conversation.noMembers": "Ajoutez des agents dans les réglages du canal pour commencer le travail.",
   "channel.conversation.waitFull": "En attente – {name} commence quand une tâche en cours se termine",
   "channel.conversation.waitPlace": "En attente – {name} commence quand une place se libère. En cours : {working}",
@@ -48,6 +52,10 @@ export const messages = {
   "channel.conversation.waitLimitReset": "En attente – {name} a atteint sa limite d'utilisation jusqu'à {reset}",
   "channel.conversation.askSomeoneElse": "Demander à un autre",
   "channel.conversation.waitWork": "En attente – {name} commence quand son travail en cours se termine",
+  "channel.conversation.waitStart": "En attente – {name} n’a pas encore commencé",
+  "channel.conversation.waitRestart": "En attente – {name} commence après son redémarrage",
+  "channel.conversation.waitServerBusy": "En attente – {name} commence quand cet ordinateur peut exécuter un autre fil",
+  "channel.conversation.waitOneTurn": "En attente – le fournisseur de {name} exécute un seul tour à la fois",
   "channel.conversation.waitingCount": { one: "{count} en attente", other: "{count} en attente" },
   "channel.conversation.waitReasonHere": "Termine d'abord une autre tâche",
   "channel.conversation.waitReasonElsewhere": "Travaille dans {channel}",
@@ -56,6 +64,10 @@ export const messages = {
   "channel.conversation.waitReasonFolder": "{holder} utilise d'abord le dossier {folder}",
   "channel.conversation.waitReasonBrowser": "{holder} utilise d'abord le navigateur",
   "channel.conversation.waitReasonWork": "Commence quand son travail en cours se termine",
+  "channel.conversation.waitReasonStart": "N’a pas encore commencé",
+  "channel.conversation.waitReasonRestart": "Commence après son redémarrage",
+  "channel.conversation.waitReasonServerBusy": "Commence quand cet ordinateur peut exécuter un autre fil",
+  "channel.conversation.waitReasonOneTurn": "Son fournisseur exécute un seul tour à la fois",
   "channel.conversation.waitReasonLimit": "A atteint sa limite d'utilisation",
   "channel.conversation.waitReasonLimitReset": "A atteint sa limite d'utilisation jusqu'à {reset}",
   "channel.conversation.workingNow": "En cours : {names}",
@@ -93,6 +105,8 @@ export const messages = {
   "channel.settings.compact.description":
     "Les membres gardent un court résumé de leur session du canal et utilisent moins de jetons.",
   "channel.settings.compact.failed": "Impossible de compacter le contexte du canal.",
+  "channel.settings.compact.started":
+    "La compaction a commencé. Les membres raccourcissent le contexte du canal en arrière-plan.",
   "channel.settings.deleteHistory.title": "Supprimer l’historique",
   "channel.settings.deleteHistory.description":
     "Les messages sont supprimés et les membres les oublient. La configuration du canal reste.",

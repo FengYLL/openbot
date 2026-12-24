@@ -2,6 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_ACCESS_MODES,
   AGENT_BACKUP_MODEL_LIMIT,
+  AGENT_BACKUP_SWITCH_PERCENT_MAX,
   AGENT_PROVIDERS,
   AGENT_REASONING_EFFORTS,
   type AgentAccess,
@@ -17,6 +18,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { z } from "zod";
 import { agentFoldersArgument } from "./agent-folders-tool";
+import {
+  assignAgentSectionToolSchema,
+  createSectionToolSchema,
+  deleteSectionToolSchema,
+  moveSectionToolSchema,
+  renameSectionToolSchema,
+} from "./sidebar-tools";
 
 const AVATAR_HUE_NAMES = {
   0: "red",
@@ -30,6 +38,7 @@ const AVATAR_HUE_NAMES = {
   280: "violet",
   320: "magenta",
 } as const satisfies Record<AvatarHue, string>;
+const AVATAR_HUE_CHOICES = `${AVATAR_HUES.map((hue) => `${hue} ${AVATAR_HUE_NAMES[hue]}`).join(", ")}, or null for automatic`;
 
 const profileFields = {
   name: z.string().trim().min(1).max(INPUT_LIMITS.agentName),
@@ -42,11 +51,9 @@ const profileFields = {
   avatarHue: z
     .number()
     .int()
-    .refine(isAvatarHue, "Invalid avatar hue.")
+    .refine(isAvatarHue, `Invalid avatar hue. Use the nearest of ${AVATAR_HUE_CHOICES}.`)
     .nullable()
-    .describe(
-      `Color, only ${AVATAR_HUES.map((hue) => `${hue} ${AVATAR_HUE_NAMES[hue]}`).join(", ")}, or null for automatic. Else use the nearest.`,
-    ),
+    .describe(`Color, only ${AVATAR_HUE_CHOICES}. Else use the nearest.`),
 };
 
 export const createAgentToolSchema = z
@@ -58,9 +65,7 @@ export const createAgentToolSchema = z
     initialMessage: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
     provider: z
       .enum(AGENT_PROVIDERS)
-      .describe(
-        "Provider for the new agent. Omit provider and model for your provider, model and account. See list_models.",
-      )
+      .describe("Omit provider and model for your provider, model and account. See list_models.")
       .optional(),
     model: z
       .string()
@@ -102,9 +107,7 @@ const backupModelToolSchema = z
   .object({
     provider: z.enum(AGENT_PROVIDERS),
     model: z.string().trim().min(1).max(INPUT_LIMITS.modelName).describe("Model id from list_models."),
-    providerAccountId: providerAccountId
-      .describe("Account id from list_models. Omit it for the provider's own sign-in.")
-      .optional(),
+    providerAccountId: providerAccountId.optional(),
     reasoningEffort: z.enum(AGENT_REASONING_EFFORTS).describe("Omit for the agent's effort.").optional(),
   })
   .strict();
@@ -114,12 +117,16 @@ const backupModelsToolSchema = z
     automatic: z
       .boolean()
       .describe(
-        "true: on a usage limit or an early provider error, move at once to the first ready model. false: ask in the chat first.",
+        "true: on a usage limit or early provider error, move to the first ready model. false: ask in the chat.",
       ),
-    order: z
-      .array(backupModelToolSchema)
-      .max(AGENT_BACKUP_MODEL_LIMIT)
-      .describe("The backup models to try, first to last."),
+    order: z.array(backupModelToolSchema).max(AGENT_BACKUP_MODEL_LIMIT),
+    switchAtPercentLeft: z
+      .number()
+      .int()
+      .min(0)
+      .max(AGENT_BACKUP_SWITCH_PERCENT_MAX)
+      .describe("0: at limit. Omit to keep.")
+      .optional(),
   })
   .strict();
 
@@ -155,9 +162,10 @@ export const updateProfileToolSchema = z
         "Account id from list_models ('default' is the provider's own sign-in), or null for it (also after a provider change). A runtime change during work waits as pendingRuntime for the next turn. With pooled accounts, a named account stays until a limit; null gives it to the pool.",
       )
       .optional(),
+    providerAccountEmail: z.string().trim().describe("Or the email from the user.").optional(),
     backupModels: backupModelsToolSchema
       .nullable()
-      .describe("Replaces the backup models. null removes them: the agent asks in the chat.")
+      .describe("Replaces them. null removes them: the agent asks in the chat.")
       .optional(),
     access: z
       .enum(AGENT_ACCESS_MODES)
@@ -260,6 +268,11 @@ const PROFILE_TOOL_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
   ["create_agent", Object.keys(createAgentToolSchema.shape)],
   ["update_profile", Object.keys(updateProfileToolSchema.shape)],
   ["update_agents", Object.keys(updateAgentsToolSchema.shape)],
+  ["create_section", Object.keys(createSectionToolSchema.shape)],
+  ["move_section", Object.keys(moveSectionToolSchema.shape)],
+  ["rename_section", Object.keys(renameSectionToolSchema.shape)],
+  ["delete_section", Object.keys(deleteSectionToolSchema.shape)],
+  ["assign_agent_section", Object.keys(assignAgentSectionToolSchema.shape)],
 ]);
 const BACKUP_MODELS_FIELDS = Object.keys(backupModelsToolSchema.shape).join(", ");
 const BACKUP_MODEL_FIELDS = Object.keys(backupModelToolSchema.shape).join(", ");

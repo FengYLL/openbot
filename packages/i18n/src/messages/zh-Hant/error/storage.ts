@@ -6,4 +6,5 @@ export const messages = {
   "error.storage.unsupported": "該伺服器不支援儲存。",
   "error.storage.agentMissing": "該智慧體不存在。",
   "error.storage.unreadableFile": "OpenBot 無法讀取 {path}。該檔案已損壞。",
+  "error.storage.studioToolsInUse": "App Studio 正在使用這些工具。請等它完成後再試。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,16 +1,18 @@
 ---
 name: ship
-description: Ship the current branch to main. Review the diff, fix findings, open the pull request, babysit the NorbiAI review and CI until green, then squash-merge. Use when a feature is done and the user asks to ship it, open and merge a PR, or get the change to main.
+description: Ship the current branch to main. Review the diff, fix findings, open the pull request, turn on auto-merge, and babysit the NorbiAI review and CI until GitHub merges it. Use when a feature is done and the user asks to ship it, open and merge a PR, or get the change to main.
 ---
 
 # Ship
 
 Move one finished branch to `main` through five gates: local review, pull
 request, NorbiAI review, CI, merge. Do each gate in sequence. Do not skip a
-gate to go faster.
+gate to go faster. Gate 2 turns on auto-merge, so GitHub does the merge itself
+when Gates 3 and 4 are green.
 
 When the user invokes this skill, they approve the merge at the end, but only
-when every gate is green. Stop and ask when a gate needs a product decision,
+when every gate is green. To turn on auto-merge is to merge: do it only with
+this approval. Stop and ask when a gate needs a product decision,
 a force-push, or a bypass.
 
 The approval covers only the branch that it was given for. For the next
@@ -74,6 +76,47 @@ commit them.
 4. Create the PR: `gh pr create --base main --title "<title>" --body-file <file>`.
    Write the title as one imperative sentence, as recent `main` commits do.
 5. When the `link_pull_request` tool is available, link the PR URL.
+6. List the checks that are not required. GitHub does not wait for them, and
+   auto-merge ignores their failures:
+
+```
+gh pr checks <pr> --json name,workflow,bucket --jq '.[]
+  | select(.workflow | IN("CI", "Main history", "NorbiAI PR Review") | not)
+  | select(.name != "NorbiAI review") | [.bucket, .workflow, .name] | @tsv'
+```
+
+   `Release notes` runs on each PR and ends in about one minute. Others, such as
+   `OSV-Scanner` and the Windows tests, run only for some changed files. Each one
+   must show `pass` or `skipping`, and `Release notes` must be in the list. Fix
+   a failure first.
+7. Then turn on auto-merge, while the required checks still run:
+
+```
+gh pr merge <pr> --auto --squash --match-head-commit <head-sha>
+```
+
+   GitHub then merges in a background job. A direct merge has a limit of about
+   10 seconds: above it, GitHub gives a 502 or 504, and later tries get
+   `Merge already in progress`.
+8. Confirm it: `gh pr view <pr> --json autoMergeRequest,mergeStateStatus,state`.
+   `autoMergeRequest` must not be `null`.
+
+Do not turn on auto-merge when:
+
+- A check of item 6 still runs or failed.
+- The PR is a draft, or the user asked to look at it before the merge.
+- The PR is already `CLEAN` or `UNSTABLE`. `--auto` then does a direct merge.
+  Use "Direct merge" in Gate 5.
+
+### While auto-merge is on
+
+- `--match-head-commit` protects only the moment when you turn it on. A later
+  push keeps auto-merge on, and starts the checks of item 6 again. Before each
+  push, run `gh pr merge <pr> --disable-auto`. After the push, do items 6 to 8
+  again for the new head.
+- Also turn it off when you must stop and ask the user.
+- GitHub can merge before you read the `advisory` findings of the last review.
+  Read them after the merge, and give each valid one in the report.
 
 ## While you wait
 
@@ -83,8 +126,9 @@ PR with a merge conflict. Thus `Check` and `NorbiAI review` do not start,
 and a wait for them does not end.
 
 1. Before each wait, and at each poll, run
-   `gh pr view <pr> --json mergeable,mergeStateStatus,headRefOid`.
-   Poll at most once each 2 minutes.
+   `gh pr view <pr> --json state,mergeable,mergeStateStatus,headRefOid,autoMergeRequest`.
+   Poll at most once each 2 minutes. When `state` is `MERGED`, go to "After
+   the merge" in Gate 5. Do not push to the branch again.
 2. `UNKNOWN` means that GitHub calculates the state. Query again at the
    next poll. Do not act on it.
 3. `CONFLICTING` or `DIRTY` means a merge conflict. Stop the wait. Go to
@@ -103,9 +147,10 @@ wait, do the checks in "While you wait".
 
 ## Gate 4 — Make CI green
 
-The branch protection on `main` requires the `Check` status and resolved
-conversations. It does not require the branch to be up to date with `main`:
-a PR that is behind `main` can merge when it has no merge conflict.
+The rules on `main` require `Check`, `All required checks pass`, `Main history`,
+`NorbiAI review` and resolved conversations. They do not require the branch to be
+up to date with `main`: a PR that is behind `main` can merge when it has no merge
+conflict.
 
 1. Query `mergeable` first, as "While you wait" says. Then watch the
    checks on the head SHA: `gh pr checks <pr> --watch --interval 120`.
@@ -181,7 +226,14 @@ Then let CI run in full on the child.
 
 ## Gate 5 — Merge
 
-Merge only when all of these are true on the same head SHA:
+With auto-merge on, wait for GitHub to merge. Do not send a merge command.
+When every check is green and the PR is still open after 5 minutes, look for an
+open conversation, a merge conflict, or an `autoMergeRequest` that is `null`.
+
+### Direct merge
+
+Use this only when auto-merge is off and the PR is already `CLEAN`. Merge only
+when all of these are true on the same head SHA:
 
 - `gh pr view <pr> --json mergeStateStatus,reviewDecision,statusCheckRollup`
   shows `mergeStateStatus` `CLEAN`. `DIRTY` means a merge conflict: go back
@@ -197,14 +249,30 @@ gh pr merge <pr> --squash --match-head-commit <head-sha>
 ```
 
 `--match-head-commit` stops the merge when a new push arrived after your
-last check. The repository deletes the remote branch after the merge.
+last check.
+
+When the command gives a 5xx or `Merge already in progress`, GitHub can still
+do the merge, or can keep the stopped merge as active for some time:
+
+1. Do not send the command again at once. Wait 5 minutes.
+2. Run `gh pr view <pr> --json state,mergeStateStatus,headRefOid`, and look for
+   the change on `origin/main` after `git fetch origin main`. When it is there,
+   the merge is done.
+3. When the PR is still open and `CLEAN` on the same head, send the command
+   once. Do at most 3 tries, with 5, 10 and 20 minutes between them.
+4. When the last try fails, merge `origin/main` into the branch and push. Turn
+   on auto-merge for the new head as Gate 2 says. Then go back to Gate 3.
+
+### Rules for each merge
+
+The repository deletes the remote branch after the merge.
 
 Do not use `--admin`. Do not bypass branch protection. Do not delete this
 worktree or the local branch. Only the users on the push allowlist of `main`
 can merge, and the protection also applies to admins. When the merge fails
 on a push restriction, give the PR to a maintainer.
 
-After the merge:
+### After the merge
 
 1. Run `gh pr view <pr> --json state,mergeCommit` and confirm `MERGED`.
 2. Run `git fetch origin main` and confirm that `origin/main` contains the

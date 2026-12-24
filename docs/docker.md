@@ -487,6 +487,7 @@ environment of OpenBot, so they can read these values.
 | `OPENBOT_AUTH_API_URL` | Another account server, for example a [self-hosted account service](self-hosting.md). |
 | `OPENBOT_REMOTE_SIGNAL_URL` | The Signal of a [self-hosted account service](self-hosting.md#4-start-the-app), as a `wss:` URL. Set it together with `OPENBOT_AUTH_API_URL`. Without that variable, OpenBot does not start. |
 | `OPENBOT_DISPLAY_SIZE` | The size of the virtual display that computer use reads, as `WIDTHxHEIGHT` from 640x480 to 2576x2576. The default is 1280x800. A value that is not valid writes a warning in `docker logs`, and the container starts with 1280x800. See [Display size](self-hosted-server.md#display-size) for when to use 1920x1080. `docker/instances/compose.yaml` does not pass it, so an instance uses 1280x800. |
+| `OPENBOT_UMASK` | The file mask of OpenBot and its agents, as an octal number such as `027`. The default is `077`: new files are readable only by the user of OpenBot. Set `027` so that the group of a shared folder can read new files. The group can then also read the data of OpenBot in `/data`, such as the browser sign-ins. The mask must give the owner all access and other users no write access. A value that is not valid writes a warning in `docker logs`, and the container starts with `077`. The keyring and the start files stay readable only by the user of OpenBot. |
 | `OPENBOT_SETUP_PAGE_PORT` | A port from 1024 to 65535 for the [setup page](umbrel.md#the-setup-page), which signs the server in from a browser. The Umbrel app sets it. Publish the port only behind a proxy that asks for a password: any client that reaches it can sign in a server that is signed out. |
 
 ## Security
@@ -567,8 +568,8 @@ that it can make a user namespace, starts D-Bus, two virtual displays and the ke
 becomes OpenBot with `OPENBOT_SERVER=1`. OpenBot shows its windows on `:0`, at 1280x800. The agents
 work on `:1`, at the size of `OPENBOT_DISPLAY_SIZE`, which the script names in
 `OPENBOT_AGENT_DISPLAY`. Computer Use and remote desktop use `:1`, so they do not show the OpenBot
-window. `:1` has a window manager (Openbox, from `openbot-desktop`), which tini adopts as it adopts
-Xvfb. On a stop, tini gives the signal to OpenBot and waits for it.
+window. `:1` has a window manager (Openbox) and a panel (`tint2`), both from `openbot-desktop`, which
+tini adopts as it adopts Xvfb. On a stop, tini gives the signal to OpenBot and waits for it.
 `/opt/OpenBot/hosted/mode` is `container`, so the `openbot` command talks to the control socket and
 does not use systemd.
 
@@ -602,7 +603,10 @@ does not use systemd.
 - The Openbox desktop on `:1` was tested in Ubuntu 24.04 and 26.04 containers (arm64) with the
   steps of `openbot-container` and a stand-in for OpenBot: the background, the menu, the terminal
   and the file manager, focus, Alt+Tab, Alt+F4, title bar drag, maximize, the close button, and a
-  restart after a kill. The image itself was not built with it.
+  restart after a kill. The image itself was not built with it. The panel was tested in an Ubuntu
+  24.04 (x64) file system with the packages of the image, through a remote desktop session from a
+  joined desktop client, and on Ubuntu 22.04 with the pinned Computer Use driver. It was not tested in
+  the image itself.
 - Not tested: a Codex agent with Workspace only access in a container. Codex runs its commands in
   bubblewrap, which mounts its root in a user namespace. The seccomp profile allows `mount` only with
   `CAP_SYS_ADMIN` and always refuses `pivot_root`, and the `docker-default` AppArmor profile refuses
@@ -610,3 +614,8 @@ does not use systemd.
   (`bwrap: Failed to make / slave: Operation not permitted`, #9694). The chat then shows a warning
   that tells the user to choose Ask first or Full access. Agents with these two options do not use
   bubblewrap.
+- A Claude agent with Workspace only access also runs its commands in bubblewrap, and fails in the
+  same way (#32481). For a command whose exit code 1 is a normal result, such as `grep` or `diff`,
+  Claude Code returns this failure as a result that is not an error, so OpenBot looks for the
+  bubblewrap failure in each command result. The chat then shows a warning that tells the user to
+  choose Full access or another provider.

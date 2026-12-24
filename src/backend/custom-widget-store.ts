@@ -387,6 +387,23 @@ export class CustomWidgetStore {
     );
   }
 
+  addOwner(currentId: string, ownerId: string): Effect.Effect<void, StoredStateFailure> {
+    return this.#enqueue(
+      Effect.suspend(() => {
+        const { revision, widgets } = this.#state;
+        if (!widgets.some((widget) => widget.ownerIds.includes(currentId))) return Effect.void;
+        return this.#commit({
+          revision: revision + 1,
+          widgets: widgets.map((widget) =>
+            widget.ownerIds.includes(currentId)
+              ? { ...widget, ownerIds: [...new Set([...widget.ownerIds, ownerId])] }
+              : widget,
+          ),
+        });
+      }),
+    );
+  }
+
   remove(widgetId: string): Effect.Effect<void, StoredStateFailure> {
     return this.#enqueue(
       Effect.gen({ self: this }, function* () {

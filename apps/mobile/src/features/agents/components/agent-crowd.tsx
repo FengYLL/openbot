@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
-import { useMotionPreference } from "@/shared/lib/motion";
+import { useLoopingMotionPreference } from "@/shared/lib/motion";
 import { CalendarCheck, Code, type OpenBotIcon, PenLine, Search } from "@/shared/ui/icons";
 
 const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
@@ -230,7 +230,7 @@ export function AgentCrowd({
   instant?: boolean;
 }) {
   const focused = useIsFocused();
-  const faces = useMotionPreference("agentFaces");
+  const faces = useLoopingMotionPreference("agentFaces");
   const floats = motion === "full" && faces;
   const [area, setArea] = useState({ width: 0, height: 0 });
   const reach = Math.max(area.width, area.height) * 0.9;

@@ -21,7 +21,7 @@ export const INPUT_LIMITS = {
   agentInstructionsFile: 32_000,
   sharedInstructionsText: 8_000,
   agentMemories: 64,
-  agentSkills: 32,
+  agentSkills: 256,
   sharedTables: 64,
   sharedTableName: 64,
   channelMemories: 32,

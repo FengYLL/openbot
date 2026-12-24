@@ -14,9 +14,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "請在防火牆中允許 Chrome。",
   "extension.signIn.connected": "已連線到 OpenBot",
   "extension.home.settings": "設定",
+  "extension.chat.queued": "排隊中",
+  "extension.chat.sendNowFailed": "現在無法傳送這條訊息。助手完成後會收到它。",
   "extension.browser.shareTabs": "共享瀏覽器分頁",
   "extension.browser.shareTabsDescription":
     "允許助手檢視已開啟分頁的標題及不含查詢引數的頁面地址，並在使用分頁前先徵得同意。",
+  "extension.browser.action.select": "在 {detail} 中選擇選項",
   "extension.signIn.withApp": "傳送到我的 OpenBot 應用",
   "extension.signIn.appDescription": "我們會向你電腦和手機上的 OpenBot 傳送登入請求。",
   "extension.signIn.email": "電子郵件",
@@ -30,6 +33,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "請求已過期",
   "extension.signIn.expiredBody": "5 分鐘內無人回應。沒有人登入。",
   "extension.signIn.rateLimited": "登入請求過多。請在 {minutes} 分鐘後重試。",
+  "extension.signIn.appHint":
+    "只有使用你輸入的電子郵件的 OpenBot 應用會收到請求。請在 OpenBot 的「設定 → 個人資料」中檢查電子郵件。如果那裡的登入請求已暫停，請點選「重新開啟」。",
   "extension.obsidian.open": "開啟聊天",
   "extension.obsidian.ask": "詢問所選文字",
   "extension.obsidian.service": "帳戶服務網址",

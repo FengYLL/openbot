@@ -10,13 +10,14 @@ import {
   decodeAssistanceResponse,
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { createFormat, TRANSLATED_LOCALES, type TranslatedLocale, translateFor } from "@openbot/i18n";
-import { followUpSourceStatus } from "@openbot/team-client/follow-ups";
+import { followUpSourceStatus, primaryAgentChoice, primaryAgentUndo } from "@openbot/team-client/follow-ups";
 import { Effect } from "effect";
+import { proactivityToolSchema, runProactivityTool } from "../src/backend/agent/proactivity-tools";
 import { sideSessionUsageObserver } from "../src/backend/agent/usage-collection";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { AssistanceRequest } from "../src/backend/follow-ups/assistance-review";
 import { DAY, HOUR, iso, MINUTE } from "../src/backend/follow-ups/policy";
-import { prompt } from "../src/backend/follow-ups/review";
+import { prompt, type ReviewResult } from "../src/backend/follow-ups/review";
 import { FollowUps, type FollowUpsOptions } from "../src/backend/follow-ups/service";
 import type { MailCheck } from "../src/backend/follow-ups/sources";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -86,6 +87,7 @@ const sharedSessions: string[] = [];
 let duringReview: (() => Promise<void>) | undefined;
 let hook: (request: AssistanceRequest) => void = () => {};
 let reply: (request: AssistanceRequest) => unknown = () => none;
+let standardReply: ReviewResult = none;
 
 function usageReporter(sessionId: string, source = agent) {
   const observe = sideSessionUsageObserver(
@@ -185,7 +187,7 @@ function open() {
           }
         }
         legacy++;
-        return none;
+        return standardReply;
       }),
     compose: () => Effect.die("unexpected composition"),
     turn: () => Effect.die("unexpected full turn"),
@@ -2499,7 +2501,7 @@ try {
     needsReview = true,
   ) {
     await freshDay(iso(calendarDate));
-    calendarDate += 14 * DAY;
+    calendarDate += 7 * DAY;
     await choose({ contact: false });
     const before = starts.length;
     const label = lines.join(" ");
@@ -2597,12 +2599,14 @@ try {
   pass("Keep an ambiguous short draft. Correct a different script without changing the explanation");
   await reviewPlans([schedules.es.joined.replace("y tengo", "pero mi hermana tiene")], "es", schedules.es, null, false);
   await reviewPlans([schedules.fr.joined.replace("et j’ai", "et ma sœur a")], "fr", schedules.fr, null, false);
+  await reviewPlans([schedules.id.joined.replace("dan saya", "dan adik saya")], "id", schedules.id, null, false);
   await reviewPlans([schedules.zh.joined.replace("但我", "但我昨天")], "zh", schedules.zh, null, false);
   pass("Do not use a relative's meeting or a past appointment as today's conflict");
 
   for (const [locale, relative] of [
     ["es", "mi hermana"],
     ["fr", "ma sœur"],
+    ["id", "adik saya"],
   ] as const) {
     const example = schedules[locale];
     await reviewPlans(
@@ -2614,9 +2618,94 @@ try {
   }
   pass("A meeting with a relative belongs to the user");
 
+  await reviewPlans([schedules.en.joined.replace("Kai", "Dan")], "en", schedules.fr, corrected("en"));
+  await reviewPlans(
+    [schedules.en.joined.replace("Kai", "a runner with 2 sore feet")],
+    "en",
+    schedules.fr,
+    corrected("en"),
+  );
+  await reviewPlans(
+    [
+      "Domani arrivo a Milano alle 14:20 per un viaggio di lavoro.",
+      "Domani ho una riunione di lavoro a Roma alle 13:35.",
+    ],
+    "it",
+    null,
+    null,
+    false,
+  );
+  pass("Keep the English name Dan and ignore the Italian phrase di lavoro when comparing cities");
+
+  const bandung = schedules.id.arrival.replace("Berlin", "stasiun Bandung");
+  await reviewPlans([bandung, schedules.id.meeting.replace("Berlin", "stasiun Jakarta")], "id", null, null, false);
+  await reviewPlans([bandung, schedules.id.meeting.replace("Berlin", "Bandung")], "id", schedules.en, corrected("id"));
+  pass("Compare Indonesian stations by city");
+
+  for (const word of ["sana", "sini", "situ"]) {
+    const train = `Kereta saya ke Berlin tiba di ${word} besok pukul 14.20.`;
+    const meeting = `Besok saya ke Jakarta dan bertemu Kai di ${word} pukul 13.35.`;
+    await reviewPlans([train, schedules.id.meeting], "id", schedules.en, corrected("id"));
+    await reviewPlans([train, meeting], "id", null, null, false);
+  }
+  pass("Use the city name when an Indonesian plan also says here or there");
+
+  const [jakartaFlight, jakartaMeeting] = schedules.id.another;
+  for (const [arrival, meeting] of [
+    ["2.20 siang", "13.35"],
+    ["14.20", "1.35 siang"],
+    ["14.20 siang", "13.35"],
+    ["19.20", "6.35 malam"],
+    ["01.15", "12.30 malam"],
+    ["8.15 pagi", "07.30"],
+    ["5.20 sore", "16.35"],
+  ] as const) {
+    await reviewPlans(
+      [jakartaFlight.replace("14.20", arrival), jakartaMeeting.replace("pukul 13.35", `jam ${meeting}`)],
+      "id",
+      schedules.id,
+      schedules.id,
+    );
+  }
+  pass("Use the Indonesian time of day to read the hour");
+  await reviewPlans([jakartaFlight.replace("14.20", "14.20 WIB"), jakartaMeeting], "id", null, null, false);
+  await reviewPlans([jakartaFlight, jakartaMeeting.replace("13.35", "13.35 WITA")], "id", null, null, false);
+  await reviewPlans([jakartaFlight.replace("14.20", "2.20 siang WIT"), jakartaMeeting], "id", null, null, false);
+  pass("Skip Indonesian plans with an explicit time zone");
+
+  await reviewPlans(schedules.id.another, "id", schedules.id, schedules.id);
+  const jakartaOffers = (await snapshot()).offers;
+  const jakartaReviews = starts.length;
+  for (const confirmation of [
+    "Rapat saya di Jakarta besok pukul 13.35 tidak dibatalkan.",
+    "Pesawat saya mendarat di Jakarta besok pukul 14.20 tidak terlambat.",
+  ]) {
+    say(confirmation);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, jakartaOffers, confirmation);
+  }
+  say("Rapat saya di Jakarta besok pukul 13.35 dibatalkan.");
+  await fire();
+  assert.deepEqual((await snapshot()).offers, []);
+  assert.equal(starts.length, jakartaReviews);
+  pass("An Indonesian confirmation keeps the conflict until the meeting is cancelled");
+
+  await reviewPlans([schedules.id.arrival, schedules.id.meeting], "id", schedules.id, schedules.id);
+  const kaiOffers = (await snapshot()).offers;
+  const kaiReviews = starts.length;
+  say("Saya batal bertemu Mia.");
+  await fire();
+  assert.deepEqual((await snapshot()).offers, kaiOffers);
+  say("Saya batal bertemu dengan Kai.");
+  await fire();
+  assert.deepEqual((await snapshot()).offers, []);
+  assert.equal(starts.length, kaiReviews);
+  pass("An Indonesian cancellation names the person whose meeting was cancelled");
+
   for (const [locale, confirmation, denial] of [
     ["de", "keine Verspätung", schedules.de.arrival.replace("in Berlin", "nicht in Berlin")],
     ["fr", "pas de retard", schedules.fr.arrival.replace("arrive", "n’arrive pas")],
+    ["id", "tidak terlambat", schedules.id.arrival.replace("tiba", "tidak tiba")],
   ] as const) {
     const example = schedules[locale];
     await reviewPlans([example.arrival, example.meeting], locale, example, example);
@@ -2848,11 +2937,13 @@ try {
 
   await freshDay("2035-02-05T09:00:00Z");
   const guest = "member-without-a-primary-agent";
-  const canPromise = () =>
-    service
-      .chatGuidance(agent.id, agent.threadId, guest, "I will send my quote by 14:00 today.")
-      ?.includes("I'll check in before then.");
+  const canPromise = (message = "I will send my quote by 14:00 today.") =>
+    service.chatGuidance(agent.id, agent.threadId, guest, message)?.includes("I'll check in before then.");
   assert.equal(canPromise(), true);
+  assert.equal(canPromise("I will send my 30 min recording by 14:00 today."), true);
+  assert.equal(canPromise("I will send my 30 min recording by 14:00."), false);
+  assert.equal(canPromise("Saya akan mengirim rekaman saya hari Min pukul 14.00."), true);
+  pass("A duration in minutes does not set a Sunday deadline");
   const beforeShared = legacy;
   charge = 0.35;
   assert.equal((await snapshot()).account?.dailyLimitCents, null);
@@ -3004,6 +3095,81 @@ try {
   assert.equal(service.list(guest).pending, 0);
   assert.equal((await snapshot(guest)).issue, null);
   pass("An incomplete cost report stops retries until the next cost period or until the owner removes the limit");
+
+  now += DAY;
+  const leeWork = "I will send the invoice for P-251.";
+  const adaWork = "I need a specification for project P-250.";
+  standardReply = {
+    items: [
+      {
+        source: 0,
+        topic: "commitment",
+        title: "Send the invoice",
+        reason: "The customer waits.",
+        evidence: leeWork,
+        due: null,
+        dateQuote: null,
+        draft: null,
+        replaces: null,
+      },
+    ],
+    resolved: [],
+  };
+  say(leeWork, owner, second);
+  await fire();
+  standardReply = none;
+  reply = () => nextStep(adaWork);
+  say(adaWork);
+  await fire();
+  reply = () => none;
+  const openWork = (evidence: string) => {
+    const item = service.list(owner).items.find((row) => row.evidence === evidence);
+    assert.ok(item);
+    return item;
+  };
+  const tool = (args: unknown, agentId = agent.id) =>
+    runProactivityTool(service, proactivityToolSchema.parse(args), {
+      memberId: owner,
+      agentId,
+      agentName: (id) => id,
+    });
+  const listedIds = (agentId: string) => {
+    const response = tool({ action: "list" }, agentId);
+    assert.ok(response.success);
+    const text = JSON.stringify(response.contentItems);
+    return [openWork(adaWork), openWork(leeWork)].map((item) => text.includes(item.id));
+  };
+  assert.deepEqual(listedIds(agent.id), [true, true]);
+  assert.deepEqual(listedIds(second.id), [false, true]);
+  assert.equal(tool({ action: "done", ids: [openWork(adaWork).id] }, second.id).success, false);
+  assert.equal(openWork(adaWork).state, "open");
+  sharing = true;
+  assert.equal(tool({ action: "done", ids: [openWork(leeWork).id] }).success, false);
+  assert.equal(openWork(leeWork).state, "open");
+  sharing = false;
+  assert.equal(tool({ action: "done", ids: [openWork(leeWork).id] }).success, true);
+  assert.equal(openWork(leeWork).state, "done");
+  pass(
+    "The primary agent lists and finishes the work of every agent in a private chat. Another agent gets only its own work",
+  );
+
+  const beforePrimary = await snapshot();
+  const primary = primaryAgentChoice(beforePrimary, second.id);
+  assert.ok(primary.kind === "change");
+  const chosen = await snapshot(owner, primary.change);
+  assert.equal(chosen.settings.agentId, second.id);
+  const reserve = beforePrimary.settings.reservePercent === 20 ? 30 : 20;
+  const adjusted = await snapshot(owner, {
+    kind: "settings",
+    revision: chosen.revision,
+    settings: { ...chosen.settings, reservePercent: reserve },
+  });
+  const undo = primaryAgentUndo(beforePrimary, adjusted, second.id);
+  assert.ok(undo);
+  const undone = await snapshot(owner, undo);
+  assert.deepEqual(undone.settings, { ...beforePrimary.settings, reservePercent: reserve });
+  assert.equal(primaryAgentUndo(beforePrimary, undone, second.id), null);
+  pass("Undo of the primary agent keeps a later settings change and does nothing after another agent change");
 
   writeFileSync(
     join(output, "report.json"),

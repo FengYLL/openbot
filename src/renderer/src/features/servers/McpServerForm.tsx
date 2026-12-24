@@ -1,4 +1,5 @@
 import { sameSignInAddress, withOwnMcpAccount } from "@openbot/contracts/mcp-accounts";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import {
   Button,
   Field,
@@ -20,6 +21,8 @@ import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import {
   asksForSignInApp,
+  endsWithoutSignIn,
+  holdSignInAppNeed,
   type McpServerTools,
   mcpTestTone,
   type SettledTest,
@@ -44,6 +47,7 @@ import {
 export interface McpServerFormProps {
   tools: McpServerTools;
   id: string | null;
+  draft?: McpInstallServer | undefined;
   onClose: (saved: McpServerConfig | null) => void;
 }
 
@@ -71,8 +75,11 @@ export function McpServerForm(props: McpServerFormProps) {
     const stored = props.id === null ? undefined : props.tools.servers().find((candidate) => candidate.id === props.id);
     return stored ? mcpConfigDraft(stored) : emptyMcpConfig();
   });
+  const linked = untrack(() =>
+    props.id === null && props.draft ? { name: props.draft.name, url: props.draft.url } : undefined,
+  );
   const [state, setState] = createStore<McpFormState>({
-    draft: start,
+    draft: linked ? { ...start, transport: "http", name: linked.name, url: linked.url } : start,
     baseline: mcpConfigDraft(start),
     touched: false,
     saving: false,
@@ -199,7 +206,10 @@ export function McpServerForm(props: McpServerFormProps) {
     let saved: McpServerConfig | null = null;
     try {
       if ((await signInAppReady()) && (!connects || (await connectBeforeSave(tested)))) {
+        const shown = test();
+        const hasSignInApp = state.signInAppSaved && !signInAppUrlChanged();
         saved = await props.tools.save(submitted());
+        if (shown && !hasSignInApp && endsWithoutSignIn(shown)) holdSignInAppNeed(saved, shown);
       }
     } catch (error) {
       setState((current) => {
@@ -227,6 +237,7 @@ export function McpServerForm(props: McpServerFormProps) {
     }
     if (result.kind !== "sign-in" || !runs.canSignIn(state.draft)) return true;
     const signedIn = await signInDraft();
+    if (runs.takesSignInApp(submitted()) && endsWithoutSignIn(signedIn)) return true;
     if (signedIn?.status === "failed")
       setState((current) => {
         current.error = signedIn.error;

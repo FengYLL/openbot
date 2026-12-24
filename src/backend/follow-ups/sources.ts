@@ -9,9 +9,17 @@ import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import type { OpenBotDatabase } from "../openbot-database";
 import { fingerprint } from "./assistance-store";
+import type { CalendarCheck } from "./calendar";
 import { DAY, HOUR, iso, MINUTE } from "./policy";
 import { insertEntry, itemCapacity, safeItem } from "./review";
-import type { FollowUpEntry, FollowUpMail, FollowUpPull, FollowUpSignal, FollowUpState } from "./store";
+import {
+  type FollowUpEntry,
+  type FollowUpMail,
+  type FollowUpPull,
+  type FollowUpSignal,
+  type FollowUpState,
+  mailPairs,
+} from "./store";
 
 export interface MailArrival {
   accountId: string;
@@ -40,6 +48,7 @@ export interface FollowUpSources {
   active(memberId: string): boolean;
   canStart?(memberId: string): boolean;
   memberAccountId?(memberId: string): string | null;
+  memberFormerIds?(memberId: string): readonly string[];
   canChat(memberId: string, agentId: string): boolean;
   soleViewer?(memberId: string, agentId: string): boolean;
   canUseConnectors(memberId: string): boolean;
@@ -49,6 +58,10 @@ export interface FollowUpSources {
   readMail(ref: FollowUpMail, verifySender?: boolean): Effect.Effect<MailCheck, unknown>;
   githubAvailable(): boolean;
   readPull(repo: string, number: number): Effect.Effect<PullCheck, unknown>;
+  allowsGitHub?(agentId: string): boolean;
+  calendars?(): { id: string; name: string; ready: boolean }[] | null;
+  readCalendar?(calendarId: string, from: number, to: number): Effect.Effect<CalendarCheck, unknown>;
+  allowsCalendar?(calendarId: string, agentId: string): boolean;
 }
 
 export function mailboxLabels(boxes: readonly FollowUpMailbox[], redact: (text: string) => string) {
@@ -184,6 +197,11 @@ export function messageOwner(message: ConversationMessage): string | null {
   return message.senderMember?.id ?? SIGNED_OUT_CHANNEL_MEMBER_ID;
 }
 
+export function isAgentResult(message: ConversationMessage): boolean {
+  if (message.status !== "completed" || message.itemType || message.routine || !message.text.trim()) return false;
+  return message.source === "agent" || (message.author === "assistant" && message.source !== "system");
+}
+
 export function chatSignal(agent: AgentSummary, message: ConversationMessage): FollowUpSignal {
   return {
     agentId: agent.id,
@@ -249,43 +267,59 @@ export function recentSignals(
 
 export function selected(state: FollowUpState, settings: FollowUpSettings): FollowUpState {
   const has = (id: string) => settings.agentIds === null || settings.agentIds.includes(id);
-  const allowMail = (mail: FollowUpMail | null, agentId: string) =>
-    !mail || (mail.mailboxId === settings.mailboxId && agentId === settings.mailAgentId);
   const waiting = settings.topics.includes("waiting");
+  const parked = state.parked;
+  const keepHidden = (id: string) => has(id) || !!parked?.agentIds.includes(id);
+  const mailboxes = state.mailboxes?.filter(
+    (source) => keepHidden(source.agentId) && source.mailboxId !== settings.mailboxId,
+  );
+  const calendars = state.calendars?.filter((source) => keepHidden(source.agentId));
+  const pairs = mailPairs({ settings, mailboxes });
+  const reads = (mailboxId: string, agentId: string) =>
+    pairs.some((pair) => pair.mailboxId === mailboxId && pair.agentId === agentId);
+  const allowMail = (mail: FollowUpMail | null, agentId: string) => !mail || reads(mail.mailboxId, agentId);
   const pending = state.pending.filter(
     ({ agentId, mail }) => has(agentId) && (!mail || (waiting && allowMail(mail, agentId))),
   );
-  const parked = state.parked;
-  const keepHidden = (id: string) => has(id) || !!parked?.agentIds.includes(id);
+  const allowCalendar = ({ calendar, item }: FollowUpEntry) =>
+    !calendar ||
+    !!calendars?.some((source) => source.calendarId === calendar.calendarId && source.agentId === item.agentId);
   const parkedMail = !settings.mailboxId && parked?.mail && keepHidden(parked.mail.agentId) ? parked.mail : null;
   const keepMail = (mail: FollowUpMail | null, agentId: string) =>
-    !mail || (mail.mailboxId === parkedMail?.mailboxId && agentId === parkedMail.agentId);
+    allowMail(mail, agentId) || (mail?.mailboxId === parkedMail?.mailboxId && agentId === parkedMail?.agentId);
   const keepWait = (entry: FollowUpEntry) => {
     if (!entry.wait && !entry.previous?.wait) return entry;
-    const account = settings.mailboxId ?? parkedMail?.mailboxId;
-    const agent = settings.mailAgentId ?? parkedMail?.agentId;
-    const allowed = account && agent === entry.item.agentId;
+    const { agentId } = entry.item;
+    const allowed = (wait: FollowUpEntry["wait"]) =>
+      !!wait &&
+      (reads(wait.mailboxId, agentId) || (wait.mailboxId === parkedMail?.mailboxId && agentId === parkedMail.agentId));
     const previous = entry.previous;
     return {
       ...entry,
-      wait: allowed && entry.wait?.mailboxId === account ? entry.wait : undefined,
-      previous:
-        previous?.wait && (!allowed || previous.wait.mailboxId !== account)
-          ? { ...previous, wait: undefined }
-          : previous,
+      wait: allowed(entry.wait) ? entry.wait : undefined,
+      previous: previous?.wait && !allowed(previous.wait) ? { ...previous, wait: undefined } : previous,
     };
   };
   return {
     ...state,
     settings,
+    cleared: state.cleared && {
+      ...state.cleared,
+      items: state.cleared.items.map((row) => ({ ...row, entry: keepWait(row.entry) })),
+    },
+    mailboxes: mailboxes?.length ? mailboxes : undefined,
+    calendars: calendars?.length ? calendars : undefined,
     pending,
     reviewAt: pending.length ? state.reviewAt : null,
     watches: settings.github ? state.watches.filter((pull) => has(pull.agentId)) : [],
     unwatched: settings.github ? state.unwatched?.filter((entry) => keepHidden(entry.pull.agentId)) : undefined,
     items: state.items
       .filter(
-        ({ item, mail }) =>
-          has(item.agentId) && allowMail(mail, item.agentId) && (item.source !== "github" || settings.github),
+        (entry) =>
+          has(entry.item.agentId) &&
+          allowMail(entry.mail, entry.item.agentId) &&
+          allowCalendar(entry) &&
+          (entry.item.source !== "github" || settings.github),
       )
       .map(keepWait),
     parked: parked && {
@@ -297,8 +331,11 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
       ),
       items: parked.items
         .filter(
-          ({ item, mail }) =>
-            keepHidden(item.agentId) && keepMail(mail, item.agentId) && (item.source !== "github" || settings.github),
+          (entry) =>
+            keepHidden(entry.item.agentId) &&
+            keepMail(entry.mail, entry.item.agentId) &&
+            allowCalendar(entry) &&
+            (entry.item.source !== "github" || settings.github),
         )
         .map(keepWait),
       watches: settings.github ? parked.watches.filter((pull) => keepHidden(pull.agentId)) : [],
@@ -334,18 +371,20 @@ export function recordReview(state: FollowUpState, signal: FollowUpSignal, now: 
 export function reviewSchedule(pending: readonly FollowUpSignal[], at: string) {
   const collect = new Map<string, string>();
   const retry = new Map<string, string>();
+  const batchKey = ({ agentId, result }: FollowUpSignal) => JSON.stringify([agentId, result === true]);
   for (const signal of pending) {
     if (signal.mail) continue;
-    const { agentId, retryAt } = signal;
+    const { retryAt } = signal;
+    const key = batchKey(signal);
     const until = signal.collectUntil ?? at;
-    const earliest = collect.get(agentId);
-    if (!earliest || until < earliest) collect.set(agentId, until);
-    if (retryAt && retryAt > (retry.get(agentId) ?? at)) retry.set(agentId, retryAt);
+    const earliest = collect.get(key);
+    if (!earliest || until < earliest) collect.set(key, until);
+    if (retryAt && retryAt > (retry.get(key) ?? at)) retry.set(key, retryAt);
   }
   let next: string | null = null;
   const available = pending.filter((signal) => {
-    const until = (signal.mail ? signal.collectUntil : collect.get(signal.agentId)) ?? at;
-    const after = signal.mail ? signal.retryAt : retry.get(signal.agentId);
+    const until = (signal.mail ? signal.collectUntil : collect.get(batchKey(signal))) ?? at;
+    const after = signal.mail ? signal.retryAt : retry.get(batchKey(signal));
     const ready = after && after > until ? after : until;
     if (ready <= at) return true;
     if (!next || ready < next) next = ready;

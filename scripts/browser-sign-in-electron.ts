@@ -30,6 +30,7 @@ const { cases, phase, recordCases, currentPhase } = fixtureProgress(runId);
 const SESSION_VALUE = "fixture-session";
 const TOKEN_VALUE = "fixture-token";
 
+let selfPageLoads = 0;
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://fixture");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -67,6 +68,24 @@ const server = createServer((request, response) => {
   if (url.pathname === "/code" && request.method === "POST") {
     response.writeHead(302, { Location: "/feed" });
     response.end();
+    return;
+  }
+  if (url.pathname === "/self" && request.method === "GET") {
+    selfPageLoads += 1;
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>self-form</title><form method="post"><input type="password" name="secret" value="fixture"></form>`,
+    );
+    return;
+  }
+  if (url.pathname === "/guarded") {
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>guarded</title><script>addEventListener("beforeunload", (event) => event.preventDefault());</script>`,
+    );
+    return;
+  }
+  if (url.pathname === "/reject" || url.pathname === "/self") {
+    response.setHeader("Content-Type", "application/json; charset=utf-8");
+    response.end(JSON.stringify({ error: "invalid_grant" }));
     return;
   }
   if (url.pathname === "/other") {
@@ -238,13 +257,17 @@ async function main(): Promise<void> {
     const firstCreated = nextWindow();
     const first = runCauseEffect(signIns.open(target, `${origin}/sign-in`));
     const firstWindow = await firstCreated;
-    const firstSession = firstWindow.webContents.session;
+    await loaded(firstWindow.webContents);
+    assert.deepEqual(await firstWindow.webContents.session.cookies.get({ name: "session" }).then(names), ["session"]);
     const secondCreated = nextWindow();
     const second = runCauseEffect(signIns.open({ ...target, tabId: "other-tab" }, `${origin}/home`));
     await first;
     assert.equal(firstWindow.isDestroyed(), true);
     const secondWindow = await secondCreated;
-    assert.notEqual(secondWindow.webContents.session, firstSession, "The other tab reused the sign-in session.");
+    await loaded(secondWindow.webContents);
+    assert.equal(secondWindow.webContents.getTitle(), "signed-out", "The other tab got the sign-in of the first tab.");
+    assert.deepEqual(await secondWindow.webContents.session.cookies.get({}).then(names), []);
+    assert.equal(await secondWindow.webContents.executeJavaScript('localStorage.getItem("token")'), null);
     assert.deepEqual(signIns.target(), { ...target, tabId: "other-tab", host: "127.0.0.1" });
     await runCauseEffect(signIns.discard());
     await second;
@@ -283,6 +306,80 @@ async function main(): Promise<void> {
     assert.deepEqual(names(await runCauseEffect(signIns.collect())), ["session", "step"]);
     await runCauseEffect(signIns.discard());
     recordCases("close-ends-wait", "close-keeps-session-for-done");
+
+    phase("restart");
+    const restartTarget = { ...target, tabId: "restart-tab" };
+    const restartCreated = nextWindow();
+    let restartEnded = false;
+    const restartOpened = runCauseEffect(signIns.open(restartTarget, `${origin}/welcome`)).then(() => {
+      restartEnded = true;
+    });
+    const restartWindow = await restartCreated;
+    const restartContents = restartWindow.webContents;
+    await titled(restartContents, "welcome-ready");
+    const rejected = loaded(restartContents);
+    await restartContents.loadURL(`${origin}/reject`);
+    await rejected;
+    assert.equal(new URL(restartContents.getURL()).pathname, "/reject");
+    await runCauseEffect(signIns.restart({ ...restartTarget, tabId: "other-tab" }));
+    assert.equal(new URL(restartContents.getURL()).pathname, "/reject", "Another tab restarted the sign-in.");
+    recordCases("restart-other-tab-ignored");
+
+    await restartContents.session.cookies.set({ url: origin, name: "attempt", value: "1" });
+    const restarted = titled(restartContents, "welcome-ready");
+    await runCauseEffect(signIns.restart(restartTarget));
+    await restarted;
+    assert.equal(new URL(restartContents.getURL()).pathname, "/welcome");
+    assert.equal(restartWindow.isDestroyed(), false, "The restart closed the window.");
+    assert.equal(restartEnded, false, "The restart ended the wait.");
+    assert.deepEqual(
+      await restartContents.session.cookies.get({ name: "attempt" }).then(names),
+      ["attempt"],
+      "The restart cleared the session.",
+    );
+    recordCases("restart-loads-first-page", "restart-keeps-window-and-session");
+
+    const restartClosed = closed(restartWindow);
+    restartWindow.close();
+    await restartClosed;
+    await restartOpened;
+    await runCauseEffect(signIns.discard());
+
+    phase("restart-same-address");
+    const selfTarget = { ...target, tabId: "self-tab" };
+    const selfCreated = nextWindow();
+    const selfOpened = runCauseEffect(signIns.open(selfTarget, `${origin}/self#sign-in`));
+    const selfWindow = await selfCreated;
+    const selfContents = selfWindow.webContents;
+    await loaded(selfContents);
+    await submitAndLoad(selfContents);
+    assert.equal(selfContents.getURL(), `${origin}/self#sign-in`);
+    assert.match(await selfContents.executeJavaScript("document.body.innerText"), /invalid_grant/u);
+    const selfRestarted = titled(selfContents, "self-form");
+    await runCauseEffect(signIns.restart(selfTarget));
+    await selfRestarted;
+    assert.equal(selfContents.getURL(), `${origin}/self#sign-in`);
+    assert.equal(selfPageLoads, 2, "The restart did not load the sign-in page again.");
+    recordCases("restart-same-address-with-fragment");
+
+    phase("restart-leave-guard");
+    await selfContents.loadURL(`${origin}/guarded`);
+    assert.equal(await leaveRefused(selfContents, `${origin}/home`), true, "The page did not refuse to be left.");
+    assert.equal(new URL(selfContents.getURL()).pathname, "/guarded");
+    const guardPassed = titled(selfContents, "self-form");
+    await runCauseEffect(signIns.restart(selfTarget));
+    await guardPassed;
+    assert.equal(selfWindow.isDestroyed(), false, "The restart closed the window of a guarded page.");
+    recordCases("restart-passes-leave-guard");
+    await selfContents.loadURL(`${origin}/guarded`);
+    assert.equal(
+      await leaveRefused(selfContents, `${origin}/home`),
+      true,
+      "The leave guard stayed off after a restart.",
+    );
+    recordCases("restart-restores-leave-guard");
+    await runCauseEffect(signIns.discard());
+    await selfOpened;
 
     const report = {
       status: "passed",
@@ -332,6 +429,14 @@ async function submitAndLoad(contents: WebContents): Promise<void> {
   const done = loaded(contents);
   await contents.executeJavaScript("document.forms[0].submit(); true");
   await done;
+}
+
+async function leaveRefused(contents: WebContents, url: string): Promise<boolean> {
+  const asked = new Promise<boolean>((resolve) =>
+    contents.once("will-prevent-unload", (event) => resolve(!event.defaultPrevented)),
+  );
+  await contents.executeJavaScript(`location.href = ${JSON.stringify(url)}; true`, true);
+  return asked;
 }
 
 function titled(contents: WebContents, title: string): Promise<void> {

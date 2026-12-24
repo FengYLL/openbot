@@ -1,11 +1,12 @@
 import { defaultFollowUpPreferences, type FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
+import type { FollowUpControlsChange } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import type {
   FollowUpChange,
   FollowUpInclusion,
   FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
-import type { FollowUpGroup } from "@openbot/team-client/follow-ups";
+import type { FollowUpGroup, FollowUpSourceDraft } from "@openbot/team-client/follow-ups";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -25,6 +26,8 @@ export function useFollowUpServers() {
         const state = serverRowState(current, server.id, (checks) => checks.canUseFollowUps(server.id));
         const hasAssistance =
           serverRowState(current, server.id, (checks) => checks.canUseAssistance(server.id)) === "enabled";
+        const hasControls =
+          serverRowState(current, server.id, (checks) => checks.canUseFollowUpControls(server.id)) === "enabled";
         const unavailable: FollowUpGroup["unavailable"] =
           server.state === "connecting"
             ? "connecting"
@@ -35,6 +38,7 @@ export function useFollowUpServers() {
                 : "update";
         return {
           hasAssistance: !unavailable && hasAssistance,
+          hasControls: !unavailable && hasControls,
           id: server.id,
           name: server.name,
           online: !unavailable,
@@ -48,6 +52,7 @@ export function useFollowUpServers() {
         (entry, i) =>
           entry.server === after[i]?.server &&
           entry.hasAssistance === after[i]?.hasAssistance &&
+          entry.hasControls === after[i]?.hasControls &&
           entry.unavailable === after[i]?.unavailable &&
           entry.online === after[i]?.online,
       ),
@@ -83,10 +88,11 @@ export function useFollowUpActions() {
   const { t, errorMessage } = useText();
   const scope = useQueryScope();
   const client = useQueryClient();
-  const { followUpServer, followUps, proactiveAssistance } = useMobileWorkspaceActions();
+  const { followUpServer, followUps, followUpControls, proactiveAssistance } = useMobileWorkspaceActions();
   const { session, updateProfile, refreshProfile } = useMobileSession();
   const { failure, fail, clear } = useSaveFailure();
   const [pending, setPending] = useState(false);
+  const [draft, setDraft] = useState<FollowUpPreferences | null>(null);
   const lock = useRef(false);
   async function write(run: () => Promise<boolean>) {
     if (lock.current) return false;
@@ -112,8 +118,25 @@ export function useFollowUpActions() {
       } finally {
         await client.invalidateQueries({ queryKey, exact: true });
         void client.invalidateQueries({ queryKey: queryKeys.followUps(scope, serverId), exact: true });
+        void client.invalidateQueries({ queryKey: queryKeys.followUpControls(scope, serverId), exact: true });
       }
     });
+  }
+  async function applyControls(serverId: string, command: FollowUpControlsChange) {
+    try {
+      await followUpControls(serverId, command);
+      return true;
+    } finally {
+      void client.invalidateQueries({ queryKey: queryKeys.assistance(scope, serverId), exact: true });
+      void client.invalidateQueries({ queryKey: queryKeys.followUpServer(scope, serverId), exact: true });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.followUpControls(scope, serverId), exact: true }),
+        client.invalidateQueries({ queryKey: queryKeys.followUps(scope, serverId), exact: true }),
+      ]);
+    }
+  }
+  function controls(serverId: string, command: FollowUpControlsChange) {
+    return write(() => applyControls(serverId, command));
   }
   function include(serverId: string, choice: FollowUpInclusion) {
     return write(async () => {
@@ -125,6 +148,7 @@ export function useFollowUpActions() {
       });
       void client.invalidateQueries({ queryKey: queryKeys.followUps(scope, serverId), exact: true });
       void client.invalidateQueries({ queryKey: queryKeys.assistance(scope, serverId), exact: true });
+      void client.invalidateQueries({ queryKey: queryKeys.followUpControls(scope, serverId), exact: true });
       void client.invalidateQueries({ queryKey: queryKeys.followUpsReady(scope, serverId) });
       if (!client.getQueryState(queryKey)) return true;
       if (!before || client.getQueryData(queryKey) !== before) {
@@ -136,30 +160,42 @@ export function useFollowUpActions() {
       return true;
     });
   }
+  async function applyChange(serverId: string, command: FollowUpChange) {
+    const queryKey = queryKeys.followUps(scope, serverId);
+    const before = client.getQueryData(queryKey);
+    const result = await followUps(serverId, command).catch((error: unknown) => {
+      void client.invalidateQueries({ queryKey, exact: true });
+      throw error;
+    });
+    void client.invalidateQueries({ queryKey: queryKeys.assistance(scope, serverId), exact: true });
+    void client.invalidateQueries({ queryKey: queryKeys.followUpControls(scope, serverId), exact: true });
+    void client.invalidateQueries({ queryKey: queryKeys.followUpServer(scope, serverId), exact: true });
+    if (!client.getQueryState(queryKey)) return result;
+    if (!before || client.getQueryData(queryKey) !== before) {
+      await client.invalidateQueries({ queryKey, exact: true });
+      return result;
+    }
+    await client.cancelQueries({ queryKey, exact: true });
+    if (client.getQueryData(queryKey) !== before) return result;
+    client.setQueryData(queryKey, result);
+    client.setQueriesData(syncedFollowUps(scope, serverId), result.settings.enabled && result.today.length > 0);
+    return result;
+  }
   function change(serverId: string, command: FollowUpChange) {
     return write(async () => {
-      const queryKey = queryKeys.followUps(scope, serverId);
-      const before = client.getQueryData(queryKey);
-      const result = await followUps(serverId, command).catch((error: unknown) => {
-        void client.invalidateQueries({ queryKey, exact: true });
-        throw error;
-      });
-      void client.invalidateQueries({ queryKey: queryKeys.assistance(scope, serverId), exact: true });
-      void client.invalidateQueries({ queryKey: queryKeys.followUpServer(scope, serverId), exact: true });
-      if (!client.getQueryState(queryKey)) return true;
-      if (!before || client.getQueryData(queryKey) !== before) {
-        await client.invalidateQueries({ queryKey, exact: true });
-        return true;
-      }
-      await client.cancelQueries({ queryKey, exact: true });
-      if (client.getQueryData(queryKey) !== before) return true;
-      client.setQueryData(queryKey, result);
-      client.setQueriesData(syncedFollowUps(scope, serverId), result.settings.enabled && result.today.length > 0);
+      await applyChange(serverId, command);
       return true;
+    });
+  }
+  function saveSettings(serverId: string, command: FollowUpChange, sources?: FollowUpSourceDraft) {
+    return write(async () => {
+      const { revision } = await applyChange(serverId, command);
+      return sources ? applyControls(serverId, { kind: "sources", revision, ...sources }) : true;
     });
   }
   function save(preferences: FollowUpPreferences) {
     return write(async () => {
+      setDraft(preferences);
       try {
         const result = await updateProfile({ followUpPreferences: preferences });
         if (!result.user.followUpPreferences || result.user.id !== session?.user.id)
@@ -168,12 +204,16 @@ export function useFollowUpActions() {
       } catch (error) {
         await refreshProfile().catch(() => undefined);
         throw error;
+      } finally {
+        setDraft(null);
       }
     });
   }
   const preferences =
-    session?.user.followUpPreferences ?? defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  return { assistance, change, include, save, pending, failure, preferences, clear };
+    draft ??
+    session?.user.followUpPreferences ??
+    defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return { assistance, change, controls, include, save, saveSettings, pending, failure, preferences, clear };
 }
 
 export function useFollowUpSelection() {
@@ -211,7 +251,7 @@ export function usePersonalFollowUps() {
   const servers = useFollowUpServers();
   const scope = useQueryScope();
   const actions = useFollowUpActions();
-  const { followUps, proactiveAssistance } = useMobileWorkspaceActions();
+  const { followUps, followUpControls, proactiveAssistance } = useMobileWorkspaceActions();
   const online = servers.filter((server) => server.online);
   const queries = useQueries({
     queries: online.map((server) => ({
@@ -230,27 +270,42 @@ export function usePersonalFollowUps() {
       gcTime: 0,
     })),
   });
-  const groups: FollowUpGroup[] = servers.map((server) => {
+  const controlled = online.filter((server) => server.hasControls);
+  const controls = useQueries({
+    queries: controlled.map((server) => ({
+      queryKey: queryKeys.followUpControls(scope, server.id),
+      queryFn: () => followUpControls(server.id),
+      retry: false,
+      gcTime: 0,
+    })),
+  });
+  const groups = servers.map((server) => {
     const query = queries[online.findIndex((current) => current.id === server.id)];
     const suggestions = assistance[supported.findIndex((current) => current.id === server.id)];
+    const extras = controls[controlled.findIndex((current) => current.id === server.id)];
     return {
       ...server,
+      controls: extras?.isSuccess && query?.isSuccess ? extras.data : null,
       assistance: suggestions?.isSuccess && query?.isSuccess ? suggestions.data : null,
-      snapshot: query?.isSuccess && !suggestions?.isPending ? query.data : null,
+      snapshot: query?.isSuccess && !suggestions?.isPending && !extras?.isPending ? query.data : null,
       failed: query?.isError ?? false,
-    };
+    } satisfies FollowUpGroup;
   });
   const retry = () => {
     for (const query of queries) if (query.isError) void query.refetch();
     for (const query of assistance) if (query.isError) void query.refetch();
+    for (const query of controls) if (query.isError) void query.refetch();
   };
   return {
     ...actions,
     groups,
     retry,
     assistanceFailed: (id: string) => assistance[supported.findIndex((server) => server.id === id)]?.isError,
+    controlsFailed: (id: string) => controls[controlled.findIndex((server) => server.id === id)]?.isError,
   };
 }
+
+export type PersonalFollowUps = ReturnType<typeof usePersonalFollowUps>;
 
 export function useAgentAssistance(serverId: string) {
   const scope = useQueryScope();
@@ -269,8 +324,8 @@ export function useAgentAssistance(serverId: string) {
 
 export function useFollowUps(serverId: string) {
   const scope = useQueryScope();
-  const { followUps } = useMobileWorkspaceActions();
-  const { pending, failure, change, clear, assistance } = useFollowUpActions();
+  const { followUps, followUpControls } = useMobileWorkspaceActions();
+  const { pending, failure, change, saveSettings, clear, assistance } = useFollowUpActions();
   const server = useFollowUpServers().find((entry) => entry.id === serverId);
   const query = useQuery({
     queryKey: queryKeys.followUps(scope, serverId),
@@ -279,10 +334,21 @@ export function useFollowUps(serverId: string) {
     retry: false,
     gcTime: 0,
   });
+  const hasControls = !!server?.online && server.hasControls;
+  const controlsQuery = useQuery({
+    queryKey: queryKeys.followUpControls(scope, serverId),
+    queryFn: () => followUpControls(serverId),
+    enabled: hasControls,
+    retry: false,
+    gcTime: 0,
+  });
   return {
     query,
+    hasControls,
+    controlsQuery,
     assistance: (command: AssistanceChange) => assistance(serverId, command),
     change: (command: FollowUpChange) => change(serverId, command),
+    saveSettings: (command: FollowUpChange, sources?: FollowUpSourceDraft) => saveSettings(serverId, command, sources),
     pending,
     failure,
     clear,

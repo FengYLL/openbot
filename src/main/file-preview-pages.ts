@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { extname, join, relative, sep } from "node:path";
-import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
+import { isChatVisualMimeType, PAGE_FILE_LIMIT } from "@openbot/contracts/chat-visual";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import { isFilePreviewPageUrl } from "@openbot/contracts/ipc";
 import { runCauseEffect } from "../backend/effect-boundary";
@@ -46,7 +46,7 @@ function isPdfMimeType(mimeType: string): boolean {
 
 function pageByteLimit(mimeType: string): number {
   if (isPdfMimeType(mimeType)) return ATTACHMENT_LIMITS.fileBytes;
-  return isChatVisualMimeType(mimeType) ? CHAT_VISUAL_PAGE_LIMIT : -1;
+  return isChatVisualMimeType(mimeType) ? PAGE_FILE_LIMIT : -1;
 }
 
 function pdfResponse(bytes: Uint8Array, name = ""): Response {

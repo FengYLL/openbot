@@ -2,6 +2,7 @@ import {
   type AgentEvent,
   type AgentMemory,
   decodeAgentInstructionsFileFromMain,
+  FIXED_AGENT_SKILL_LIMIT,
   isAgentMemory,
   type TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
@@ -17,13 +18,16 @@ import {
   browseChannelFolders,
   excludeAgentFolder,
   getHostAgentMemoryLimit,
+  getHostAgentSkillLimit,
   getRoutineResultDestination,
   includeAgentFolder,
+  listRoutineModels,
   listRoutineResultOptions,
   readAgentFolders,
   readChannelFolders,
   removeAgentFolder,
   removeChannelFolder,
+  setRoutineModel,
   setRoutineResultDestination,
 } from "@openbot/team-client/team-admin-requests";
 import {
@@ -40,7 +44,7 @@ import { Effect } from "effect";
 import type { ChannelFoldersApi } from "../channels/channel-folders-port";
 import type { AgentFoldersApi, AgentInstructionsApi } from "../conversation/agent-folders-port";
 import type { AgentMemoriesApi } from "../conversation/memories-port";
-import type { RoutineResultsCalls } from "../conversation/routines-port";
+import type { RoutineModelsCalls, RoutineResultsCalls } from "../conversation/routines-port";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 
@@ -121,6 +125,13 @@ export function webAgentInstructionsApi(request: () => TeamApiRequest): AgentIns
   };
 }
 
+export function webRoutineModelsCalls(request: () => TeamApiRequest): RoutineModelsCalls {
+  return {
+    list: (input) => run(listRoutineModels(request(), input)),
+    set: (input) => run(setRoutineModel(request(), input)),
+  };
+}
+
 export function webRoutineResultsCalls(request: () => TeamApiRequest): RoutineResultsCalls {
   return {
     options: () => run(listRoutineResultOptions(request())),
@@ -131,4 +142,8 @@ export function webRoutineResultsCalls(request: () => TeamApiRequest): RoutineRe
 
 export function webAgentMemoryLimit(request: () => TeamApiRequest): () => Promise<number> {
   return async () => (await run(getHostAgentMemoryLimit(request()))).limit;
+}
+
+export async function webAgentSkillLimit(request: TeamApiRequest, supported: boolean): Promise<number> {
+  return supported ? (await run(getHostAgentSkillLimit(request))).limit : FIXED_AGENT_SKILL_LIMIT;
 }

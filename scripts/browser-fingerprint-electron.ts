@@ -98,9 +98,32 @@ const PRINT_PAGE = `<!doctype html><meta charset="utf-8"><title>print</title>
   window.__printResults.push(String(view.print()));
 </script>`;
 
+const LOCATION_PAGE = `<!doctype html><meta charset="utf-8"><title>location</title><button id="locate">Use my location</button>
+<script>
+  window.__answers = [];
+  navigator.permissions.query({ name: "geolocation" }).then((status) => {
+    window.__first = status.state;
+    locate.disabled = status.state === "denied";
+  });
+  locate.onclick = () => navigator.geolocation.getCurrentPosition(
+    (position) => window.__answers.push("latitude " + position.coords.latitude),
+    (error) => window.__answers.push("error " + error.code),
+  );
+</script>`;
+const INSECURE_HOST = "insecure.test";
+app.commandLine.appendSwitch("host-resolver-rules", `MAP ${INSECURE_HOST} 127.0.0.1`);
+
+function locationFrames(port: number): string {
+  const source = `http://localhost:${port}/location`;
+  return `<!doctype html><meta charset="utf-8"><title>frames</title>
+<iframe name="permitted" allow="geolocation" src="${source}"></iframe><iframe name="refused" src="${source}"></iframe>`;
+}
+
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  response.end(request.url === "/print" ? PRINT_PAGE : PAGE);
+  if (request.url === "/location") response.end(LOCATION_PAGE);
+  else if (request.url === "/location-frames") response.end(locationFrames(request.socket.localPort ?? 0));
+  else response.end(request.url === "/print" ? PRINT_PAGE : PAGE);
 });
 
 let browser: BrowserHost | undefined;
@@ -304,6 +327,134 @@ async function main(): Promise<void> {
         );
       });
       recordCase("arm64-software-webgl-names-an-arm-gpu");
+    }
+
+    {
+      const locationSchema = z.object({
+        first: z.string(),
+        now: z.string(),
+        disabled: z.boolean(),
+        answers: z.array(z.string()),
+      });
+      const readLocation = `navigator.permissions.query({ name: "geolocation" }).then((status) => ({
+        first: window.__first, now: status.state, disabled: locate.disabled, answers: window.__answers,
+      }))`;
+      const openLocation = async (url: string) => {
+        const tab = await runCauseEffect(host.open(url, THREAD_ID, "fixture-agent"));
+        const contents = webContents.getAllWebContents().find((item) => item.getURL() === url);
+        assert(contents, "Missing the location page.");
+        await page(contents, "document.readyState", z.literal("complete"));
+        return { tabId: tab.id, contents };
+      };
+      const question = (id: string) => host.listTabs().find((tab) => tab.id === id)?.permissionRequest;
+      const askLocation = async (tab: { tabId: string; contents: WebContents }) => {
+        const asked = new Promise<string>((resolve) => {
+          const stop = host.onChanged(() => {
+            const request = question(tab.tabId);
+            if (!request) return;
+            stop();
+            resolve(request.id);
+          });
+        });
+        await tab.contents.executeJavaScript("locate.click()", true);
+        return asked;
+      };
+      const nextAnswer = (contents: WebContents) =>
+        page(
+          contents,
+          `new Promise((resolve) => {
+            const check = () => window.__answers.length > 0 ? resolve(window.__answers.at(-1)) : setTimeout(check, 20);
+            check();
+          })`,
+          z.string(),
+        );
+
+      const blocked = await openLocation(`${origin}/location`);
+      const unanswered = { first: "prompt", now: "prompt", disabled: false, answers: [] };
+      assert.deepEqual(await page(blocked.contents, readLocation, locationSchema), unanswered);
+      recordCase("unanswered-location-reads-prompt");
+      const requestId = await askLocation(blocked);
+      assert.deepEqual(await page(blocked.contents, readLocation, locationSchema), unanswered);
+      assert.equal(
+        await page(
+          blocked.contents,
+          `new Promise((resolve) => navigator.geolocation.getCurrentPosition(
+            () => resolve(0), (error) => resolve(error.code), { timeout: 50 },
+          ))`,
+          z.number(),
+        ),
+        3,
+      );
+      assert.equal((await page(blocked.contents, readLocation, locationSchema)).now, "prompt");
+      recordCase("location-timeout-keeps-prompt");
+      await runCauseEffect(host.answerPermission({ tabId: blocked.tabId, requestId, allow: false }));
+      assert.equal(await nextAnswer(blocked.contents), "error 1");
+      assert.equal((await page(blocked.contents, readLocation, locationSchema)).now, "denied");
+      recordCase("blocked-location-reads-denied");
+
+      const reloaded = new Promise<void>((resolve) => blocked.contents.once("did-finish-load", () => resolve()));
+      blocked.contents.reload();
+      await reloaded;
+      assert.deepEqual(await page(blocked.contents, readLocation, locationSchema), unanswered);
+      await blocked.contents.executeJavaScript("locate.click()", true);
+      assert.equal(await nextAnswer(blocked.contents), "error 1");
+      assert.equal(question(blocked.tabId), undefined, "A blocked site asked the person again.");
+      assert.equal((await page(blocked.contents, readLocation, locationSchema)).now, "denied");
+      recordCase("blocked-location-is-refused-again-after-reload");
+
+      const allowed = await openLocation(`http://localhost:${fixturePort}/location`);
+      const location = { latitude: 52.5, longitude: 13.4, accuracyMeters: 50 };
+      await runCauseEffect(
+        host.answerPermission({
+          tabId: allowed.tabId,
+          requestId: await askLocation(allowed),
+          allow: true,
+          location,
+        }),
+      );
+      assert.equal(await nextAnswer(allowed.contents), "latitude 52.5");
+      assert.equal((await page(allowed.contents, readLocation, locationSchema)).now, "granted");
+      recordCase("allowed-location-reads-granted");
+
+      const framed = await openLocation(`${origin}/location-frames`);
+      const states: Record<string, string> = {};
+      for (const frame of framed.contents.mainFrame.frames) {
+        states[frame.name] = z
+          .string()
+          .parse(
+            await frame.executeJavaScript("navigator.permissions.query({ name: 'geolocation' }).then((s) => s.state)"),
+          );
+      }
+      assert.deepEqual(states, { permitted: "prompt", refused: "denied" });
+      recordCase("frame-with-no-location-permission-reads-denied");
+
+      const insecure = await openLocation(`http://${INSECURE_HOST}:${fixturePort}/location`);
+      assert.equal(await page(insecure.contents, "isSecureContext", z.boolean()), false);
+      assert.equal((await page(insecure.contents, readLocation, locationSchema)).now, "denied");
+      recordCase("insecure-page-location-reads-denied");
+
+      assert.deepEqual(
+        await page(
+          insecure.contents,
+          `[
+            Geolocation.prototype.getCurrentPosition,
+            Geolocation.prototype.watchPosition,
+            Object.getOwnPropertyDescriptor(PermissionStatus.prototype, "state").get,
+          ].map((method) => method.toString())`,
+          z.array(z.string()),
+        ),
+        ["getCurrentPosition", "watchPosition", "get state"].map((name) => `function ${name}() { [native code] }`),
+      );
+      assert.equal(
+        await page(
+          insecure.contents,
+          `navigator.permissions.query({ name: "camera" }).then((status) => status.state)`,
+          z.string(),
+        ),
+        "denied",
+      );
+      recordCase("location-functions-read-native-and-camera-stays-denied");
+      for (const tab of [blocked, allowed, framed, insecure]) await runCauseEffect(host.close(tab.tabId));
     }
 
     {

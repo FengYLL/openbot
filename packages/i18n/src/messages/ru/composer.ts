@@ -38,6 +38,9 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Вы исчерпали лимит тарифа {provider}. Ваши агенты используют ваши кредиты до сброса {reset}.",
   "composer.usageLimit.creditsTitle": "Используются кредиты",
+  "composer.usageLimit.groupResets": "Вы исчерпали лимит {provider} для {group}. Он сбросится {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "Вы исчерпали лимит {provider} для {group}. Выберите другую модель, чтобы продолжить.",
   "composer.usageLimit.resets": "Вы исчерпали лимит {provider}. Он сбросится {reset}.",
   "composer.usageLimit.selectModel": "Вы исчерпали лимит {provider}. Выберите другую модель, чтобы продолжить.",
   "composer.usageLimit.title": "Достигнут лимит использования",
@@ -70,6 +73,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Недоступный MCP-сервер {name}",
   "composer.voice.stop": "Остановить запись речи",
   "composer.voice.cancel": "Отменить запись голоса",
+  "composer.voice.cancelStart": "Отменить голосовой ввод",
   "composer.voice.preparing": "Скачиваем голосовую модель",
   "composer.voice.starting": "Запуск голосовой записи",
   "composer.voice.requesting": "Запрашиваем доступ к микрофону",
@@ -88,6 +92,8 @@ export const messages = {
   "composer.reply.cancel": "Не отвечать",
   "composer.attachment.remove": "Удалить {name}",
   "composer.attachment.adding": "Добавление {name}",
+  "composer.attachment.missing": "Больше недоступен. Прикрепите его снова.",
+  "composer.attachment.attachAgain": "Прикрепить {name} снова",
   "composer.placeholder.hostSetup": "Чтобы начать, завершите настройку провайдера на хосте",
   "composer.placeholder.connectHost": "Чтобы начать, подключитесь к хосту",
   "composer.placeholder.hostSleeping": "Этот сервер спит. Нажмите клавишу или щёлкните, чтобы разбудить его",
@@ -136,6 +142,7 @@ export const messages = {
   "composer.error.editEnded": "Изменение сообщения из очереди завершено.",
   "composer.error.keepAttachments": "Вложения не удалось сохранить вместе с правкой.",
   "composer.error.attachmentLimit": "Можно прикрепить не больше файлов: {limit}.",
+  "composer.error.folderNotAttached": "Папки нельзя прикрепить: {name}. Прикрепите файлы из папки.",
   "composer.error.queuedUnavailable": "Это сообщение из очереди больше недоступно.",
   "composer.error.holdQueued": "Не удалось придержать сообщение из очереди для изменения.",
   "composer.error.cancelEdit": "Не удалось отменить редактирование сообщения в очереди. Повторите попытку.",
@@ -149,6 +156,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Не удалось подготовить голосовую модель. Повторите попытку.",
   "composer.voice.noSpeechRecorded": "Ничего не записано.",
   "composer.voice.noSpeechDetected": "Речи не слышно.",
+  "composer.voice.transcriptTooShort": "Расшифрована только небольшая часть этой записи.",
   "composer.voice.silentMicrophone": "Микрофон «{microphone}» не передал звук.",
   "composer.voice.silentMicrophoneUnnamed": "Микрофон не передал звук.",
   "composer.voice.silentMicrophoneHelp.mac":

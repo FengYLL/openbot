@@ -4,6 +4,7 @@ import type { MessagingApi } from "./messaging-connector";
 
 export type HostMessagingApi = Pick<
   MessagingDesktopApi,
+  | "onInstallFinished"
   | "hostStatusMessages"
   | "hostOverview"
   | "hostConnect"
@@ -28,6 +29,12 @@ export function hostMessagingApi(
   return {
     statusMessages: (input) => call((api, id) => api.hostStatusMessages(input, id)),
     overview: (platform) => call((api, id) => api.hostOverview({ platform }, id)),
+    onInstallFinished: (platform, listener) => {
+      const id = serverId();
+      return host().onInstallFinished((finished) => {
+        if (finished.serverId === id && finished.platform === platform) listener(finished.accepted);
+      });
+    },
     connect: (target) =>
       call((api, id) =>
         api.hostConnect({ platform: target.platform, place: target.platform === "telegram" ? target.place : null }, id),

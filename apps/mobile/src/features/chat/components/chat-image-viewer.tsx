@@ -1,5 +1,4 @@
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
-import { MOBILE_ATTACHMENT_BYTES } from "@openbot/team-client/remote-peer";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type AnimatedRef,
@@ -9,15 +8,12 @@ import {
   useSharedValue,
 } from "react-native-reanimated";
 import { haptics } from "@/shared/lib/haptics";
-import { savesToPhotos, showsAsImage, useAttachmentFile } from "./attachment-preview";
+import { isStackImage } from "../model/attachment-groups";
+import { savesToPhotos, useAttachmentFile } from "./attachment-preview";
 import { ImageViewer, type ImageViewerPage } from "./image-viewer";
 
 export function isViewableImage(attachment: AttachmentSummary) {
   return isStackImage(attachment) && !attachment.id.startsWith("mobile-draft-attachment-");
-}
-
-export function isStackImage(attachment: AttachmentSummary) {
-  return showsAsImage(attachment) && attachment.size <= MOBILE_ATTACHMENT_BYTES;
 }
 
 interface ImageSource {

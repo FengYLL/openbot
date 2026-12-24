@@ -42,6 +42,7 @@ export const messages = {
   "agentSettings.folders.inShared": "{folder} อยู่ในโฟลเดอร์ที่แชร์ {agent} จึงเปลี่ยนแปลงได้อยู่แล้ว",
   "agentSettings.folders.inFolder": "{folder} อยู่ใน {parent} ซึ่งเพิ่มไว้แล้ว",
   "agentSettings.folders.protected": "เพิ่ม {folder} ไม่ได้: โฟลเดอร์นี้มีข้อมูล OpenBot หรือไฟล์ของเอเจนต์อื่น",
+  "agentSettings.folders.wholeDrive": "{folder} คือทั้งไดรฟ์ ให้เพิ่มโฟลเดอร์ที่อยู่ข้างใน",
   "agentSettings.folders.missing": "{folder} ไม่ใช่โฟลเดอร์บนคอมพิวเตอร์เครื่องนี้",
   "agentSettings.folders.limit": {
     other: "คุณเพิ่มได้ไม่เกิน {count} โฟลเดอร์",
@@ -79,8 +80,13 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "เมื่อ {model} ถึงขีดจำกัดการใช้งานก่อนที่ {name} จะเริ่มเขียน {name} จะถามคุณว่าจะใช้โมเดลใด",
   "agentSettings.backupModels.introAutomatic":
-    "เมื่อ {model} ถึงขีดจำกัดการใช้งานหรือขีดจำกัดค่าใช้จ่าย {name} จะเปลี่ยนไปใช้โมเดลแรกที่ใช้ได้ตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
+    "เมื่อ {model} ถึงขีดจำกัดการใช้งานหรือขีดจำกัดค่าใช้จ่าย {name} จะเปลี่ยนไปใช้โมเดลแรกที่ใช้ได้ตามลำดับ {name} อาจเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการ",
+  "agentSettings.backupModels.introLowUsage":
+    "เมื่อ {model} เหลือขีดจำกัดการใช้งาน {percent} หรือน้อยกว่า {name} จะเริ่มข้อความถัดไปด้วยโมเดลแรกที่ใช้ได้ตามลำดับ และจะกลับไปใช้ {model} หลังจากรีเซ็ต {name} อาจเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการ",
   "agentSettings.backupModels.ask": "ถามก่อนเปลี่ยน",
+  "agentSettings.backupModels.switchAt": "เปลี่ยนเมื่อ",
+  "agentSettings.backupModels.switchAtLimit": "ถึงขีดจำกัด",
+  "agentSettings.backupModels.switchAtPercent": "เหลือ {percent}",
   "agentSettings.backupModels.order": "ลำดับ",
   "agentSettings.backupModels.listLabel": "โมเดลสำรองตามลำดับ",
   "agentSettings.backupModels.position": "โมเดลสำรอง {position}",
@@ -179,11 +185,12 @@ export const messages = {
   "agentSettings.notificationLevel.note":
     "ตัวเลือกนี้ใช้กับคุณเท่านั้นและมีผลกับทุกอุปกรณ์ของคุณ เมื่อเซิร์ฟเวอร์ปิดเสียงหรือตั้งเป็น ไม่แจ้งเตือน เอเจนต์นี้ก็จะเงียบด้วย",
   "agentSettings.newChat.title": "แชทใหม่",
-  "agentSettings.newChat.description": "เอเจนต์จะเริ่มต้นใหม่และยังค้นดูแชทนี้ได้เมื่อจำเป็น การตั้งค่าของเอเจนต์ยังคงเดิม",
+  "agentSettings.newChat.description":
+    "เอเจนต์จะเริ่มต้นใหม่ในแชทหลักและยังค้นดูข้อความเดิมได้เมื่อจำเป็น เธรดย่อยและการตั้งค่าของเอเจนต์ยังคงเดิม",
   "agentSettings.newChat.button": "เริ่ม",
   "agentSettings.newChat.confirmTitle": "เริ่มแชทใหม่กับ {name} ไหม",
   "agentSettings.newChat.confirmDescription":
-    "เอเจนต์จะเริ่มต้นใหม่และยังค้นดูแชทนี้ได้เมื่อจำเป็น ข้อความเดิมยังแสดงอยู่เหนือเส้นแบ่ง คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์จะไม่เปลี่ยนแปลง",
+    "เอเจนต์จะเริ่มต้นใหม่ในแชทหลักและยังค้นดูข้อความเดิมได้เมื่อจำเป็น ข้อความเดิมยังแสดงอยู่เหนือเส้นแบ่ง เธรดย่อย คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์จะไม่เปลี่ยนแปลง",
   "agentSettings.newChat.confirm": "เริ่มแชทใหม่",
   "agentSettings.newChat.failed": "เริ่มแชทใหม่ไม่สำเร็จ",
   "agentSettings.newChat.busy": "เอเจนต์กำลังทำงาน หากต้องการเริ่มแชทใหม่ ให้รอจนกว่าจะเสร็จหรือหยุดเอเจนต์",
@@ -222,7 +229,10 @@ export const messages = {
   "agentSettings.checkIn.failed": "เปลี่ยนการตรวจสอบไม่ได้ ลองอีกครั้ง",
   "agentSettings.runtime.workspaceNote":
     "เฉพาะเวิร์กสเปซ จะจำกัดการเขียนไว้ที่เวิร์กสเปซของเอเจนต์นี้ โฟลเดอร์ที่แชร์ และโฟลเดอร์ชั่วคราว การอ่านและเครือข่ายยังใช้ได้",
-  "agentSettings.runtime.workspaceEnforcedCommand": "คำสั่งที่ต้องเขียนภายนอกจะถามคุณก่อน",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "เฉพาะเวิร์กสเปซ จะจำกัดการเขียนไว้ที่เวิร์กสเปซของเอเจนต์นี้ โฟลเดอร์ที่แชร์ และโฟลเดอร์ชั่วคราว การอ่านยังใช้ได้ แต่คำสั่งเชื่อมต่อกับคอมพิวเตอร์เครื่องอื่นโดยตรงไม่ได้ เช่น ผ่าน ssh หรือกับฐานข้อมูล สำหรับการเชื่อมต่อเหล่านี้ ให้เลือก “เข้าถึงเต็มรูปแบบ”",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "คำสั่งที่ต้องเขียนภายนอก หรือต้องใช้ GPU บน Mac จะถามคุณก่อน หากคุณยอมรับ จะมีเพียงคำสั่งนั้นที่ทำงานนอกแซนด์บ็อกซ์",
   "agentSettings.runtime.workspaceEnforcedClaude": "การแก้ไขไฟล์ภายนอกจะถามคุณก่อน คำสั่งเขียนภายนอกไม่ได้",
   "agentSettings.runtime.workspaceUnlimited": "ควบคุมคอมพิวเตอร์และเบราว์เซอร์ OpenBot ไม่ถูกจำกัด คุณปิดควบคุมคอมพิวเตอร์ได้ด้านล่าง",
   "agentSettings.computerUse.title": "ควบคุมคอมพิวเตอร์",
@@ -230,7 +240,8 @@ export const messages = {
   "agentSettings.automation.title": "สคริปต์ในเครื่อง",
   "agentSettings.automation.description": "ให้สคริปต์บนโฮสต์ส่งข้อความ เรียกใช้งานประจำ ตอบคำถาม และยอมรับหรือปฏิเสธคำขออนุมัติ",
   "agentSettings.agentNewChat.title": "เอเจนต์เริ่มแชทใหม่",
-  "agentSettings.agentNewChat.description": "ให้เอเจนต์เริ่มแชทใหม่เมื่อแชทยาวเกินไป โดยจะบันทึกโน้ตไว้ก่อน",
+  "agentSettings.agentNewChat.description":
+    "ให้เอเจนต์เริ่มแชทใหม่เมื่อแชทยาวเกินไป โดยจะบันทึกโน้ตไว้ก่อน เอเจนต์อื่นก็เริ่มแชทใหม่ให้เอเจนต์นี้ได้เช่นกัน",
   "agentSettings.quickAcknowledgement.title": "แสดงแผนก่อนงานที่ใช้เวลานาน",
   "agentSettings.quickAcknowledgement.description": "ก่อนเริ่มงานที่ใช้เวลานาน เอเจนต์จะแสดงแผนของตน",
   "agentSettings.emailSendWithoutAsking.title": "ส่งอีเมลโดยไม่ถาม",

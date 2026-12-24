@@ -91,6 +91,8 @@ export const messages = {
   "marketplace.app.reconnect": "Neu verbinden",
   "marketplace.app.connectNamed": "{name} verbinden",
   "marketplace.app.reconnectNamed": "{name} neu verbinden",
+  "marketplace.app.addAgent": "Agenten hinzufügen",
+  "marketplace.app.addAgentNamed": "Agenten für {name} hinzufügen",
   "marketplace.app.connected": "Verbunden",
   "marketplace.app.attention": "Handlungsbedarf",
   "marketplace.app.partialTitle": "{name} ist nicht vollständig",
@@ -328,7 +330,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "Übergib die Checkout-Datei: Liste Screens, Komponenten und Stile auf.",
   "marketplace.plugin.figma.prompt.audit": "Prüfe diese Datei auf uneinheitliche Abstände und Farbverwendung.",
   "marketplace.plugin.figma.prompt.assets": "Exportiere die Marketing-Icons in 2x für das App-Bundle.",
-  "marketplace.plugin.paper.tagline": "Design-Canvas auf Basis von HTML und CSS",
+  "marketplace.plugin.paper.tagline": "Nutzt Paper Desktop",
   "marketplace.plugin.paper.description":
     "Mit Paper lesen und schreiben Agenten die Designdatei, die in Paper Desktop geöffnet ist: Sie prüfen Artboards, Auswahlen, berechnete Stile, JSX und Tokens und erstellen oder ändern Frames, Text und Stile. Installiere Paper Desktop, öffne es einmal und öffne eine Datei, bevor du beginnst. OpenBot startet die Paper CLI, die Paper Desktop installiert. Paper braucht keinen Schlüssel. Schreibwerkzeuge ändern die geöffnete Datei, prüfe also jeden Schreibvorgang, bevor du ihn genehmigst.",
   "marketplace.plugin.paper.app":
@@ -339,6 +341,13 @@ export const messages = {
     "Verwende die Stile in diesem Repository und gestalte eine Einstellungsseite in Paper.",
   "marketplace.plugin.paper.prompt.tokens":
     "Liste die Design-Tokens in der geöffneten Paper-Datei auf und vergleiche sie mit unserem Theme.",
+  "marketplace.plugin.paperCloud.tagline": "Ohne Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Mit Paper lesen und schreiben Agenten deine Paper-Designdateien: Sie prüfen Artboards, Auswahlen, berechnete Stile, JSX und Tokens und erstellen oder ändern Frames, Text und Stile. Melde dich mit deinem Paper-Konto an. OpenBot verbindet sich mit dem Remote-MCP-Server von Paper, du brauchst also kein Paper Desktop, auch wenn deine Agenten auf einem Server laufen. Paper nennt diesen Server Early Access. Schreibwerkzeuge ändern deine Datei, prüfe also jeden Schreibvorgang, bevor du ihn genehmigst.",
+  "marketplace.plugin.paperCloud.app":
+    "Liest und schreibt deine Paper-Dateien über den Remote-MCP-Server von Paper. Jeder Nutzer meldet sich mit seinem eigenen Paper-Konto an.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "Liste die Design-Tokens in meiner Paper-Datei auf und vergleiche sie mit unserem Theme.",
   "marketplace.plugin.higgsfield.tagline": "KI-Bilder, -Videos und -Audio",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield lässt Agenten Bilder, Videos, Charaktere und Audio mit Higgsfield-Modellen wie Seedance, Kling, Veo und MiniMax Hailuo erzeugen, das Guthaben an Credits prüfen und die Asset Library durchsuchen. Ergebnisse werden in den Higgsfield Assets des Nutzers gespeichert. Jeder Nutzer meldet sich im Browser bei seinem eigenen Higgsfield-Konto an. Jede Generierung verbraucht Credits dieses Kontos zum Standardpreis, auch mit einem Unlimited-Tarif.",
@@ -496,7 +505,7 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.log":
     "Füge eine Zusammenfassung der heutigen Arbeit zu meiner Notiz Arbeitsprotokoll hinzu.",
   "marketplace.plugin.obsidian.hint.apiKey":
-    "Öffne in Obsidian Settings > Local REST API und kopiere den API-Schlüssel.",
+    "Öffne in Obsidian Einstellungen > Community-Erweiterungen > Durchsuchen. Installiere und aktiviere dort „Local REST API with MCP“ von Adam Coddington. Kopiere dann den API-Schlüssel aus den Einstellungen der Erweiterung.",
   "marketplace.plugin.resend.tagline": "Transaktions-E-Mails",
   "marketplace.plugin.resend.description":
     "Mit Resend senden Agenten Transaktions-E-Mails und prüfen die Zustellung über eine API. Ein API-Schlüssel aus dem Resend-Dashboard wird dem lokalen Server als eine Umgebungsvariable übergeben.",
@@ -773,6 +782,7 @@ export const messages = {
   "marketplace.skills.github.openName": "{repository} auf GitHub öffnen",
   "marketplace.skills.status.notAdded": "Nicht hinzugefügt",
   "marketplace.skills.status.on": "Aktiv bei {agents}",
+  "marketplace.skills.status.newAgents": "Bei neuen Agenten",
   "marketplace.skills.agentCount": { one: "{count} Agent", other: "{count} Agenten" },
   "marketplace.skills.allAgents": "allen Agenten",
   "marketplace.skills.agentsTitle": "Agenten · {total}",
@@ -792,6 +802,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Zu Agenten hinzufügen",
   "marketplace.skills.onOf": "Aktiv bei {have} von {total}",
   "marketplace.skills.chooseAgents": "{name} ist bei {agents}. Agenten wählen",
+  "marketplace.skills.newAgents.choice": "Auch zu neuen Agenten hinzufügen",
+  "marketplace.skills.newAgents.title": "Neue Agenten",
+  "marketplace.skills.newAgents.description": "Später erstellte Agenten erhalten diese Fähigkeit",
+  "marketplace.skills.newAgents.inline": "neuen Agenten",
+  "marketplace.skills.newAgents.removeName": "{name} von neuen Agenten entfernen",
   "marketplace.skills.dialog.list": "Agenten mit {name}",
   "marketplace.skills.dialog.search": { one: "{count} Agent durchsuchen", other: "{count} Agenten durchsuchen" },
   "marketplace.skills.dialog.all": { one: "{count} Agent", other: "Alle {count} Agenten" },
@@ -840,6 +855,8 @@ export const messages = {
     one: "{name} von {count} Agenten entfernt.",
     other: "{name} von {count} Agenten entfernt.",
   },
+  "marketplace.notice.newAgentsOn": "{name} wird zu jedem neuen Agenten hinzugefügt.",
+  "marketplace.notice.newAgentsOff": "{name} wird nicht mehr zu neuen Agenten hinzugefügt.",
   "marketplace.error.skillPartial": "{name} wurde bei diesen Agenten nicht geändert: {agents}. {reason}",
   "marketplace.error.openLink": "Der Link konnte nicht geöffnet werden.",
   "marketplace.error.copyLink": "Der Link konnte nicht kopiert werden.",

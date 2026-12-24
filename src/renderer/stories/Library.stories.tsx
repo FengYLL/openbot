@@ -12,7 +12,7 @@ import type { ComponentProps } from "@solidjs/web";
 import { createSignal, untrack } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { FILES_AGENTS, FILES_NOW, FILES_ROWS, FILES_WORKFLOW_ROWS } from "./files-fixtures";
+import { FILES_AGENTS, FILES_GAMES, FILES_NOW, FILES_ROWS, FILES_WORKFLOW_ROWS } from "./files-fixtures";
 import { MANY_AGENTS } from "./marketplace-story-support";
 
 const meta = {
@@ -64,6 +64,16 @@ function LibraryStage(props: { args: LibraryArgs }) {
 }
 
 export const Ready: Story = { render: () => <LibraryStage args={libraryArgs()} /> };
+
+export const Games: Story = {
+  render: () => (
+    <LibraryStage args={{ ...libraryArgs(), agents: [...FILES_AGENTS, ...FILES_GAMES], onPlayGame: fn() }} />
+  ),
+};
+
+export const OnlyGames: Story = {
+  render: () => <LibraryStage args={{ ...libraryArgs(), files: [], agents: FILES_GAMES, onPlayGame: fn() }} />,
+};
 
 export const Member: Story = { render: () => <LibraryStage args={{ ...libraryArgs(), canDelete: false }} /> };
 

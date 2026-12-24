@@ -1,12 +1,12 @@
 import {
   CHAT_VISUAL_FRAME_SANDBOX,
   CHAT_VISUAL_NO_DNS_PREFETCH,
-  CHAT_VISUAL_PAGE_LIMIT,
   CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER,
   CHAT_VISUAL_STATIC_PARAMETER,
   type ChatVisualDocumentOptions,
   chatVisualAppTheme,
   chatVisualDocument,
+  PAGE_FILE_LIMIT,
   withoutResourceHints,
 } from "@openbot/contracts/chat-visual";
 import { isTrustedRendererUrl } from "./trusted-renderer";
@@ -40,7 +40,7 @@ export function chatVisualResponse(
   staticOptions: ChatVisualDocumentOptions | null = null,
   staticPolicy = STATIC_PAGE_POLICY,
 ): Response {
-  if (bytes.byteLength > CHAT_VISUAL_PAGE_LIMIT) return new Response("Not found", { status: 404 });
+  if (bytes.byteLength > PAGE_FILE_LIMIT) return new Response("Not found", { status: 404 });
   const staticPage = staticOptions !== null;
   const html = new TextDecoder().decode(bytes);
   const document = staticPage

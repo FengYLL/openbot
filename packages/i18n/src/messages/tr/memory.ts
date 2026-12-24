@@ -11,6 +11,7 @@ export const messages = {
   "memory.new": "Yeni anı",
   "memory.newPlaceholder": "Kalıcı bir bilgi ya da tercih yazın",
   "memory.save": "Anıyı kaydet",
+  "memory.tooLong": "Anıyı {limit} karaktere kısaltın veya birkaç anıya bölün. Daha uzun bir anı kaydedilmez.",
   "memory.group.always": "Her zaman kullanılır",
   "memory.group.relevant": "Gerektiğinde kullanılır",
   "memory.everyChat": "Her sohbette kullan",

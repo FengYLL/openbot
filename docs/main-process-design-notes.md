@@ -5,7 +5,7 @@ map. This document explains the decisions and the failures that led to them.
 
 ## IPC coverage and privileged imports
 
-The main process runs with the user's full privileges. Agents already use `danger-full-access`;
+The main process runs with the user's full privileges. Agents already have full access by default;
 Electron sandboxing, context isolation, navigation policy and sender validation protect the process
 boundary that remains. A renderer feature must be assessed as a capability available to a
 compromised renderer.
@@ -101,6 +101,14 @@ There is no configuration for a developer or for a packaged build:
   that server registers the other name of the same listener. The record is kept in memory, for one
   attempt. A refusal of that name at registration gets the first name again. Sign-in apps and the
   client metadata document keep `127.0.0.1`.
+- Some MCP servers name a sign-in server that publishes no OAuth metadata, and publish that metadata
+  on their own address (#20212, Hevy). When each metadata address of the named sign-in server has no
+  document, `src/backend/mcp-host-sign-in-metadata.ts` reads
+  `/.well-known/oauth-authorization-server` on the origin of the MCP server. OpenBot uses the
+  document only when its `issuer` is the named sign-in server and each of its addresses is on the
+  origin of that server. The MCP server writes the document, so without the second rule it could send
+  the client secret or the refresh token to another server. Sign-in, renewal, sign-out and the sign-in
+  offer use the same rule.
 - A second press of Sign in does not end the first sign-in (#10323). Both pages stay open, and the
   user finishes whichever page they see. Each attempt keeps its own `state`, PKCE verifier and
   client: the client that its page named, also when the other attempt registered another client
@@ -122,6 +130,13 @@ There is no configuration for a developer or for a packaged build:
   callback to the relay by `state` (#9209). The web client and the phone do not. The deep link is sent only in the
   attempt that registered it, because builds before the loopback listener registered it too and
   Canva refuses it at `/authorize`.
+- The Octoparse sign-in page says that the sign-in finished, but it loads a loopback return in a
+  hidden frame, which Chrome and Edge block (#19918). `localhost` gets the same frame. So the servers
+  in `HIDDEN_FRAME_RETURN_MCP_SERVERS`, matched by resource and issuer, get the deep link after the
+  first `127.0.0.1` attempt with no grant. The other servers keep `localhost` as the second address,
+  because Canva and others accept the deep link at registration and refuse it at `/authorize`, where
+  OpenBot cannot see the refusal. Octoparse also answers `invalid_scope` to a page with no `scope`,
+  and its resource metadata names none, so OpenBot asks for the scopes of its sign-in server.
 
 ## Remote services and released protocols
 

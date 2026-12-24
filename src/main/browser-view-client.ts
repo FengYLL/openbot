@@ -1,14 +1,24 @@
-import type { BrowserLiveViewEvent } from "@openbot/contracts/ipc";
+import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
+import type {
+  AttachmentDataInput,
+  BrowserLiveViewEvent,
+  BrowserLiveViewFilesInput,
+  DraftAttachment,
+} from "@openbot/contracts/ipc";
+import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
   BROWSER_VIEW_DIALOG_QUERY,
+  BROWSER_VIEW_FILE_CHOOSER_QUERY,
   BROWSER_VIEW_FRAME_ACK_QUERY,
   BROWSER_VIEW_FRAME_SIZE_QUERY,
   BROWSER_VIEW_PAGE_COPY_AFTER_INPUT_MS,
   BROWSER_VIEW_PAGE_COPY_QUERY,
+  BROWSER_VIEW_VIEWPORT_QUERY,
   type BrowserViewInput,
   type BrowserViewViewport,
   browserViewFrameSizeQuery,
   browserViewInputForHost,
+  browserViewViewportQuery,
   decodeBrowserViewFrame,
   decodeBrowserViewHostMessage,
   encodeBrowserViewInput,
@@ -16,20 +26,33 @@ import {
   TEAM_BROWSER_VIEW_CAPABILITY,
   TEAM_BROWSER_VIEW_CLIPBOARD_CAPABILITY,
   TEAM_BROWSER_VIEW_DIALOG_CAPABILITY,
+  TEAM_BROWSER_VIEW_FILE_CHOOSER_CAPABILITY,
   TEAM_BROWSER_VIEW_FRAME_POINT_CAPABILITY,
   TEAM_BROWSER_VIEW_FRAME_SIZE_CAPABILITY,
   TEAM_BROWSER_VIEW_PAGE_COPY_CAPABILITY,
+  TEAM_BROWSER_VIEW_VIEWPORT_CAPABILITY,
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { browserViewFailureText } from "@openbot/team-client/browser-view";
 import { Deferred, Effect, Fiber } from "effect";
+import { decodeVoid } from "./remote-host-decoding";
 import type { RemoteServerManager } from "./remote-server-manager";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 
 export interface BrowserViewClientOptions {
   servers: Pick<
     RemoteServerManager,
-    "activeServerId" | "supportsCapability" | "openBrowserViewStream" | "closeBrowserViewSession"
+    | "activeServerId"
+    | "supportsCapability"
+    | "openBrowserViewStream"
+    | "closeBrowserViewSession"
+    | "request"
+    | "finishAttachmentDraft"
   >;
+  uploadFiles: (
+    serverId: string,
+    files: AttachmentDataInput[],
+  ) => Effect.Effect<readonly DraftAttachment[], RemoteWorkflowError>;
   onEvent: (event: BrowserLiveViewEvent, owner: number) => void;
   writeClipboard: (text: string) => void;
   frameSize?: (owner: number) => BrowserViewViewport | null;
@@ -55,7 +78,7 @@ export class BrowserViewClient {
   }
 
   readonly start = Effect.fn("BrowserViewClient.start")(
-    function* (this: BrowserViewClient, tabId: string, owner: number) {
+    function* (this: BrowserViewClient, tabId: string, owner: number, viewport?: BrowserViewViewport) {
       const serverId = this.#options.servers.activeServerId;
       if (!serverId)
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.backend.browserViewRemoteOnly")) });
@@ -74,6 +97,12 @@ export class BrowserViewClient {
       if (this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_DIALOG_CAPABILITY)) {
         url.searchParams.set(BROWSER_VIEW_DIALOG_QUERY, "1");
       }
+      if (viewport && this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_VIEWPORT_CAPABILITY)) {
+        url.searchParams.set(BROWSER_VIEW_VIEWPORT_QUERY, browserViewViewportQuery(viewport));
+      }
+      if (this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_FILE_CHOOSER_CAPABILITY)) {
+        url.searchParams.set(BROWSER_VIEW_FILE_CHOOSER_QUERY, "1");
+      }
       const frameSize = this.#options.frameSize?.(owner);
       if (frameSize && this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_FRAME_SIZE_CAPABILITY)) {
         url.searchParams.set(BROWSER_VIEW_FRAME_SIZE_QUERY, browserViewFrameSizeQuery(frameSize));
@@ -90,7 +119,8 @@ export class BrowserViewClient {
             if (
               hostMessage?.type === "copied" ||
               hostMessage?.type === "copyTooLarge" ||
-              hostMessage?.type === "dialog"
+              hostMessage?.type === "dialog" ||
+              hostMessage?.type === "fileChooser"
             )
               this.#options.onEvent({ ...hostMessage, tabId }, owner);
             else if (hostMessage?.type === "pageCopied") {
@@ -116,10 +146,9 @@ export class BrowserViewClient {
       };
       socket.addEventListener("close", (event) =>
         ended(
-          event.reason ||
-            (event.code === 1000
-              ? sourceText("error.backend.browserViewEnded")
-              : sourceText("error.backend.browserViewFailed")),
+          event.code === 1000
+            ? event.reason || sourceText("error.backend.browserViewEnded")
+            : browserViewFailureText(event.reason),
         ),
       );
       socket.addEventListener("error", () => ended(sourceText("error.backend.browserViewFailed")));
@@ -150,6 +179,39 @@ export class BrowserViewClient {
     if (isBrowserViewUserAction(wire)) view.lastActionAt = Date.now();
     view.socket.send(encodeBrowserViewInput(wire));
   }
+
+  readonly sendFiles = Effect.fn("BrowserViewClient.sendFiles")(function* (
+    this: BrowserViewClient,
+    owner: number,
+    input: BrowserLiveViewFilesInput,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    const view = this.#view;
+    if (view?.owner !== owner) {
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.backend.browserViewEnded")) });
+    }
+    if (input.files.reduce((total, file) => total + file.bytes.byteLength, 0) > ATTACHMENT_LIMITS.totalBytes) {
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.attachment.totalTooLarge")) });
+    }
+    const attachmentIds: string[] = [];
+    yield* Effect.gen({ self: this }, function* () {
+      for (const file of input.files) {
+        const drafts = yield* this.#options.uploadFiles(view.serverId, [file]);
+        attachmentIds.push(...drafts.map((draft) => draft.id));
+      }
+      if (this.#view !== view || view.socket.readyState !== WebSocket.OPEN) {
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.backend.browserViewEnded")) });
+      }
+    }).pipe(Effect.onError(() => Effect.forEach(attachmentIds, (id) => this.#discardFile(view.serverId, id))));
+    this.sendInput({ type: "files", id: input.id, attachmentIds });
+    for (const id of attachmentIds) this.#options.servers.finishAttachmentDraft(view.serverId, id);
+  }).bind(this);
+
+  readonly #discardFile = Effect.fn("BrowserViewClient.discardFile")((serverId: string, id: string) =>
+    this.#options.servers.request(serverId, TEAM_API_ROUTES.attachment(id), decodeVoid, { method: "DELETE" }).pipe(
+      Effect.catch(() => Effect.void),
+      Effect.andThen(Effect.sync(() => this.#options.servers.finishAttachmentDraft(serverId, id))),
+    ),
+  );
 
   #queue<T>(operation: Effect.Effect<T, RemoteWorkflowError>): Effect.Effect<T, RemoteWorkflowError> {
     return Effect.gen({ self: this }, function* () {

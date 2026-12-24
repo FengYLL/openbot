@@ -30,7 +30,7 @@ function check(name: string, passed: boolean, detail?: unknown) {
 }
 
 const releasedRules: { table: string; where: string; cutoff: number }[] = [
-  { table: "email_login_challenges", where: "expires_at <= ?", cutoff: NOW },
+  { table: "email_login_challenges", where: "expires_at <= ?", cutoff: NOW - 24 * HOUR },
   { table: "auth_sessions", where: "expires_at <= ? OR revoked_at IS NOT NULL", cutoff: NOW },
   { table: "credit_code_limits", where: "window_start <= ?", cutoff: NOW - HOUR },
   { table: "team_auth_tickets", where: "expires_at <= ? OR consumed_at IS NOT NULL", cutoff: NOW },

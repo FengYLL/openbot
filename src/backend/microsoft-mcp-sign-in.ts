@@ -58,6 +58,15 @@ export function isMicrosoftEntraIssuer(issuer: string | undefined): boolean {
   return microsoftEntraTenantSegment(issuer) !== null;
 }
 
+export function withMicrosoftAccountChoice(authorizationUrl: URL): URL {
+  if (authorizationUrl.protocol !== "https:" || authorizationUrl.hostname !== MICROSOFT_ENTRA_HOST)
+    return authorizationUrl;
+  if (authorizationUrl.searchParams.get("prompt") !== "consent") return authorizationUrl;
+  const url = new URL(authorizationUrl);
+  url.searchParams.set("prompt", "select_account");
+  return url;
+}
+
 export function microsoftIssuersMatch(left: string, right: string): boolean {
   const leftTenant = microsoftEntraTenantSegment(left);
   const rightTenant = microsoftEntraTenantSegment(right);

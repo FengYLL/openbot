@@ -1,4 +1,10 @@
-import { CHANNEL_ASSIGNMENT_LIMIT_ERROR, type ChannelMember, type ChannelTask } from "@openbot/contracts/ipc";
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
+import {
+  CHANNEL_ASSIGNMENT_LIMIT_CHOICES,
+  CHANNEL_ASSIGNMENT_LIMIT_ERROR,
+  type ChannelMember,
+  type ChannelTask,
+} from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import {
   Button,
@@ -20,7 +26,7 @@ import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 
 type Task = Pick<ChannelTask, "id" | "ownerAgentId" | "error" | "instruction" | "revision" | "retry"> & {
-  runAgentIds?: readonly string[];
+  assignmentCount?: number;
   state?: ChannelTask["state"];
 };
 type RetryAction = "retry-now" | "pause-retry";
@@ -39,6 +45,7 @@ interface ChannelStoppedTasksProps {
   onResume: (taskId: string, recipientAgentId: string | null) => Promise<boolean>;
   onCancel?: ((taskId: string) => Promise<boolean>) | undefined;
   onRetry: (taskId: string, revision: number, type: RetryAction) => Promise<boolean>;
+  assignmentLimit?: { limit: number; onLimit: (limit: number) => Promise<boolean> } | undefined;
   pending: boolean;
 }
 
@@ -175,19 +182,24 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
       ? t("channel.retry.ownerRetry", { name: props.name(next.ownerAgentId), time })
       : t("channel.retry.in", { time });
   };
-  const subject = (task: Task) => markdownPreviewText(task.instruction) || props.name(task.ownerAgentId);
+  const currentName = (agentId: string) => props.agents.find((agent) => agent.id === agentId)?.name;
+  const subject = (task: Task) =>
+    markdownPreviewText(withCurrentAgentNames(task.instruction, currentName)) || props.name(task.ownerAgentId);
   const reason = (task: Task) => {
     if (task.error !== CHANNEL_ASSIGNMENT_LIMIT_ERROR) return task.error ? sourceText(task.error) : null;
-    const names = (task.runAgentIds ?? []).map((agentId) => props.name(agentId));
-    return names.length > 1
-      ? t("channel.stoppedTask.assignmentLoop", { names: format.list(names) })
-      : t("channel.stoppedTask.assignmentLoopMembers");
+    return task.assignmentCount ? t("channel.stoppedTask.handoffs", { count: task.assignmentCount }) : null;
   };
-  function announce(done: Task[], action: "resume" | "cancel" | RetryAction, agentId: string | null) {
+  function announce(
+    done: Task[],
+    action: "resume" | "cancel" | RetryAction,
+    agentId: string | null,
+    limit: number | undefined,
+  ) {
     const [first] = done;
     if (!first || action === "pause-retry") return;
     const owner = props.name(first.ownerAgentId);
-    const description = done.length === 1 ? subject(first) : undefined;
+    const task = done.length === 1 ? subject(first) : undefined;
+    const description = limit === undefined ? task : t("channel.stoppedTask.handoffsNow", { count: limit });
     const title =
       action === "cancel"
         ? t("channel.retry.canceled")
@@ -200,13 +212,19 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
               : t("channel.retry.continuedAll");
     toast(title, { description });
   }
-  async function run(tasks: Task[], action: "resume" | "cancel" | RetryAction, agentId: string | null = null) {
+  async function run(
+    tasks: Task[],
+    action: "resume" | "cancel" | RetryAction,
+    agentId: string | null = null,
+    limit?: number,
+  ) {
     if (locked || disabled()) return;
     locked = true;
     setBusy(true);
     setCancel(null);
     const done: Task[] = [];
     try {
+      if (limit !== undefined && !(await props.assignmentLimit?.onLimit(limit))) return;
       const scheduled = action === "retry-now" || action === "pause-retry";
       for (const task of tasks) {
         if (disposed) break;
@@ -220,7 +238,7 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
         if (!ok) break;
         done.push(task);
       }
-      if (!disposed) announce(done, action, agentId);
+      if (!disposed) announce(done, action, agentId, limit);
     } finally {
       locked = false;
       setBusy(false);
@@ -232,6 +250,12 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
   };
   const canContinue = (tasks: Task[]) =>
     tasks.every((task) => !task.ownerAgentId || props.members.some((member) => member.agentId === task.ownerAgentId));
+  const limitStopped = createMemo(() => props.tasks.filter((task) => task.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR));
+  const longerLimits = createMemo(() => {
+    const limit = props.assignmentLimit?.limit;
+    if (limit === undefined || !limitStopped().length || !canContinue(limitStopped())) return [];
+    return CHANNEL_ASSIGNMENT_LIMIT_CHOICES.filter((choice) => choice > limit);
+  });
   const status = (task: Task) => {
     if (task.state === "completed") return t("chat.marker.status.completed");
     if (task.state === "running") return t("chat.marker.status.inProgress");
@@ -374,7 +398,7 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
         data-open={open() ? "" : undefined}
         data-leaving={rows().length ? undefined : ""}
       >
-        <div class="channel-task-bar">
+        <div class="channel-task-bar" data-longer={longerLimits().length ? "" : undefined}>
           <Button
             variant="ghost"
             size="sm"
@@ -416,6 +440,29 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
               <Button variant="ghost" size="xs" disabled={disabled()} onClick={() => void run(props.tasks, "resume")}>
                 {props.tasks.length === 1 ? t("common.continue") : t("channel.retry.all")}
               </Button>
+            </Show>
+            <Show when={!activity() && longerLimits().length}>
+              <DropdownMenu.Root placement="top-end">
+                <DropdownMenu.Trigger
+                  disabled={disabled()}
+                  class={buttonVariants({ variant: "secondary", size: "xs" })}
+                >
+                  {t("channel.stoppedTask.continueLonger")}
+                  <ChevronDown aria-hidden="true" />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content>
+                    <div class="ui-menu-label">{t("channel.stoppedTask.handoffMenu")}</div>
+                    <For each={longerLimits()}>
+                      {(limit) => (
+                        <DropdownMenu.Item onSelect={() => void run(limitStopped(), "resume", null, limit)}>
+                          {format.number(limit)}
+                        </DropdownMenu.Item>
+                      )}
+                    </For>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
             </Show>
           </span>
         </div>

@@ -10,6 +10,8 @@ export const messages = defineMessages("error.agent", {
     "Incorrect history arguments: {detail} Correct the arguments and try again. openbot.tool_describe gives the schema.",
   "error.agent.toolRequestInvalid":
     "Invalid tool discovery arguments. Use the declared schema and an original qualified tool name.",
+  "error.agent.mcpTaskToolsOff":
+    "The tool did not run. OpenBot tools are off in a task that another server or an app sent. Only delegation runs, when the access of the sender permits it. Do not try other OpenBot tools in this task. Give your answer as text. If a tool of the server that sent the task takes files, you can send files with it.",
   "error.agent.toolCallArgumentsNotObject":
     "The tool did not run. In tool_call, arguments must be a JSON object, not text. Send the call again with arguments as an object.",
   "error.agent.toolCallDiscoveryTool":
@@ -80,6 +82,12 @@ export const messages = defineMessages("error.agent", {
     'The selected agent model "{model}" is unavailable: {provider} does not list it. Use one of these values that {provider} lists for this model: {models}.',
   "error.agent.modelProviderMismatch": "The selected model does not belong to that provider.",
   "error.agent.modelNotListed": 'Model "{model}" is not available. Available models: {models}.',
+  "error.agent.modelEndpointLoading": 'Model "{model}" is not available yet. {reason} Then try again.',
+  "error.agent.endpointLoading": "{runner} reads the last change of this endpoint after its current task stops.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} still has background work (a background command or subagent) in the chats of {agents}. {runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of {runner} in {settings} reads it now and stops that work.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} still has background work (a background command or subagent) in its chats. {runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of {runner} in {settings} reads it now and stops that work.",
   "error.agent.providerNotListed":
     "No {provider} model is available now. Call list_models to see the available models.",
   "error.agent.providerNotReady": "{provider} cannot run now: {reason} The user fixes it in {settings}.",
@@ -90,6 +98,7 @@ export const messages = defineMessages("error.agent", {
     'Model "{model}" does not support reasoning effort "{effort}". Supported efforts: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable":
     'Model "{model}" has no reasoning effort setting, so you cannot change its effort.',
+  "error.agent.providerNotConnected": "{provider} is not connected. Connect it in Server settings → Providers.",
   "error.agent.noStartingModelInSettings":
     "{provider} has no model available, and no other signed-in provider has one. Sign in to a provider, or change the default provider in Server settings → Providers.",
   "error.agent.noStartingModel":
@@ -98,6 +107,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.waitForTasksBeforeProviderChange":
     "Tasks of this agent are running. Wait for them to finish, or stop them, before changing provider.",
   "error.agent.waitBeforeClearContext": "Wait for the active turn and queue to finish before starting a new chat.",
+  "error.agent.stopBeforeClearContext":
+    "The agent is working, or messages wait in its queue. Stop the agent and remove the waiting messages, or wait until it finishes. Then start a new chat.",
   "error.agent.waitBeforeCompactContext": "Wait for the active turn and queue to finish before compacting the context.",
   "error.agent.waitBeforeDeleteHistory": "Wait for the active turn and queue to finish before deleting the history.",
   "error.agent.compactContextUnavailable": "This agent cannot compact its context now.",
@@ -116,6 +127,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.endpointRemoved": "The endpoint this agent used was removed. Choose another model for it.",
   "error.agent.turnStalled":
     "{provider} stopped responding, so OpenBot ended this turn. Send the message again, or choose another model.",
+  "error.agent.endpointUnreachable":
+    "The computer that runs this agent cannot connect to {provider}, so OpenBot ended this turn. Make sure that {provider} runs and that this computer can reach it, or choose another model.",
   "error.agent.stepStalled":
     'The step "{detail}" showed no progress for a long time, so OpenBot ended this turn. Send the message again.',
   "error.agent.promptCancelled": "{provider} cancelled this message before it started. Send the message again.",
@@ -123,8 +136,14 @@ export const messages = defineMessages("error.agent", {
     "{provider} repeated a failed step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
   "error.agent.repeatedStepStopped":
     "{provider} repeated the same step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
+  "error.agent.repetitionStopped":
+    "{provider} wrote the same text again and again, so OpenBot stopped this turn. Send the message again, or choose another model.",
   "error.agent.answerCutOff":
     "The agent stopped before it finished its answer, so the answer is not complete. Send the message again.",
+  "error.agent.routineProviderStopped":
+    "This routine stopped because {provider} stopped unexpectedly. Its work may not be complete. Ask the agent to finish it, or run the routine again.",
+  "error.agent.routineRestarted":
+    "This routine stopped because OpenBot restarted. Its work may not be complete. Ask the agent to finish it, or run the routine again.",
   "error.agent.compactionConnectionLost":
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection, then send a message to continue.",
   "error.agent.compactionConnectionLostAddress":
@@ -148,7 +167,12 @@ export const messages = defineMessages("error.agent", {
   "error.agent.profileNotStarted": "The provider could not start profile generation.",
   "error.agent.deletionBusy": "Agent deletion is already in progress.",
   "error.agent.stopBeforeDelete": "Stop the agent and cancel its queued messages before deleting it.",
+  "error.agent.setupGuideProtected": "You can hide or move the OpenBot agent. You cannot delete it.",
   "error.agent.deleteIncomplete": "The agent data could not be removed completely. Retry deleting the agent.",
+  "error.agent.deleteDataDamaged":
+    "The OpenBot data on the computer that runs this agent is damaged, so the agent could not be deleted. Trying again will not help. Some files of this agent may already be gone. Keep a copy of the OpenBot data folder on that computer.",
+  "error.agent.deleteRepairLater":
+    "The OpenBot data on the computer that runs this agent is damaged, and OpenBot could not repair it now. The agent was not deleted, but some of its files may already be gone. Make sure that the computer has free disk space and is not busy, then delete the agent again later.",
   "error.agent.deleteFolderInUse":
     "Work of another agent still uses this agent's folder. Delete this agent again when that work ends, or after you restart OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -156,7 +180,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.deleteFolderNoPermission":
     "OpenBot does not have permission to remove some files in this agent's folder. Ask the administrator of the computer that this agent runs on to remove them, then delete the agent again.",
   "error.agent.deleteWhenFolderFree":
-    "Work of another agent still uses this agent's folder. OpenBot deletes this agent when that work ends.",
+    "Other work in OpenBot still uses this agent's folder. OpenBot deletes this agent when that work ends. If OpenBot closes or restarts before then, delete this agent again.",
   "error.agent.duplicationBusy": "This agent is already being duplicated.",
   "error.agent.waitBeforeDuplicate": "Wait for the agent to finish and clear its queue before duplicating it.",
   "error.agent.saveOtherAgent": "This save belongs to another agent.",
@@ -175,6 +199,14 @@ export const messages = defineMessages("error.agent", {
   "error.agent.webSearchSignIn": "Web search needs a Codex sign-in with a ChatGPT account.",
   "error.agent.webSearchBusy": "Too many searches and side questions are running. Try again shortly.",
   "error.agent.webSearchFailed": "The web search did not finish. Try again.",
+  "error.agent.webSearchAccount":
+    "This {provider} account cannot use web search. Check its plan, or sign in to {provider} with a different account.",
+  "error.agent.webSearchRefused":
+    "{provider} refused the web search. It may block this network: some services block VPNs, proxies or some countries. The account may also not be allowed to search. Turn off the VPN or use a different network, then search again. If it fails again, check the {provider} account.",
+  "error.agent.webSearchProviderBusy": "{provider} is busy. Wait a few minutes, then search again.",
+  "error.agent.webSearchOffline":
+    "OpenBot could not reach {provider} for the web search. Check the internet connection, then search again.",
+  "error.agent.webSearchUnavailable": "{provider} could not do the web search.",
   "error.agent.busyMessageModeLocalOnly":
     "What messages do while the agent works can only be set on the computer that runs the agent.",
   "error.agent.backupModelsLocalOnly": "Backup models can only be set on the computer that runs the agent.",
@@ -182,6 +214,8 @@ export const messages = defineMessages("error.agent", {
     "No backup model can take over now: each one reached its usage limit or failed a short time ago. Models of one account can share one limit. To continue now, add a backup model from another provider or another account, or wait for the reset.",
   "error.agent.backupModelsWorkspaceOnly":
     "No backup model can take over now: on Windows and Linux, the backup models of this agent do not work with Workspace only. To continue now, change Permissions to Full access in the agent settings, add a backup model from Claude or ChatGPT, or wait for the reset.",
+  "error.agent.backupModelsProviderPaused":
+    "No backup model can take over now: the provider of a backup model did not start several times in a row. OpenBot tries to start it again. When it starts, send your message again. If it does not start, refresh the providers or wait for the reset.",
   "error.agent.taskLimitLocalOnly": "The task limit can only be set on the computer that runs the agent.",
   "error.agent.localScriptsOff": "This agent does not allow local scripts.",
   "error.agent.localScriptsRateLimited":
@@ -196,10 +230,16 @@ export const messages = defineMessages("error.agent", {
     "This server is low on memory. Your message waits in the queue and starts when memory is free. A larger plan gives the server more memory.",
   "error.agent.lowMemoryServer":
     "This server is low on memory. Your message waits in the queue and starts when memory is free.",
+  "error.agent.lowMemoryComputer":
+    "This computer is low on memory. Your message waits in the queue and starts when memory is free. Close apps that you do not use to free memory.",
   "error.agent.workspaceOnlyToolMissing":
     "Workspace only needs {tool}, which OpenBot did not find. Install it, or choose Full access in the agent settings.",
   "error.agent.codexSandboxUnavailable":
     "Workspace only needs the Codex sandbox, which Codex cannot start on this computer, so the agent's commands fail. Choose Ask first or Full access in the agent settings.",
+  "error.agent.codexSandboxFolderRefused":
+    'Workspace only cannot use the folder "{folder}": Windows did not let Codex protect it. OpenBot left it out, so send your message again. To let the agent change files there, choose Ask first or Full access in the agent settings.',
+  "error.agent.codexSandboxFoldersFailed":
+    "Workspace only could not prepare this agent's folders, so its commands fail. Remove folders that are not on this computer's disk in the agent settings, or choose Ask first or Full access.",
   "error.agent.codexSandboxLinkRefused":
     "Workspace only cannot use one of this agent's folders, because its path goes through a link that a Workspace only agent can change. Remove that link, or choose Ask first or Full access in the agent settings.",
   "error.agent.claudeSandboxUnavailable":
@@ -208,6 +248,11 @@ export const messages = defineMessages("error.agent", {
     "Claude cannot use a sandbox on this computer, so Workspace only does not work for it. Choose Full access or another provider in the agent settings.",
   "error.agent.claudeSandboxBlocked":
     "Workspace only needs the Claude sandbox, which Claude cannot start on this computer, so the agent's commands fail. Choose Full access or another provider in the agent settings.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "A command could not connect to another computer. In Workspace only, the Claude sandbox does not let commands connect directly to other computers, for example with ssh or to a database. To allow these connections, choose Full access or another provider in the agent settings.",
+  "error.agent.claudeModelRestricted": "Your organization does not allow {requested}, so Claude uses {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "Your organization's Claude settings do not let this agent use its skills on this computer. The agent can still chat and use its other tools.",
   "error.agent.screenCaptureOff":
     "Screen capture is off for this agent. The user can turn on Computer Use in the agent settings.",
   "error.agent.screenCaptureUnavailable": "Screen capture is not available on this computer.",
@@ -243,6 +288,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
   "error.agent.screenCaptureDenied":
     "Your desktop did not allow OpenBot to take a screenshot. Allow screenshots for OpenBot in the privacy settings of your desktop, then try again.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot cannot tell which monitor the system captured. Attach a screenshot to the chat instead.",
   "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
   "error.agent.terminalFailed": "The terminal could not start.",
   "error.agent.retryUnavailable": "This turn cannot be retried now.",

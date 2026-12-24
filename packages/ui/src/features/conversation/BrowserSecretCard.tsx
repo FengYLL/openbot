@@ -228,19 +228,11 @@ export function BrowserSecretCard(props: {
       {t("browser.secret.notAddedToChat")}
     </span>
   );
-  const noteUnlessSending = () => (pending() ? undefined : privateNote());
   const takeOverButton = () => (
-    <Button
-      variant={takeOverVariant()}
-      size="sm"
-      type="button"
-      disabled={pending()}
-      onClick={() => void respond("takeover")}
-    >
+    <Button variant="ghost" size="sm" type="button" disabled={pending()} onClick={() => void respond("takeover")}>
       {t("browser.secret.takeOver")}
     </Button>
   );
-  const takeOverVariant = () => (variant() === "card" ? "secondary" : "ghost");
   const onSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     void respond("submit");
@@ -252,23 +244,12 @@ export function BrowserSecretCard(props: {
         status="pending"
         title={title()}
         subtitle={submitOnceText()}
-        icon={
-          <span class="ui-block-icon integration-logo-tile" aria-hidden="true">
-            <Lock />
-          </span>
-        }
+        icon={<Lock />}
         busy={pending()}
         waiting
-        footerStart={noteUnlessSending()}
         actions={
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              type="button"
-              disabled={pending()}
-              onClick={() => void respond("cancel")}
-            >
+            <Button variant="ghost" size="sm" type="button" disabled={pending()} onClick={() => void respond("cancel")}>
               {t("common.cancel")}
             </Button>
             {takeOverButton()}
@@ -281,9 +262,10 @@ export function BrowserSecretCard(props: {
         <form id={formId} class="browser-secret-fields" aria-label={t("browser.secret.label")} onSubmit={onSubmit}>
           {vaultSkipNote()}
           {valueField()}
+          {privateNote()}
         </form>
         <Show when={!previewHidden()}>
-          <figure class="browser-takeover-preview">
+          <figure class="browser-takeover-preview ui-block-wide">
             <figcaption class="browser-takeover-preview-bar">
               <Monitor aria-hidden="true" />
               <span>{t("browser.secret.signInPage")}</span>

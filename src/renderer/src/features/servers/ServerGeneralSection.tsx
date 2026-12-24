@@ -48,6 +48,7 @@ interface ServerIdentityDraft {
 interface GeneralPanels {
   confirmLeave: boolean;
   confirmRotateKey: boolean;
+  confirmNewServer: boolean;
   identity: ServerIdentityDraft;
   appearance: ServerAppearance | null | undefined;
   appearancePickerOpen: boolean;
@@ -57,6 +58,7 @@ interface ServerGeneralSection {
   Panel: (props: { features?: JSX.Element }) => JSX.Element;
   LeaveDialog: () => JSX.Element;
   RotateKeyDialog: () => JSX.Element;
+  NewServerDialog: () => JSX.Element;
   editing: Accessor<boolean>;
   identityDirty: Accessor<boolean>;
   resetIdentity(): void;
@@ -72,6 +74,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
   const [panels, setPanels] = createStore<GeneralPanels>({
     confirmLeave: false,
     confirmRotateKey: false,
+    confirmNewServer: false,
     identity: {
       editing: false,
       logo: undefined,
@@ -120,6 +123,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
       : t("server.settings.removeDescription");
   };
   const canRotateKey = () => Boolean(props.onRotateHostKey) && (local() ? published() : actionsAvailable());
+  const canStartNewServer = () => Boolean(props.onStartNewServer) && local() && configured();
   const keyChangedAt = () => props.server.keyChangedAt;
   const canSetRemoteChatContent = () =>
     serverCanAdminister(props.server, REMOTE_CHAT_CONTENT_CAPABILITY) && (local() || actionsAvailable());
@@ -270,6 +274,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
     setPanels((state) => {
       state.confirmLeave = false;
       state.confirmRotateKey = false;
+      state.confirmNewServer = false;
       state.appearance = undefined;
       state.appearancePickerOpen = false;
       state.identity.editing = false;
@@ -522,6 +527,33 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
             </ItemGroup>
           </SettingsSection>
         </Show>
+        <Show when={canStartNewServer()}>
+          <SettingsSection title={t("server.settings.newServerTitle")}>
+            <ItemGroup class="settings-modal-card">
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{t("server.settings.newServerTitle")}</ItemTitle>
+                  <ItemDescription>{t("server.settings.newServerDescription")}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={Boolean(busy())}
+                    onClick={() =>
+                      setPanels((state) => {
+                        state.confirmNewServer = true;
+                      })
+                    }
+                  >
+                    {t("server.settings.newServerAction")}
+                  </Button>
+                </ItemActions>
+              </Item>
+            </ItemGroup>
+          </SettingsSection>
+        </Show>
         <Show when={canLeave()}>
           <SettingsSection title={t("server.settings.leaveTitle")}>
             <ItemGroup class="settings-modal-card">
@@ -628,10 +660,39 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
     );
   }
 
+  function NewServerDialog() {
+    const close = () =>
+      setPanels((state) => {
+        state.confirmNewServer = false;
+      });
+    return (
+      <Show when={panels.confirmNewServer && canStartNewServer()}>
+        <ConfirmDialog
+          open
+          tone="destructive"
+          initialFocus="cancel"
+          pending={busy() === "start-new-server"}
+          title={t("server.settings.newServerConfirmTitle")}
+          description={t("server.settings.newServerConfirmDescription")}
+          confirmLabel={t("server.settings.newServerAction")}
+          onCancel={close}
+          onConfirm={async () => {
+            await run("start-new-server", async () => {
+              await props.onStartNewServer?.();
+              close();
+              actionToast.success(t("server.settings.newServerDone"));
+            });
+          }}
+        />
+      </Show>
+    );
+  }
+
   return {
     Panel,
     LeaveDialog,
     RotateKeyDialog,
+    NewServerDialog,
     editing: () => panels.identity.editing,
     identityDirty,
     resetIdentity,

@@ -46,11 +46,7 @@ export function HealthRequestCard(props: HealthRequestCardProps) {
       subtitle={t("uiBlock.health.summary", {
         types: format.list(healthTypesOf(props.request).map((type) => t(TYPE_LABEL[type]))),
       })}
-      icon={
-        <span class="ui-block-icon integration-logo-tile" aria-hidden="true">
-          <HeartPulse />
-        </span>
-      }
+      icon={<HeartPulse />}
       status={props.status}
       outcome={props.outcome}
       waiting
@@ -61,7 +57,7 @@ export function HealthRequestCard(props: HealthRequestCardProps) {
         props.onDecline ? (
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             disabled={props.busy === true}
             onClick={() => props.onDecline?.()}
@@ -72,7 +68,7 @@ export function HealthRequestCard(props: HealthRequestCardProps) {
       }
     >
       <Show when={props.status === "pending"}>
-        <p class="ui-block-hint">{t(reads() ? "uiBlock.health.onPhoneRead" : "uiBlock.health.onPhoneWrite")}</p>
+        <p class="ui-block-subtitle">{t(reads() ? "uiBlock.health.onPhoneRead" : "uiBlock.health.onPhoneWrite")}</p>
       </Show>
     </UiBlockCard>
   );

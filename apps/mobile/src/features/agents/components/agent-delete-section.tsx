@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useRef, useState } from "react";
+import { agentDeleteBodyKey } from "@/features/agents/model/agent-delete-text";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -48,7 +49,7 @@ export function AgentDeleteSection({ agent, disabled }: { agent: MobileAgent; di
           const text = currentText();
           showConfirmSheet(
             text.t("mobile.agent.menu.deleteTitle", { name: agent.name }),
-            text.t("mobile.agent.menu.deleteBody"),
+            text.t(agentDeleteBodyKey(workspace(), agent.serverId)),
             [
               { text: text.t("common.cancel"), style: "cancel" },
               { text: text.t("common.delete"), style: "destructive", onPress: () => void remove() },

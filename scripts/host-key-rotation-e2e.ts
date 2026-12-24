@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { decodeHostKeyHandover, type HostKeyHandover } from "@openbot/contracts/host-key-handover";
-import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
+import { decodeRecord, requiredNumber, requiredString } from "@openbot/contracts/ipc-decoding";
+import { isString } from "@openbot/contracts/runtime-values";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import {
   followHostKeyHandovers,
@@ -20,7 +21,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/host-key-rotation-e2
 const HOST_LINE = "host-key-rotation ";
 const STEP_DEADLINE_MS = 30_000;
 
-const STEPS = ["begin", "inspect", "complete", "rotate"] as const;
+const STEPS = ["begin", "inspect", "complete", "rotate", "split", "reopen"] as const;
 type Step = (typeof STEPS)[number];
 
 function isStep(value: string | undefined): value is Step {
@@ -34,6 +35,12 @@ interface StepResult {
   fingerprint: string;
   pending: HostKeyHandover | null;
   completed: HostKeyHandover | null;
+  serverName: string;
+  ownerId: string;
+  formerOwnerIds: string[];
+  memberCount: number;
+  inviteCount: number;
+  sessionCount: number;
 }
 
 async function runHost(file: string, step: Step): Promise<void> {
@@ -54,6 +61,30 @@ async function runHost(file: string, step: Step): Promise<void> {
     completed = await runCauseEffect(store.beginKeyRotation());
     await runCauseEffect(store.completeKeyRotation(completed));
   }
+  if (step === "split") {
+    const invite = await runCauseEffect(store.createInvite("member"));
+    await runCauseEffect(store.acceptInvite(invite.token, "member-user", "member-password-123"));
+    await runCauseEffect(store.createInvite("member"));
+    await runCauseEffect(store.beginKeyRotation());
+    assert.equal(store.listMembers().length, 2, "The split step must start with a member.");
+    const { AgentAccessStore, agentAccessLevel } = await import("../src/main/agent-access-store");
+    const access = new AgentAccessStore(`${file}.agent-access`);
+    const oldServerId = store.getIdentity()?.serverId ?? "";
+    const oldMember = { id: "old-member", role: "member" as const };
+    const agents = new Set(["private-agent"]);
+    const role = { id: "role", name: "Team", agents: { "private-agent": "chat" as const }, memberIds: [oldMember.id] };
+    const change = { revision: 0, everyone: { "private-agent": "none" as const }, roles: [role] };
+    await Effect.runPromise(access.set(oldServerId, change, agents, agents, null));
+    const ids = { serverId: randomUUID(), ownerId: randomUUID() };
+    await Effect.runPromise(access.copyServer(oldServerId, ids.serverId));
+    const levelOn = (serverId: string) => agentAccessLevel(access.levels(serverId), oldMember, "private-agent");
+    assert.equal(levelOn(oldServerId), "chat");
+    assert.equal(levelOn(ids.serverId), "none", "A restricted agent must stay restricted on the new server.");
+    const split = await runCauseEffect(store.startNewIdentity(ids));
+    assert.equal(store.getIdentity()?.serverId, ids.serverId);
+    assert.equal(split.ownerId, store.getOwnerMemberId());
+    assert.notEqual(split.previousOwnerId, split.ownerId);
+  }
   const identity = store.getIdentity();
   assert.ok(identity, "The host must stay configured.");
   const result: StepResult = {
@@ -63,6 +94,12 @@ async function runHost(file: string, step: Step): Promise<void> {
     fingerprint: identity.fingerprint,
     pending: store.getPendingKeyHandover(),
     completed,
+    serverName: identity.serverName,
+    ownerId: store.getOwnerMemberId() ?? "",
+    formerOwnerIds: store.getMemberFormerIds(store.getOwnerMemberId()),
+    memberCount: store.listMembers().length,
+    inviteCount: store.listInvites().length,
+    sessionCount: store.listSessions().length,
   };
   process.stdout.write(`${HOST_LINE}${JSON.stringify(result)}\n`);
 }
@@ -102,6 +139,12 @@ function decodeStepResult(value: unknown): StepResult {
     fingerprint: requiredString(record, "fingerprint"),
     pending: record.pending === null ? null : decodeHostKeyHandover(record.pending),
     completed: record.completed === null ? null : decodeHostKeyHandover(record.completed),
+    serverName: requiredString(record, "serverName"),
+    ownerId: requiredString(record, "ownerId"),
+    formerOwnerIds: Array.isArray(record.formerOwnerIds) ? record.formerOwnerIds.filter(isString) : [],
+    memberCount: requiredNumber(record, "memberCount"),
+    inviteCount: requiredNumber(record, "inviteCount"),
+    sessionCount: requiredNumber(record, "sessionCount"),
   };
 }
 
@@ -273,7 +316,35 @@ async function main(): Promise<void> {
     );
     checks.keyWithoutHandoverFails = true;
 
-    const report = { ok: true, hostId, steps: [begun.step, inspected.step, completed.step, rotated.step], checks };
+    const split = await hostStep(file, "split");
+    assert.notEqual(split.serverId, hostId, "A new server must get a new server ID.");
+    assert.notEqual(split.publicKey, rotated.publicKey, "A new server must get a new key pair.");
+    assert.equal(split.serverName, rotated.serverName, "A new server must keep its name.");
+    assert.notEqual(split.ownerId, rotated.ownerId, "A new server must give the owner a new member ID.");
+    assert.deepEqual(split.formerOwnerIds, [rotated.ownerId], "The owner must keep the former member ID.");
+    assert.equal(split.memberCount, 1, "A new server must keep only the owner.");
+    assert.equal(split.inviteCount, 0, "A new server must drop the invitations of the old server.");
+    assert.equal(split.sessionCount, 0, "A new server must drop the sessions of the old server.");
+    assert.equal(split.pending, null, "A new server must drop a pending key handover.");
+    const afterSplit = readFileSync(file, "utf8");
+    assert.ok(!afterSplit.includes(JSON.stringify(hostId)), "The old server ID must leave the file.");
+    assert.ok(!afterSplit.includes(JSON.stringify(rotated.publicKey)), "The old key pair must leave the file.");
+    checks.newServerGetsNewIdentityAndKeepsName = true;
+
+    const reopened = await hostStep(file, "reopen");
+    assert.equal(reopened.serverId, split.serverId, "A restart must keep the new server ID.");
+    assert.equal(reopened.publicKey, split.publicKey, "A restart must keep the new key pair.");
+    assert.equal(reopened.ownerId, split.ownerId, "A restart must keep the new owner member ID.");
+    assert.deepEqual(reopened.formerOwnerIds, [rotated.ownerId], "A restart must keep the former member ID.");
+    assert.equal(reopened.memberCount, 1);
+    checks.newServerSurvivesRestart = true;
+
+    const report = {
+      ok: true,
+      hostId,
+      steps: [begun.step, inspected.step, completed.step, rotated.step, split.step, reopened.step],
+      checks,
+    };
     writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } finally {

@@ -11,10 +11,6 @@
   -webkit-app-region: no-drag;
 }
 
-.language-wheel-shell .account-login-brand-lockup {
-  margin-bottom: var(--openbot-space-4);
-}
-
 .language-wheel-title {
   margin: 0;
   color: var(--openbot-text-muted);

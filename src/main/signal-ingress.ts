@@ -23,6 +23,11 @@ import {
   type IngressResumeRouteKind,
 } from "@openbot/contracts/signal-protocol/ingress-resume";
 import {
+  MCP_RELAY_CAPABILITY,
+  MCP_RELAY_CHUNK_BYTES_LIMIT,
+  type McpRelayHostStatus,
+} from "@openbot/contracts/signal-protocol/mcp-relay";
+import {
   INGRESS_ROUTES_CAPABILITY,
   SIGNAL_PROTOCOL_VERSION,
   type SignalClientMessage,
@@ -32,6 +37,7 @@ import {
 } from "@openbot/contracts/signal-protocol/messages";
 import {
   TELEGRAM_CAPABILITY,
+  type TelegramCallFailure,
   type TelegramCallMethod,
   type TelegramCallParams,
   type TelegramCallResult,
@@ -219,6 +225,16 @@ const INGRESS_RESUME_REFUSAL_CLOSE_CODES: ReadonlySet<number> = new Set([1003, 1
 const SIGNAL_TRY_AGAIN_LATER_CLOSE_CODE = 1013;
 const DISCORD_SESSION_WAIT_MS = 15_000;
 const DISCORD_CALL_TIMEOUT_MS = 60_000;
+const DISCORD_SESSION_RENEWAL_GAP_MS = 60_000;
+const REPEATABLE_DISCORD_OPS: ReadonlySet<DiscordApiRequest["op"]> = new Set([
+  "listMessages",
+  "member",
+  "channel",
+  "listChannels",
+  "listRoles",
+  "forumTags",
+  "memberPermissions",
+]);
 const TELEGRAM_READY_TIMEOUT_MS = 10_000;
 const TELEGRAM_CALL_TIMEOUT_MS = 20_000;
 
@@ -295,6 +311,10 @@ interface DiscordSession {
   url: string;
 }
 
+function discordSessionRefused(failure: MessagingAdapterError): boolean {
+  return failure.cause instanceof DiscordApiError && failure.cause.code === "unauthorized";
+}
+
 export interface WebhookIngressDelivery {
   routeId: string;
   deliveryId: string;
@@ -324,7 +344,7 @@ export interface GitHubRouteIssue {
 
 export interface GitHubIngressHandler {
   deliver(delivery: GitHubIngressDelivery): Effect.Effect<{ status: GitHubDeliveryStatus }, unknown>;
-  offline(from: number, to: number): Effect.Effect<void>;
+  ready(lostAt: number | null): Effect.Effect<void>;
 }
 
 export interface WatchIngressDelivery {
@@ -340,6 +360,19 @@ export interface WatchIngressAnswer {
 }
 
 export type WatchIngressHandler = (delivery: WatchIngressDelivery) => Effect.Effect<WatchIngressAnswer>;
+
+export interface McpIngressDelivery {
+  routeId: string;
+  token: string;
+  body: string;
+}
+
+export interface McpIngressAnswer {
+  status: McpRelayHostStatus;
+  body: string;
+}
+
+export type McpIngressHandler = (delivery: McpIngressDelivery) => Effect.Effect<McpIngressAnswer, unknown>;
 
 function ticketAuthEpoch(ticket: string): number | null {
   const epoch = Result.getOrNull(Result.try(() => decodeJwt(ticket).authEpoch));
@@ -364,6 +397,7 @@ export class SignalIngress implements MessagingIngress {
   #generation = 0;
   #apiUrl: string | null = null;
   #discordSession: DiscordSession | null = null;
+  #discordSessionRenewedAt = Number.NEGATIVE_INFINITY;
   #webhookHolders = 0;
   #webhookHandler: WebhookIngressHandler | null = null;
   #webhookReady = false;
@@ -382,6 +416,7 @@ export class SignalIngress implements MessagingIngress {
   #routeRequest: RouteRequest | null = null;
   #watchHolders = 0;
   #watchHandler: WatchIngressHandler | null = null;
+  #mcpHandler: McpIngressHandler | null = null;
   #authEpoch: number | null = null;
   #directNext = false;
   #signalUrl: string | null = null;
@@ -433,7 +468,7 @@ export class SignalIngress implements MessagingIngress {
   acquireWebhooks(): () => void {
     this.#webhookHolders += 1;
     if (this.#holderTotal() === 1) this.#run(this.#open());
-    else if (this.#webhookHolders === 1) this.reconnect();
+    else this.reconnect();
     let released = false;
     return () => {
       if (released) return;
@@ -473,6 +508,14 @@ export class SignalIngress implements MessagingIngress {
 
   handleWatch(handler: WatchIngressHandler | null): void {
     this.#watchHandler = handler;
+  }
+
+  handleMcp(handler: McpIngressHandler | null): void {
+    this.#mcpHandler = handler;
+  }
+
+  mcpReady(): boolean {
+    return this.#webhookReady && this.#capabilities.has(MCP_RELAY_CAPABILITY);
   }
 
   authEpoch(): number | null {
@@ -560,11 +603,48 @@ export class SignalIngress implements MessagingIngress {
     decode: (value: unknown) => A,
     file?: DiscordUploadFile,
   ): Effect.fn.Return<A, MessagingAdapterError> {
-    const session = yield* this.#awaitSession().pipe(
+    const session = yield* this.#requireDiscordSession(request.op);
+    return yield* this.#callDiscord(session, request, decode, file).pipe(
+      Effect.catch((failure) => {
+        if (!discordSessionRefused(failure)) return Effect.fail(failure);
+        const renewed = this.#renewDiscordSession(session);
+        if (!renewed || !REPEATABLE_DISCORD_OPS.has(request.op)) return Effect.fail(failure);
+        return this.#requireDiscordSession(request.op).pipe(
+          Effect.flatMap((next) => this.#callDiscord(next, request, decode, file)),
+        );
+      }),
+    );
+  });
+
+  #requireDiscordSession(op: DiscordApiRequest["op"]): Effect.Effect<DiscordSession, MessagingAdapterError> {
+    return this.#awaitSession().pipe(
       Effect.timeoutOption(DISCORD_SESSION_WAIT_MS),
       Effect.map(Option.getOrNull),
+      Effect.flatMap((session) =>
+        session
+          ? Effect.succeed(session)
+          : Effect.fail(new MessagingAdapterError({ cause: new DiscordApiError(op, "unavailable") })),
+      ),
     );
-    if (!session) return yield* new MessagingAdapterError({ cause: new DiscordApiError(request.op, "unavailable") });
+  }
+
+  #renewDiscordSession(refused: DiscordSession): boolean {
+    if (this.#discordSession !== refused) return true;
+    const now = performance.now();
+    if (now - this.#discordSessionRenewedAt < DISCORD_SESSION_RENEWAL_GAP_MS) return false;
+    this.#discordSessionRenewedAt = now;
+    logger.warn("Signal refused the Discord session. The ingress socket opens again for a new one.");
+    this.reconnect();
+    return true;
+  }
+
+  readonly #callDiscord = Effect.fn("SignalIngress.callDiscord")(function* <A>(
+    this: SignalIngress,
+    session: DiscordSession,
+    request: DiscordApiRequest,
+    decode: (value: unknown) => A,
+    file?: DiscordUploadFile,
+  ): Effect.fn.Return<A, MessagingAdapterError> {
     const { token, url } = session;
     let body: string | FormData = JSON.stringify(request);
     if (file) {
@@ -661,6 +741,7 @@ export class SignalIngress implements MessagingIngress {
     this.#githubHolders = 0;
     this.#watchHandler = null;
     this.#watchHolders = 0;
+    this.#mcpHandler = null;
     yield* Scope.close(this.#scope, Exit.void);
     yield* this.#runtime.disposeEffect;
   }, Effect.uninterruptible);
@@ -726,6 +807,7 @@ export class SignalIngress implements MessagingIngress {
         ...(queueKey ? { queueKey: queueKey.publicKey } : {}),
         webhookFormats: [...WEBHOOK_SIGNATURE_FORMATS],
         ...(watchRelay ? { watchRelay: true } : {}),
+        mcpRelay: true,
         ingressResume: true,
         largeSlackBodies: true,
         largeWebhookBodies: true,
@@ -987,7 +1069,7 @@ export class SignalIngress implements MessagingIngress {
       const lostAt = this.#githubLostAt;
       this.#githubLostAt = null;
       const handler = this.#githubHandler;
-      if (lostAt !== null && handler) yield* handler.offline(lostAt, Date.now());
+      if (handler) yield* handler.ready(lostAt);
       return;
     }
     if (message.type === "github-delivery") {
@@ -1025,6 +1107,10 @@ export class SignalIngress implements MessagingIngress {
         ...(answer.sealed === undefined ? {} : { sealed: answer.sealed }),
       };
       socket.send(JSON.stringify(result));
+      return;
+    }
+    if (message.type === "mcp-delivery") {
+      yield* this.#answerMcp(socket, message).pipe(Effect.interruptible, Effect.forkIn(this.#scope));
       return;
     }
     if (message.type === "error") {
@@ -1115,6 +1201,37 @@ export class SignalIngress implements MessagingIngress {
       ...body,
     };
     socket.send(JSON.stringify(result));
+  });
+
+  readonly #answerMcp = Effect.fn("SignalIngress.answerMcp")(function* (
+    this: SignalIngress,
+    socket: WebSocket,
+    message: Extract<SignalServerMessage, { type: "mcp-delivery" }>,
+  ) {
+    const handler = this.#mcpHandler;
+    const answer: McpIngressAnswer = handler
+      ? yield* handler({
+          routeId: message.routeId,
+          token: message.token,
+          body: Buffer.from(message.bodyBase64, "base64").toString("utf8"),
+        }).pipe(Effect.catchCause(() => Effect.succeed<McpIngressAnswer>({ status: 500, body: "" })))
+      : { status: 503, body: "" };
+    const body = Buffer.from(answer.body, "utf8");
+    let offset = 0;
+    do {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      const chunk = body.subarray(offset, offset + MCP_RELAY_CHUNK_BYTES_LIMIT);
+      offset += MCP_RELAY_CHUNK_BYTES_LIMIT;
+      const result: SignalClientMessage = {
+        type: "mcp-delivery-result",
+        version: SIGNAL_PROTOCOL_VERSION,
+        requestId: message.requestId,
+        status: answer.status,
+        ...(chunk.byteLength > 0 ? { bodyBase64: chunk.toString("base64") } : {}),
+        ...(offset < body.byteLength ? { more: true } : {}),
+      };
+      socket.send(JSON.stringify(result));
+    } while (offset < body.byteLength);
   });
 
   #run(operation: Effect.Effect<void, never, SignalIngressAccount>): void {
@@ -1328,6 +1445,7 @@ export class SignalIngress implements MessagingIngress {
       const socket = this.#socket;
       if (!socket || socket.readyState !== WebSocket.OPEN) return yield* telegramUnavailable();
       const requestId = crypto.randomUUID().replaceAll("-", "");
+      const linkedChats = this.#linkedRoutes.telegram;
       const answer = yield* Effect.callback<TelegramCallAnswer>((resume) => {
         this.#telegramCalls.set(requestId, (value) => resume(Effect.succeed(value)));
         const request: SignalClientMessage = {
@@ -1344,9 +1462,23 @@ export class SignalIngress implements MessagingIngress {
         Effect.ensuring(Effect.sync(() => this.#telegramCalls.delete(requestId))),
       );
       if (answer.ok) return answer.result;
-      return yield* new MessagingAdapterError({
-        cause: new TelegramCallError(answer.errorCode, answer.description, answer.retryAfter ?? null),
-      });
+      const refused = new TelegramCallError(
+        answer.errorCode,
+        answer.description,
+        answer.retryAfter ?? null,
+        answer.migratedTo ?? null,
+      );
+      if (refused.knownRefusal === "not_linked" && "chat_id" in params)
+        this.#forgetTelegramChat(socket, linkedChats, String(params.chat_id));
+      return yield* new MessagingAdapterError({ cause: refused });
+    });
+  }
+
+  #forgetTelegramChat(socket: WebSocket, linkedChats: ReadonlySet<string> | null, chatId: string): void {
+    if (this.#socket !== socket || this.#linkedRoutes.telegram !== linkedChats || !linkedChats?.has(chatId)) return;
+    this.#setLinkedRoutes({
+      ...this.#linkedRoutes,
+      telegram: new Set([...linkedChats].filter((linkedChatId) => linkedChatId !== chatId)),
     });
   }
 
@@ -1433,9 +1565,7 @@ export class SignalIngress implements MessagingIngress {
 
 const pongs = new WeakMap<WebSocket, boolean>();
 
-type TelegramCallAnswer =
-  | { ok: true; result: TelegramCallResult }
-  | { ok: false; errorCode: number; description: string; retryAfter?: number };
+type TelegramCallAnswer = { ok: true; result: TelegramCallResult } | ({ ok: false } & TelegramCallFailure);
 
 const TELEGRAM_UNAVAILABLE_ANSWER: TelegramCallAnswer = { ok: false, errorCode: 503, description: "relay_unavailable" };
 const TELEGRAM_TIMED_OUT: TelegramCallAnswer = { ok: false, errorCode: 504, description: "timeout" };

@@ -7,7 +7,7 @@ import type { UsagePort } from "../usage/usage-port";
 import type { WebWorkspace } from "./web-client-context";
 
 export function createWebUsagePort(
-  workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent" | "listShownAgents">,
+  workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent" | "listAgentsAndGames">,
   hostRequest: (serverId?: string) => TeamApiRequest,
   servers: Accessor<ServerSummary[]>,
 ): UsagePort {
@@ -26,7 +26,7 @@ export function createWebUsagePort(
             Effect.mapError((error) => error.cause),
           ),
         ),
-      listAgents: () => workspace.listShownAgents(),
+      listAgents: () => workspace.listAgentsAndGames(),
       onScopedEvent: (listener) =>
         workspace.onHostEvent((event) => {
           if (event.type === "turn-completed") listener({ serverId: workspace.state.host?.hostId ?? "", event });

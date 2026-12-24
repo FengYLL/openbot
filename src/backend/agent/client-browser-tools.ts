@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isString } from "@openbot/contracts/runtime-values";
 import {
   CLIENT_BROWSER_FAILURE_CODES,
+  type ClientBrowserAddedCommand,
   type ClientBrowserCommand,
   type ClientBrowserFailureCode,
   type ClientBrowserResult,
@@ -30,10 +31,12 @@ export class ClientBrowserFailed extends Schema.TaggedError<ClientBrowserFailed>
 export interface SharedChrome {
   chrome: string;
   tabs: ClientTab[];
+  commands: readonly ClientBrowserAddedCommand[];
 }
 
 export interface ClientBrowser {
   tabs(memberId: string): SharedChrome[] | null;
+  dropped(memberId: string): boolean;
   call(
     memberId: string,
     chrome: string,
@@ -56,7 +59,7 @@ export function isClientBrowserCall(tool: string, args: unknown): boolean {
 }
 
 const NOTE =
-  'chromeTabs are the open tabs of the person\'s own Chrome; the first is the tab that the person looks at now. They take snapshot, screenshot, navigate, click, type, press, scroll, wait_for, run_script and close_tab; open with browser: "chrome" opens one there. open, navigate and wait_for return a snapshot; use run_script for a known sequence of steps. The person approves each new site; a denied action is final.';
+  'chromeTabs are the open tabs of the person\'s own Chrome; the first is the tab that the person looks at now. They take snapshot, screenshot, navigate, click, type, select_option, press, scroll, wait_for, run_script and close_tab; open with browser: "chrome" opens one there. open, navigate and wait_for return a snapshot; use run_script for a known sequence of steps. The person approves each new site; a denied action is final.';
 
 export function withClientTabs(
   result: DynamicToolResult,
@@ -67,25 +70,48 @@ export function withClientTabs(
     const chromes = browser?.tabs(memberId) ?? [];
     return chromes.map(({ chrome, tabs }) => tabs.map((tab) => sharedTab(memberId, chrome, tab)));
   });
-  if (!shared.length) return result;
-  const text = JSON.stringify({ chromeTabs: shared.flat(), note: NOTE });
+  const note = shared.length ? NOTE : requesters.length ? notSharedText(browser, requesters) : null;
+  if (!note) return result;
+  const text = JSON.stringify({ chromeTabs: shared.flat(), note });
   return { ...result, contentItems: [...result.contentItems, { type: "inputText", text }] };
 }
 
-const TOOLS = "snapshot, screenshot, navigate, click, type, press, scroll, wait_for, run_script and close_tab";
+const TOOLS =
+  "snapshot, screenshot, navigate, click, type, select_option, press, scroll, wait_for, run_script and close_tab";
 const UNSUPPORTED = `On a Chrome tab, use only ${TOOLS}.`;
+const PERSON_CHOOSES_OPTION =
+  "The OpenBot extension in this Chrome is an older version that cannot choose an option of a dropdown. Do not type into the dropdown. Ask the person to choose the option in that tab, then go on.";
 const PERSON_TYPES_SECRETS =
   "On a Chrome tab, the person types passwords and other secrets. Ask the person to type it in that tab, then go on.";
 const NOT_SHARED =
   "No Chrome tabs are shared in this turn. Use the OpenBot browser: call open without browser. Do not ask the person to install or set up anything for Chrome.";
+const SHARING_STOPPED =
+  'The person sent this message from their own Chrome, but its tabs are not shared now: "Share browser tabs" is off in the OpenBot extension, or the extension lost its connection to OpenBot. Do not try Chrome again in this turn, and do not move the work to the OpenBot browser without asking. Tell the person to open the OpenBot side panel in Chrome, check that "Share browser tabs" is on in its settings, and send the message again.';
+const MANY_REQUESTERS =
+  "Chrome tabs are not available in this turn, because it answers messages from more than one person. Use the OpenBot browser: call open without browser. To use their own Chrome, a person sends the request alone from the OpenBot side panel in Chrome.";
+export const CHROME_DROPPED =
+  "The connection to the person's Chrome dropped for a moment, so this action may not have run. Wait a few seconds, then check the page and try again if needed. If it fails again, tell the person.";
 
 function onlyRequester(requesters: readonly string[]): readonly string[] {
   return requesters.length === 1 ? requesters : [];
 }
 
+function notSharedText(browser: ClientBrowser | null, requesters: readonly string[]): string {
+  const [requester] = onlyRequester(requesters);
+  if (requester === undefined) return requesters.length ? MANY_REQUESTERS : NOT_SHARED;
+  if (browser?.tabs(requester)) return FAILURES["not-found"];
+  return browser?.dropped(requester) ? CHROME_DROPPED : SHARING_STOPPED;
+}
+
+function chromeFailureText(browser: ClientBrowser, memberId: string, chrome: string, error: ClientBrowserFailed) {
+  if (error.code !== "not-shared") return failureText(error);
+  const otherChrome = browser.tabs(memberId)?.some((shared) => shared.chrome !== chrome);
+  return otherChrome ? FAILURES["not-found"] : SHARING_STOPPED;
+}
+
 const FAILURES: Record<ClientBrowserFailureCode, string> = {
   denied: "The person denied this action in Chrome. Do not try it again in another way; tell the person.",
-  "not-shared": NOT_SHARED,
+  "not-shared": SHARING_STOPPED,
   "not-found": "The tab is not shared now. Call list_tabs.",
   timeout:
     "The OpenBot extension in Chrome sent no answer in time. Call list_tabs and try once more; if it fails again, tell the person.",
@@ -114,7 +140,12 @@ function clientTarget(target: Target): ClientBrowserTarget | string {
   return target.kind === "css" ? { css: target.selector } : { text: target.text };
 }
 
-function clientCommand(tool: string, args: unknown, tabId: string): ClientBrowserCommand | string {
+function clientCommand(
+  tool: string,
+  args: unknown,
+  tabId: string,
+  runsSelect: () => boolean,
+): ClientBrowserCommand | string {
   if (tool === "submit_secret" || tool === "request_takeover") return PERSON_TYPES_SECRETS;
   let call: ReturnType<typeof parseBrowserToolCall>;
   try {
@@ -148,6 +179,11 @@ function clientCommand(tool: string, args: unknown, tabId: string): ClientBrowse
       if (isString(target)) return target;
       return { kind: "type", tabId, target, text: call.args.text, submit: call.args.submit ?? false };
     }
+    case "select_option": {
+      if (!runsSelect()) return PERSON_CHOOSES_OPTION;
+      const target = clientTarget(call.args.target);
+      return isString(target) ? target : { kind: "select", tabId, target, values: call.args.values };
+    }
     case "press":
       return call.args.target
         ? "On a Chrome tab, press takes no target."
@@ -178,27 +214,31 @@ function toolResult(memberId: string, chrome: string, result: ClientBrowserResul
 }
 
 const READS_PAGE = new Set(["open", "navigate", "wait_for"]);
-const ACTS_ON_PAGE = new Set(["click", "type", "press", "scroll"]);
+const ACTS_ON_PAGE = new Set(["click", "type", "select_option", "press", "scroll"]);
 const SCRIPT_UNSUPPORTED =
-  "On a Chrome tab, a script can use navigate, click, type, press, scroll, waitFor with text or a time, sleep and snapshot.";
+  "On a Chrome tab, a script can use navigate, click, type, selectOption, press, scroll, waitFor with text or a time, sleep and snapshot.";
 
 type ChromeCall = (command: ClientBrowserCommand) => Effect.Effect<ClientBrowserResult, ClientBrowserFailed>;
 
-function readAfter(call: ChromeCall, tabId: string, memberId: string, chrome: string) {
+type ExplainFailure = (error: ClientBrowserFailed) => string;
+
+function readAfter(call: ChromeCall, tabId: string, memberId: string, chrome: string, explain: ExplainFailure) {
   return call({ kind: "snapshot", tabId }).pipe(
     Effect.map((result) => toolResult(memberId, chrome, result)),
     Effect.catchTag("ClientBrowserFailed", (error) =>
-      Effect.succeed([{ type: "inputText" as const, text: JSON.stringify({ snapshotError: failureText(error) }) }]),
+      Effect.succeed([{ type: "inputText" as const, text: JSON.stringify({ snapshotError: explain(error) }) }]),
     ),
   );
 }
 
-function stepOutcome(error: ClientBrowserFailed): BrowserStepOutcome {
-  return error.code === "not-found" ? { status: "tab_closed" } : { status: "error", error: failureText(error) };
+function stepOutcome(error: ClientBrowserFailed, explain: ExplainFailure): BrowserStepOutcome {
+  return error.code === "not-found" ? { status: "tab_closed" } : { status: "error", error: explain(error) };
 }
 
 const runChromeScript = Effect.fn("runChromeScript")(function* (
   call: ChromeCall,
+  explain: ExplainFailure,
+  runsSelect: () => boolean,
   args: BrowserToolArguments<"run_script">,
   tabId: string,
   memberId: string,
@@ -218,7 +258,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
     },
     runStep: (step) => {
       const { action, ...fields } = step;
-      const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId);
+      const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId, runsSelect);
       if (isString(command))
         return Effect.succeed<BrowserStepOutcome>({
           status: "error",
@@ -231,7 +271,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
           if (action === "snapshot") latest.read = result;
           return action === "snapshot" ? { status: "ok", value: result.text } : { status: "ok" };
         }),
-        Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(stepOutcome(error))),
+        Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(stepOutcome(error, explain))),
       );
     },
   });
@@ -252,7 +292,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
       ? []
       : latest.read
         ? toolResult(memberId, chrome, valueIsRead ? { ...latest.read, text: "" } : latest.read)
-        : yield* readAfter(call, tabId, memberId, chrome);
+        : yield* readAfter(call, tabId, memberId, chrome, explain);
   const items: DynamicToolResult["contentItems"] = [{ type: "inputText", text: JSON.stringify(summary) }, ...final];
   return { success: run.status === "completed", contentItems: items };
 });
@@ -277,9 +317,14 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
     chrome = chromeKey;
     tabId = rest.join(":");
   }
-  if (!browser || !memberId) return failure(NOT_SHARED);
+  if (!browser || !memberId) return failure(notSharedText(browser, requesters));
   const member = memberId;
   const call: ChromeCall = (next) => browser.call(member, chrome, agent, next);
+  const explain: ExplainFailure = (error) => chromeFailureText(browser, member, chrome, error);
+  const runsSelect = () => {
+    const shared = browser.tabs(member)?.find((entry) => entry.chrome === chrome);
+    return !shared || shared.commands.includes("select");
+  };
   if (tool === "run_script") {
     let parsed: ReturnType<typeof parseBrowserToolCall>;
     try {
@@ -293,9 +338,9 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
       .tabs(member)
       ?.find((shared) => shared.chrome === chrome)
       ?.tabs.find((tab) => tab.id === tabId)?.url;
-    return yield* runChromeScript(call, script, tabId, member, chrome, firstUrl);
+    return yield* runChromeScript(call, explain, runsSelect, script, tabId, member, chrome, firstUrl);
   }
-  const command = clientCommand(tool, args, tabId);
+  const command = clientCommand(tool, args, tabId, runsSelect);
   if (isString(command)) return failure(command);
   const reads =
     (READS_PAGE.has(tool) && !(command.kind === "wait_for" && "ms" in command)) ||
@@ -305,7 +350,7 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
       const items = toolResult(member, chrome, result);
       const readTab = command.kind === "open" ? result.tab?.id : tabId;
       return reads && readTab
-        ? readAfter(call, readTab, member, chrome).pipe(Effect.map((more) => [...items, ...more]))
+        ? readAfter(call, readTab, member, chrome, explain).pipe(Effect.map((more) => [...items, ...more]))
         : Effect.succeed(items);
     }),
     Effect.map(
@@ -314,6 +359,6 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
         contentItems: contentItems.length ? contentItems : [{ type: "inputText", text: "Done." }],
       }),
     ),
-    Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(failure(failureText(error)))),
+    Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(failure(explain(error)))),
   );
 });

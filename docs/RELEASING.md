@@ -5,9 +5,10 @@ For iOS builds uploaded to TestFlight through GitHub Actions, see
 builds uploaded to Google Play, see
 [the Google Play release guide](../apps/mobile/README.md#github-actions-google-play-release).
 The mobile workflows are separate from the desktop tag release described below. A request to release
-OpenBot is a desktop release only. An agent does not start `release-ios.yml` or `release-android.yml`
-and does not run `mobile:ios:release:testflight` or `mobile:android:release:play`: a maintainer
-releases mobile by hand. A mobile version bump and mobile notes in the preparation PR are permitted.
+OpenBot is a desktop release only. An agent starts `release-mobile.yml`, `release-ios.yml` or
+`release-android.yml`, or a command that starts them, only when the developer asks for a mobile
+release, such as with the `mobile-release-version` skill. A mobile version bump and mobile notes in the
+preparation PR are permitted.
 
 OpenBot updates are published through GitHub Releases and installed with `electron-updater`.
 macOS requires every auto-updatable build to be signed with a Developer ID Application certificate.
@@ -767,9 +768,9 @@ The publish jobs wait for every platform job, so a failed attempt publishes noth
   when its checks pass. First compare its hashes with the `SHA256SUMS*.txt` files of the release.
 - When the release changed the database schema, run `bun scripts/released-schema-fixtures.ts` with
   the tags fetched, and open a PR with `src/backend/released-schemas/releases.json` and the
-  `no-changelog` label. Do it before a Worker change that must deploy. Until it merges,
-  `Check released database schemas` fails on each push to `main`, so `Deploy Cloudflare production`
-  does not run, also for a PR that was green.
+  `no-changelog` label. Until it merges, the `Released database schemas` job fails on each push to
+  `main` and on each PR that changes the database schema. It does not stop `Deploy Cloudflare
+  production`.
 
 Before a tag, run the release path without publishing:
 

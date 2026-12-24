@@ -105,6 +105,12 @@ const ServerSettings = createSimpleContext({
       const request = ++serverSettingsRequest;
       setServerSettingsLoading(true);
       setServerSettingsError(null);
+      const showLoadError = (error: unknown): undefined => {
+        if (request !== serverSettingsRequest || serverSettingsTargetId() !== serverId) return;
+        const text = currentText();
+        setServerSettingsError(text.errorMessage(error, text.t("server.settings.loadFailed")));
+        setServerSettingsLoading(false);
+      };
       try {
         let server = servers().find((item) => item.id === serverId);
         if (!server) throw new Error(currentText().t("server.settings.unavailable"));
@@ -124,25 +130,24 @@ const ServerSettings = createSimpleContext({
         const admin = serverAdminPort(server);
         const [presence, members, invites] = await Promise.all([
           admin.getPresence(),
-          canManage && canUseNetwork ? admin.listMembers() : Promise.resolve(null),
-          canManage && canUseNetwork ? admin.listInvites() : Promise.resolve([]),
+          canManage && canUseNetwork ? admin.listMembers().catch(showLoadError) : null,
+          canManage && canUseNetwork ? admin.listInvites().catch(showLoadError) : [],
         ]);
         if (request !== serverSettingsRequest || serverSettingsTargetId() !== serverId) return;
         const presenceById = new Map(presence.members.map((member) => [member.id, member]));
+        const shownMembers = serverSettingsMembers();
+        const keepShownMembers = members === undefined && shownMembers.length > 0;
         setServerSettingsMembers(
-          (members ?? presence.members).map((member) => ({
+          (keepShownMembers ? shownMembers : (members ?? presence.members)).map((member) => ({
             ...member,
             online: presenceById.get(member.id)?.online ?? false,
             typingAgentId: presenceById.get(member.id)?.typingAgentId ?? null,
           })),
         );
-        setServerSettingsInvites(invites);
-        if (identityError) setServerSettingsError(identityError);
+        if (invites) setServerSettingsInvites(invites);
+        if (identityError && members !== undefined && invites) setServerSettingsError(identityError);
       } catch (error) {
-        if (request === serverSettingsRequest && serverSettingsTargetId() === serverId) {
-          const text = currentText();
-          setServerSettingsError(text.errorMessage(error, text.t("server.settings.loadFailed")));
-        }
+        showLoadError(error);
       } finally {
         if (request === serverSettingsRequest) setServerSettingsLoading(false);
       }
@@ -243,6 +248,13 @@ const ServerSettings = createSimpleContext({
       if (!serverRotatesHostKey(server)) throw new Error(currentText().t("server.settings.hostKeyOwnerOnly"));
       await serversPort().hostAdmin.rotateHostKey(server.id);
       setServers(await serversPort().servers.list());
+    }
+
+    async function startNewServer(): Promise<void> {
+      if (serverSettingsTarget()?.kind !== "local") return;
+      setHostStatus(await serversPort().host.startNewIdentity());
+      setServers(await serversPort().servers.list());
+      await refreshServerSettings();
     }
 
     async function setServerPublished(published: boolean): Promise<void> {
@@ -448,6 +460,7 @@ const ServerSettings = createSimpleContext({
       saveServerAppearance,
       recheckScreenRecording,
       rotateHostKey,
+      startNewServer,
       setServerPublished,
       publishLocalServer: () => setLocalServerPublished(true),
       createServerInvite,

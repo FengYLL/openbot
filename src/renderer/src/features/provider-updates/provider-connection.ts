@@ -194,7 +194,15 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     codeLoginAccountId = undefined;
     setCodeLoginOpener(opener);
     setCodeLoginProvider(provider);
-    setCodeLoginState({ phase: "address" });
+    setCodeLoginState({ phase: "address", codeSignIn: route(provider).codeFromAddressPaste === true });
+  }
+
+  function signInWithCodeInstead(): void {
+    const provider = codeLoginProvider();
+    const state = codeLoginState();
+    if (!provider || state.phase !== "address" || !state.codeSignIn) return;
+    options.analytics?.drop(provider);
+    void startProviderCodeLogin(provider, "code", codeLoginOpener());
   }
 
   async function pasteBrowserAddress(provider: AgentProviderId, address: string): Promise<void> {
@@ -657,6 +665,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     closeUseApp: () => setUseApp(null),
     openAppDownload: options.openAppDownload,
     submit: (code) => void submitProviderCodeLogin(code),
+    signInWithCodeInstead,
     cancel: cancelProviderCodeLogin,
     openVerificationUrl: options.openVerificationUrl,
     openRelayPage: () => {

@@ -42,6 +42,8 @@ export const Offer: Story = { render: () => <DialogStory update={{}} /> };
 
 export const OfferDownloaded: Story = { render: () => <DialogStory update={{ download: "done" }} /> };
 
+export const OfferAfterFailedDownload: Story = { render: () => <DialogStory update={{ download: "failed" }} /> };
+
 export const MemberOffer: Story = { render: () => <DialogStory update={{}} canManage={false} /> };
 
 export const StartFailed: Story = {

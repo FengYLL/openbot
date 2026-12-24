@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "جلسة التحكم عن بُعد غير موجودة.",
   "error.remote.controlNotAllowed": "لا يسمح مالك هذا الحاسوب لدورك بالتحكم فيه.",
   "error.remote.controlDeclined": "لم يسمح الشخص الموجود عند هذا الحاسوب بالتحكم عن بُعد.",
+  "error.remote.controlAskUnavailable":
+    "لا يحتوي هذا الخادم على نافذة للسؤال فيها، لذلك لا يمكنه السؤال قبل التحكم عن بُعد.",
+  "error.remote.controlAskLocalOnly": "لا يمكن إيقاف هذا السؤال إلا من قبل الشخص الموجود عند هذا الحاسوب.",
   "error.remote.testRuntimeUpdate": "حدّث بيئة تشغيل سطح المكتب البعيد على macOS لإجراء هذا الاختبار.",
   "error.remote.testOtherSessions": "أنهِ جلسات سطح المكتب البعيد الأخرى قبل بدء الاختبار.",
   "error.remote.testPermissions": "تحقق من الأذونات ومن جلسة الواجهة الرسومية على المضيف قبل بدء الاختبار.",
@@ -72,6 +75,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "قبلت خدمة الحسابات مضيفًا مختلفًا.",
   "error.remote.inviteIdentityChanged": "تغيّرت هوية مضيف الدعوة أثناء قبولها.",
   "error.remote.localServerRemove": "لا يمكن إزالة الخادم المحلي.",
+  "error.remote.localServerTrashFailed":
+    "لا يمكن لـ OpenBot نقل ملفات هذا الخادم إلى سلة المهملات. أغلق البرامج التي تستخدم هذه الملفات، أو أعد تشغيل الكمبيوتر، ثم حاول مرة أخرى.",
   "error.remote.desktopSetupHostUpdate": "حدّث OpenBot على المضيف للتحقق من إعداد سطح المكتب البعيد.",
   "error.remote.desktopTestHostUpdate": "حدّث OpenBot على المضيف لاختبار إعداد سطح المكتب البعيد.",
   "error.remote.viewerProxyUnavailable": "وكيل العارض البعيد المحلي غير متاح.",
@@ -176,6 +181,8 @@ export const messages = {
   "error.remote.sessionNotActive": "الجلسة البعيدة غير نشطة.",
   "error.remote.accountSessionEnded": "انتهت جلسة الحساب.",
   "error.remote.hostOffline": "المضيف غير متصل.",
+  "error.remote.ownerSignedOutHere":
+    "هذا الخادم موجود على هذا الكمبيوتر. يعمل فقط عندما يكون حساب مالكه مسجّلًا الدخول إلى OpenBot هنا. سجّل الدخول بحساب المالك لفتحه.",
   "error.remote.sessionEnded": "انتهت الجلسة البعيدة.",
   "error.remote.ticketInvalidOrExpired": "تذكرة الاتصال البعيد غير صالحة أو منتهية الصلاحية.",
   "error.remote.signalInvalidMessage": "أعاد Signal رسالة غير صالحة.",
@@ -216,6 +223,8 @@ export const messages = {
   "error.remote.hostRefused": "رفض المضيف الطلب ({status}).",
   "error.remote.formUnavailable": "هذا النموذج لم يعد متاحًا.",
   "error.remote.hostedServerRemoval": "استخدم «الفوترة» لحذف خادم مستضاف.",
+  "error.remote.hostInUseElsewhere":
+    "تستخدم نسخة أخرى من OpenBot هذا الخادم الآن. أغلق OpenBot على الكمبيوتر الآخر، أو حاول مرة أخرى بعد 10 دقائق.",
   "error.remote.hostRemoved": "أزال المالك هذا الخادم من الحساب.",
   "error.remote.ownerTransferSelf": "أنت بالفعل مالك هذا الخادم. أدخل البريد الإلكتروني للمالك الجديد.",
   "error.remote.ownerTransferHosted": "لا يمكن تغيير مالك خادم تستضيفه OpenBot.",
@@ -227,6 +236,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "تعذّر على OpenBot تحميل الخادم. حاول مرة أخرى.",
   "error.remote.localServerNotStarted":
     "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل OpenBot على هذا الحاسوب.",
+  "error.remote.localServerDatabaseDamaged":
+    "بيانات هذا الخادم تالفة، لذلك لا يمكن تشغيل الخادم. لم يغيّر OpenBot البيانات ولم يحذفها. لا تزال خوادمك الأخرى تعمل. اختر المساعدة > الإبلاغ عن مشكلة للحصول على المساعدة.",
   "error.remote.restoreConflict": "بعض ملفات الخادم مفقودة أو تغيّرت. لا يمكن لـ OpenBot استعادة الخادم بأمان.",
   "error.remote.localServerShared": "يستخدم حساب آخر مساحة العمل المحلية هذه. لا يمكن لـ OpenBot حذفها من هذا الحساب.",
   "error.remote.localServerCleanupPending":

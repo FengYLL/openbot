@@ -185,6 +185,14 @@ export class NearWalletService implements NearWallet {
     };
   }
 
+  connectedToServer(): boolean {
+    return this.#startedOnServer() && this.#state() !== "no-wallet";
+  }
+
+  #startedOnServer(): boolean {
+    return this.#store.read().wallet?.gatewayOwner === "server";
+  }
+
   onChanged(listener: (status: NearWalletStatus) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -444,6 +452,20 @@ export class NearWalletService implements NearWallet {
         this.#balances = null;
         this.#policy = null;
       }),
+    );
+  }).bind(this);
+
+  readonly forgetUnfinishedServerWallet = Effect.fn("NearWallet.forgetUnfinishedServerWallet")(function* (
+    this: NearWalletService,
+  ) {
+    if (!this.#startedOnServer() || this.connectedToServer()) return;
+    this.#signing.cancel();
+    yield* this.#ownerStep(
+      Effect.suspend(() =>
+        this.connectedToServer()
+          ? Effect.void
+          : this.#store.update((record) => ({ ...record, wallet: null })).pipe(Effect.asVoid),
+      ),
     );
   }).bind(this);
 

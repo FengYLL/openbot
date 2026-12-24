@@ -1,12 +1,11 @@
 import type { AppLanguage } from "@openbot/contracts/app-language";
-import type { AppVariant } from "@openbot/contracts/ipc";
 import { formatLocale, resolveLocale, type TranslatedLocale } from "@openbot/i18n";
 import { LanguageWheel } from "@openbot/ui/features/account/LanguageWheel";
 import { createSignal } from "solid-js";
 import { StaticI18nProvider } from "../../i18n-context";
+import { SignInScene } from "../onboarding/SignInScene";
 
 export function WebLanguageStep(props: {
-  variant: AppVariant;
   language: AppLanguage;
   onChangeLanguage: (language: AppLanguage) => void;
   onDone: () => void;
@@ -24,7 +23,7 @@ export function WebLanguageStep(props: {
       formatLocale={formatLocale(shown() === saved() ? props.language : shown(), navigator.language)}
     >
       <LanguageWheel
-        variant={props.variant}
+        scene={() => <SignInScene />}
         systemLocale={navigator.language}
         language={shown()}
         onChange={setChosen}

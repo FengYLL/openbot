@@ -161,7 +161,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} запускает ваши эндпоинты. Их модели — на вкладке «Свой».",
   "provider.picker.showCustomModels": "Показать модели",
   "provider.picker.museNoModels":
-    "Muse не прислал моделей для этой учётной записи. Возможно, Muse недоступен в стране, где работает этот агент. Выберите модель другого провайдера.",
+    "Muse Code не прислал моделей для этой учётной записи. Возможно, Muse Code недоступен в стране, где работает этот агент. Выберите модель другого провайдера.",
   "provider.picker.customEmpty":
     "Добавьте совместимый с OpenAI эндпоинт: сервер моделей на этом компьютере или любой сервис с базовым URL и ключом.",
   "provider.picker.customPending":
@@ -174,6 +174,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · Сброс: {time}",
   "provider.picker.usageLimitLabel": "{name}, лимит использования исчерпан",
   "provider.picker.usageLimitResetsLabel": "{name}, лимит использования исчерпан, сброс: {time}",
+  "provider.picker.thinking": "Размышление",
   "provider.picker.effort": "Уровень усилий",
   "provider.picker.effortLabel": "Уровень усилий агента",
   "provider.picker.effortFixed": "{effort}, задаёт {provider}",
@@ -203,8 +204,8 @@ export const messages = {
   "provider.effort.max": "Максимум",
   "provider.effort.ultra": "Ультра",
   "provider.effort.persistent": "Непрерывный",
-  "provider.museKey.title": "Ключ API Meta для Muse",
-  "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse.",
+  "provider.museKey.title": "Ключ API Meta для Muse Code",
+  "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse Code.",
   "provider.museKey.label": "Ключ API Meta",
   "provider.geminiKey.title": "Ключ API Gemini",
   "provider.geminiKey.description":
@@ -214,7 +215,7 @@ export const messages = {
   "provider.geminiKey.label": "Ключ API Gemini",
   "provider.claudeKey.title": "Ключ API Anthropic",
   "provider.claudeKey.description":
-    "Сохраните API-ключ Anthropic на хосте. Anthropic списывает каждый запрос с кредитов API ключа, а не с тарифа Claude. Чтобы использовать его для агента, выберите аккаунт «API-ключ» в меню моделей агента. Если в Claude не выполнен вход, все агенты используют ключ.",
+    "Сохраните API-ключ Anthropic на хосте. Anthropic списывает каждый запрос с кредитов API ключа, а не с тарифа Claude. Чтобы использовать его для агента, выберите аккаунт «API-ключ» в меню моделей агента. Если вы никогда не входили в Claude или отключили его, все агенты используют ключ. Если срок входа в Claude истечёт, агенты этого аккаунта остановятся, пока вы не войдёте снова.",
   "provider.claudeKey.label": "Ключ API Anthropic",
   "provider.codexAccountKey.description":
     "Codex сохраняет ключ на этом компьютере только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
@@ -234,6 +235,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "Каждый аккаунт Cursor после первого использует ключ API. Создайте ключ в панели Cursor в разделе Integrations и вставьте его сюда. Ключ сохраняется на хосте.",
   "provider.cursorKey.label": "Ключ API Cursor",
+  "provider.openCodeAccountKey.title": "Добавить аккаунт OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "Каждый аккаунт OpenCode после первого использует ключ OpenCode Go. Создайте ключ в консоли OpenCode и вставьте его сюда. Ключ сохраняется на этом компьютере.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "Каждый аккаунт OpenCode после первого использует ключ OpenCode Go. Создайте ключ в консоли OpenCode и вставьте его сюда. Ключ сохраняется на хосте.",
   "provider.inceptionKey.title": "Ключ API Inception",
   "provider.inceptionKey.description":
     "Сохраните ключ API Inception на этом компьютере, чтобы использовать модели Mercury. OpenBot запускает их в загруженном Pi CLI.",
@@ -320,6 +326,9 @@ export const messages = {
   "provider.account.poolChip": "Пул",
   "provider.account.poolCount": "Пул: {accounts}",
   "provider.account.poolInUse": "{pool} · используется {name}",
+  "provider.settings.defaultModel": "Модель по умолчанию",
+  "provider.settings.defaultModelHint": "Новые агенты начинают с этой модели.",
+  "provider.settings.useRecommended": "Рекомендуемая",
   "provider.settings.accountsPooledDescription": "{count} из {max}. Агенты используют эти аккаунты вместе.",
   "provider.settings.disconnectTitle": "Отключить {name}?",
   "provider.settings.disconnectOthers": "Другие аккаунты {provider} ждут, пока вы снова не подключите {provider}.",
@@ -330,7 +339,11 @@ export const messages = {
   "provider.settings.disconnectHost": "OpenBot выйдет из {provider} на сервере.",
   "provider.settings.geminiKeyReplacesAccount":
     "Вместо входа через Google используется сохранённый ключ Gemini API. Чтобы использовать тариф Google и его модели, удалите ключ.",
-  "provider.settings.museKeyInUse": "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
+  "provider.settings.claudeKeyAlternative":
+    "Или используйте ключ API Anthropic. Он работает без тарифа Claude. Anthropic списывает оплату за каждый запрос с ключа.",
+  "provider.settings.claudePlanHint": "Для входа в Claude нужен тариф Claude, который включает Claude Code.",
+  "provider.settings.museKeyInUse":
+    "Muse Code использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "provider.settings.versionInstalledByUser": "{version} · установлена вами",
   "provider.settings.versionDownloaded": "{version} · загружена OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Не используется: {version} · установлена вами",
@@ -416,8 +429,7 @@ export const messages = {
   "provider.settings.deleteTitle": "Удалить {name}",
   "provider.settings.deleteOn":
     "Выключает {name} и удаляет CLI, загруженный OpenBot. Аккаунты, входы и агенты останутся.",
-  "provider.settings.deleteOff":
-    "Удаляет CLI, который OpenBot загрузил для {name} ({size}). Аккаунты, входы и агенты останутся.",
+  "provider.settings.deleteOff": "Удаляет CLI, который OpenBot загрузил ({size}). Аккаунты, входы и агенты останутся.",
   "provider.settings.removeDownloadFailed": "Не удалось удалить загрузку.",
   "provider.settings.disconnectLocalOnly":
     "OpenBot выходит из {provider} на этом компьютере. {provider} CLI в терминале остаётся в своём аккаунте.",

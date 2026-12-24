@@ -22,6 +22,8 @@ const OFF_ATTRIBUTES = {
   iconAnimations: STILL_ICONS_ATTRIBUTE,
 } as const satisfies Record<MotionEffect, string>;
 
+const DRAWS_ON_CPU_STORAGE_KEY = "openbot:draws-on-cpu";
+
 type MotionChoices = Record<MotionEffect, boolean | undefined>;
 
 function readChoice(effect: MotionEffect): boolean | undefined {
@@ -48,7 +50,15 @@ function readChoices(): MotionChoices {
   };
 }
 
-let drawsOnCpu = false;
+function readLastDrawsOnCpu(): boolean {
+  try {
+    return window.localStorage.getItem(DRAWS_ON_CPU_STORAGE_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+let drawsOnCpu = readLastDrawsOnCpu();
 let choices = readChoices();
 
 function effectOn(effect: MotionEffect): boolean {
@@ -89,6 +99,13 @@ if (typeof window !== "undefined") {
 export function setDrawsOnCpu(value: boolean): void {
   drawsOnCpu = value;
   apply();
+}
+
+export function rememberDrawsOnCpu(value: boolean): void {
+  try {
+    if (value) window.localStorage.setItem(DRAWS_ON_CPU_STORAGE_KEY, "on");
+    else window.localStorage.removeItem(DRAWS_ON_CPU_STORAGE_KEY);
+  } catch {}
 }
 
 export function useMotionEffect(effect: MotionEffect): () => boolean {

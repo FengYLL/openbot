@@ -11,6 +11,8 @@ export const messages = {
     "기록 인수가 올바르지 않습니다: {detail} 인수를 수정한 후 다시 시도하세요. openbot.tool_describe가 스키마를 제공합니다.",
   "error.agent.toolRequestInvalid":
     "도구 검색 인수가 올바르지 않아요. 선언된 스키마와 원래의 정규화된 도구 이름을 사용하세요.",
+  "error.agent.mcpTaskToolsOff":
+    "도구가 실행되지 않았어요. 다른 서버나 앱이 보낸 작업에서는 OpenBot 도구가 꺼져 있어요. 보낸 쪽의 액세스가 허용할 때 위임만 실행돼요. 이 작업에서는 다른 OpenBot 도구를 시도하지 마세요. 답변은 텍스트로 주세요. 작업을 보낸 서버의 도구가 파일을 받으면 그 도구로 파일을 보낼 수 있어요.",
   "error.agent.toolCallArgumentsNotObject":
     "도구가 실행되지 않았어요. tool_call의 arguments는 텍스트가 아니라 JSON 객체여야 해요. arguments를 객체로 바꿔 다시 호출하세요.",
   "error.agent.toolCallDiscoveryTool":
@@ -79,6 +81,12 @@ export const messages = {
     '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요: {provider}의 목록에 없어요. {provider}가 이 모델에 제공하는 값 중 하나를 사용하세요: {models}',
   "error.agent.modelProviderMismatch": "선택한 모델이 해당 제공자의 모델이 아니에요.",
   "error.agent.modelNotListed": '모델 "{model}"을(를) 사용할 수 없어요. 사용 가능한 모델: {models}.',
+  "error.agent.modelEndpointLoading": '모델 "{model}"은(는) 아직 사용할 수 없어요. {reason} 그다음 다시 시도하세요.',
+  "error.agent.endpointLoading": "{runner}은(는) 현재 작업이 끝나면 이 엔드포인트의 마지막 변경 사항을 읽어요.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner}에 {agents}의 채팅에서 아직 백그라운드 작업(백그라운드 명령 또는 하위 에이전트)이 있어요. {runner}은(는) 그 작업이 끝나면, 작업이 조용해진 뒤 최대 30분 안에 이 엔드포인트의 마지막 변경 사항을 읽어요. {settings}에서 {runner}을(를) 다시 시작하면 지금 바로 읽고 그 작업을 멈춰요.",
+  "error.agent.endpointWaitsForWork":
+    "{runner}에 자신의 채팅에서 아직 백그라운드 작업(백그라운드 명령 또는 하위 에이전트)이 있어요. {runner}은(는) 그 작업이 끝나면, 작업이 조용해진 뒤 최대 30분 안에 이 엔드포인트의 마지막 변경 사항을 읽어요. {settings}에서 {runner}을(를) 다시 시작하면 지금 바로 읽고 그 작업을 멈춰요.",
   "error.agent.providerNotListed":
     "지금 사용할 수 있는 {provider} 모델이 없어요. list_models를 호출해 사용 가능한 모델을 확인하세요.",
   "error.agent.providerNotReady":
@@ -89,6 +97,7 @@ export const messages = {
   "error.agent.reasoningEffortUnsupported":
     '모델 "{model}"은(는) 추론 강도 "{effort}"을(를) 지원하지 않아요. 지원하는 강도: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable": '모델 "{model}"에는 추론 강도 설정이 없어서 강도를 바꿀 수 없어요.',
+  "error.agent.providerNotConnected": "{provider}에 연결되어 있지 않아요. 서버 설정 → 제공자에서 연결하세요.",
   "error.agent.noStartingModelInSettings":
     "{provider}에 사용할 수 있는 모델이 없고, 로그인된 다른 제공자에도 없어요. 제공자에 로그인하거나 서버 설정 → 제공자에서 기본 제공자를 변경하세요.",
   "error.agent.noStartingModel":
@@ -97,6 +106,8 @@ export const messages = {
   "error.agent.waitForTasksBeforeProviderChange":
     "이 에이전트의 작업이 실행 중이에요. 제공자를 변경하기 전에 작업이 끝날 때까지 기다리거나 작업을 중지해 주세요.",
   "error.agent.waitBeforeClearContext": "새 채팅을 시작하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
+  "error.agent.stopBeforeClearContext":
+    "에이전트가 작업 중이거나 대기열에 메시지가 기다리고 있어요. 에이전트를 중지하고 대기 중인 메시지를 삭제하거나, 끝날 때까지 기다리세요. 그런 다음 새 채팅을 시작하세요.",
   "error.agent.waitBeforeCompactContext": "컨텍스트를 압축하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.agent.waitBeforeDeleteHistory": "기록을 삭제하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.agent.compactContextUnavailable": "이 에이전트는 지금 컨텍스트를 압축할 수 없어요.",
@@ -116,6 +127,8 @@ export const messages = {
   "error.agent.endpointRemoved": "이 에이전트가 사용하던 엔드포인트가 제거되었어요. 다른 모델을 선택해 주세요.",
   "error.agent.turnStalled":
     "{provider}이(가) 응답하지 않아 OpenBot이 이 턴을 종료했어요. 메시지를 다시 보내거나 다른 모델을 선택해 주세요.",
+  "error.agent.endpointUnreachable":
+    "이 에이전트를 실행하는 컴퓨터가 {provider}에 연결할 수 없어 OpenBot이 이 턴을 종료했어요. {provider}이(가) 실행 중이고 이 컴퓨터에서 연결할 수 있는지 확인하거나 다른 모델을 선택해 주세요.",
   "error.agent.stepStalled":
     '단계 "{detail}"이(가) 오랫동안 진행되지 않아 OpenBot이 이 턴을 종료했어요. 메시지를 다시 보내 주세요.',
   "error.agent.promptCancelled": "{provider}이(가) 시작 전에 이 메시지를 취소했어요. 메시지를 다시 보내 주세요.",
@@ -123,7 +136,13 @@ export const messages = {
     "{provider}이(가) 실패한 단계를 여러 번 반복해서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
   "error.agent.repeatedStepStopped":
     "{provider}이(가) 같은 단계를 여러 번 반복해서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
+  "error.agent.repetitionStopped":
+    "{provider}이(가) 같은 텍스트를 계속 반복해서 써서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
   "error.agent.answerCutOff": "에이전트가 답변을 마치기 전에 멈춰서 답변이 완전하지 않습니다. 메시지를 다시 보내세요.",
+  "error.agent.routineProviderStopped":
+    "{provider}이(가) 예기치 않게 멈춰서 이 루틴이 중지되었습니다. 작업이 완료되지 않았을 수 있습니다. 에이전트에게 마무리를 요청하거나 루틴을 다시 실행하세요.",
+  "error.agent.routineRestarted":
+    "OpenBot이 다시 시작되어 이 루틴이 중지되었습니다. 작업이 완료되지 않았을 수 있습니다. 에이전트에게 마무리를 요청하거나 루틴을 다시 실행하세요.",
   "error.agent.compactionConnectionLost":
     "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겨 작업이 멈췄어요. 인터넷 연결을 확인한 다음 메시지를 보내 계속해 주세요.",
   "error.agent.compactionConnectionLostAddress":
@@ -146,7 +165,12 @@ export const messages = {
   "error.agent.profileNotStarted": "제공자가 프로필 생성을 시작하지 못했어요.",
   "error.agent.deletionBusy": "에이전트를 이미 삭제하는 중이에요.",
   "error.agent.stopBeforeDelete": "삭제하기 전에 에이전트를 중지하고 대기 중인 메시지를 취소해 주세요.",
+  "error.agent.setupGuideProtected": "OpenBot 에이전트를 숨기거나 이동할 수 있어요. 삭제할 수는 없어요.",
   "error.agent.deleteIncomplete": "에이전트 데이터를 완전히 제거하지 못했어요. 에이전트 삭제를 다시 시도해 주세요.",
+  "error.agent.deleteDataDamaged":
+    "이 에이전트가 실행되는 컴퓨터의 OpenBot 데이터가 손상되어 에이전트를 삭제하지 못했어요. 다시 시도해도 해결되지 않아요. 이 에이전트의 일부 파일은 이미 삭제되었을 수 있어요. 그 컴퓨터의 OpenBot 데이터 폴더를 복사해 보관해 주세요.",
+  "error.agent.deleteRepairLater":
+    "이 에이전트가 실행되는 컴퓨터의 OpenBot 데이터가 손상되었고, OpenBot이 지금은 복구하지 못했어요. 에이전트는 삭제되지 않았지만 일부 파일은 이미 삭제되었을 수 있어요. 그 컴퓨터에 디스크 여유 공간이 있고 사용량이 많지 않은지 확인한 뒤 나중에 에이전트를 다시 삭제해 주세요.",
   "error.agent.deleteFolderInUse":
     "다른 에이전트의 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나거나 OpenBot을 다시 시작한 뒤에 다시 삭제해 주세요.",
   "error.agent.deleteFolderLocked":
@@ -154,7 +178,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot에 이 에이전트 폴더의 일부 파일을 삭제할 권한이 없어요. 이 에이전트가 실행되는 컴퓨터의 관리자에게 그 파일을 삭제해 달라고 요청한 뒤에 에이전트를 다시 삭제해 주세요.",
   "error.agent.deleteWhenFolderFree":
-    "다른 에이전트의 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나면 OpenBot이 이 에이전트를 삭제해요.",
+    "OpenBot의 다른 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나면 OpenBot이 이 에이전트를 삭제해요. 그 전에 OpenBot이 종료되거나 다시 시작되면 이 에이전트를 다시 삭제해 주세요.",
   "error.agent.duplicationBusy": "이 에이전트를 이미 복제하는 중이에요.",
   "error.agent.waitBeforeDuplicate": "복제하기 전에 에이전트가 끝나고 대기열이 비워질 때까지 기다려 주세요.",
   "error.agent.saveOtherAgent": "이 저장은 다른 에이전트의 것이에요.",
@@ -174,6 +198,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "웹 검색을 사용하려면 ChatGPT 계정으로 Codex에 로그인해야 합니다.",
   "error.agent.webSearchBusy": "실행 중인 검색과 사이드 질문이 너무 많습니다. 잠시 후 다시 시도하세요.",
   "error.agent.webSearchFailed": "웹 검색이 완료되지 않았습니다. 다시 시도하세요.",
+  "error.agent.webSearchAccount":
+    "이 {provider} 계정은 웹 검색을 사용할 수 없습니다. 요금제를 확인하거나 다른 계정으로 {provider}에 로그인하세요.",
+  "error.agent.webSearchRefused":
+    "{provider}에서 웹 검색을 거부했습니다. 이 네트워크를 차단했을 수 있습니다. 일부 서비스는 VPN, 프록시 또는 일부 국가를 차단합니다. 계정에 검색이 허용되지 않았을 수도 있습니다. VPN을 끄거나 다른 네트워크를 사용한 다음 다시 검색하세요. 또 실패하면 {provider} 계정을 확인하세요.",
+  "error.agent.webSearchProviderBusy": "{provider}이(가) 사용 중입니다. 몇 분 기다린 후 다시 검색하세요.",
+  "error.agent.webSearchOffline":
+    "OpenBot이 웹 검색을 위해 {provider}에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 검색하세요.",
+  "error.agent.webSearchUnavailable": "{provider}이(가) 웹 검색을 하지 못했습니다.",
   "error.agent.busyMessageModeLocalOnly":
     "에이전트가 작업 중일 때 메시지를 처리하는 방식은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.backupModelsLocalOnly": "백업 모델은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
@@ -181,6 +213,8 @@ export const messages = {
     "지금은 대신 이어받을 백업 모델이 없어요. 각 백업 모델이 사용 한도에 도달했거나 조금 전에 실패했어요. 한 계정의 모델들은 한도를 함께 쓸 수 있어요. 지금 계속하려면 다른 제공업체나 다른 계정의 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
   "error.agent.backupModelsWorkspaceOnly":
     "지금은 대신 이어받을 백업 모델이 없어요. Windows와 Linux에서는 이 에이전트의 백업 모델이 '워크스페이스만'에서 작동하지 않아요. 지금 계속하려면 에이전트 설정에서 권한을 '전체 접근'으로 바꾸거나, Claude 또는 ChatGPT 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
+  "error.agent.backupModelsProviderPaused":
+    "지금은 대신 이어받을 백업 모델이 없어요. 백업 모델의 제공자가 여러 번 연속으로 시작되지 않았어요. OpenBot이 다시 시작을 시도해요. 시작되면 메시지를 다시 보내세요. 시작되지 않으면 제공자를 새로 고치거나 재설정을 기다리세요.",
   "error.agent.taskLimitLocalOnly": "작업 한도는 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.localScriptsOff": "이 에이전트는 로컬 스크립트를 허용하지 않아요.",
   "error.agent.localScriptsRateLimited":
@@ -195,10 +229,16 @@ export const messages = {
     "이 서버의 메모리가 부족해요. 메시지는 대기열에서 기다리다가 메모리가 확보되면 시작돼요. 더 큰 플랜을 쓰면 서버 메모리가 늘어나요.",
   "error.agent.lowMemoryServer":
     "이 서버의 메모리가 부족해요. 메시지는 대기열에서 기다리다가 메모리가 확보되면 시작돼요.",
+  "error.agent.lowMemoryComputer":
+    "이 컴퓨터의 메모리가 부족해요. 메시지는 대기열에서 기다리다가 메모리가 확보되면 시작돼요. 사용하지 않는 앱을 닫아 메모리를 확보해 주세요.",
   "error.agent.workspaceOnlyToolMissing":
     "워크스페이스 전용 모드에는 {tool}이(가) 필요한데 OpenBot이 찾지 못했어요. 설치하거나 에이전트 설정에서 전체 접근 권한을 선택하세요.",
   "error.agent.codexSandboxUnavailable":
     "워크스페이스 전용 모드에는 Codex 샌드박스가 필요하지만 이 컴퓨터에서는 Codex가 샌드박스를 시작할 수 없어서 에이전트의 명령이 실패해요. 에이전트 설정에서 먼저 묻기나 전체 접근을 선택하세요.",
+  "error.agent.codexSandboxFolderRefused":
+    "'워크스페이스만'에서 '{folder}' 폴더를 사용할 수 없어요. Windows에서 Codex가 이 폴더를 보호하도록 허용하지 않았어요. OpenBot이 폴더를 제외했으니 메시지를 다시 보내세요. 에이전트가 그곳의 파일을 바꾸게 하려면 에이전트 설정에서 '먼저 묻기'나 '전체 접근'을 선택하세요.",
+  "error.agent.codexSandboxFoldersFailed":
+    "'워크스페이스만'에서 이 에이전트의 폴더를 준비하지 못해 명령이 실패해요. 에이전트 설정에서 이 컴퓨터의 디스크에 없는 폴더를 제거하거나 '먼저 묻기' 또는 '전체 접근'을 선택하세요.",
   "error.agent.codexSandboxLinkRefused":
     "이 에이전트의 폴더 하나는 경로가 '워크스페이스만' 에이전트가 바꿀 수 있는 링크를 거치므로 '워크스페이스만'에서 사용할 수 없습니다. 그 링크를 제거하거나 에이전트 설정에서 '먼저 묻기' 또는 '전체 접근'를 선택하세요.",
   "error.agent.claudeSandboxUnavailable":
@@ -207,6 +247,12 @@ export const messages = {
     "이 컴퓨터에서는 Claude가 샌드박스를 사용할 수 없어서 워크스페이스 전용 모드가 작동하지 않아요. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
   "error.agent.claudeSandboxBlocked":
     "워크스페이스 전용 모드에는 Claude 샌드박스가 필요하지만 이 컴퓨터에서는 Claude가 샌드박스를 시작할 수 없어서 에이전트의 명령이 실패해요. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "명령이 다른 컴퓨터에 연결하지 못했어요. 워크스페이스 전용 모드에서는 Claude 샌드박스 때문에 명령이 ssh나 데이터베이스처럼 다른 컴퓨터에 직접 연결할 수 없어요. 이런 연결을 허용하려면 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
+  "error.agent.claudeModelRestricted":
+    "조직에서 {requested} 사용을 허용하지 않아서 Claude가 {effective}을(를) 사용해요.",
+  "error.agent.claudeSkillsBlocked":
+    "조직의 Claude 설정 때문에 이 컴퓨터에서는 이 에이전트가 스킬을 사용할 수 없습니다. 에이전트는 계속 채팅하고 다른 도구를 사용할 수 있습니다.",
   "error.agent.screenCaptureOff":
     "이 에이전트는 화면 캡처가 꺼져 있어요. 사용자가 에이전트 설정에서 컴퓨터 제어를 켤 수 있어요.",
   "error.agent.screenCaptureUnavailable": "이 컴퓨터에서는 화면 캡처를 사용할 수 없어요.",
@@ -242,6 +288,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "화면 캡처에 실패했어요. 다시 시도해 주세요.",
   "error.agent.screenCaptureDenied":
     "데스크톱에서 OpenBot의 스크린샷을 허용하지 않았어요. 데스크톱의 개인 정보 설정에서 OpenBot의 스크린샷을 허용한 다음 다시 시도해 주세요.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "시스템이 어떤 모니터를 캡처했는지 OpenBot이 알 수 없어요. 대신 스크린샷을 채팅에 첨부해 주세요.",
   "error.agent.terminalNoAgent": "이 에이전트의 폴더가 이 컴퓨터에 없습니다.",
   "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
   "error.agent.retryUnavailable": "지금은 이 턴을 다시 시도할 수 없습니다.",

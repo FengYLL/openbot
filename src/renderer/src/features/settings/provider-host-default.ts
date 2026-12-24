@@ -1,5 +1,12 @@
-import type { AgentModelId, AgentProviderId, HostDefaultProvider, OpenBotDesktopApi } from "@openbot/contracts/ipc";
-import { createEffect, createSignal, untrack } from "solid-js";
+import type {
+  AgentModelId,
+  AgentProviderId,
+  AgentReasoningEffort,
+  HostDefaultProvider,
+  OpenBotDesktopApi,
+} from "@openbot/contracts/ipc";
+import { savedCreationDefault } from "@openbot/ui/features/agents/agent-creation-model";
+import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 
 type HostDefaultProviderCalls = Pick<
   OpenBotDesktopApi["providerAdmin"],
@@ -15,7 +22,7 @@ export interface HostDefaultProviderSource extends HostDefaultProviderOptions {
 }
 
 export interface HostDefaultProviderSetting extends HostDefaultProvider {
-  save: (provider: AgentProviderId, model?: AgentModelId | null) => Promise<void>;
+  save: (provider: AgentProviderId, model?: AgentModelId | null, effort?: AgentReasoningEffort) => Promise<void>;
 }
 
 export function createHostDefaultProvider(
@@ -23,44 +30,35 @@ export function createHostDefaultProvider(
 ): () => HostDefaultProviderSetting | undefined {
   const calls = (): HostDefaultProviderCalls => source()?.calls ?? window.openbot.providerAdmin;
   const [value, setValue] = createSignal<HostDefaultProvider | null>(null);
+  const serverId = createMemo(() => source()?.serverId);
   let generation = 0;
 
-  createEffect(
-    () => source()?.serverId,
-    (serverId) => {
-      const current = ++generation;
-      setValue(null);
-      if (serverId === undefined) return;
-      untrack(calls)
-        .hostDefaultProvider(serverId)
-        .then(
-          (next) => {
-            if (current === generation) setValue(next);
-          },
-          () => undefined,
-        );
-    },
-  );
+  createEffect(serverId, (current) => {
+    const request = ++generation;
+    setValue(null);
+    if (current === undefined) return;
+    untrack(calls)
+      .hostDefaultProvider(current)
+      .then(
+        (next) => {
+          if (request === generation) setValue(next);
+        },
+        () => undefined,
+      );
+  });
 
-  async function save(provider: AgentProviderId, model?: AgentModelId | null): Promise<void> {
-    const serverId = source()?.serverId;
-    if (serverId === undefined) return;
-    const request = generation;
-    const previous = value();
-    const preferredModel =
-      model !== undefined ? model : previous?.preferredProvider === provider ? previous.preferredModel : null;
-    const next = await calls().setHostDefaultProvider({ preferredProvider: provider, preferredModel }, serverId);
-    if (request === generation) setValue(next);
-  }
-
-  const setting: HostDefaultProviderSetting = {
-    get preferredProvider() {
-      return value()?.preferredProvider ?? null;
-    },
-    get preferredModel() {
-      return value()?.preferredModel ?? null;
-    },
-    save,
-  };
-  return () => (source() && value() ? setting : undefined);
+  return createMemo((): HostDefaultProviderSetting | undefined => {
+    const current = value();
+    const target = serverId();
+    if (!current || target === undefined) return undefined;
+    return {
+      ...current,
+      save: async (provider, model, effort) => {
+        const request = generation;
+        const input = savedCreationDefault(untrack(value), provider, model, effort);
+        const next = await untrack(calls).setHostDefaultProvider(input, target);
+        if (request === generation) setValue(next);
+      },
+    };
+  });
 }

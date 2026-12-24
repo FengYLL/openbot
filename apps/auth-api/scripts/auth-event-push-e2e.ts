@@ -16,6 +16,7 @@ import {
 import { REMOTE_TICKET_AUDIENCE, REMOTE_TICKET_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/ticket";
 import { Effect, Exit } from "effect";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { setReplicaRoute } from "../src/server/observed-d1";
 import {
@@ -893,7 +894,7 @@ async function startObjectProbe(webhookUrls: readonly string[], authSessionHash:
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => execFileAsync(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
-  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
   const seed = join(work, "seed.sql");
   await writeFile(seed, objectSeedSql(authSessionHash));
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);

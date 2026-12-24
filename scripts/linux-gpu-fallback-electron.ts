@@ -12,6 +12,7 @@ const mode = configureLinuxGpu({
   startConfirmMs: Number(flags.getSwitchValue("confirm-ms")),
   userDataPath: profile,
   server: flags.hasSwitch("server"),
+  movedForSoftwareRendering: flags.hasSwitch("moved-for-software-rendering"),
 });
 
 if (flags.hasSwitch("hang-on-quit")) app.on("before-quit", (event) => event.preventDefault());

@@ -1,3 +1,4 @@
+import { GITHUB_CONNECTOR_MCP_SERVER_ID } from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useMemo } from "react";
@@ -25,7 +26,10 @@ export function ServerMcpServerAgentsScreen() {
   const accent = String(useCSSVariable("--openbot-accent"));
   const { serverId, mcpServerId } = useLocalSearchParams<{ serverId: string; mcpServerId: string }>();
   const mcp = useServerMcp(serverId);
-  const saved = mcp.list.data?.find((config) => config.id === mcpServerId);
+  const name =
+    mcpServerId === GITHUB_CONNECTOR_MCP_SERVER_ID
+      ? t("mobile.server.connectors.github.title")
+      : mcp.list.data?.find((config) => config.id === mcpServerId)?.name;
   const access = useMcpAccess(serverId, mcpServerId);
   const allAgents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const agents = useMemo(() => allAgents.filter((agent) => agent.serverId === serverId), [allAgents, serverId]);
@@ -38,7 +42,7 @@ export function ServerMcpServerAgentsScreen() {
         messages={{ update: t("mobile.server.mcp.accessUnsupported") }}
       />
     );
-  if (!saved || !entry) {
+  if (name === undefined || !entry) {
     const failed = snapshot.isError ? snapshot : mcp.list.isError ? mcp.list : null;
     return (
       <SettingsContent>
@@ -80,7 +84,7 @@ export function ServerMcpServerAgentsScreen() {
 
   return (
     <SettingsContent>
-      <Stack.Screen options={{ title: saved.name }} />
+      <Stack.Screen options={{ title: name }} />
       <View className="gap-2">
         <SettingsSection footer={t("mobile.server.mcp.access.allAgentsHint")}>
           <SettingsRow
@@ -100,7 +104,7 @@ export function ServerMcpServerAgentsScreen() {
           className="px-4"
         />
       </View>
-      <SettingsSection title={t("mobile.server.mcp.access.agentsOf", { name: saved.name })}>
+      <SettingsSection title={t("mobile.server.mcp.access.agentsOf", { name })}>
         {agents.length === 0 ? (
           <SettingsRow disclosure={false}>
             <Typography.Paragraph className="text-grouped-secondary">

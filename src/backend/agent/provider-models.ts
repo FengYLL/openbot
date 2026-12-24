@@ -97,6 +97,16 @@ function modelVariant(id: string): string {
     .join("-");
 }
 
+export function unlistedClaudeOpus(listed: readonly string[]): AgentModelOption[] {
+  if (listed.some((id) => id.includes("opus"))) return [];
+  return FALLBACK_MODELS.filter(
+    ({ provider, id }) =>
+      provider === "claude" &&
+      id.startsWith("claude-opus-") &&
+      listed.includes(id.replace("claude-opus-", "claude-sonnet-")),
+  );
+}
+
 export function claudeModelName(id: string): string | null {
   const parsed = /^([a-z0-9-]+?)(?:\[([a-z0-9]+)\])?$/u.exec(id.trim().toLowerCase());
   if (!parsed) return null;
@@ -208,6 +218,22 @@ export const FALLBACK_MODELS: AgentModelOption[] = [
     description: "",
     defaultReasoningEffort: "medium",
     supportedReasoningEfforts: ["medium"],
+  },
+  {
+    provider: "claude",
+    id: "claude-opus-5-6",
+    name: "Claude Opus 5.6",
+    description: "Most capable Claude model for complex work.",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+  },
+  {
+    provider: "claude",
+    id: "claude-sonnet-5-6",
+    name: "Claude Sonnet 5.6",
+    description: "Balanced Claude model for general agent work.",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
   },
   {
     provider: "claude",

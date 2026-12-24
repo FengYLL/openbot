@@ -16,7 +16,7 @@ export const messages = {
   "error.site.astroDistNotDirectory": "Astro 的 dist/ 必須是真實的目錄。",
   "error.site.astroDistOutside": "Astro 的 dist/ 需要放在專案目錄裡。",
   "error.site.directoryOutsideRoot": "網站目錄必須位於源根目錄內。",
-  "error.site.siteTooLarge": "該網站超過 2 MB 的上限。",
+  "error.site.siteTooLarge": "該網站超過 10 MB 的上限。",
   "error.site.missingIndex": "網站根目錄必須包含 index.html。",
   "error.site.symlink": "不支援符號連結：{name}",
   "error.site.unsupportedEntry": "不支援的網站條目：{name}",
@@ -26,7 +26,14 @@ export const messages = {
   "error.site.secretFile": "不允許包含憑據、私鑰和伺服器原始碼：{path}",
   "error.site.fileType": "不允許使用此檔案型別：{path}",
   "error.site.fileOutsideRoot": "網站檔案必須位於源根目錄內：{path}",
-  "error.site.fileTooLarge": "有檔案超過 1 MB 的上限：{path}",
+  "error.site.fileTooLarge": "有檔案超過 10 MB 的上限：{path}",
+  "error.site.uploadReleased": "OpenBot 已釋放網站名額。下次發布時將重新上傳。{reason}",
+  "error.site.uploadUnconfirmed":
+    "請檢查網站清單。如果找不到該網站，請勿重新啟動 OpenBot，嘗試在發起發布的裝置上繼續同一次發布。未完成的上傳最多可佔用一個名額 {minutes} 分鐘。其他發布操作可能會更早使用該名額。{reason}",
+  "error.site.hiddenUploadLimit":
+    "有一個未完成的上傳最多會佔用一個名額 {minutes} 分鐘，且不會顯示在網站清單中。要完成上傳，請再次發布相同的檔案。{reason}",
+  "error.site.notListedHere":
+    "該伺服器找不到該站點。它可能屬於其他伺服器或其他 OpenBot 帳戶，也可能已過期或被刪除。請讓發布該站點的伺服器上的助手來處理，或用新地址發布新站點。",
   "error.site.serverLimit": {
     one: "該伺服器已達到 {count} 個活躍站點的上限。要發布其他站點，請刪除一個站點，或使用站點更多方案的雲伺服器。",
     other: "該伺服器已達到 {count} 個活躍站點的上限。要發布其他站點，請刪除一個站點，或使用站點更多方案的雲伺服器。",

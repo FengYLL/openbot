@@ -11,6 +11,8 @@ export const messages = {
     "Onjuiste geschiedenisargumenten: {detail} Corrigeer de argumenten en probeer het opnieuw. openbot.tool_describe geeft het schema.",
   "error.agent.toolRequestInvalid":
     "Ongeldige argumenten voor het zoeken naar tools. Gebruik het opgegeven schema en een oorspronkelijke, volledige toolnaam.",
+  "error.agent.mcpTaskToolsOff":
+    "De tool is niet uitgevoerd. OpenBot-tools staan uit in een taak die een andere server of een app heeft gestuurd. Alleen delegatie werkt, als de toegang van de afzender dat toestaat. Probeer geen andere OpenBot-tools in deze taak. Geef je antwoord als tekst. Als een tool van de server die de taak stuurde bestanden aanneemt, kun je daarmee bestanden sturen.",
   "error.agent.toolCallArgumentsNotObject":
     "De tool is niet uitgevoerd. In tool_call moet arguments een JSON-object zijn, geen tekst. Stuur de aanroep opnieuw met arguments als object.",
   "error.agent.toolCallDiscoveryTool":
@@ -84,6 +86,12 @@ export const messages = {
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} biedt het niet aan. Gebruik een van deze waarden die {provider} voor dit model aanbiedt: {models}.",
   "error.agent.modelProviderMismatch": "Het gekozen model hoort niet bij die aanbieder.",
   "error.agent.modelNotListed": "Model “{model}” is niet beschikbaar. Beschikbare modellen: {models}.",
+  "error.agent.modelEndpointLoading": "Model “{model}” is nog niet beschikbaar. {reason} Probeer het daarna opnieuw.",
+  "error.agent.endpointLoading": "{runner} leest de laatste wijziging van dit endpoint wanneer de huidige taak stopt.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} heeft nog achtergrondwerk (een achtergrondopdracht of subagent) in de chats van {agents}. {runner} leest de laatste wijziging van dit endpoint wanneer dat werk stopt, tot 30 minuten nadat het stil wordt. Een herstart van {runner} in {settings} leest hem nu en stopt dat werk.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} heeft nog achtergrondwerk (een achtergrondopdracht of subagent) in zijn chats. {runner} leest de laatste wijziging van dit endpoint wanneer dat werk stopt, tot 30 minuten nadat het stil wordt. Een herstart van {runner} in {settings} leest hem nu en stopt dat werk.",
   "error.agent.providerNotListed":
     "Er is nu geen model van {provider} beschikbaar. Roep list_models aan om de beschikbare modellen te zien.",
   "error.agent.providerNotReady": "{provider} kan nu niet werken: {reason} De gebruiker lost dit op in {settings}.",
@@ -94,6 +102,7 @@ export const messages = {
     "Model “{model}” ondersteunt redeneerniveau “{effort}” niet. Ondersteunde niveaus: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "Model “{model}” heeft geen instelling voor het redeneerniveau, dus je kunt het niveau niet wijzigen.",
+  "error.agent.providerNotConnected": "{provider} is niet verbonden. Verbind het in Serverinstellingen → Aanbieders.",
   "error.agent.noStartingModelInSettings":
     "{provider} heeft geen model beschikbaar, en geen andere aanbieder waarbij je bent ingelogd heeft er een. Log in bij een aanbieder, of wijzig de standaardaanbieder in Serverinstellingen → Aanbieders.",
   "error.agent.noStartingModel":
@@ -104,6 +113,8 @@ export const messages = {
     "Er draaien taken van deze agent. Wacht tot ze klaar zijn, of stop ze, voordat je de aanbieder wijzigt.",
   "error.agent.waitBeforeClearContext":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je een nieuwe chat start.",
+  "error.agent.stopBeforeClearContext":
+    "De agent is bezig, of er wachten berichten in de wachtrij. Stop de agent en verwijder de wachtende berichten, of wacht tot hij klaar is. Start daarna een nieuwe chat.",
   "error.agent.waitBeforeCompactContext":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je de context comprimeert.",
   "error.agent.waitBeforeDeleteHistory":
@@ -127,6 +138,8 @@ export const messages = {
     "Het endpoint dat deze agent gebruikte, is verwijderd. Kies een ander model voor de agent.",
   "error.agent.turnStalled":
     "{provider} reageerde niet meer, dus OpenBot heeft deze beurt beëindigd. Stuur het bericht opnieuw, of kies een ander model.",
+  "error.agent.endpointUnreachable":
+    "De computer waarop deze agent draait, kan geen verbinding maken met {provider}, dus OpenBot heeft deze beurt beëindigd. Controleer of {provider} draait en of deze computer het kan bereiken, of kies een ander model.",
   "error.agent.stepStalled":
     "De stap “{detail}” kwam lange tijd niet verder, dus OpenBot heeft deze beurt beëindigd. Stuur het bericht opnieuw.",
   "error.agent.promptCancelled":
@@ -135,8 +148,14 @@ export const messages = {
     "{provider} herhaalde een mislukte stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
   "error.agent.repeatedStepStopped":
     "{provider} herhaalde dezelfde stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
+  "error.agent.repetitionStopped":
+    "{provider} schreef steeds opnieuw dezelfde tekst, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
   "error.agent.answerCutOff":
     "De agent stopte voordat het antwoord klaar was, dus het antwoord is niet volledig. Stuur het bericht opnieuw.",
+  "error.agent.routineProviderStopped":
+    "Deze routine is gestopt omdat {provider} onverwacht stopte. Het werk is misschien niet klaar. Vraag de agent om het af te maken, of voer de routine opnieuw uit.",
+  "error.agent.routineRestarted":
+    "Deze routine is gestopt omdat OpenBot opnieuw is gestart. Het werk is misschien niet klaar. Vraag de agent om het af te maken, of voer de routine opnieuw uit.",
   "error.agent.compactionConnectionLost":
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding en stuur dan een bericht om verder te gaan.",
   "error.agent.compactionConnectionLostAddress":
@@ -161,8 +180,14 @@ export const messages = {
   "error.agent.profileNotStarted": "De aanbieder kon het maken van het profiel niet starten.",
   "error.agent.deletionBusy": "De agent wordt al verwijderd.",
   "error.agent.stopBeforeDelete": "Stop de agent en annuleer de berichten in de wachtrij voordat je hem verwijdert.",
+  "error.agent.setupGuideProtected":
+    "Je kunt de OpenBot-agent verbergen of verplaatsen. Je kunt deze niet verwijderen.",
   "error.agent.deleteIncomplete":
     "De gegevens van de agent konden niet volledig worden verwijderd. Probeer de agent opnieuw te verwijderen.",
+  "error.agent.deleteDataDamaged":
+    "De OpenBot-gegevens op de computer waarop deze agent draait zijn beschadigd, dus de agent kon niet worden verwijderd. Opnieuw proberen helpt niet. Sommige bestanden van deze agent zijn misschien al verwijderd. Bewaar een kopie van de OpenBot-gegevensmap op die computer.",
+  "error.agent.deleteRepairLater":
+    "De OpenBot-gegevens op de computer waarop deze agent draait zijn beschadigd en OpenBot kon ze nu niet repareren. De agent is niet verwijderd, maar sommige bestanden ervan zijn misschien al weg. Zorg dat de computer vrije schijfruimte heeft en niet druk bezig is, en verwijder de agent later opnieuw.",
   "error.agent.deleteFolderInUse":
     "Werk van een andere agent gebruikt de map van deze agent nog. Verwijder deze agent opnieuw als dat werk klaar is, of nadat je OpenBot opnieuw start.",
   "error.agent.deleteFolderLocked":
@@ -170,7 +195,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot heeft geen toestemming om enkele bestanden in de map van deze agent te verwijderen. Vraag de beheerder van de computer waarop deze agent draait om ze te verwijderen en verwijder de agent daarna opnieuw.",
   "error.agent.deleteWhenFolderFree":
-    "Werk van een andere agent gebruikt de map van deze agent nog. OpenBot verwijdert deze agent als dat werk klaar is.",
+    "Ander werk in OpenBot gebruikt de map van deze agent nog. OpenBot verwijdert deze agent als dat werk klaar is. Als OpenBot eerder sluit of opnieuw start, verwijder deze agent dan opnieuw.",
   "error.agent.duplicationBusy": "Deze agent wordt al gedupliceerd.",
   "error.agent.waitBeforeDuplicate": "Wacht tot de agent klaar is en de wachtrij leeg is voordat je hem dupliceert.",
   "error.agent.saveOtherAgent": "Deze opslag hoort bij een andere agent.",
@@ -190,6 +215,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "Zoeken op het web vereist een Codex-aanmelding met een ChatGPT-account.",
   "error.agent.webSearchBusy": "Er lopen te veel zoekopdrachten en zijvragen. Probeer het zo opnieuw.",
   "error.agent.webSearchFailed": "De webzoekopdracht is niet voltooid. Probeer het opnieuw.",
+  "error.agent.webSearchAccount":
+    "Dit {provider}-account kan zoeken op het web niet gebruiken. Controleer het abonnement, of meld je met een ander account aan bij {provider}.",
+  "error.agent.webSearchRefused":
+    "{provider} heeft de webzoekopdracht geweigerd. Misschien blokkeert de dienst dit netwerk: sommige diensten blokkeren vpn's, proxy's of bepaalde landen. Misschien mag het account ook niet zoeken. Zet de vpn uit of gebruik een ander netwerk en zoek dan opnieuw. Mislukt het weer, controleer dan het {provider}-account.",
+  "error.agent.webSearchProviderBusy": "{provider} is bezet. Wacht een paar minuten en zoek dan opnieuw.",
+  "error.agent.webSearchOffline":
+    "OpenBot kon voor de webzoekopdracht geen verbinding maken met {provider}. Controleer de internetverbinding en zoek dan opnieuw.",
+  "error.agent.webSearchUnavailable": "{provider} kon de webzoekopdracht niet uitvoeren.",
   "error.agent.busyMessageModeLocalOnly":
     "Wat berichten doen terwijl de agent werkt, kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.backupModelsLocalOnly": "Reservemodellen kun je alleen instellen op de computer waarop de agent draait.",
@@ -197,6 +230,8 @@ export const messages = {
     "Geen reservemodel kan het nu overnemen: elk model heeft zijn gebruikslimiet bereikt of is kort geleden mislukt. Modellen van één account kunnen een limiet delen. Voeg een reservemodel van een andere provider of een ander account toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
   "error.agent.backupModelsWorkspaceOnly":
     "Geen reservemodel kan het nu overnemen: op Windows en Linux werken de reservemodellen van deze agent niet met Alleen werkruimte. Zet Machtigingen op Volledige toegang in de agentinstellingen, voeg een reservemodel van Claude of ChatGPT toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
+  "error.agent.backupModelsProviderPaused":
+    "Geen reservemodel kan het nu overnemen: de provider van een reservemodel is meerdere keren achter elkaar niet gestart. OpenBot probeert hem opnieuw te starten. Zodra hij start, stuur je bericht opnieuw. Start hij niet, vernieuw dan de providers of wacht op de reset.",
   "error.agent.taskLimitLocalOnly": "De takenlimiet kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.localScriptsOff": "Deze agent staat geen lokale scripts toe.",
   "error.agent.localScriptsRateLimited":
@@ -211,10 +246,16 @@ export const messages = {
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is. Met een groter abonnement krijgt de server meer geheugen.",
   "error.agent.lowMemoryServer":
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is.",
+  "error.agent.lowMemoryComputer":
+    "Deze computer heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is. Sluit apps die je niet gebruikt om geheugen vrij te maken.",
   "error.agent.workspaceOnlyToolMissing":
     "Alleen werkruimte heeft {tool} nodig, maar OpenBot heeft dit niet gevonden. Installeer het, of kies Volledige toegang in de instellingen van de agent.",
   "error.agent.codexSandboxUnavailable":
     "Alleen werkruimte heeft de Codex-sandbox nodig, maar Codex kan die op deze computer niet starten, dus de opdrachten van de agent mislukken. Kies Eerst vragen of Volledige toegang in de instellingen van de agent.",
+  "error.agent.codexSandboxFolderRefused":
+    "‘Alleen werkruimte’ kan de map ‘{folder}’ niet gebruiken: Windows liet Codex die niet beveiligen. OpenBot heeft de map weggelaten, dus stuur je bericht opnieuw. Mag de agent daar bestanden wijzigen? Kies dan ‘Eerst vragen’ of ‘Volledige toegang’ in de agentinstellingen.",
+  "error.agent.codexSandboxFoldersFailed":
+    "‘Alleen werkruimte’ kon de mappen van deze agent niet voorbereiden, dus de opdrachten mislukken. Verwijder in de agentinstellingen mappen die niet op de schijf van deze computer staan, of kies ‘Eerst vragen’ of ‘Volledige toegang’.",
   "error.agent.codexSandboxLinkRefused":
     "‘Alleen werkruimte’ kan een map van deze agent niet gebruiken, omdat het pad via een koppeling loopt die een agent met ‘Alleen werkruimte’ kan wijzigen. Verwijder die koppeling of kies ‘Eerst vragen’ of ‘Volledige toegang’ in de agentinstellingen.",
   "error.agent.claudeSandboxUnavailable":
@@ -223,6 +264,11 @@ export const messages = {
     "Claude kan op deze computer geen sandbox gebruiken, dus Alleen werkruimte werkt er niet mee. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent.",
   "error.agent.claudeSandboxBlocked":
     "Alleen werkruimte heeft de Claude-sandbox nodig, maar Claude kan die op deze computer niet starten, dus de opdrachten van de agent mislukken. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Een opdracht kon geen verbinding maken met een andere computer. Bij Alleen werkruimte laat de Claude-sandbox opdrachten niet direct verbinden met andere computers, bijvoorbeeld met ssh of met een database. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent om deze verbindingen toe te staan.",
+  "error.agent.claudeModelRestricted": "Je organisatie staat {requested} niet toe, dus Claude gebruikt {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "De Claude-instellingen van je organisatie staan deze agent niet toe zijn vaardigheden op deze computer te gebruiken. De agent kan nog steeds chatten en zijn andere tools gebruiken.",
   "error.agent.screenCaptureOff":
     "Schermopname staat uit voor deze agent. De gebruiker kan Computerbesturing aanzetten in de instellingen van de agent.",
   "error.agent.screenCaptureUnavailable": "Schermopname is niet beschikbaar op deze computer.",
@@ -260,6 +306,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "De schermopname is mislukt. Probeer het opnieuw.",
   "error.agent.screenCaptureDenied":
     "Je bureaublad heeft OpenBot geen schermafbeelding laten maken. Sta schermafbeeldingen voor OpenBot toe in de privacyinstellingen van je bureaublad en probeer het opnieuw.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot kan niet zien welk scherm het systeem heeft vastgelegd. Voeg in plaats daarvan een screenshot toe aan de chat.",
   "error.agent.terminalNoAgent": "De map van deze agent staat niet op deze computer.",
   "error.agent.terminalFailed": "De terminal kon niet starten.",
   "error.agent.retryUnavailable": "Deze beurt kan nu niet opnieuw worden geprobeerd.",

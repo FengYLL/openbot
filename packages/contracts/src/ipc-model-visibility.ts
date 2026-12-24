@@ -159,6 +159,15 @@ export function withAudioModels<Model extends { provider: string; id: string; he
   );
 }
 
+export function withFixedEffortModels<
+  Model extends { provider: string; id: string; reasoningEffortConfigurable?: boolean },
+>(models: readonly Model[], fixed: readonly AgentSteeringModel[]): Model[] {
+  const keys = new Set(fixed.map((entry) => `${entry.provider}\u0000${entry.id}`));
+  return models.map((model) =>
+    keys.has(`${model.provider}\u0000${model.id}`) ? { ...model, reasoningEffortConfigurable: false } : model,
+  );
+}
+
 export interface AgentModelInputsEntry {
   provider: AgentProviderRef;
   id: AgentModelId;

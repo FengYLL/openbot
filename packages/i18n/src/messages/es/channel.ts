@@ -5,6 +5,7 @@ export const messages = {
   "channel.retry.backupModel": "Modelo de respaldo",
   "channel.parallel.label": "Agentes a la vez",
   "channel.parallel.default": "{count} (predeterminado)",
+  "channel.handoffs.label": "Traspasos por solicitud",
   "channel.retry.when": "El agente no responde",
   "channel.retry.wait": "Esperar mi intervención",
   "channel.retry.backup": "Reintentar y usar un modelo de respaldo",
@@ -34,10 +35,13 @@ export const messages = {
   "channel.stoppedTask.label": "Tarea detenida de {name}",
   "channel.stoppedTask.reassignLabel": "Reasignar la tarea detenida de {name}",
   "channel.stoppedTask.cancel": "Cancelar tarea",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} se pasaron esta tarea demasiadas veces. Se detuvo para evitar un bucle.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Los miembros se pasaron esta tarea demasiadas veces. Se detuvo para evitar un bucle.",
+  "channel.stoppedTask.handoffs": { one: "Detenida tras {count} traspaso", other: "Detenida tras {count} traspasos" },
+  "channel.stoppedTask.continueLonger": "Continuar más",
+  "channel.stoppedTask.handoffMenu": "Traspasos antes de que este canal se detenga",
+  "channel.stoppedTask.handoffsNow": {
+    one: "Este canal ahora se detiene tras {count} traspaso.",
+    other: "Este canal ahora se detiene tras {count} traspasos.",
+  },
   "channel.conversation.noMembers": "Añade agentes en los ajustes del canal para empezar a trabajar.",
   "channel.conversation.waitFull": "En espera: {name} empieza cuando termine una tarea en curso",
   "channel.conversation.waitPlace": "En espera: {name} empieza cuando haya un lugar libre. Trabajando ahora: {working}",
@@ -48,6 +52,10 @@ export const messages = {
   "channel.conversation.waitLimitReset": "En espera: {name} alcanzó su límite de uso hasta {reset}",
   "channel.conversation.askSomeoneElse": "Preguntar a otro",
   "channel.conversation.waitWork": "En espera: {name} empieza cuando termine su trabajo actual",
+  "channel.conversation.waitStart": "En espera: {name} todavía no ha empezado",
+  "channel.conversation.waitRestart": "En espera: {name} empieza cuando se reinicie",
+  "channel.conversation.waitServerBusy": "En espera: {name} empieza cuando este equipo pueda ejecutar otro hilo",
+  "channel.conversation.waitOneTurn": "En espera: el proveedor de {name} ejecuta un turno a la vez",
   "channel.conversation.waitingCount": { one: "{count} en espera", other: "{count} en espera" },
   "channel.conversation.waitReasonHere": "Termina primero otra tarea",
   "channel.conversation.waitReasonElsewhere": "Está trabajando en {channel}",
@@ -56,6 +64,10 @@ export const messages = {
   "channel.conversation.waitReasonFolder": "{holder} usa primero la carpeta {folder}",
   "channel.conversation.waitReasonBrowser": "{holder} usa primero el navegador",
   "channel.conversation.waitReasonWork": "Empieza cuando termine su trabajo actual",
+  "channel.conversation.waitReasonStart": "Todavía no ha empezado",
+  "channel.conversation.waitReasonRestart": "Empieza cuando se reinicie",
+  "channel.conversation.waitReasonServerBusy": "Empieza cuando este equipo pueda ejecutar otro hilo",
+  "channel.conversation.waitReasonOneTurn": "Su proveedor ejecuta un turno a la vez",
   "channel.conversation.waitReasonLimit": "Alcanzó su límite de uso",
   "channel.conversation.waitReasonLimitReset": "Alcanzó su límite de uso hasta {reset}",
   "channel.conversation.workingNow": "Trabajando ahora: {names}",
@@ -95,6 +107,8 @@ export const messages = {
   "channel.settings.compact.description":
     "Los miembros guardan un resumen breve de su sesión del canal y usan menos tokens.",
   "channel.settings.compact.failed": "No se pudo compactar el contexto del canal.",
+  "channel.settings.compact.started":
+    "La compactación empezó. Los miembros acortan el contexto del canal en segundo plano.",
   "channel.settings.deleteHistory.title": "Eliminar historial",
   "channel.settings.deleteHistory.description":
     "Los mensajes se eliminan y los miembros los olvidan. La configuración del canal se mantiene.",

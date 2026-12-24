@@ -6,6 +6,7 @@ import { canPreviewAttachment, MESSAGE_REACTIONS, MORE_MESSAGE_REACTIONS } from 
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
 import { parseSelectionInstruction } from "@openbot/contracts/selection-instruction";
 import {
+  Activity,
   AudioLines,
   type BubbleVariant,
   Button,
@@ -16,10 +17,14 @@ import {
   DropdownMenu,
   Hash,
   Info,
+  LabelTooltip,
+  LabelTooltipTrigger,
+  List,
   LoaderCircle,
   Pin,
   PinOff,
   Trash2,
+  TriangleAlert,
   Wallpaper,
 } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
@@ -36,7 +41,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
-import type { AgentMessage, AgentProfile } from "../../data";
+import type { AgentMessage, AgentProfile, AgentStepsFacts } from "../../data";
 import { useText } from "../../text";
 import {
   AttachmentCards,
@@ -65,10 +70,16 @@ import {
   isLightboxImage,
 } from "./ImageLightbox";
 import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
-import { MarkdownMessageText, type MessageImageFile, messageImageFiles } from "./MarkdownMessageText";
+import {
+  MarkdownMessageText,
+  type MessageImageFile,
+  type MessagePages,
+  messageImageFiles,
+} from "./MarkdownMessageText";
 import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
+import { useDuration } from "./RunGroup";
 import { type MediaStep, mediaTransition } from "./result-waves";
 import { nextStreamingReveal, type StreamingRevealChunk, StreamingRevealContext } from "./streamingReveal";
 import { VideoGeneration } from "./VideoGeneration";
@@ -273,9 +284,10 @@ export function MessageBody(props: {
   skills?: InstalledSkill[] | undefined;
   onSelectAgent: (agentId: string) => void;
   onOpenLink: (url: string) => void;
+  mailLinks?: boolean | undefined;
   onPreview: (attachment: AttachmentSummary) => void;
   onAttachmentAction: (attachment: AttachmentSummary, action: "open" | "reveal" | "download") => void;
-  onOpenSharedFile?: ((path: string, asWritten?: string) => void) | undefined;
+  onOpenSharedFile?: ((path: string, asWritten?: string, cutPath?: string) => void) | undefined;
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
   onOpenTag?: ((kind: "tab" | "thread" | "dashboard", id: string) => void) | undefined;
@@ -290,6 +302,7 @@ export function MessageBody(props: {
   showFull?: boolean | undefined;
   open?: boolean | undefined;
   remoteContent?: boolean | undefined;
+  pages?: MessagePages | undefined;
 }) {
   const { t } = useText();
   const streamingBody = createStreamingBody(
@@ -317,7 +330,11 @@ export function MessageBody(props: {
   const fullText = () =>
     props.message.author === "agent" ? streamedBody() : (selectionInstruction()?.instruction ?? props.message.body);
   const longMessage = createMemo(
-    () => props.message.streaming !== true && !streamingBody.revealing() && fullText().length > LONG_MESSAGE_CHARACTERS,
+    () =>
+      props.message.streaming !== true &&
+      !streamingBody.revealing() &&
+      !props.pages?.ids.size &&
+      fullText().length > LONG_MESSAGE_CHARACTERS,
   );
   untrack(() => {
     if (props.message.streaming === true || streamingBody.revealing()) expandedLongMessages.add(props.message.id);
@@ -538,9 +555,8 @@ export function MessageBody(props: {
       }
     },
   );
-  const shownText = createMemo(() =>
-    longMessage() && !expanded() && props.showFull !== true ? messagePreview(fullText()) : fullText(),
-  );
+  const cut = () => longMessage() && !expanded() && props.showFull !== true;
+  const shownText = createMemo(() => (cut() ? messagePreview(fullText()) : fullText()));
   const streamingTailAfter = () => (streamingBody.animateTail() ? 0 : undefined);
   let messageContentResize: HTMLDivElement | undefined;
   let mediaBefore: HTMLDivElement | undefined;
@@ -694,6 +710,8 @@ export function MessageBody(props: {
             <ReplyQuote
               id={referenceTextId}
               body={referenced().body || t("chat.message.attachment")}
+              agentText={referenced().author === "agent"}
+              cut={referenced().streaming}
               agents={props.agents}
               skills={props.skills}
               attachments={referenced().attachments}
@@ -722,18 +740,21 @@ export function MessageBody(props: {
                 <MarkdownMessageText
                   body={shownText()}
                   agentReply={props.message.author === "agent"}
+                  cut={cut()}
                   agents={props.agents}
                   skills={props.skills}
                   attachments={props.message.attachments}
                   citations={props.message.citations}
                   onSelectAgent={props.onSelectAgent}
                   onOpenLink={props.onOpenLink}
+                  mailLinks={props.mailLinks}
                   onOpenAttachment={openAttachment}
                   onOpenImage={openMarkdownImage}
                   onOpenSharedFile={props.onOpenSharedFile}
                   onOpenWorkspaceFile={props.onOpenWorkspaceFile}
                   onOpenQuote={props.onOpenQuote}
                   onOpenTag={props.onOpenTag}
+                  pages={props.pages}
                   streaming={streamingBody.revealing()}
                   streamingTailAfter={streamingTailAfter()}
                   remoteContent={props.remoteContent}
@@ -1054,6 +1075,71 @@ export function MessageActions(props: {
   );
 }
 
+export interface MessageStepsMenu {
+  open?: boolean | undefined;
+  onToggle?: (() => void) | undefined;
+  onOpenTrace?: (() => void) | undefined;
+  facts?: AgentStepsFacts | undefined;
+}
+
+export function MessageStepsMenuItems(props: { steps: MessageStepsMenu }) {
+  const { t } = useText();
+  const duration = useDuration();
+  const facts = () => {
+    const facts = props.steps.facts;
+    if (!facts) return undefined;
+    const time = duration(Math.round(facts.durationMs / 1_000) * 1_000);
+    return facts.failed > 0 ? `${t("chat.steps.failed", { count: facts.failed })} · ${time}` : time;
+  };
+  return (
+    <>
+      <Show when={props.steps.onToggle}>
+        {(onToggle) => (
+          <ContextMenu.Item onSelect={onToggle()}>
+            <List aria-hidden="true" />
+            <span>{props.steps.open ? t("chat.steps.hide") : t("chat.steps.show")}</span>
+            <Show when={!props.steps.onOpenTrace && facts()}>
+              {(facts) => <span class="ui-menu-trailing">{facts()}</span>}
+            </Show>
+          </ContextMenu.Item>
+        )}
+      </Show>
+      <Show when={props.steps.onOpenTrace}>
+        {(onOpenTrace) => (
+          <ContextMenu.Item onSelectAfterClose={onOpenTrace()}>
+            <Activity aria-hidden="true" />
+            <span>{t("chat.trace.title")}</span>
+            <Show when={facts()}>{(facts) => <span class="ui-menu-trailing">{facts()}</span>}</Show>
+          </ContextMenu.Item>
+        )}
+      </Show>
+    </>
+  );
+}
+
+export function MessageFailedSteps(props: { steps: MessageStepsMenu | undefined }) {
+  const { t } = useText();
+  const failed = () => (props.steps?.facts?.closesTurn ? props.steps.facts.failed : 0);
+  const label = () => t("chat.steps.failed", { count: failed() });
+  return (
+    <Show when={failed() > 0}>
+      <LabelTooltip content={label()}>
+        <LabelTooltipTrigger
+          as={Button}
+          variant="ghost"
+          type="button"
+          class="message-action-button message-failed-steps"
+          aria-label={label()}
+          aria-haspopup={props.steps?.onOpenTrace ? "dialog" : undefined}
+          onClick={() => (props.steps?.onOpenTrace ?? props.steps?.onToggle)?.()}
+        >
+          <TriangleAlert aria-hidden="true" />
+        </LabelTooltipTrigger>
+      </LabelTooltip>
+    </Show>
+  );
+}
+
 export interface MessageMenuItemsProps {
   message: AgentMessage;
   reactions?: boolean;
@@ -1067,6 +1153,7 @@ export interface MessageMenuItemsProps {
   sendToChannel?: { channels: { id: string; name: string }[]; onSend: (channelId: string) => void } | undefined;
   pin?: { pinned: boolean; onToggle: () => void } | undefined;
   onUseAsBackdrop?: (() => void) | undefined;
+  steps?: MessageStepsMenu | undefined;
   onDelete?: (() => void) | undefined;
 }
 
@@ -1162,6 +1249,14 @@ export function MessageMenuItems(props: MessageMenuItemsProps) {
             <Wallpaper aria-hidden="true" />
             <span>{t("chat.menu.useAsBackdrop")}</span>
           </ContextMenu.Item>
+        )}
+      </Show>
+      <Show when={props.steps}>
+        {(steps) => (
+          <>
+            <ContextMenu.Separator />
+            <MessageStepsMenuItems steps={steps()} />
+          </>
         )}
       </Show>
       <Show when={props.onBranch || props.onMarkUnread || props.pin}>

@@ -23,6 +23,7 @@ export interface ChannelsPort {
     Partial<Pick<OpenBotDesktopApi["agent"], "discardDraftAttachment" | "downloadAttachments">> &
     Partial<Pick<OpenBotDesktopApi["agent"], "deleteChannelMessage">> &
     Partial<Pick<OpenBotDesktopApi["agent"], "setChannelImage">> &
+    Partial<Pick<OpenBotDesktopApi["agent"], "listChannelThreads" | "channelThreadCommand">> &
     Partial<
       Pick<
         OpenBotDesktopApi["agent"],

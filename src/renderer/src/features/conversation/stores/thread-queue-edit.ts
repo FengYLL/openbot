@@ -2,6 +2,7 @@ import { agentSteersTurns } from "@openbot/contracts/agent-providers";
 import { attachmentReferenceIds } from "@openbot/contracts/attachment-references";
 import type { AgentTask, QueueDelivery } from "@openbot/contracts/ipc";
 import { isQueueEditRejected } from "@openbot/contracts/team-protocol/queue-edit-v1";
+import type { AgentProfile } from "@openbot/ui/data";
 import type { AgentThreadQueue } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createSignal } from "solid-js";
@@ -15,8 +16,8 @@ import {
   type StoredThreadQueueEdit,
   storeThreadQueueEdit,
 } from "../composer-draft";
-import { conversationRuntime } from "../conversation-runtime";
-import type { ComposerDraft, ConversationProps } from "../conversation-types";
+import { conversationRuntime, discardDraft } from "../conversation-runtime";
+import type { ComposerDraft, ConversationProps, ConversationThreads } from "../conversation-types";
 import { currentConversationTarget } from "./composer-store";
 
 const { t, errorMessage } = currentText();
@@ -31,6 +32,11 @@ export interface ThreadQueueDeps {
   edit: () => ThreadQueueEdit | null;
   setEdit: (edit: ThreadQueueEdit | null) => void;
   persist: boolean;
+}
+
+export interface ThreadQueueTeammate {
+  agent: AgentProfile;
+  threads: ConversationThreads;
 }
 
 export function createThreadQueue(deps: ThreadQueueDeps) {
@@ -50,7 +56,7 @@ export function createThreadQueue(deps: ThreadQueueDeps) {
   }
 
   function discard(ids: Iterable<string>, serverId: string): void {
-    for (const id of ids) void runtime().discardDraftAttachment(id, serverId);
+    for (const id of ids) discardDraft(runtime(), id, serverId);
   }
 
   function editOf(taskId: string | undefined): ThreadQueueEdit | null {
@@ -277,10 +283,13 @@ export function createThreadQueue(deps: ThreadQueueDeps) {
     },
   );
 
-  function view(task: AgentTask | null | undefined, key: string | undefined): AgentThreadQueue | undefined {
-    const threads = deps.props.threads;
+  function view(
+    task: AgentTask | null | undefined,
+    key: string | undefined,
+    teammate?: ThreadQueueTeammate,
+  ): AgentThreadQueue | undefined {
+    const { threads, agent } = teammate ?? deps.props;
     const actions = threads?.queueActions;
-    const agent = deps.props.agent;
     if (!task?.queue || !threads || !actions || !key) return undefined;
     const edit = editOf(task.id);
     const waits = task.state === "running" || task.hold !== null || threads.running >= threads.limit;
@@ -293,7 +302,7 @@ export function createThreadQueue(deps: ThreadQueueDeps) {
           ? (deliveryId) => actions.steer(task, deliveryId)
           : undefined,
       onCancel: (deliveryId) => actions.cancel(deliveryId),
-      onEdit: (delivery) => void begin(task, delivery, key),
+      onEdit: teammate ? undefined : (delivery) => void begin(task, delivery, key),
       onCancelEdit: () => void cancel(),
       onReorder: (deliveryIds) => actions.reorder(task.id, deliveryIds),
     };

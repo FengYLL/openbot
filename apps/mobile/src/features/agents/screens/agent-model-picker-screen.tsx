@@ -1,3 +1,4 @@
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack } from "expo-router";
 import { Typography } from "heroui-native";
@@ -50,7 +51,8 @@ export function AgentModelPickerScreen() {
     request?.accountModels ?? [],
   );
   const matches = options.filter((option) => {
-    const text = `${option.name} ${option.id}`.toLocaleLowerCase();
+    const provider = request?.anyProvider ? agentProviderName(option.provider) : "";
+    const text = `${option.name} ${option.id} ${provider}`.toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   });
   const changeSearch = (text: string) => {
@@ -108,13 +110,16 @@ export function AgentModelPickerScreen() {
       ) : (
         <SettingsSection>
           {matches.slice(0, limit).map((option) => {
-            const on = option.id === request.model;
+            const on = option.id === request.model && (!request.anyProvider || option.provider === request.provider);
+            const id = option.name === option.id ? undefined : option.id;
             return (
               <SettingsRow
-                key={option.id}
+                key={`${option.provider}/${option.id}`}
                 checked={on}
                 disclosure={false}
-                supportingText={option.name === option.id ? undefined : option.id}
+                supportingText={
+                  request.anyProvider ? [agentProviderName(option.provider), id].filter(Boolean).join(" · ") : id
+                }
                 trailing={on ? <Check size={18} color={accent} /> : null}
                 onPress={() => {
                   void haptics.selection();

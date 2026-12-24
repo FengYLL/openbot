@@ -26,8 +26,20 @@ if (typeof window !== "undefined") {
   });
 }
 
-export function startupLoadingScene(): "pile" | "quiet" {
+export function startupLoadingScene(): "layers" | "quiet" {
+  return startupAnimation() ? "layers" : "quiet";
+}
+
+function paneLoadingScene(): "pile" | "quiet" {
   return startupAnimation() ? "pile" : "quiet";
+}
+
+export type LoadingCover = "window" | "pane";
+
+export function noticeLoadingScene(cover: LoadingCover | null): "layers" | "pile" | "thinking" | "quiet" {
+  if (!cover) return paneLoadingScene();
+  if (cover === "window") return startupLoadingScene();
+  return startupAnimation() ? "thinking" : "quiet";
 }
 
 export function useStartupAnimation(): () => boolean {

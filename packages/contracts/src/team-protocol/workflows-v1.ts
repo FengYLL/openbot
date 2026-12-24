@@ -191,6 +191,7 @@ const run = fields(
   },
   { item: string(240) },
 );
+const startWait = fields({ provider: string(200), retryAt: nullable(timestamp) });
 const step = fields(
   {
     id: identifier,
@@ -206,7 +207,7 @@ const step = fields(
     startedAt: nullable(timestamp),
     endedAt: nullable(timestamp),
   },
-  { waiting: boolean },
+  { waiting: boolean, startWait, inputShortened: boolean },
 );
 export const workflowRunDetailCodec = fields({ run, steps: list(step, WORKFLOW_RUN_STEP_LIMIT) });
 const runDetail = workflowRunDetailCodec;

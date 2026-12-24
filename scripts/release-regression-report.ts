@@ -94,6 +94,11 @@ interface Limit {
   readonly z: number;
 }
 
+interface Releases {
+  readonly versions: readonly string[];
+  readonly since: string;
+}
+
 const environment = "properties['environment'] = 'production'";
 const window = `created_at >= now() - INTERVAL ${WINDOW_DAYS} DAY`;
 const number = (key: string) => `toFloat64OrNull(properties['${key}'])`;
@@ -102,21 +107,34 @@ function versionList(versions: readonly string[]): string {
   return versions.map((version) => `'${version}'`).join(", ");
 }
 
+const inReleases = ({ versions, since }: Releases) =>
+  `${window} AND created_at >= toDateTime('${since}')
+  AND properties['app_version'] IN (${versionList(versions)})`;
+
 const versionsSql = `SELECT
-  properties['app_version'] AS version,
-  uniqExact(profile_id) AS computers,
-  toString(min(created_at)) AS first_seen
-FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${window}
-  AND match(properties['app_version'], '^[0-9]+[.][0-9]+[.][0-9]+$')
+  version,
+  count() AS computers,
+  uniqExact(device) AS devices,
+  toString(arraySort(groupArray(first_start))[${MIN_COMPUTERS}]) AS first_seen
+FROM (
+  SELECT
+    properties['app_version'] AS version,
+    profile_id,
+    any(device_id) AS device,
+    min(created_at) AS first_start
+  FROM events
+  WHERE name = 'system_startup' AND ${environment} AND ${window}
+    AND match(properties['app_version'], '^[0-9]+[.][0-9]+[.][0-9]+$')
+  GROUP BY version, profile_id
+)
 GROUP BY version
-HAVING computers >= ${MIN_COMPUTERS}
+HAVING computers >= ${MIN_COMPUTERS} AND devices >= ${MIN_COMPUTERS}
 ORDER BY arrayMap(part -> toUInt32(part), splitByChar('.', version)) DESC
 LIMIT 2`;
 
 const completed = "properties['status'] = 'completed'";
 
-const turnSql = (versions: readonly string[]) => `SELECT
+const turnSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['platform'] AS platform,
   countIf(${completed}) AS n,
@@ -125,8 +143,7 @@ const turnSql = (versions: readonly string[]) => `SELECT
   countIf(${completed} AND isNotNull(${number("first_output_ms")})) AS first_output_n,
   quantileExactIf(0.5)(${number("first_output_ms")}, ${completed}) AS first_output_p50
 FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${window}
-  AND properties['app_version'] IN (${versionList(versions)})
+WHERE name = 'system_turn_completed' AND ${environment} AND ${inReleases(releases)}
 GROUP BY version, platform`;
 
 const earlierComputersSql = `SELECT DISTINCT profile_id FROM events
@@ -134,21 +151,20 @@ const earlierComputersSql = `SELECT DISTINCT profile_id FROM events
     AND created_at >= now() - INTERVAL ${WINDOW_DAYS + NEW_INSTALL_LOOKBACK_DAYS} DAY
     AND created_at < now() - INTERVAL ${WINDOW_DAYS} DAY`;
 
-const startupSql = (versions: readonly string[]) => `SELECT
+const startupSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['platform'] AS platform,
   count(${number("workspace_ready_ms")}) AS n,
   quantileExact(0.5)(${number("workspace_ready_ms")}) AS startup_p50,
   quantileExact(0.95)(${number("workspace_ready_ms")}) AS startup_p95
 FROM events
-WHERE name = 'system_startup' AND ${environment} AND ${window}
-  AND properties['app_version'] IN (${versionList(versions)})
+WHERE name = 'system_startup' AND ${environment} AND ${inReleases(releases)}
   AND properties['start_kind'] NOT IN ('updated', 'unknown')
   AND properties['host_kind'] != 'server'
   AND profile_id IN (${earlierComputersSql})
 GROUP BY version, platform`;
 
-const failureSql = (versions: readonly string[]) => `SELECT
+const failureSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['provider'] AS provider,
   countIf(properties['status'] IN ('completed', 'failed')) AS n,
@@ -157,29 +173,26 @@ const failureSql = (versions: readonly string[]) => `SELECT
   countIf(properties['status'] = 'failed'
     AND properties['cause_code'] NOT IN (${versionList(OUTSIDE_CAUSES)})) / n AS own_failed_share
 FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${window}
-  AND properties['app_version'] IN (${versionList(versions)})
+WHERE name = 'system_turn_completed' AND ${environment} AND ${inReleases(releases)}
 GROUP BY version, provider`;
 
-const errorCodeSql = (versions: readonly string[]) => `SELECT
+const errorCodeSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['failure_code'] AS code,
   count() AS errors,
   uniqExact(profile_id) AS computers
 FROM events
-WHERE name = 'system_operation_failed' AND ${environment} AND ${window}
-  AND properties['app_version'] IN (${versionList(versions)})
+WHERE name = 'system_operation_failed' AND ${environment} AND ${inReleases(releases)}
   AND properties['severity'] = 'error' AND properties['failure_code'] != ''
 GROUP BY version, code`;
 
-const causeSql = (versions: readonly string[]) => `SELECT
+const causeSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['cause_code'] AS code,
   count() AS errors,
   uniqExact(profile_id) AS computers
 FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${window}
-  AND properties['app_version'] IN (${versionList(versions)})
+WHERE name = 'system_turn_completed' AND ${environment} AND ${inReleases(releases)}
   AND properties['status'] = 'failed' AND properties['cause_code'] != ''
 GROUP BY version, code`;
 
@@ -199,7 +212,7 @@ WHERE name = 'update_action' AND ${environment} AND ${window}
   AND properties['app_version'] != version
 GROUP BY version, platform`;
 
-const resourceSql = (versions: readonly string[]) => `SELECT
+const resourceSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['platform'] AS platform,
   count() AS n,
@@ -210,8 +223,7 @@ const resourceSql = (versions: readonly string[]) => `SELECT
   avg(toFloat64OrZero(properties['renderer_gone_count']) > 0) AS renderer_crash_share,
   avg(toFloat64OrZero(properties['child_gone_count']) > 1000) AS crash_loop_share
 FROM events
-WHERE name = 'system_resources' AND ${environment} AND ${window}
-  AND properties['app_version'] IN (${versionList(versions)})
+WHERE name = 'system_resources' AND ${environment} AND ${inReleases(releases)}
 GROUP BY version, platform`;
 
 const TURN_METRICS: readonly MetricSpec[] = [
@@ -667,7 +679,7 @@ async function buildReport(connection: Connection): Promise<Report | null> {
     throw new Error("ClickHouse returned an unknown date format for the first event of a release.");
   }
   const pair = { previous, next };
-  const both = [previous, next];
+  const both = { versions: [previous, next], since: previousFirstSeen.slice(0, 19) };
   const turns = await query(turnSql(both));
   const startup = await query(startupSql(both));
   const failures = await query(failureSql(both));

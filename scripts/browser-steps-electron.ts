@@ -42,6 +42,11 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   if (url.pathname === "/stalled-image" || url.pathname === "/never-commit") return;
+  if (url.pathname === "/late-rows.js") {
+    response.setHeader("Content-Type", "text/javascript; charset=utf-8");
+    setTimeout(() => response.end(`document.querySelector("main").innerHTML = '<p id="rows">Order 1</p>';`), 5_000);
+    return;
+  }
   if (url.pathname === "/slow-instances") {
     setTimeout(() => response.end("Instances: vm-1, vm-2"), 2_500);
     return;
@@ -111,6 +116,33 @@ async function main(): Promise<void> {
     assert(tools.includes("run_script") && !tools.includes("run_steps"), "The catalog lacks run_script alone.");
     recordCases("catalog-lists-run-script");
 
+    phase("close-during-wait");
+    for (const wait of ["load", "url"]) {
+      const { tab, contents } = await open("/form");
+      if (wait === "load") {
+        const loading = await call("navigate", { tabId: tab.id, url: `${origin}/slow-console`, timeoutMs: 1_000 });
+        assert(loading.success && contents.isLoading(), text(loading));
+      }
+      const events: NodeJS.EventEmitter = contents;
+      const closeWhenWaiting = (event: string | symbol) => {
+        if (event !== "did-navigate-in-page") return;
+        events.off("newListener", closeWhenWaiting);
+        setImmediate(() => contents.close());
+      };
+      events.on("newListener", closeWhenWaiting);
+      const condition = wait === "url" ? { url: "/never-commit" } : { state: "load" };
+      const result = await call("wait_for", { tabId: tab.id, ...condition });
+      assert.equal(result.success, false);
+      assert.match(text(result), /Browser tab was closed\./u);
+      recordCases(`closed-tab-ends-${wait}-wait`);
+    }
+
+    const replacement = await open("/form");
+    const ready = await call("wait_for", { tabId: replacement.tab.id, url: "/form", state: "load" });
+    assert.equal(ready.success, true, text(ready));
+    await close(replacement.tab.id);
+    recordCases("wait-succeeds-on-new-tab");
+
     phase("script-sequence");
     const form = await open("/form");
     const searched = await runScript({
@@ -147,6 +179,38 @@ async function main(): Promise<void> {
     assert.deepEqual(await form.contents.executeJavaScript("[window.before, window.after]"), [1, undefined]);
     assert(stopped.outcome.snapshot, "A failed script lost its final snapshot.");
     recordCases("script-stops-at-failed-step");
+
+    const postback = await open("/postback");
+    const posted = await runScript({
+      tabId: postback.tab.id,
+      script: `
+        await selectOption("#country", "Germany");
+        return await evaluate("document.querySelector('#posted').textContent");
+      `,
+    });
+    assert.equal(posted.result.success, true, posted.outcome.error);
+    assert.equal(posted.outcome.status, "completed", posted.outcome.error);
+    assert.equal(posted.outcome.value, "Posted de");
+    recordCases("script-select-follows-postback");
+
+    for (const [wanted, value] of [
+      ["Germany", "de"],
+      ["Chile", "cl"],
+    ]) {
+      const menu = await open("/jump-menu");
+      const jumped = await runScript({
+        tabId: menu.tab.id,
+        script: `
+          await selectOption("#jump", ${JSON.stringify(wanted)});
+          return await evaluate("location.search");
+        `,
+      });
+      if (wanted === "Germany" || jumped.outcome.status === "completed") {
+        assert.equal(jumped.outcome.status, "completed", jumped.outcome.error);
+        assert.equal(jumped.outcome.value, `?to=${value}`, "A script continued on the page of another option.");
+      } else assert.match(jumped.outcome.error ?? "", /The page reloaded before select_option reached/u);
+    }
+    recordCases("script-select-stops-on-another-page");
 
     const navigated = await runScript({
       tabId: form.tab.id,
@@ -521,6 +585,13 @@ async function main(): Promise<void> {
     assert.equal(longInterstitial.page.url, `${origin}/form`, "The snapshot did not wait for a long interstitial.");
     assert.equal(longInterstitial.page.challenge?.status, "cleared");
     recordCases("snapshot-waits-for-long-interstitial");
+    const akamaiCheck = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/akamai-challenge` });
+    assert.equal(akamaiCheck.page.url, `${origin}/form`, "The snapshot did not wait for a visible Akamai check.");
+    assert.equal(akamaiCheck.page.challenge?.status, "cleared");
+    const akamaiLeftover = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/akamai-leftover` });
+    assert.equal(akamaiLeftover.page.challenge, undefined, "Hidden Akamai check elements read as a check.");
+    assert(akamaiLeftover.ms < 5_000, `A page with hidden Akamai check elements waited: ${akamaiLeftover.ms} ms.`);
+    recordCases("snapshot-waits-for-visible-akamai-check", "snapshot-ignores-hidden-akamai-elements");
     const redirected = await readPage("open", { url: `${origin}/redirect-during-read` });
     assert.equal(redirected.page.url, `${origin}/form`, "`open` did not read the page after the redirect.");
     await call("close_tab", { tabId: redirected.page.tabId });
@@ -528,6 +599,16 @@ async function main(): Promise<void> {
     const captcha = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/captcha` });
     assert.equal(captcha.page.challenge?.status, "needs-user");
     assert(captcha.ms < 5_000, `An interactive check waited: ${captcha.ms} ms.`);
+    assert.equal(host.untriedCheckHost(settleTab.id), "127.0.0.1", "A check that nobody tried was not reported.");
+    await call("click", { tabId: settleTab.id, target: { kind: "point", x: 20, y: 60 } });
+    await call("snapshot", { tabId: settleTab.id, image: "never" });
+    assert.equal(host.untriedCheckHost(settleTab.id), undefined, "A check that the agent tried read as untried.");
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/captcha` });
+    assert.equal(host.untriedCheckHost(settleTab.id), "127.0.0.1", "A new check read as tried.");
+    await runScript({ tabId: settleTab.id, script: 'await click({ kind: "point", x: 20, y: 60 });' });
+    assert.equal(host.untriedCheckHost(settleTab.id), undefined, "A check that a script tried read as untried.");
+    recordCases("check-is-untried-until-an-action", "script-action-marks-a-check-as-tried");
     const ordinary = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/article` });
     assert.equal(ordinary.page.challenge, undefined, "A long page that mentions a captcha read as a check.");
     const accessDenied = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/access-denied` });
@@ -604,6 +685,121 @@ async function main(): Promise<void> {
     measurements.modalOutsideButtonInSnapshot = names(modal.page).includes("Outside");
     assert(names(modal.page).includes("Inside"), "The modal button is missing.");
     recordCases("snapshot-reads-modal");
+
+    phase("evaluate-while-loading");
+    const stillLoading = await readPage("navigate", {
+      tabId: settleTab.id,
+      url: `${origin}/pending-script`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(z.object({ loading: z.literal(true) }).safeParse(stillLoading.raw).success, true);
+    const loadingEvaluateStarted = Date.now();
+    const loadingEvaluate = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: "(window.evaluations = (window.evaluations ?? 0) + 1, document.title)",
+      timeoutMs: 3_000,
+    });
+    const loadingEvaluateMs = Date.now() - loadingEvaluateStarted;
+    measurements.loadingEvaluateMs = loadingEvaluateMs;
+    assert.equal(loadingEvaluate.success, true, `The evaluate on a loading page failed: ${text(loadingEvaluate)}`);
+    assert.equal(JSON.parse(text(loadingEvaluate)), "Console");
+    assert(
+      loadingEvaluate.contentItems.some((item) => item.type === "inputText" && item.text.includes("still loading")),
+      "The evaluate on a loading page did not say that the page still loads.",
+    );
+    assert(loadingEvaluateMs < 8_000, `The evaluate waited for the page: ${loadingEvaluateMs} ms.`);
+    const keptStarted = Date.now();
+    const kept = JSON.parse(
+      text(await call("evaluate", { tabId: settleTab.id, expression: "[window.evaluations, document.readyState]" })),
+    );
+    const keptEvaluateMs = Date.now() - keptStarted;
+    measurements.keptEvaluateMs = keptEvaluateMs;
+    assert.deepEqual(kept, [1, "interactive"], "The evaluate stopped the page load or ran twice.");
+    assert(keptEvaluateMs < 2_500, `A later evaluate waited for the same load again: ${keptEvaluateMs} ms.`);
+    const loadingScript = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `return await evaluate("document.title")`,
+    });
+    assert.equal(
+      loadingScript.outcome.status,
+      "completed",
+      `The script evaluate failed: ${loadingScript.outcome.error}`,
+    );
+    assert.equal(loadingScript.outcome.value, "Console");
+    assert(
+      loadingScript.result.contentItems.some(
+        (item) => item.type === "inputText" && item.text.includes("still loading"),
+      ),
+      "The script on a loading page did not say that the page still loads.",
+    );
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/pending-script`, timeoutMs: 1_000 });
+    const moving = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: '(setTimeout(() => (location.href = "/slow-instances"), 1500), document.title)',
+      timeoutMs: 6_000,
+    });
+    assert.equal(moving.success, true, `An evaluate that starts a slow navigation failed: ${text(moving)}`);
+    const moved = JSON.parse(text(await call("evaluate", { tabId: settleTab.id, expression: "location.pathname" })));
+    assert.equal(moved, "/slow-instances", "The wait for a loading page stopped the navigation that the page started.");
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    const followed = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `await evaluate(() => { location.href = "/late-rows"; return true; });
+        return await evaluate(() => document.querySelector("#rows").textContent);`,
+    });
+    assert.equal(followed.outcome.value, "Order 1", `A script step read an unfinished page: ${followed.outcome.error}`);
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    const leaving = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: '(location.href = "/never-commit", document.title)',
+      timeoutMs: 4_000,
+    });
+    assert.equal(leaving.success, false, `A navigation that did not arrive looked like a success: ${text(leaving)}`);
+    assert.match(text(leaving), /the page that it opened did not arrive in time/u);
+    const afterLeaving = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    assert.equal(afterLeaving.page.url, `${origin}/form`, "The stuck navigation left the page.");
+    assert.equal(
+      z.object({ loading: z.literal(false) }).safeParse(afterLeaving.raw).success,
+      true,
+      "The evaluate kept a navigation that never commits.",
+    );
+    const lastMoment = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: `(() => {
+        const end = performance.now() + 800;
+        while (performance.now() < end);
+        setTimeout(() => (location.href = "/never-commit"), 50);
+        return document.title;
+      })()`,
+      timeoutMs: 900,
+    });
+    assert.equal(lastMoment.success, false, "A navigation in the last moment of an evaluate looked like a success.");
+    const strayed = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `await evaluate('(location.href = "/never-commit", true)', { timeoutMs: 2000 });
+        return await evaluate("document.title");`,
+    });
+    assert.equal(
+      strayed.outcome.status,
+      "failed",
+      "A script read the previous page after a navigation did not arrive.",
+    );
+    assert.equal(strayed.outcome.steps, 1);
+    assert.match(String(strayed.outcome.error), /the page that it opened did not arrive in time/u);
+    recordCases(
+      "evaluate-returns-value-while-page-loads",
+      "evaluate-keeps-page-loading",
+      "evaluate-waits-once-per-loading-document",
+      "evaluate-keeps-navigation-started-while-loading",
+      "evaluate-waits-for-the-page-that-it-opens",
+      "evaluate-reports-a-navigation-that-does-not-arrive",
+      "evaluate-reports-a-navigation-in-its-last-moment",
+      "script-stops-when-a-navigation-does-not-arrive",
+      "script-evaluate-while-page-loads",
+    );
 
     phase("site-memories");
     const siteSchema = z.object({
@@ -727,6 +923,46 @@ async function main(): Promise<void> {
     assert.equal(neverCommits.success, false, "A navigation that never committed did not fail.");
     assert.equal(slow.contents.isLoading(), false, "A navigation that never committed kept loading.");
     recordCases("navigate-stops-uncommitted-page");
+
+    phase("user-back-to-slow-page");
+    await runCauseEffect(host.loadUrl(slow.tab.id, `${origin}/form`));
+    const backStartedAt = Date.now();
+    await runCauseEffect(host.navigate(slow.tab.id, "back"));
+    measurements.userBackMs = Date.now() - backStartedAt;
+    assert.equal(slow.contents.getURL(), `${origin}/slow-console`);
+    assert.equal(slow.contents.isLoading(), true, "Back stopped the page that it showed.");
+    const backList = await slow.contents.mainFrame.executeJavaScript(`new Promise((resolve) => {
+      const list = document.querySelector("#list");
+      const read = () => list.textContent !== "Loading instances" && resolve(list.textContent);
+      new MutationObserver(read).observe(list, { childList: true, characterData: true, subtree: true });
+      read();
+    })`);
+    assert.equal(backList, "Instances: vm-1, vm-2", "The page that Back showed did not finish its requests.");
+    recordCases("user-back-keeps-slow-page-loading");
+
+    phase("user-back-inside-loading-page");
+    const inPage = await open("/form");
+    const loadingPage = await call("navigate", {
+      tabId: inPage.tab.id,
+      url: `${origin}/slow-console`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(loadingPage.success, true, text(loadingPage));
+    await inPage.contents.mainFrame.executeJavaScript(
+      `for (const view of [1, 2, 3]) history.pushState({}, "", "/slow-console?view=" + view)`,
+      true,
+    );
+    const inPageStartedAt = Date.now();
+    await runCauseEffect(host.navigate(inPage.tab.id, "back"));
+    await runCauseEffect(host.navigate(inPage.tab.id, "back"));
+    const afterInPageBack = await call("snapshot", { tabId: inPage.tab.id, image: "never" });
+    measurements.inPageBacksMs = Date.now() - inPageStartedAt;
+    assert.equal(afterInPageBack.success, true, text(afterInPageBack));
+    assert.equal(inPage.contents.getURL(), `${origin}/slow-console?view=1`);
+    assert.equal(inPage.contents.isLoading(), true, "Back inside a page stopped its load.");
+    assert(measurements.inPageBacksMs < 5_000, "Back inside a loading page blocked the tab until its load limit.");
+    recordCases("user-back-inside-loading-page-keeps-tab-free");
+    await close(inPage.tab.id);
     await close(slow.tab.id);
 
     phase("tab-sleep");
@@ -857,10 +1093,25 @@ async function main(): Promise<void> {
 }
 
 const PAGES: Record<string, string> = {
+  "/jump-menu": `<!doctype html><meta charset="utf-8"><title>Jump menu</title>
+    <select id="jump" aria-label="Jump" onchange="location.assign('/jump-target?to=' + this.value)">
+      <option value="">Pick</option><option value="ca">Canada</option><option value="cl">Chile</option><option value="de">Germany</option>
+    </select>`,
+  "/jump-target": `<!doctype html><meta charset="utf-8"><title>Jump target</title><h1>Jump target</h1>`,
   "/draft": `<!doctype html><meta charset="utf-8"><title>Draft</title>
     <form role="search"><input id="query" aria-label="Search"></form>
     <div id="draft" contenteditable="true" role="textbox" aria-label="Post"></div>`,
   "/busy-on-load": `<!doctype html><meta charset="utf-8"><title>Busy</title><script>for (;;) {}</script>`,
+  "/postback": `<!doctype html><meta charset="utf-8"><title>Postback</title>
+    <form action="/postback"><label>Country <select id="country" name="country" onchange="setTimeout(() => this.form.submit(), 0)">
+      <option value="">Pick a country</option><option value="ca">Canada</option><option value="de">Germany</option>
+    </select></label></form>
+    <p id="posted"></p>
+    <script>
+      const chosen = new URLSearchParams(location.search).get("country") ?? "";
+      document.querySelector("#country").value = chosen;
+      document.querySelector("#posted").textContent = "Posted " + chosen;
+    </script>`,
   "/skeleton": `<!doctype html><meta charset="utf-8"><title>Skeleton</title>
     <main><div class="skeleton" aria-busy="true" style="width:240px;height:40px;background:#ddd"></div></main>
     <script>
@@ -868,6 +1119,10 @@ const PAGES: Record<string, string> = {
         document.querySelector("main").innerHTML = "<button type='button'>Loaded</button>";
       }, 1200);
     </script>`,
+  "/late-rows": `<!doctype html><meta charset="utf-8"><title>Orders</title>
+    <main>Starting</main><script defer src="/late-rows.js"></script>`,
+  "/pending-script": `<!doctype html><meta charset="utf-8"><title>Console</title>
+    <main>New message</main><script defer src="/stalled-image"></script>`,
   "/slow-console": `<!doctype html><meta charset="utf-8"><title>Console</title>
     <header>Console header</header><main id="list">Loading instances</main>
     <img src="/stalled-image" alt="">
@@ -887,6 +1142,14 @@ const PAGES: Record<string, string> = {
     <p>Verifying the security of your connection.</p>
     <div role="dialog"><p>${"This site uses cookies to improve your experience. ".repeat(200)}</p></div>
     <script>setTimeout(() => location.replace("/form"), 3000);</script>`,
+  "/akamai-challenge": `<!doctype html><meta charset="utf-8"><title>Challenge Validation</title>
+    <div class="sec-container"><div id="sec-if-cpt-container"><p>Your request is being processed.</p>
+    <iframe id="sec-cpt-if" style="width:400px;height:240px;border:0"></iframe></div></div>
+    <script>setTimeout(() => location.replace("/form"), 3000);</script>`,
+  "/akamai-leftover": `<!doctype html><meta charset="utf-8"><title>Mail</title>
+    <nav>Inbox Sent Drafts</nav><label>Search<input value="Construcenter"></label>
+    <p>No messages match your search.</p>
+    <div id="sec-container" style="display:none"><div id="sec-if-cpt-container"><iframe id="sec-cpt-if"></iframe></div></div>`,
   "/redirect-during-read": `<!doctype html><meta charset="utf-8"><title>Redirect</title><p>One moment.</p>
     <script>setTimeout(() => location.replace("/form"), 100);</script>`,
   "/stuck-challenge": `<!doctype html><meta charset="utf-8"><title>Just a moment...</title>

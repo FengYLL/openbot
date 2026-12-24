@@ -1,4 +1,5 @@
-import { uptime } from "node:os";
+import { existsSync } from "node:fs";
+import { homedir, uptime } from "node:os";
 import { join, resolve } from "node:path";
 import { parseInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import {
@@ -47,6 +48,7 @@ import { setDiskRestoreProbe } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LATEST_SCHEMA_VERSION, NewerDatabaseError } from "../backend/openbot-database-schema";
 import { perfTime } from "../backend/perf-probe-hooks";
+import type { ClosedPeriod } from "../backend/routine-store";
 import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
@@ -59,6 +61,7 @@ import {
 } from "./application-services";
 import { type BackgroundTray, createBackgroundTray } from "./background-tray";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
+import { allowSlowConnectionAttempts } from "./connection-attempt-timeout";
 import { guardConsoleOutput } from "./console-output";
 import type { ComputerUseAgentSession } from "./cua-driver-action-tap";
 import { type DeepLink, findDeepLink, parseDeepLink } from "./deep-link-router";
@@ -73,8 +76,11 @@ import {
   shouldAutoStartHost,
 } from "./development-profile";
 import { tintDevelopmentIcon } from "./development-worktree-icon";
+import { removeDevinDesktopShellEnvironment } from "./devin-desktop-environment";
 import { stopStuckExitAfterLimit } from "./exit-watchdog";
 import { filePreviewPages } from "./file-preview-pages";
+import { GAME_ENGINE_SCHEME } from "./game-engine-protocol";
+import { watchGpuInfo } from "./gpu-compositing";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
 import { hostedDiskRestoreProbe, takeHostedServerEnvironment } from "./hosted-server-bootstrap";
 import { takeHostingDeveloperKey } from "./hosted-server-service";
@@ -97,6 +103,7 @@ import { browserIpcHandlers } from "./ipc/browser-handlers";
 import { channelFolderIpcHandlers } from "./ipc/channel-folder-handlers";
 import { channelMemoryIpcHandlers } from "./ipc/channel-memory-handlers";
 import { channelRoutineIpcHandlers } from "./ipc/channel-routine-handlers";
+import { chatLinkIpcHandlers } from "./ipc/chat-link-handlers";
 import { computerUseIpcHandlers } from "./ipc/computer-use-handlers";
 import { creditsIpcHandlers } from "./ipc/credits-handlers";
 import { crmIpcHandlers } from "./ipc/crm-handlers";
@@ -107,6 +114,7 @@ import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { emailIpcHandlers } from "./ipc/email-handlers";
 import { emailLinkIpcHandlers } from "./ipc/email-link-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
+import { gameStudioIpcHandlers } from "./ipc/game-studio-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
 import { hostedServerIpcHandlers } from "./ipc/hosted-server-handlers";
@@ -133,6 +141,7 @@ import { referralIpcHandlers } from "./ipc/referral-handlers";
 import { setLocalServerAvailable } from "./ipc/route-to-server";
 import { routineFeedIpcHandlers } from "./ipc/routine-feed-handlers";
 import { routineIpcHandlers } from "./ipc/routine-handlers";
+import { routineModelIpcHandlers } from "./ipc/routine-model-handlers";
 import { routineResultIpcHandlers } from "./ipc/routine-result-handlers";
 import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { selectionSpeechIpcHandlers } from "./ipc/selection-speech-handlers";
@@ -147,9 +156,10 @@ import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
+import { leaveUnusableWorkingDirectory, pinUserDataDirectory } from "./launch-working-directory";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
-import { installLinuxDesktopEntry } from "./linux-desktop-entry";
+import { installLinuxDesktopEntry, updateLinuxLauncherIcon } from "./linux-desktop-entry";
 import { configureLinuxGpu, readLinuxGpuMode } from "./linux-gpu-mode";
 import { configureLinuxPasswordStore } from "./linux-password-store";
 import {
@@ -160,11 +170,18 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
-import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
+import {
+  LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE,
+  openLocalServerControl,
+  takeLocalServerChildEnvironment,
+} from "./local-server-child";
+import { LOGO_COLOR_PREFERENCE_FILE, readSavedLogoColor } from "./logo-color-service";
 import { hideMacDockWithoutWindow, setDockIcon } from "./mac-dock";
+import { configureMacGpu } from "./mac-gpu-recovery";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
   BlockedWindowError,
+  bringBackMainWindow,
   configureApplicationMenu,
   createMainWindowController,
   createMainWindowHolder,
@@ -183,6 +200,7 @@ import { flushMainLog, startMainLog } from "./provider-log";
 import { notifyRemoteControlStarted } from "./remote-control-question";
 import { watchRemoteHostDirectory } from "./remote-server-host-directory";
 import { predatesRemoteChatContent } from "./remote-server-summaries";
+import { holdRendererEntry } from "./renderer-entry-hold";
 import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
@@ -201,7 +219,12 @@ import {
   writeStartHalt,
 } from "./server-start-halt";
 import { applyServerTimezone, SERVER_TIMEZONE_PREFERENCE_FILE } from "./server-timezone-preference-store";
-import { configureContentSecurityPolicy, configureRendererPermissions } from "./session-configuration";
+import {
+  configureApplicationProtocol,
+  configureContentSecurityPolicy,
+  configureRendererPermissions,
+  RENDERER_ROOT,
+} from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
 import {
@@ -240,6 +263,7 @@ const logger = createOpenBotLogger("main");
 let crashTrace: TraceFile | null = null;
 let runMarker: RunMarker | null = null;
 let previousUncleanExit: UncleanExitProperties | null = null;
+let closedPeriod: ClosedPeriod | undefined;
 let startAttempts: StartAttempts | null = null;
 let previousStartHalt: StartHaltRecord | null = null;
 let startHaltExitCode: number | null = null;
@@ -293,6 +317,8 @@ function reportMainProcessFailure(origin: "uncaughtException" | "unhandledReject
   Effect.runFork(crashTrace.flush());
 }
 
+allowSlowConnectionAttempts();
+
 try {
   trustSystemCertificates();
 } catch (error) {
@@ -309,6 +335,7 @@ const developmentRemoteRole =
 const developmentTestClientEnabled = !app.isPackaged && process.env.OPENBOT_DEV_TEST_CLIENT_ENABLED === "1";
 removeClaudeCodeSessionEnvironment(process.env);
 removeOrcaPaneEnvironment(process.env);
+removeDevinDesktopShellEnvironment(process.env);
 removeAppImageLaunchEnvironment(process.env, process.platform);
 const hostedServer = takeHostedServerEnvironment(process.env, app.isPackaged, process.platform);
 if (hostedServer) setDiskRestoreProbe(hostedDiskRestoreProbe());
@@ -338,7 +365,9 @@ const developmentRemoteDebuggingPort = !app.isPackaged
   ? readDevelopmentRemoteDebuggingPort(process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT)
   : null;
 const analyticsCaptureUrl = !app.isPackaged ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
-app.commandLine.appendSwitch("disable-features", "FedCm");
+const disabledChromiumFeatures =
+  process.platform === "darwin" ? "FedCm,RWHVMacHasFocusReturnsFalseForNonKeyWindow" : "FedCm";
+app.commandLine.appendSwitch("disable-features", disabledChromiumFeatures);
 if (developmentRemoteDebuggingPort) {
   app.commandLine.appendSwitch("remote-debugging-port", developmentRemoteDebuggingPort);
   app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
@@ -346,6 +375,14 @@ if (developmentRemoteDebuggingPort) {
 if (configureLinuxPasswordStore()) {
   const desktop = process.env.XDG_CURRENT_DESKTOP ?? "";
   logger.info(`Using gnome-libsecret because Chromium did not select a keyring for "${desktop}".`);
+}
+if (
+  !app.isPackaged &&
+  process.platform === "darwin" &&
+  !existsSync(join(homedir(), "Library", "Keychains", "login.keychain-db"))
+) {
+  app.commandLine.appendSwitch("use-mock-keychain");
+  logger.info("Using a mock keychain because the home folder has no login keychain.");
 }
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
@@ -362,6 +399,13 @@ if (commandLineUserDataDirectory) {
     ),
   );
 }
+const launchWorkingDirectory = leaveUnusableWorkingDirectory();
+if (launchWorkingDirectory === "moved") {
+  if (commandLineUserDataDirectory) pinUserDataDirectory(app.commandLine, app.getPath("userData"));
+  logger.warn("OpenBot could not open its start folder, so it runs in the home folder or the temporary folder.");
+}
+if (launchWorkingDirectory === "unusable")
+  logger.warn("OpenBot could not open its start folder, the home folder or the temporary folder.");
 app.setName("OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
@@ -383,6 +427,7 @@ if (
 )
   process.exit(0);
 const startedOnXWayland = takeXWaylandRestartMarker(process.env, process.argv);
+const movedForSoftwareRendering = startedOnXWayland === "software-rendering";
 if (
   app.isPackaged &&
   !(serverMode || hostedServer || localServerChildEnvironment) &&
@@ -390,7 +435,7 @@ if (
     (await Effect.runPromise(
       restartOnXWaylandForSoftwareRendering(
         process.env,
-        !readLinuxGpuMode(app.getPath("userData"), false).hardwareAcceleration,
+        !readLinuxGpuMode(app.getPath("userData"), false, movedForSoftwareRendering).hardwareAcceleration,
       ),
     )) ||
     (await Effect.runPromise(restartOnXWaylandWithoutMonitor(process.env))))
@@ -414,15 +459,17 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (hasSingleInstanceLock) {
   startMainLog(join(app.getPath("userData"), "logs"));
   crashReporter.start({ uploadToServer: false });
-  if (!localServerChild)
-    ({ marker: runMarker, previous: previousUncleanExit } = RunMarker.start({
-      userDataPath: app.getPath("userData"),
-      crashDumpsPath: app.getPath("crashDumps"),
-      appVersion: app.getVersion(),
-      server: hostedServer !== null || serverMode !== null,
-      now: Date.now(),
-      bootedAt: Date.now() - uptime() * 1_000,
-    }));
+  const run = RunMarker.start({
+    userDataPath: app.getPath("userData"),
+    crashDumpsPath: app.getPath("crashDumps"),
+    appVersion: app.getVersion(),
+    server: hostedServer !== null || serverMode !== null,
+    now: Date.now(),
+    bootedAt: Date.now() - uptime() * 1_000,
+  });
+  runMarker = run.marker;
+  closedPeriod = run.closedPeriod;
+  if (!localServerChild) previousUncleanExit = run.previous;
   if (previousUncleanExit)
     logger.warn(
       `The previous run did not quit cleanly (${previousUncleanExit.phase}, ${previousUncleanExit.uptime_class}, ${previousUncleanExit.crash_dump_count} crash dumps).`,
@@ -457,14 +504,21 @@ if (hasSingleInstanceLock) {
     logger.warn("The Wayland session had no monitor, so OpenBot uses XWayland until the next start.");
   if (startedOnXWayland === "above-apps")
     logger.info("The agent dock or the Dynamic Island shows above other apps, so OpenBot uses XWayland.");
-  if (startedOnXWayland === "software-rendering")
-    logger.info("Software rendering is on, so OpenBot uses XWayland: on Wayland its window can stay empty.");
 }
-configureLinuxGpu({
+watchGpuInfo();
+const linuxGpuMode = configureLinuxGpu({
   userDataPath: app.getPath("userData"),
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
+  movedForSoftwareRendering,
 });
+configureMacGpu({ ownsInstance: hasSingleInstanceLock });
+if (hasSingleInstanceLock && movedForSoftwareRendering)
+  logger.info(
+    linuxGpuMode.hardwareAcceleration
+      ? "The GPU failed on Wayland, so OpenBot uses XWayland with the GPU."
+      : "Software rendering is on, so OpenBot uses XWayland: on Wayland its window can stay empty.",
+  );
 const windowsGpu = configureWindowsGpu({
   ownsInstance: hasSingleInstanceLock,
   userDataPath: app.getPath("userData"),
@@ -498,6 +552,10 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: "openbot-remote-visual",
     privileges: { standard: true, secure: true },
+  },
+  {
+    scheme: GAME_ENGINE_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
   {
     scheme: "openbot-video",
@@ -579,12 +637,14 @@ const {
   forwardWorkflowNotice,
   forwardBrowserDisplayState,
   forwardUpdateStatus,
+  forwardComputerUseState,
   forwardUpdatePreference,
   forwardVoiceModelStatus,
   forwardVoiceStreamTranscript,
   forwardVoiceLiveEvent,
   forwardGeminiLiveEvent,
   forwardSpeechModelStatus,
+  forwardGameEngineStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
   forwardGitHubConnectorStatus,
@@ -604,6 +664,7 @@ const {
   forwardAttachmentDownload,
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
+  forwardInstanceTransferDownloadProgress,
   forwardOwnerTransfersChanged,
   forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
@@ -678,6 +739,24 @@ let appIconColorImage: NativeImage | undefined;
 const dockShowsBundleIcon = process.platform === "darwin" && app.isPackaged && appVariant === "production";
 let backgroundTray: BackgroundTray | null = null;
 
+let ownsLinuxDesktopEntry = false;
+
+function logoColorIconPath(color: AppLogoColor): string {
+  return resolveLogoColorIconPath({
+    color,
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    sourceRoot: resolve(__dirname, "../.."),
+  });
+}
+
+async function linuxLauncherIconPath(): Promise<string> {
+  if (appVariant !== "production") return appIconPath;
+  const color = await Effect.runPromise(readSavedLogoColor(join(app.getPath("userData"), LOGO_COLOR_PREFERENCE_FILE)));
+  return logoColorIconPath(color);
+}
+
 function applyAppIconColor(color: AppLogoColor, chosen: boolean): void {
   const worktreeIcon = developmentWorktreeIcon();
   if (worktreeIcon) {
@@ -686,17 +765,11 @@ function applyAppIconColor(color: AppLogoColor, chosen: boolean): void {
   }
   if (appVariant !== "production") return;
   if (dockShowsBundleIcon && !chosen) return;
-  const icon = nativeImage.createFromPath(
-    resolveLogoColorIconPath({
-      color,
-      platform: process.platform,
-      isPackaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      sourceRoot: resolve(__dirname, "../.."),
-    }),
-  );
+  const iconPath = logoColorIconPath(color);
+  const icon = nativeImage.createFromPath(iconPath);
   if (icon.isEmpty()) return;
   showAppIcon(icon);
+  if (ownsLinuxDesktopEntry) Effect.runFork(updateLinuxLauncherIcon({ environment: process.env, iconPath }));
   if (process.platform === "win32" && app.isPackaged)
     updateWindowsTaskbarIcon(color === DEFAULT_APP_LOGO_COLOR ? null : icon);
 }
@@ -806,12 +879,12 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   });
 }
 
-function routinesAndSignInsAfterWake(service: ApplicationServices["service"]): RoutineWakeOptions["routines"] {
+function routinesAndProvidersAfterWake(service: ApplicationServices["service"]): RoutineWakeOptions["routines"] {
   return {
     suspendRoutines: () => service.suspendRoutines(),
     resumeRoutines: () => {
       service.resumeRoutines();
-      service.recheckProviderSignInsAfterWake();
+      service.recheckProvidersAfterWake();
     },
   };
 }
@@ -829,6 +902,7 @@ function registerIpcHandlers({
   service,
   signInRelayClient,
   localSignInPages,
+  messagingInstallAttempts,
   relayedMessagingInstalls,
   relayedNearSignatures,
   nearSigningPageOrigin,
@@ -867,6 +941,8 @@ function registerIpcHandlers({
   busyMessageMode,
   agentDefaults,
   agentMemoryLimit,
+  agentSkillLimit,
+  retention,
   memoryReview,
   skillLearning,
   browsingMemory,
@@ -885,6 +961,7 @@ function registerIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   backgroundCompaction,
+  appStudio,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -938,6 +1015,7 @@ function registerIpcHandlers({
   voice,
   hostVoiceModel,
   hostSignalHome,
+  gameStudio,
   speech,
   voiceServer,
   geminiLive,
@@ -1010,6 +1088,19 @@ function registerIpcHandlers({
       resources: resourceMonitor,
       startup,
     }),
+    ...gameStudioIpcHandlers({
+      service,
+      engineStatus: gameStudio.engineStatus,
+      saveApp: gameStudio.saveApp,
+      remoteServers,
+      isGameWindow: (contents) => windowHolder.current?.webContents === contents || windows.isGameWindow(contents),
+      windows: {
+        targets: windows.gameWindowTargets,
+        open: windows.openGameWindow,
+        close: windows.closeGameWindow,
+        toggleFullScreen: windows.toggleGameFullScreen,
+      },
+    }),
     ...dynamicIslandIpcHandlers({
       dynamicIsland,
       chatRendererIds: () => new Set(windows.getChatWindows().map((window) => window.webContents.id)),
@@ -1076,7 +1167,7 @@ function registerIpcHandlers({
         remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
       refreshServers: () => remoteServers.requestDirectoryRefresh(),
     }),
-    ...skillIpcHandlers({ skills, pluginCatalog, getMainWindow: getDialogParent, translate: language.translate }),
+    ...skillIpcHandlers({ skills, pluginCatalog }),
     ...agentFolderIpcHandlers({
       folders: agentFolders,
       remoteServers,
@@ -1090,12 +1181,7 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
-    ...hostedSiteIpcHandlers({
-      hostedSites,
-      remoteServers,
-      getMainWindow: getDialogParent,
-      translate: language.translate,
-    }),
+    ...hostedSiteIpcHandlers({ hostedSites, remoteServers }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...linkAccountIpcHandlers({ linkAccount }),
     ...nearWalletIpcHandlers({
@@ -1147,6 +1233,7 @@ function registerIpcHandlers({
       getMainWindow: getDialogParent,
       translate: language.translate,
       reportUploadProgress: forwardInstanceTransferUploadProgress,
+      reportDownloadProgress: forwardInstanceTransferDownloadProgress,
     }),
     ...updateIpcHandlers({
       updater,
@@ -1174,10 +1261,15 @@ function registerIpcHandlers({
     }),
     ...marketplaceLinkIpcHandlers({
       takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
+      takePendingMcpInstall: () => takePendingDeepLink("mcp-install")?.request ?? null,
     }),
     ...emailLinkIpcHandlers({
       takePending: () => takePendingDeepLink("email")?.link ?? null,
       openInMainWindow: (link) => acceptDeepLink({ kind: "email", link }),
+    }),
+    ...chatLinkIpcHandlers({
+      takePending: () => takePendingDeepLink("chat")?.link ?? null,
+      openInMainWindow: (link) => acceptDeepLink({ kind: "chat", link }),
     }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
@@ -1196,6 +1288,7 @@ function registerIpcHandlers({
     }),
     ...crmIpcHandlers({ crm, remoteServers }),
     ...emailIpcHandlers({ email, remoteServers, getMainWindow: getDialogParent, translate: language.translate }),
+    ...routineModelIpcHandlers({ service, remoteServers }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),
@@ -1220,6 +1313,9 @@ function registerIpcHandlers({
       serverPersonality,
       serverSharedInstructions,
       agentMemoryLimit,
+      agentSkillLimit,
+      skills,
+      retention,
       memoryReview,
       skillLearning,
       browsingMemory,
@@ -1229,6 +1325,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       backgroundCompaction,
+      appStudio,
       promptSuggestions,
       voiceAudio,
       mediaApprovalCredits,
@@ -1259,6 +1356,7 @@ function registerIpcHandlers({
     ...messagingIpcHandlers({
       messaging,
       remoteServers,
+      installAttempts: messagingInstallAttempts,
       relayedInstalls: relayedMessagingInstalls,
       openExternal: openLink,
     }),
@@ -1289,6 +1387,7 @@ function registerIpcHandlers({
       dashboardPages: dashboardPagesService,
       machine: machineAlerts,
       providerRuntimes,
+      gameEngine: gameStudio.engine,
       mailbox,
       remoteServers,
       getMainWindow: getDialogParent,
@@ -1309,7 +1408,7 @@ function registerIpcHandlers({
       messageLinks: new MessageLinkRelay({
         remoteServers,
         relay: signInRelayClient,
-        openUrl: (url) => openMessageLink(url, openLink),
+        openUrl: (url, showSource) => openMessageLink(url, showSource, openLink),
       }),
       openExternal: openLink,
       modelVisibility,
@@ -1416,15 +1515,18 @@ async function presentApplication(): Promise<void> {
     (policy) => app.setActivationPolicy(policy),
     () => (windowsOpenInBackground() ? Promise.resolve() : (app.dock?.show() ?? Promise.resolve())),
   );
-  await Effect.runPromise(
-    installLinuxDesktopEntry({
-      platform: process.platform,
-      environment: process.env,
-      iconPath: appIconPath,
-      isPackaged: app.isPackaged,
-      executablePath: process.execPath,
-    }),
-  );
+  if (process.platform === "linux") {
+    const entryPath = await Effect.runPromise(
+      installLinuxDesktopEntry({
+        platform: process.platform,
+        environment: process.env,
+        iconPath: await linuxLauncherIconPath(),
+        isPackaged: app.isPackaged,
+        executablePath: process.execPath,
+      }),
+    );
+    ownsLinuxDesktopEntry = entryPath !== null;
+  }
   if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged) {
     if (!app.setAsDefaultProtocolClient("openbot")) {
       logger.warn("Unable to register the openbot:// scheme. Invitation links will not open OpenBot.");
@@ -1551,6 +1653,10 @@ function sendDeepLink(window: BrowserWindow, link: RendererDeepLink): boolean {
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openListing, link.link);
     case "email":
       return sendToRenderer(window, IPC_ENDPOINTS.emailLinks.open, link.link);
+    case "chat":
+      return sendToRenderer(window, IPC_ENDPOINTS.chatLinks.open, link.link);
+    case "mcp-install":
+      return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openMcpInstall, link.request);
   }
 }
 
@@ -1606,6 +1712,16 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
   const current = services;
   if (!current) return;
   const platform = link.kind === "slack-workspace" ? "slack" : "discord";
+  const attempt = current.messagingInstallAttempts.firstDelivery(platform, link.nonce);
+  const reportFinished = (accepted: boolean) => {
+    if (!attempt) return;
+    if (!accepted && !current.messagingInstallAttempts.isNewest(attempt)) return;
+    sendToRenderer(windowHolder.current, IPC_ENDPOINTS.messaging.installFinished, {
+      platform,
+      serverId: attempt.serverId,
+      accepted,
+    });
+  };
   const completed =
     platform === "slack"
       ? current.messaging.completeSlackWorkspace(link.nonce, link.grant)
@@ -1618,6 +1734,7 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
     ),
   )
     .then((accepted) => {
+      reportFinished(accepted);
       if (!accepted) {
         logger.warn(
           `A ${platform} install link was not accepted: no install of this run waits for it, or the joined server refused it.`,
@@ -1628,6 +1745,7 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
       if (window && !window.isDestroyed()) showMainWindow(window);
     })
     .catch((error: unknown) => {
+      reportFinished(false);
       logger.error(`Unable to finish the ${platform} install:`, toLogValue(error));
     });
 }
@@ -1680,7 +1798,8 @@ if (!hasSingleInstanceLock) {
       hasMainWindow,
       started: services !== null,
     });
-    if (response === "present" && window) showMainWindow(window);
+    if (response === "present" && window && deepLink) showMainWindow(window);
+    else if (response === "present" && window) void bringBackMainWindow(window);
     else if (response === "reopen") reopenMainWindow();
     else if (response === "relaunch" && !relaunchRequested) {
       relaunchRequested = true;
@@ -1739,6 +1858,11 @@ if (!hasSingleInstanceLock) {
         );
       const mainWindow = windows.openMainWindow();
       recovery?.close();
+      const loadsRendererEarly =
+        !localServerChild && !serverMode && !hostedServer && !process.env.ELECTRON_RENDERER_URL;
+      const rendererEntryHold = loadsRendererEarly ? await Effect.runPromise(holdRendererEntry(RENDERER_ROOT)) : null;
+      configureApplicationProtocol(rendererEntryHold);
+      const earlyRenderer = rendererEntryHold && windows.loadRendererEarly(mainWindow, rendererEntryHold);
 
       const built = await createApplicationServices({
         mainWindow,
@@ -1755,6 +1879,7 @@ if (!hasSingleInstanceLock) {
         localServerControl,
         systemTimezone,
         previousUncleanExit,
+        closedPeriod,
         macHapticFeedback,
         teardown,
         forwardCentralAuth,
@@ -1763,6 +1888,7 @@ if (!hasSingleInstanceLock) {
         forwardVoiceModelStatus,
         forwardVoiceStreamTranscript,
         forwardSpeechModelStatus,
+        forwardGameEngineStatus,
         forwardVoiceServerSettings,
         forwardWorkflowNotice,
         forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),
@@ -1884,6 +2010,9 @@ if (!hasSingleInstanceLock) {
             status: "completed",
           });
       });
+      const stopProactivity = service.followUps.observe((memberId, activity) => {
+        if (memberId === host.channelActor().id) built.analytics.handleProactivity(activity);
+      });
       let webhookPrincipalId = built.webhookPrincipal();
       built.eventsRuntime.setAccountPrincipal(webhookPrincipalId);
       const refreshWebhookRoutes = (): void => {
@@ -1891,7 +2020,10 @@ if (!hasSingleInstanceLock) {
         if (principalId === webhookPrincipalId) return;
         webhookPrincipalId = principalId;
         built.eventsRuntime.setAccountPrincipal(principalId);
-        if (principalId !== null) built.eventsRuntime.syncRoutes({ all: true });
+        if (principalId !== null) {
+          built.eventsRuntime.syncRoutes({ all: true });
+          Effect.runFork(built.openbotMcp.resumePublicAddress());
+        }
       };
       built.centralAuth.on("changed", refreshWebhookRoutes);
       let webhookHostId = host.getStatus().serverId;
@@ -1905,6 +2037,7 @@ if (!hasSingleInstanceLock) {
       };
       teardown.push(0, "event service listeners", () => {
         stopFollowUps();
+        stopProactivity();
         service.off("event", onAgentEvent);
         remoteServers.off("agent", forwardAgentEvent);
         remoteServers.off("changed", forwardServers);
@@ -1988,6 +2121,7 @@ if (!hasSingleInstanceLock) {
         logger.warn("Unable to start the selected server's connection:", toLogValue(error)),
       );
       updater.on("status", forwardUpdateStatus);
+      built.cuaDriver.onStateChanged(forwardComputerUseState);
       updater.on("status", (status) => {
         if (!shutdownStarted || status.errorCode !== "install_failed") return;
         logger.error("OpenBot update install failed after shutdown preparation and will exit now.");
@@ -2007,7 +2141,7 @@ if (!hasSingleInstanceLock) {
         );
       if (localServerChild) {
         const childRoutineWake = new RoutineWake({
-          routines: routinesAndSignInsAfterWake(service),
+          routines: routinesAndProvidersAfterWake(service),
           isOnline: () => net.isOnline(),
         });
         powerMonitor.on("suspend", () => childRoutineWake.suspend());
@@ -2186,7 +2320,8 @@ if (!hasSingleInstanceLock) {
           logger.error("Unable to reconcile Dynamic Island displays:", toLogValue(error)),
         );
       reconcileDynamicIsland();
-      await windows.loadRenderer(mainWindow);
+      earlyRenderer?.release();
+      await (earlyRenderer ? earlyRenderer.loaded : windows.loadRenderer(mainWindow));
       performance.mark("openbot:renderer-loaded");
       startAttempts?.finished();
       built.startup?.rendererLoaded();
@@ -2225,7 +2360,7 @@ if (!hasSingleInstanceLock) {
       powerMonitor.on("resume", () => built.messaging.resume());
       powerMonitor.on("resume", renewHostSignal);
       const routineWake = new RoutineWake({
-        routines: routinesAndSignInsAfterWake(service),
+        routines: routinesAndProvidersAfterWake(service),
         isOnline: () => net.isOnline(),
       });
       powerMonitor.on("suspend", () => routineWake.suspend());
@@ -2391,6 +2526,7 @@ if (!hasSingleInstanceLock) {
             : translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
         );
       }
+      if (localServerChild && damagedDatabase) startHaltExitCode = LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE;
       app.quit();
     });
 }
@@ -2436,7 +2572,7 @@ function reopenMainWindow(page?: "settings" | "updates"): void {
   void windows
     .ensureMainWindow()
     .then((window) => {
-      showMainWindow(window);
+      void bringBackMainWindow(window);
       if (page === "settings") sendToRenderer(window, IPC_ENDPOINTS.app.openSettings);
       if (page === "updates") sendToRenderer(window, IPC_ENDPOINTS.app.openUpdateSettings);
     })

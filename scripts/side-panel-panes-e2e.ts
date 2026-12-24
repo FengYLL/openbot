@@ -13,7 +13,7 @@ function option(name: string): string | undefined {
 }
 const storybook = option("storybook")?.replace(/\/$/, "");
 const browserExecutable = option("browser-executable");
-assert.ok(storybook, "Pass --storybook=<url> from `bun run storybook`.");
+assert.ok(storybook, "Pass --storybook=<url> from `bun run storybook:static`.");
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {

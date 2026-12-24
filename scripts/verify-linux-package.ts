@@ -84,9 +84,13 @@ await Promise.all([
   ),
   ...HOSTED_SCRIPTS.map((file) => access(resolve(resourcesPath, "hosting", file), constants.X_OK)),
   access(resolve(resourcesPath, "hosting/openbot-desktop"), constants.X_OK),
-  ...["openbox/openbot-rc.xml", "openbox/openbot-menu.xml", "themes/OpenBot/openbox-3/themerc", "openbot-logo.png"].map(
-    (file) => access(resolve(resourcesPath, "hosting/desktop", file)),
-  ),
+  ...[
+    "openbox/openbot-rc.xml",
+    "openbox/openbot-menu.xml",
+    "themes/OpenBot/openbox-3/themerc",
+    "tint2/openbot-panelrc",
+    "openbot-logo.png",
+  ].map((file) => access(resolve(resourcesPath, "hosting/desktop", file))),
   access(resolve(resourcesPath, `cua-driver/linux/${architecture}/cua-driver`)),
   access(resolve(resourcesPath, `cua-driver/linux/${architecture}/wayland-helper/winrects@cua/extension.js`)),
   access(resolve(resourcesPath, `cua-driver/linux/${architecture}/LICENSE.md`)),

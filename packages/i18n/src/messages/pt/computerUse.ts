@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Se a chave já estiver ativada, remova o OpenBot de Acessibilidade com − e adicione-o de novo.",
   "computerUse.permission.accessibility.pane": "Acessibilidade",
+  "computerUse.permission.accessibility.newName":
+    "No macOS 27, “Acessibilidade” se chama “Ignorar Proteção do Sistema e dos Apps”.",
   "computerUse.error.check": "O OpenBot não pôde verificar o Uso do computador.",
   "computerUse.error.openSettings": "O OpenBot não pôde abrir os Ajustes do Sistema.",
   "computerUse.error.startDriver": "O OpenBot não conseguiu iniciar o driver do Uso do computador.",

@@ -3,6 +3,7 @@ import { HOST_D1_TABLES } from "./host-d1-tables";
 import { mailBounceSuppressionCutoff, mailRecipientDayCutoff } from "./mail-guard";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "./remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "./session-cache";
+import { EXPIRED_CHALLENGE_KEEP_MS } from "./signin-d1";
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60_000;
 const CREDIT_CODE_LIMIT_WINDOW_MS = 60 * 60_000;
@@ -60,7 +61,7 @@ function remoteSessionRetentionOperations(now: number): AuthRetentionOperation[]
 export function authRetentionOperations(now: number): AuthRetentionOperation[] {
   const linkCutoff = now - 24 * 60 * 60_000;
   return [
-    expiredBefore("challenges", "email_login_challenges", "expires_at", now),
+    expiredBefore("challenges", "email_login_challenges", "expires_at", now - EXPIRED_CHALLENGE_KEEP_MS),
     expiredBefore("sessions", "auth_sessions", "expires_at", now),
     marked("sessions", "auth_sessions", "revoked_at"),
     {

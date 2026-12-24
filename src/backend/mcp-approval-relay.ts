@@ -10,6 +10,8 @@ const MISSING_CAPABILITY_CODE = -32021;
 const CALL_ITEM_ID_META = "claudecode/toolUseId";
 const CALL_THREAD_ID_META = "threadId";
 const GOOGLE_REFUSAL_TEXTS = ["requires user confirmation", "CONFIRMATION_REQUIRED"];
+const GOOGLE_WITHHELD_REASON = "DATA_PROTECTION_POLICY";
+const GOOGLE_READ_TOOL = /^(?:search|list|get|read)_/u;
 
 type JsonRpcId = string | number | null;
 
@@ -32,7 +34,7 @@ export interface McpInputRequired {
   requestState: string | null;
 }
 
-export type McpApprovalNeed = { kind: "input"; input: McpInputRequired } | { kind: "refused" };
+export type McpApprovalNeed = { kind: "input"; input: McpInputRequired } | { kind: "refused" } | { kind: "withheld" };
 
 export interface McpFormAnswer {
   action: "accept" | "decline" | "cancel";
@@ -73,14 +75,61 @@ export function callOrigin(call: McpToolCall): McpCallOrigin {
   return { itemId: isString(itemId) ? itemId : null, threadId: isString(threadId) ? threadId : null };
 }
 
-export function approvalNeed(message: DynamicRecord, readsText: boolean): McpApprovalNeed | null {
+export function approvalNeed(message: DynamicRecord, tool: string, readsText: boolean): McpApprovalNeed | null {
   const { error, result } = message;
   if (isDynamicRecord(error)) return asksForForms(error) ? { kind: "refused" } : null;
   if (!isDynamicRecord(result)) return null;
   const input = inputRequired(result);
   if (input) return { kind: "input", input };
-  if (readsText && result.isError === true && refusesForApproval(result.content)) return { kind: "refused" };
-  return null;
+  if (!readsText) return null;
+  if (result.isError === true) return refusesForApproval(result.content) ? { kind: "refused" } : null;
+  return GOOGLE_READ_TOOL.test(tool) && withholdsItems(result) ? { kind: "withheld" } : null;
+}
+
+function withholdsItems(result: DynamicRecord): boolean {
+  return (
+    omitsForDataProtection(result.structuredContent) ||
+    (Array.isArray(result.content) && result.content.some(textOmitsForDataProtection))
+  );
+}
+
+function textOmitsForDataProtection(part: unknown): boolean {
+  const text = isDynamicRecord(part) ? part.text : undefined;
+  if (!isString(text) || !text.includes(GOOGLE_WITHHELD_REASON)) return false;
+  try {
+    return omitsForDataProtection(JSON.parse(text));
+  } catch {
+    return false;
+  }
+}
+
+function omitsForDataProtection(answer: unknown): boolean {
+  const omitted = isDynamicRecord(answer) ? answer.omittedContent : undefined;
+  const reasons = isDynamicRecord(omitted) ? omitted.omittedReasonCounts : undefined;
+  return (
+    Array.isArray(reasons) && reasons.some((entry) => isDynamicRecord(entry) && entry.reason === GOOGLE_WITHHELD_REASON)
+  );
+}
+
+export function withWithheldNote(message: DynamicRecord, note: string): DynamicRecord {
+  const { result } = message;
+  if (!isDynamicRecord(result) || !withholdsItems(result)) return message;
+  const shown: unknown[] = Array.isArray(result.content) ? result.content : [];
+  const content = shown.length > 0 ? shown : [{ type: "text", text: JSON.stringify(result.structuredContent) }];
+  return {
+    ...message,
+    result: {
+      ...result,
+      content: [...content, { type: "text", text: note }],
+      ...(isDynamicRecord(result.structuredContent)
+        ? { structuredContent: { ...result.structuredContent, openbotNote: note } }
+        : {}),
+    },
+  };
+}
+
+export function answersCall(message: DynamicRecord): boolean {
+  return isDynamicRecord(message.result) && message.result.isError !== true;
 }
 
 function asksForForms(error: DynamicRecord): boolean {
@@ -108,8 +157,12 @@ function refusesForApproval(content: unknown): boolean {
   if (!Array.isArray(content)) return false;
   return content.some((part) => {
     const text = isDynamicRecord(part) ? part.text : undefined;
-    return isString(text) && GOOGLE_REFUSAL_TEXTS.some((refusal) => text.includes(refusal));
+    return isString(text) && asksForApproval(text);
   });
+}
+
+export function asksForApproval(text: string): boolean {
+  return GOOGLE_REFUSAL_TEXTS.some((refusal) => text.includes(refusal));
 }
 
 export function statelessToolCall(

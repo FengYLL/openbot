@@ -1,4 +1,4 @@
-import { type AgentDockAgent, type ScreenAskReplies, withOpenBotSource } from "@openbot/contracts/ipc";
+import type { AgentDockAgent, ScreenAskReplies } from "@openbot/contracts/ipc";
 import { Bubble, BubbleContent, Button, CopyButton } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { TypingDots } from "@openbot/ui/components/TypingDots";
@@ -7,6 +7,7 @@ import { scrollToLatestMessage } from "@openbot/ui/features/conversation/Message
 import { SIDEBAR_WAIT_ACTION, SIDEBAR_WAIT_TITLE } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, For, onCleanup, Show } from "solid-js";
+import { chatLinkAddress } from "../../link-source-preference";
 import { screenAskPort } from "./screen-ask-port";
 
 export function ScreenAskConversation(props: {
@@ -95,6 +96,7 @@ export function ScreenAskConversation(props: {
                     <div class="agent-dock-markdown message-markdown">
                       <MarkdownMessageText
                         body={message().body}
+                        agentText={message().author === "agent"}
                         agents={props.agents}
                         attachments={message().attachments}
                         streaming={streaming()}
@@ -102,7 +104,7 @@ export function ScreenAskConversation(props: {
                         remoteContent={false}
                         onSelectAgent={props.onOpenChat}
                         onOpenAttachment={() => props.onOpenChat()}
-                        onOpenLink={(url) => void screenAskPort().openUrl(withOpenBotSource(url))}
+                        onOpenLink={(url) => void screenAskPort().openUrl(chatLinkAddress(url))}
                       />
                     </div>
                     <Show when={!own() && message().attachments.length > 0}>

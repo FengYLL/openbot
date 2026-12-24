@@ -41,6 +41,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.folders.inShared": "{folder} is in the shared folder, so {agent} can already change it",
   "agentSettings.folders.inFolder": "{folder} is in {parent}, which is already added",
   "agentSettings.folders.protected": "You cannot add {folder}: it holds OpenBot data or the files of other agents",
+  "agentSettings.folders.wholeDrive": "{folder} is a whole drive. Add a folder in it",
   "agentSettings.folders.missing": "{folder} is not a folder on this computer",
   "agentSettings.folders.limit": {
     one: "You can add at most {count} folder",
@@ -82,8 +83,13 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.intro":
     "When {model} reaches its usage limit before {name} starts to write, {name} asks you which model to use.",
   "agentSettings.backupModels.introAutomatic":
-    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
+    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} can also switch when {model} fails with a provider error.",
+  "agentSettings.backupModels.introLowUsage":
+    "When {model} has {percent} or less of a usage limit left, {name} starts the next message on the first available model in the order. It goes back to {model} after the reset. {name} can also switch when {model} fails with a provider error.",
   "agentSettings.backupModels.ask": "Ask before switching",
+  "agentSettings.backupModels.switchAt": "Switch at",
+  "agentSettings.backupModels.switchAtLimit": "At the limit",
+  "agentSettings.backupModels.switchAtPercent": "{percent} left",
   "agentSettings.backupModels.order": "Order",
   "agentSettings.backupModels.listLabel": "Backup models, in order",
   "agentSettings.backupModels.position": "Backup model {position}",
@@ -193,11 +199,11 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.newChat.title": "New chat",
   "agentSettings.newChat.description":
-    "The agent starts fresh and can still look up this chat when it needs to. Its setup stays.",
+    "The agent starts fresh in the main chat and can still look up the old messages when it needs to. Side threads and its setup stay.",
   "agentSettings.newChat.button": "Start",
   "agentSettings.newChat.confirmTitle": "Start a new chat with {name}?",
   "agentSettings.newChat.confirmDescription":
-    "The agent starts fresh and can still look up this chat when it needs to. The messages stay visible above a divider. The instructions, model, tools, memories, workspace, and browser do not change.",
+    "The agent starts fresh in the main chat and can still look up the old messages when it needs to. The messages stay visible above a divider. Side threads, instructions, model, tools, memories, workspace, and browser do not change.",
   "agentSettings.newChat.confirm": "Start new chat",
   "agentSettings.newChat.failed": "Could not start a new chat.",
   "agentSettings.newChat.busy": "The agent is working. To start a new chat, wait until it finishes or stop it.",
@@ -240,7 +246,10 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.checkIn.failed": "Could not change the check-in. Try again.",
   "agentSettings.runtime.workspaceNote":
     "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads and network stay available.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "A command that must write outside asks you first.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads stay available, but commands cannot connect directly to other computers, for example with ssh or to a database. For these connections, choose Full access.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "A command that must write outside, or that needs the GPU on a Mac, asks you first. If you accept, only that command runs outside the sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "A file edit outside asks you first. A command cannot write outside.",
   "agentSettings.runtime.workspaceUnlimited":
@@ -252,7 +261,7 @@ export const messages = defineMessages("agentSettings", {
     "Let scripts on the host send messages, run routines, answer questions, and accept or decline approvals",
   "agentSettings.agentNewChat.title": "Agent starts new chats",
   "agentSettings.agentNewChat.description":
-    "Let the agent start a new chat when its chat gets long. It saves notes first.",
+    "Let the agent start a new chat when its chat gets long. It saves notes first. Other agents can also start one for it.",
   "agentSettings.quickAcknowledgement.title": "Show the plan before long tasks",
   "agentSettings.quickAcknowledgement.description": "Before a long task, the agent shows its plan.",
   "agentSettings.emailSendWithoutAsking.title": "Send email without asking",

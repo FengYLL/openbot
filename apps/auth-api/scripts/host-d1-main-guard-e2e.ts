@@ -1054,7 +1054,7 @@ async function redeemClaim() {
       claim_expires_at: NOW + HOUR,
     });
   };
-  const redeem = (state: World) => run(state.service.redeemClaim(CLAIM));
+  const redeem = (state: World) => run(state.service.redeemClaim(CLAIM, true));
   const expected = await parity("redeemClaim", seed, redeem);
   check(
     "redeemClaim: the server gets a new live session and the old session is revoked",

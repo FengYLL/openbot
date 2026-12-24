@@ -273,7 +273,6 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
   const { t } = useText();
   const placeholder = () => t("workflow.builder.placeholder");
   const [removed, setRemoved] = createSignal<ReadonlySet<string>>(new Set());
-  const [menuOpen, setMenuOpen] = createSignal(false);
   let picker: HTMLInputElement | undefined;
   createEffect(
     () => props.selected.map((step) => step.id).join(" "),
@@ -363,12 +362,7 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
           />
         </div>
         <div class="composer-toolbar">
-          <ComposerAddMenu
-            open={menuOpen()}
-            onOpenChange={setMenuOpen}
-            disabled={false}
-            onAttach={() => picker?.click()}
-          />
+          <ComposerAddMenu disabled={false} onAttach={() => picker?.click()} />
           <div class="composer-primary-actions">
             <ComposerSendControl
               stop={props.session.working()}
@@ -722,6 +716,7 @@ export function WorkflowBuilder(props: {
     name: () => props.name,
     graph: () => props.graph,
     models: () => props.models,
+    status: () => props.status,
   });
   const [minimized, setMinimized] = createSignal(true);
   createEffect(

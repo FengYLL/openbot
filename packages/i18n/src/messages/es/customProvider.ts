@@ -32,7 +32,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Introduce un ID de modelo.",
   "customProvider.error.modelIdDuplicate": "Este proveedor ya incluye {id}.",
   "customProvider.error.modelIdInvalid":
-    "Este ID de modelo no se puede usar. Elimina los espacios, las comillas y otros signos de puntuación.",
+    "Este ID de modelo no se puede usar. Elimina las comillas y otros signos de puntuación.",
   "customProvider.error.contextWindowInvalid": "Introduce un número entero de tokens entre {min} y {max}.",
   "customProvider.error.maxOutputInvalid": "Introduce un número entero de tokens entre {min} y {max}.",
   "customProvider.error.maxOutputNeedsWindow": "La salida máxima necesita una ventana de contexto.",
@@ -266,9 +266,25 @@ export const messages = {
   "customProvider.list.label": "Endpoints personalizados",
   "customProvider.list.apiKeySaved": "Clave de API guardada",
   "customProvider.list.runsOn": "Se ejecuta en {name}",
+  "customProvider.list.tooManyModels":
+    "Un endpoint no puede tener más de {max} modelos. Edita este y quita los modelos que no necesites.",
   "customProvider.list.editLabel": "Editar {name}",
   "customProvider.list.deleteLabel": "Eliminar {name}",
   "customProvider.list.confirmTitle": "¿Eliminar {name}?",
   "customProvider.list.confirmDescription":
     "Su clave de API se descarta, sus modelos desaparecen del selector y cualquier agente que use uno pasa a un modelo predeterminado.",
+  "customProvider.unreadable.unnamed": "Endpoint sin nombre",
+  "customProvider.unreadable.summary": "No se puede leer: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot no puede leer este endpoint guardado, así que los agentes no pueden usar sus modelos. Elimínalo y vuelve a añadirlo.",
+  "customProvider.unreadable.confirmDescription":
+    "Se eliminan su dirección, sus modelos y su clave de API guardados. No puedes deshacerlo.",
+  "customProvider.unreadableList.title": "No se pueden leer los endpoints guardados",
+  "customProvider.unreadableList.description":
+    "OpenBot no puede leer el archivo con tus endpoints guardados, así que los agentes no pueden usar sus modelos. Empieza una lista nueva y vuelve a añadir tus endpoints. OpenBot conserva el archivo antiguo.",
+  "customProvider.unreadableList.start": "Empezar una lista nueva",
+  "customProvider.unreadableList.confirmTitle": "¿Empezar una lista nueva?",
+  "customProvider.unreadableList.confirmDescription":
+    "La lista nueva está vacía, así que debes volver a añadir tus endpoints y sus claves de API. OpenBot conserva el archivo antiguo.",
+  "customProvider.unreadableList.failed": "No se pudo empezar una lista nueva.",
 } as const satisfies PartialTranslation<typeof source>;

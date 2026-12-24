@@ -7,6 +7,8 @@ export const messages = {
   "error.email.auth": "El servidor de correo no acepta este nombre de usuario y esta contraseña.",
   "error.email.appPassword":
     "Este proveedor necesita una contraseña de aplicación, no tu contraseña normal. Crea una contraseña de aplicación en los ajustes de tu cuenta y úsala aquí.",
+  "error.email.appPasswordRefused":
+    "El proveedor no aceptó el nombre de usuario o la contraseña de aplicación. Comprueba ambos: una contraseña normal no funciona, y el nombre de usuario en «Ajustes del servidor» puede ser distinto de tu dirección de correo.",
   "error.email.oauthOnly":
     "Este proveedor solo acepta su propio inicio de sesión, no una contraseña. OpenBot todavía no puede conectarse a él.",
   "error.email.network":

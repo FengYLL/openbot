@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeAgentStatusFromMain,
   decodeAssistanceFromMain,
+  decodeFollowUpControlsFromMain,
   decodeFollowUpServerStatusFromMain,
   decodeFollowUpStatusFromMain,
   decodeFollowUpsFromMain,
@@ -64,6 +65,44 @@ describe("follow-ups at the desktop boundary", () => {
     expect(decodeFollowUpServerStatusFromMain(server)).toEqual(server);
     for (const invalid of [{ items: [] }, { revision: -1 }, { included: 1 }, { preferences: {} }])
       expect(() => decodeFollowUpServerStatusFromMain({ ...server, ...invalid })).toThrow();
+  });
+  it("accepts complete proactivity controls and rejects private or malformed fields", () => {
+    const at = "2028-01-03T08:00:00.000Z";
+    const event = {
+      id: "event",
+      agentId: "agent",
+      title: "Planning",
+      reason: "Meeting with Kim",
+      startAt: at,
+      state: "open",
+      snoozedUntil: null,
+    };
+    const controls = {
+      revision: 1,
+      attention: "low",
+      mailboxes: [{ mailboxId: "support", agentId: "agent" }],
+      calendars: [{ calendarId: "work", agentId: "agent" }],
+      calendarAccounts: [{ id: "work", name: "Work", agentIds: ["agent"] }],
+      calendarIssue: null,
+      events: [event],
+      cleared: { count: 2, at },
+    };
+    expect(decodeFollowUpControlsFromMain(controls)).toEqual(controls);
+    const { cleared: _, ...incomplete } = controls;
+    expect(() => decodeFollowUpControlsFromMain(incomplete)).toThrow();
+    for (const invalid of [
+      { url: "https://calendar.example.test" },
+      { revision: -1 },
+      { attention: "loud" },
+      { calendarIssue: "token" },
+      { mailboxes: [{ mailboxId: "support", agentId: "agent", secret: "private" }] },
+      { calendarAccounts: [{ id: "work", name: "Work", agentIds: null, headers: [] }] },
+      { events: [{ ...event, people: ["Kim"] }] },
+      { events: [{ ...event, startAt: "2028-01-03" }] },
+      { events: [{ ...event, state: "deleted" }] },
+      { cleared: { count: 2, at, items: [] } },
+    ])
+      expect(() => decodeFollowUpControlsFromMain({ ...controls, ...invalid })).toThrow();
   });
   it("accepts an empty private list", () => {
     expect(decodeFollowUpsFromMain(snapshot)).toEqual(snapshot);

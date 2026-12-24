@@ -62,6 +62,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "يطلب هذا الموقع اسم المستخدم وكلمة المرور الخاصين به. لا يستطيع OpenBot إرسال هذا النوع من تسجيل الدخول من هذا الكمبيوتر.",
   "error.backend.browserStopUnsupported": "لا يمكن لهذا المضيف البعيد إيقاف تحميل الصفحة.",
+  "error.backend.browserSiteDataUnsupported": "لا يمكن لهذا المضيف البعيد مسح بيانات الموقع.",
+  "error.backend.browserSiteDataUnavailable":
+    "لا تعرض علامة التبويب هذه موقعًا إلكترونيًا، لذا لا توجد بيانات موقع لمسحها.",
+  "error.backend.browserSiteDataMoved":
+    "تعرض علامة التبويب هذه الآن موقعًا آخر، لذا لم يُمسح أي شيء. افتح قائمة علامة التبويب مرة أخرى.",
   "error.backend.browserLocationFailed": "تعذر تعيين الموقع للصفحة.",
   "error.backend.browserPermissionsUnsupported": "لا يمكن لهذا المضيف البعيد الرد على طلبات الموقع.",
   "error.backend.browserLocationRequired": "أرسل موقع الجهاز للسماح بالطلب.",
@@ -82,15 +87,30 @@ export const messages = {
     "تعذّر على المزوّد ضغط هذه الدردشة وهو يحاول مرة أخرى. تنتظر الرسائل الجديدة في هذه الدردشة حتى ينتهي الضغط. إذا لم ينتهِ قريبًا، يوقفه OpenBot ويرسل رسائلك.",
   "error.backend.contextCompactionFailed":
     "فشل ضغط هذه الدردشة. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن.",
+  "error.backend.contextCompactionRefused":
+    'رفض {provider} ضغط هذه الدردشة. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن. اختر "الضغط الآن" للمحاولة مرة أخرى، أو ابدأ دردشة جديدة.',
+  "error.backend.contextCompactionRefusedStopped":
+    'رفض {provider} ضغط هذه الدردشة. فشلت عمليتا ضغط متتاليتان لهذه الدردشة، لذا يتوقف OpenBot عن ضغطها تلقائيًا. اختر "الضغط الآن" للمحاولة مرة أخرى، أو ابدأ دردشة جديدة.',
   "error.backend.contextCompactionTimedOut":
     "استغرق ضغط هذه الدردشة وقتًا طويلًا، لذلك أوقفه OpenBot. لم تتغير الدردشة. تُرسل الرسائل المنتظرة إلى الوكيل الآن.",
   "error.backend.providerModelAtCapacity":
     "النموذج بلغ أقصى سعته. سيحاول المزوّد مرة أخرى خلال بضع دقائق. للمتابعة الآن، أوقف الدور واختر نموذجًا آخر.",
   "error.backend.providerRetrying":
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingNetwork":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، فشل الاتصال بالمزوّد. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingTimeout":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، لم يستجب المزوّد في الوقت المناسب. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingRateLimited":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. يحدّ المزوّد من عدد الطلبات حاليًا، لذلك قد يستغرق هذا بضع دقائق. للمتابعة الآن، أوقف الدور واختر نموذجًا آخر.",
+  "error.backend.providerRetryingServerError":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، كان خادم المزوّد مشغولًا أو حدث فيه خطأ. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingSignIn":
+    "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. في المرة الأخيرة، لم يقبل المزوّد تسجيل الدخول. إذا لم يتابع الوكيل، فأوقف الدور.",
   "error.backend.providerRetryingLargeContext":
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. تستخدم هذه الدردشة {percent}% من نافذة سياق النموذج. إذا لم يتابع الوكيل، فأوقف الدور: سيضغط OpenBot الدردشة قبل الرسالة التالية.",
   "error.backend.sharedDataUnavailable": "البيانات المشتركة غير متاحة.",
+  "error.backend.sharedTableMissing": "لم يعد هذا الجدول موجودًا.",
   "error.backend.shuttingDown": "يتم إيقاف تشغيل OpenBot.",
   "error.backend.channelUnconfirmedStart": "للقناة بدء تعيين غير مؤكد. تحقق من نتيجته قبل حذفها.",
   "error.backend.channelNotFound": "لم يتم العثور على القناة.",
@@ -107,6 +127,12 @@ export const messages = {
     "لا يمكن لأي عضو في هذه القناة الضغط عند الطلب. الأعضاء الذين يدعمونه يضغطون سياقهم تلقائيًا عندما يكاد يمتلئ.",
   "error.backend.channelCompactProviderUnavailable":
     "مزوّد أعضاء القناة لا يعمل الآن. حدّث المزوّدين، ثم اضغط سياق القناة مرة أخرى.",
+  "error.backend.channelCompactSessionUnavailable":
+    "لم يتمكن الأعضاء من فتح محادثة القناة لضغطها. أرسل رسالة في القناة، ثم اضغطها مرة أخرى.",
+  "error.backend.channelCompactStartFailed":
+    "لم يبدأ مزوّد أعضاء القناة الضغط. اضغط القناة مرة أخرى لاحقًا، أو ابدأ محادثة جديدة.",
+  "error.backend.channelMemberCompactNotStarted":
+    "لم يتمكن هذا الوكيل من ضغط محادثته في القناة. ضغط الأعضاء الآخرون في القناة محادثاتهم. اضغط القناة مرة أخرى لاحقًا.",
   "error.backend.channelArchived": "استعد هذه القناة قبل إرسال الرسائل أو تغيير المهام.",
   "error.backend.channelArchiveRunning": "أوقف العمل الجاري في هذه القناة، ثم احذفها.",
   "error.backend.channelReferenceUnavailable": "رسالة القناة المشار إليها غير متاحة.",
@@ -117,9 +143,11 @@ export const messages = {
   "error.backend.channelLeadRequired": "اختر وكيلًا رئيسيًا متاحًا للقناة أو عيّن هذه المهمة لعضو.",
   "error.backend.channelRoutingTooLong": "يتجاوز هذا الطلب حد سياق التوجيه. اختر عضوًا أو أرسل طلبًا أقصر.",
   "error.backend.channelTaskMemberRequired": "اختر عضوًا لهذه المهمة.",
+  "error.backend.channelPromptBlocked": "حظر Codex الطلب قبل بدء المهمة. غيّر الطلب أو أعد إسناد المهمة.",
   "error.backend.channelTaskStopped": "متوقفة. تابع هذه المهمة أو أعد تعيينها.",
   "error.backend.channelSteerUnconfirmed":
     "لم يؤكد الوكيل أنه استلم رسالتك الجديدة. تحقق من آخر رد له، ثم تابع هذه المهمة أو أعد تعيينها.",
+  "error.backend.channelTaskUnconfirmed": "لا توجد نتيجة مؤكدة للتشغيل السابق. راجع عمله قبل أن تتابع.",
   "error.backend.channelRoutingUnreadable": "تعذّر على الوكيل الرئيسي توجيه هذه الرسالة. أعد تعيينها لعضو.",
   "error.backend.channelRoutingFailed": "فشل التوجيه. اختر عضوًا أو حاول مرة أخرى.",
   "error.backend.channelLeadTimedOut": "لم يُجب الوكيل الرئيسي للقناة في الوقت المحدد. اختر عضوًا أو حاول مرة أخرى.",
@@ -137,6 +165,8 @@ export const messages = {
   "error.backend.channelLeadUsageLimit":
     "وصل نموذج الوكيل الرئيسي إلى حد الاستخدام. اختر عضوًا، أو اختر نموذجًا آخر للوكيل الرئيسي.",
   "error.backend.channelLeadBlocked": "حظر مزوّد الوكيل الرئيسي هذا الطلب. غيّر الطلب، أو اختر عضوًا.",
+  "error.backend.channelLeadSafetyBlocked":
+    "حظر نموذج الوكيل الرئيسي هذا الطلب بسبب قواعد الأمان الخاصة به. قد تسبّب الرسائل السابقة في هذه القناة ذلك أيضًا. للمتابعة، أعد إسناد هذه المهمة إلى عضو. أو اختر إلغاء المهمة، وابدأ محادثة جديدة في إعدادات القناة، ثم أرسل الطلب مرة أخرى بكلمات مختلفة.",
   "error.backend.channelLeadNoAnswer": "لم يُقدّم نموذج الوكيل الرئيسي أي إجابة. حاول مرة أخرى، أو اختر عضوًا.",
   "error.backend.channelLeadProviderError":
     "حدث خطأ لدى مزوّد الوكيل الرئيسي. حاول مرة أخرى بعد بضع دقائق، أو اختر عضوًا.",
@@ -165,6 +195,7 @@ export const messages = {
     "فشلت طلبات المزوّد في آخر ثلاث عمليات تشغيل مجدولة للروتين «{name}». لا يزال الجدول نشطًا. تحقق من سجل التشغيل ونموذج الوكيل.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",
+  "error.backend.routineRunNotStarted": "تعذّر على OpenBot فتح مجلد الوكيل، لذلك لم يبدأ هذا التشغيل.",
   "error.backend.turnNotStarted": "لم يبدأ المزوّد هذا الدور.",
   "error.backend.turnStartUnconfirmed":
     "لم يؤكد {provider} في الوقت المحدد أنه بدأ هذه الرسالة. لا يرسلها OpenBot مرة أخرى، حتى لا يتكرر العمل. ينتظر OpenBot حتى 5 دقائق ليبدأ الوكيل.",
@@ -221,6 +252,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "فشل إنشاء الفيديو.",
   "error.backend.videoGenerationNoVideo": "لم يُرجع إنشاء الفيديو أي فيديو.",
   "error.backend.videoGenerationInterrupted": "تمت مقاطعة إنشاء الفيديو.",
+  "error.backend.imageGenerationNoReason": "لم يُنشئ المزوّد الصورة ولم يذكر السبب. حاول مرة أخرى.",
+  "error.backend.imageGenerationNoImage": "لم يُرجع إنشاء الصورة أي صورة.",
+  "error.backend.imageGenerationInterrupted": "انقطع إنشاء الصورة.",
   "error.backend.grokVideoNoQuota":
     "لا يمكن لحساب Grok الخاص بك إنشاء مقاطع فيديو. أنشئ الفيديو باستخدام الأرصدة بدلًا من ذلك.",
   "error.backend.attachmentNotRegularFile": "يمكن إرفاق الملفات العادية فقط: {name}",
@@ -253,6 +287,8 @@ export const messages = {
   "error.backend.interruptSharedWork":
     "يعمل دور هذا الوكيل على رسالتك وأيضًا على رسالة من المستخدم أو من وكيل آخر. المستخدم وحده يمكنه إيقافه، باستخدام إيقاف الوكيل في محادثة ذلك الوكيل.",
   "error.backend.interruptStarting": "لا يزال هذا الوكيل يبدأ دورًا. حاول مرة أخرى بعد بدء الدور.",
+  "error.backend.interruptStartingCancelled":
+    "أُلغيت طلباتك في قائمة الانتظار. لا يزال الدور قيد البدء. لإيقافه، حاول مرة أخرى بعد أن يبدأ.",
   "error.backend.interruptNoSession": "لا يمكن لـ OpenBot مقاطعة هذا الوكيل لأن جلسة المزوّد غير متاحة.",
   "error.backend.memoryTextRequired": "يلزم نص الذكرى.",
   "error.backend.memoryTextTooLong": "نص الذكرى طويل جدًا.",
@@ -271,6 +307,8 @@ export const messages = {
   "error.backend.agentWaitOwnChatOnly":
     "افتح انتظارًا في دردشتك أو في سلسلة جانبية. لا يمكن لمحادثة قناة أو مراسلة أن تنتظر.",
   "error.backend.agentWaitNoteRequired": "اكتب ملاحظة قصيرة توضح سبب الانتظار.",
+  "error.backend.agentWaitUnknownFields":
+    "{fields}: ليس حقلًا في openbot.await_event. أدخل note فقط، وroutineId عند الحاجة. ينشئ OpenBot قيمة waitId ويعيدها في النتيجة.",
   "error.backend.agentWaitRoutineGone": "ليس لدى هذا الوكيل مهمة دورية بهذا المعرّف.",
   "error.backend.agentWaitNoRoutine":
     "لا يوقظ الانتظار إلا تشغيل إحدى مهامك الدورية، وليس لديك أي مهمة دورية. أنشئ واحدة باستخدام openbot.create_routine، ثم افتح الانتظار.",
@@ -282,6 +320,8 @@ export const messages = {
   "error.backend.messagePinNotFound": "هذه الرسالة ليست في المحادثة.",
   "error.backend.messagePinLimit": "في هذه المحادثة 50 رسالة مثبتة. ألغِ تثبيت واحدة قبل تثبيت أخرى.",
   "error.backend.routineFlowHandoffFailed": "تعذّر على المهمة الدورية تمرير العمل إلى هذا الوكيل.",
+  "error.backend.routineFlowNoReport": "انتهى الوكيل السابق دون تقرير، لذلك لم يبدأ هذا الوكيل.",
+  "error.backend.routineFlowEarlierAgentEnded": "لم يُنهِ الوكيل السابق عمله، لذلك لم يبدأ هذا الوكيل.",
   "error.backend.mcpServerLimit": "يحتفظ OpenBot بـ {limit} خوادم MCP كحد أقصى.",
   "error.backend.mcpServerNameTaken": "يوجد بالفعل خادم MCP باسم {name}.",
   "error.backend.mcpServerInvalid": "لا يمكن لـ OpenBot حفظ إعداد خادم MCP هذا.",
@@ -294,6 +334,8 @@ export const messages = {
     "لم يقبل الخادم تسجيل الدخول. سجّل الدخول مرة أخرى. إذا استمرت المشكلة، فتأكد من أن حسابك على نفس الموقع أو المنطقة التي يستخدمها هذا التطبيق.",
   "error.backend.mcpSignInAccountRefused":
     "رفض الخادم الحساب الذي سجّلت الدخول به. تحقّق من أن هذا الحساب يمكنه استخدام الخدمة. لاستخدام حساب آخر، سجّل الخروج ثم سجّل الدخول مرة أخرى.",
+  "error.backend.mcpSignInUnsavedAccountRefused":
+    "رفض الخادم هذا الحساب. تحقق من أن الحساب لديه صلاحية الوصول، أو بدّل الحساب في المتصفح وحاول مرة أخرى.",
   "error.backend.mcpSignInClientRefused":
     "لم يقبل خادم تسجيل الدخول OpenBot عند إكمال تسجيل الدخول. سجّل الدخول مرة أخرى: سيسجّل OpenBot لدى الخادم مرة أخرى.",
   "error.backend.googleSignInNeedsAccount":
@@ -305,17 +347,25 @@ export const messages = {
     "توقف {service}: استخدم هذا الخادم حده الشهري من الأرصدة لتطبيقات Google. يمكن للمالك أو المسؤول تغيير الحد في إعدادات الخادم > تطبيقات Google.",
   "error.backend.googleAppsNoCredits":
     "توقف {service}: ليس لدى هذا الخادم أرصدة كافية لمزيد من استدعاءات تطبيقات Google. يمكن للمالك أو المسؤول شراء أرصدة في إعدادات الخادم > تطبيقات Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "توقف {service}: استخدم هذا الخادم استدعاءات تطبيقات Google المجانية لهذا الشهر، وليس لديه أرصدة كافية للمزيد. تبدأ استدعاءات مجانية جديدة الشهر القادم. على جهاز كمبيوتر، يمكن للمالك أو المسؤول شراء أرصدة في إعدادات الخادم > تطبيقات Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "لا يستطيع OpenBot الحصول على أرصدة لاستدعاءات {service} الآن. حاول مرة أخرى لاحقًا.",
   "error.backend.googleAppsMonthlyLimit":
     "لم تعد لدى هذا الخادم استدعاءات مدفوعة لتطبيقات Google هذا الشهر. أضف أرصدة، ثم حاول مرة أخرى.",
+  "error.backend.googleCalendarWithheld":
+    "رفضت Google هذا الطلب: تحمي قاعدة لحماية البيانات في Google تقويمًا أو حدثًا واحدًا أو أكثر فيه. لا يمكن لـ OpenBot تغيير هذه القاعدة. لقراءة الأحداث، حاول مرة أخرى بالتقويم الرئيسي فقط أو بفترة زمنية أقصر.",
   "error.backend.mcpSignInAppRefused":
     "لم يقبل خادم تسجيل الدخول تطبيق تسجيل الدخول لهذا الخادم. تحقّق من Client ID وClient secret لتطبيق تسجيل الدخول، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpSignInAppSecretMissing":
     "يحتاج خادم تسجيل الدخول إلى Client secret. أدخل Client secret في تطبيق تسجيل الدخول لهذا الخادم، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpCommandNotFound": "لم يتم العثور على الأمر: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "لم يعثر OpenBot على Paper. ثبّت Paper Desktop على الكمبيوتر الذي يعمل عليه OpenBot. شغّل Paper Desktop وافتح ملفًا، ثم أعد الاتصال. أو اربط تطبيق Paper Cloud الذي يعمل من دون Paper Desktop.",
   "error.backend.mcpProviderLimit":
     "يمكن لهذا الوكيل استخدام عدد محدود فقط من خوادم MCP. لاستخدام هذا الخادم، أوقف خادم MCP لا يحتاجه الوكيل.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "لا يستطيع وكيل «مساحة العمل فقط» تشغيل خادم MCP في دليل عمل. امسح دليل العمل للخادم، أو اختر الوصول الكامل في إعدادات الوكيل.",
   "error.backend.mcpRegistrationRefused":
     "لا يقبل خادم تسجيل الدخول OpenBot كتطبيق بعد. حسابك ليس السبب. استخدم طريقة أخرى للاتصال، مثل خادم MCP محلي.",
   "error.backend.mcpRegistrationUnavailable":
@@ -329,6 +379,8 @@ export const messages = {
   "error.backend.mcpSignInNotWebPage": "عنوان تسجيل الدخول ليس صفحة ويب.",
   "error.backend.mcpSignInRequired": "يطلب منك هذا الخادم تسجيل الدخول. اختر «تسجيل الدخول» للمتابعة في متصفحك.",
   "error.backend.mcpSignInOnHost": "يطلب هذا الخادم تسجيل الدخول. سجّل الدخول إليه في OpenBot على الحاسوب المضيف.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "تعذّر على OpenBot تجديد تسجيل الدخول إلى هذا الخادم الآن، لأن خدمة تسجيل الدخول الخاصة به لم تستجب. ما زلت مسجّلًا الدخول. حاول مرة أخرى بعد بضع دقائق.",
   "error.backend.mcpSignInNeedsHttps":
     "يطلب هذا الخادم تسجيل الدخول، ولا يسجّل OpenBot الدخول إلا عبر https. غيّر URL إلى {url}.",
   "error.backend.mcpSignInOtherAddress":
@@ -341,8 +393,13 @@ export const messages = {
     "تعذّر على OpenBot قراءة معلومات تسجيل الدخول لهذا الخادم. تحقق من عنوان الخادم وحاول مرة أخرى.",
   "error.backend.mcpSignInAnswerUnreadable":
     "أرسل خادم تسجيل الدخول ردًا لا يستطيع OpenBot قراءته. إذا كانت الخدمة تمنحك مفتاح API أو رمزًا، فأضفه إلى إعدادات هذا الخادم، ثم اختبر الاتصال مرة أخرى.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "أرسل هذا الخادم معلومات تسجيل دخول لا يستطيع OpenBot استخدامها. ربما لا يعرف الخادم عنوانه: في التطبيق الذي يشغّل الخادم، اضبط عنوان URL الخاص به، ثم سجّل الدخول مرة أخرى. أو إذا كانت الخدمة تمنحك مفتاح API أو رمزًا، فأضفه في الترويسات، ثم اختبر الاتصال مرة أخرى.",
   "error.backend.mcpServerExited": "توقف الخادم قبل أن يُجيب. شغّل الأمر في الطرفية لرؤية الخطأ.",
   "error.backend.mcpServerExitedWithOutput": "توقف الخادم قبل أن يُجيب. كتب: {detail}",
+  "error.backend.mcpServerExitedWithCode": "توقف الخادم برمز الخروج {code} قبل أن يُجيب. كتب: {detail}",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "توقف الخادم برمز الخروج {code} قبل أن يُجيب ولم يكتب أي نص خطأ. يشغّل OpenBot الخادم بمتغيرات بيئة أقل من الطرفية، وليس في مجلد الطرفية. إذا احتاج إلى متغير، مثل مفتاح API، فأضف اسمه في تمرير متغيرات البيئة: سيحصل الخادم حينها على القيمة من الكمبيوتر الذي يشغّل OpenBot. إذا كان يقرأ ملفات من مجلد، فاضبط دليل العمل على ذلك المجلد: عندها لن يحصل على هذا الخادم إلا وكلاء Claude وCodex.",
   "error.backend.mcpServerDownloadFailed":
     "لم يبدأ الخادم، لأن تنزيله فشل. تحقّق من الاتصال بالإنترنت، ثم حاول مرة أخرى.",
   "error.backend.mcpServerFailedToStart": "لم يبدأ الخادم: {reason}",
@@ -359,6 +416,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "توقف خادم MCP قبل أن يرد على هذا الاستدعاء.",
   "error.backend.mcpToolSchemaRefused":
     "أداته {tool} لها صيغة إدخال لا يستطيع هذا المزوّد قراءتها. الوكلاء على مزوّدين آخرين ما زالوا يحصلون على الخادم.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "لا يستطيع نموذج أحد وكلاء OpenCode قراءة تنسيق الإدخال للأداة {tool} من {name}، لذلك يعمل الوكيل بدون {name} في تلك الدردشة. لاستخدام {name}، اختر نموذجًا آخر وابدأ دردشة جديدة.",
   "error.backend.mcpServerSignInForProvider":
     "تعذّر على {provider} استخدام خادم MCP {name}، لأن الخادم يطلب تسجيل الدخول. افتح {name} في المتجر، التطبيقات، واختر تسجيل الدخول.",
   "error.backend.mcpServerKeyForProvider":
@@ -367,6 +426,8 @@ export const messages = {
     "تعذّر على {provider} تشغيل خادم MCP {name}. افتح {name} في المتجر، التطبيقات، واختر اختبار الاتصال لمعرفة السبب.",
   "error.backend.mcpServerFailedInProvider":
     "تعذّر على {provider} تشغيل خادم MCP {name}. أدواته غير متاحة لـ {provider}. يشغّل {provider} الخادم بنفسه، لذلك قد ينجح اختبار الاتصال في OpenBot. ابدأ محادثة جديدة للمحاولة مرة أخرى.",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "تعذّر على {provider} تشغيل خادم MCP {name}، لأن الخادم تلقّى طلبات كثيرة جدًا. انتظر بضع دقائق، ثم ابدأ محادثة جديدة للمحاولة مرة أخرى.",
   "error.backend.mcpServerTimedOutInProvider":
     "تعذّر على {provider} تشغيل خادم MCP {name}، لأن الخادم لم يردّ في الوقت المحدد. ابدأ محادثة جديدة للمحاولة مرة أخرى.",
   "error.backend.mcpServerUnavailableInProvider":
@@ -381,6 +442,10 @@ export const messages = {
     "تعذّر على OpenBot بدء اتصال تسجيل الدخول المحلي لهذا الخادم. أعد تشغيل OpenBot، ثم حاول مرة أخرى.",
   "error.backend.mcpOAuthSignInNeeded":
     "انتهى تسجيل الدخول إلى خادم MCP هذا. يجب على المستخدم تسجيل الدخول إليه مرة أخرى في OpenBot.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "تعذّر على OpenBot تجديد تسجيل الدخول إلى خادم MCP هذا الآن. يبقى تسجيل الدخول محفوظًا، وسيحاول الطلب التالي مرة أخرى. إذا استمر هذا الخطأ، يمكن للمستخدم تسجيل الخروج من الخادم في OpenBot ثم تسجيل الدخول مرة أخرى.",
+  "error.backend.mcpOAuthScopeUnavailable":
+    "يحتاج خادم MCP لهذا الطلب إلى وصول أكثر مما يستطيع تسجيل دخول Google في OpenBot أن يمنحه. يبقى تسجيل الدخول للأدوات الأخرى، ولا يستطيع تسجيل دخول جديد أن يمنح هذا الوصول. يستطيع المستخدم تنفيذ هذا الإجراء في التطبيق نفسه، مثلًا في صفحته على الويب، أو حفظ تطبيق تسجيل دخول خاص به لهذا الخادم في OpenBot.",
   "error.backend.mcpServerUnreachable": "تعذّر على OpenBot الوصول إلى الخادم. تحقق من URL ومن شبكتك.",
   "error.backend.mcpServerCertificateUntrusted":
     "لا يثق OpenBot بشهادة الأمان لهذا الخادم. تأكد من أن الكمبيوتر الذي يشغّل OpenBot يثق بها. إذا وثقت بها بعد بدء OpenBot، فأغلق OpenBot على ذلك الكمبيوتر ثم افتحه مرة أخرى.",
@@ -388,6 +453,8 @@ export const messages = {
     "لا يُجيب أي خادم على {address} في هذا الحاسوب. شغّل الخادم، أو فعّله في التطبيق الذي يشغّله، ثم حاول مرة أخرى.",
   "error.backend.mcpServerBlocked":
     "حظر هذا الحاسوب الاتصال بالخادم. تحقق من جدار الحماية أو برنامج الأمان، ثم حاول مرة أخرى.",
+  "error.backend.mcpServerCookieCheck":
+    "يطلب هذا الخادم فحص متصفح يضع ملف تعريف ارتباط (cookie). لا يمكن لـ OpenBot الاحتفاظ بهذا الملف، لذلك لا يمكنه الاتصال. اطلب من مالك الخادم إزالة هذا الفحص لهذا العنوان، أو استخدم عنوانًا آخر.",
   "error.backend.mcpServerIncompatible":
     "أجاب شيء ما على هذا العنوان، لكن ليس كخادم MCP عبر Streamable HTTP. تحقق من URL، وحدّث التطبيق الذي يشغّل الخادم.",
   "error.backend.mcpServerKeyNotAccepted": "لم يقبل الخادم مفتاح API. تحقق من المفتاح، ثم حاول مرة أخرى.",
@@ -459,6 +526,7 @@ export const messages = {
   "error.backend.steerQueuedOnly": "يمكن توجيه الرسائل الموجودة في قائمة الانتظار فقط.",
   "error.backend.promptInactive": "هذا الطلب لم يعد نشطًا.",
   "error.backend.promptAnswerMismatch": "إحدى الإجابات لا تطابق سؤالًا نشطًا.",
+  "error.backend.promptChoiceOnly": "يقبل هذا السؤال الخيارات المدرجة فقط. أجب بأحدها.",
   "error.backend.uiBlockAnswerInvalid": "هذه الإجابة لا تناسب كتلة الوكيل.",
   "error.backend.uiBlockActionNotAllowed": "يمكن لمالك الخادم أو المسؤول فقط اختيار هذا الإجراء.",
   "error.backend.approvalInactive": "هذه الموافقة لم تعد نشطة.",
@@ -511,6 +579,8 @@ export const messages = {
   "error.backend.browserProxyComputerLocalAddress":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي يفتح المواقع العامة فقط. ولا يفتح العناوين على شبكة محلية، لذلك لم تُفتح الصفحة.",
   "error.backend.browserCertificateUntrusted": "شهادة الأمان لهذا الموقع غير موثوقة، لذلك لم تُفتح الصفحة.",
+  "error.backend.browserPageKeptOpen":
+    "بقيت هذه الصفحة مفتوحة لأن فيها تغييرات غير محفوظة. احفظها، أو أغلق علامة التبويب لتجاهلها.",
   "error.backend.browserLowMemory":
     "ذاكرة هذا الخادم منخفضة، لذا لا يمكن للمتصفح فتح علامة تبويب أخرى. أغلق علامة تبويب، أو انتظر حتى ينتهي الوكلاء الآخرون.",
   "error.backend.browserNoMemory":
@@ -537,8 +607,16 @@ export const messages = {
     "نقلت الصفحة التركيز بعيدًا عن الهدف قبل الكتابة. لم تتم كتابة أي شيء. التقط لقطة جديدة.",
   "error.backend.browserTypingFocusMovedWhileTyping":
     "نقلت الصفحة التركيز بعيدًا قبل كتابة النص كله. الجزء الأول فقط من النص موجود في الحقل. التقط لقطة جديدة وتحقق من الحقل قبل أن تكتب مرة أخرى.",
+  "error.backend.browserScreenshotViewportCut":
+    "تعذّر أن تعرض لقطة الشاشة منفذ العرض المحاكى بالكامل، لأن حجم عرض المتصفح تغيّر أثناء الالتقاط. التقط لقطة الشاشة مرة أخرى.",
   "error.backend.browserTypingSubmitSkipped":
     "النص موجود في الحقل، لكن الصفحة نقلت التركيز بعيدًا، لذا لم يتم إرسال Enter. لا تكتب النص مرة أخرى. التقط لقطة جديدة.",
+  "error.backend.browserTypingTargetHidden":
+    "الحقل مخفي، لذا لم تتم كتابة أي شيء. انقر على عنصر التحكم الذي يُظهره، مثل الصف أو الزر المحيط به، ثم التقط لقطة جديدة واكتب مرة أخرى.",
+  "error.backend.browserTypingTargetNotFocusable":
+    "لا يمكن للحقل أن يستقبل التركيز الآن، لذا لم تتم كتابة أي شيء. قد يكون معطلًا أو خلف مربع حوار مفتوح. التقط لقطة جديدة.",
+  "error.backend.browserTargetNoMatch":
+    "لا يوجد عنصر يطابق {target}. إذا كان العنصر مخفيًا، فانقر أولًا على عنصر التحكم الذي يُظهره.",
   "error.backend.mcpServerHttpCredentials": "أجاب الخادم بـ {status}. تحقق من مفتاح API أو بيانات الاعتماد الأخرى.",
   "error.backend.mcpServerHttpUrl":
     "أجاب الخادم بـ {status}. تحقق من URL. قد يكون الرابط خاطئًا أو منتهي الصلاحية أو محذوفًا.",
@@ -554,6 +632,7 @@ export const messages = {
   "error.backend.mcpSignInAppNoServer": "احفظ خادم MCP هذا كخادم URL قبل إضافة تطبيق تسجيل دخول.",
   "error.backend.mcpSignInAppUnavailable": "لا يمكن لهذا الحاسوب الاحتفاظ بتطبيق تسجيل دخول.",
   "error.backend.taskMoveRefused": "يمكن تشغيل الرسالة التي أرسلتها إلى هذا الوكيل وحده فقط كمهمة.",
+  "error.backend.archiveThreadsInUse": "هذه السلاسل قيد الاستخدام مجددًا، لذا تبقى مفتوحة.",
   "error.backend.taskNotFound": "هذه المهمة غير متاحة.",
   "error.backend.taskClosed": "هذه المهمة مغلقة. افتحها مرة أخرى لإرسال رسالة.",
   "error.backend.taskStillRunning": "لا تزال هذه المهمة قيد التشغيل. انتظر حتى تتوقف، ثم أغلقها.",

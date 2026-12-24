@@ -1,3 +1,4 @@
+import type { FollowUpControls } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import {
   FOLLOW_UP_LIMITS,
   type FollowUpChange,
@@ -5,10 +6,15 @@ import {
   type FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
+  type FollowUpSourceDraft,
   followUpMailAgent,
   followUpMailboxes,
   removesScope,
+  removesSources,
   removeUnusedSources,
+  settingsWithSources,
+  sourceDraftFor,
+  sourcesToSave,
   toggleChoice,
 } from "@openbot/team-client/follow-ups";
 import {
@@ -26,15 +32,24 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
+import { FollowUpSourceRows } from "./FollowUpSourceRows";
 
 type FollowUpAgent = { id: string; name: string };
 
-export interface FollowUpControls {
+export interface FollowUpRowControls {
   snapshot: FollowUpSnapshot;
   agents: readonly FollowUpAgent[];
   pending: boolean;
   change: (command: FollowUpChange) => Promise<boolean>;
 }
+
+type FollowUpFormProps = Omit<FollowUpRowControls, "change"> & {
+  controls: FollowUpControls | null | undefined;
+  openApps: () => void;
+  change: (command: FollowUpChange, sources?: FollowUpSourceDraft) => Promise<boolean>;
+  onSaved: () => void;
+  selectMount: HTMLElement | undefined;
+};
 
 function MailPicker(props: {
   label: string;
@@ -79,20 +94,25 @@ export function SourceNotice() {
   );
 }
 
-export function FollowUpSettingsForm(
-  props: FollowUpControls & { onSaved: () => void; selectMount: HTMLElement | undefined },
-) {
+export function FollowUpSettingsForm(props: FollowUpFormProps) {
   const { t, format } = useText();
   const prefix = createUniqueId();
   const [base, setBase] = createSignal(untrack(() => props.snapshot.revision));
   const stale = () => props.snapshot.revision !== base();
   const initial = () => ({ ...props.snapshot.settings, enabled: props.snapshot.included });
   const [current, setSettings] = createSignal<FollowUpSettings>(untrack(initial));
+  const savedSources = (): FollowUpSourceDraft => ({
+    mailboxes: props.controls?.mailboxes ?? [],
+    calendars: props.controls?.calendars ?? [],
+  });
+  const [picked, setPicked] = createSignal<FollowUpSourceDraft | null>(null);
+  const sources = createMemo(() => sourceDraftFor(picked() ?? savedSources(), current()));
   const [recent, setRecent] = createSignal(false);
   const [search, setSearch] = createSignal("");
   const [confirm, setConfirm] = createSignal<"scope" | "forget" | null>(null);
   function reload() {
     setSettings(initial());
+    setPicked(null);
     setRecent(false);
     setSearch("");
     setConfirm(null);
@@ -104,10 +124,8 @@ export function FollowUpSettingsForm(
   );
   const ids = () => current().agentIds ?? [];
   const selected = (id: string) => ids().includes(id);
-  const mailboxes = createMemo(() => [
-    { id: "", name: t("followUps.off") },
-    ...followUpMailboxes(props.snapshot, t, format),
-  ]);
+  const mailboxNames = createMemo(() => followUpMailboxes(props.snapshot, t, format));
+  const mailboxes = createMemo(() => [{ id: "", name: t("followUps.off") }, ...mailboxNames()]);
   const mailAgent = () => followUpMailAgent(current(), props.agents);
   const firstName = () => mailAgent()?.name;
   const mailDetail = () => {
@@ -122,20 +140,33 @@ export function FollowUpSettingsForm(
     current().topics.length > 0 &&
     current().startHour < current().endHour &&
     ids().every((id) => props.agents.some((agent) => agent.id === id));
-  const pendingSettings = () => removeUnusedSources(current(), props.agents);
+  const pendingSettings = () =>
+    props.controls ? settingsWithSources(current(), sources()) : removeUnusedSources(current(), props.agents);
   async function save() {
     if (props.pending || stale()) return;
     const command: FollowUpChange =
       confirm() === "forget"
         ? { kind: "forget", revision: base() }
         : { kind: "settings", revision: base(), settings: pendingSettings(), recent: recent() };
-    const saved = await props.change(command);
+    const { controls } = props;
+    const saved = await props.change(
+      command,
+      command.kind === "settings" && controls
+        ? sourcesToSave(controls, sources(), props.snapshot.settings, command.settings)
+        : undefined,
+    );
     setConfirm(null);
     if (saved) props.onSaved();
   }
   function submit() {
     if (confirm() || !canSave()) return;
-    if (removesScope(props.snapshot.settings, pendingSettings())) setConfirm("scope");
+    const after = pendingSettings();
+    const { controls } = props;
+    const before = props.snapshot.settings;
+    const removed = controls
+      ? removesSources(controls, sources()) || removesScope({ ...before, mailboxId: null }, after)
+      : removesScope(before, after);
+    if (removed) setConfirm("scope");
     else void save();
   }
   const confirmText = () => t(confirm() === "forget" ? "followUps.confirm" : "followUps.scope");
@@ -201,6 +232,7 @@ export function FollowUpSettingsForm(
           </Show>
           <Show
             when={
+              !props.controls &&
               (current().topics.includes("waiting") || props.snapshot.settings.mailboxId) &&
               props.snapshot.mailboxes.length > 0 &&
               firstName()
@@ -241,6 +273,20 @@ export function FollowUpSettingsForm(
               <p>{t("followUps.gitDetail")}</p>
             </div>
           </Show>
+        </Show>
+        <Show when={props.controls}>
+          {(controls) => (
+            <FollowUpSourceRows
+              controls={controls()}
+              openApps={props.openApps}
+              draft={sources()}
+              mailboxes={mailboxNames()}
+              agents={mailAgents()}
+              showMail={current().topics.includes("waiting") || controls().mailboxes.length > 0}
+              mount={props.selectMount}
+              onChange={setPicked}
+            />
+          )}
         </Show>
         <label class="follow-up-field">
           <strong>{t("followUps.focus")}</strong>

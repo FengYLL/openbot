@@ -1,4 +1,4 @@
-import { type ConnectorMessagingPlatform, messagingPage } from "@openbot/contracts/ipc";
+import { type ConnectorMessagingPlatform, type MessagingInstallFinished, messagingPage } from "@openbot/contracts/ipc";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { MESSAGING_STATUS_CAPABILITY } from "@openbot/contracts/team-protocol/messaging-status-v1";
 import {
@@ -53,6 +53,8 @@ export function webHostMessaging(
   dispose: () => void;
 } {
   const pending = new Map<string, { platform: WebMessagingInstallPlatform; serverId: string; expiresAt: number }>();
+  const newest = new Map<string, string>();
+  const listeners = new Set<(finished: MessagingInstallFinished) => void>();
   let channel: BroadcastChannel | null = null;
 
   const run = <T>(serverId: string, call: (target: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
@@ -78,6 +80,15 @@ export function webHostMessaging(
           storage.removeItem(key);
     });
   };
+  const place = (platform: WebMessagingInstallPlatform, serverId: string) => `${platform}:${serverId}`;
+  const reportFinished = (
+    install: { platform: WebMessagingInstallPlatform; nonce: string },
+    serverId: string,
+    accepted: boolean,
+  ) => {
+    if (!accepted && newest.get(place(install.platform, serverId)) !== install.nonce) return;
+    for (const listener of [...listeners]) listener({ platform: install.platform, serverId, accepted });
+  };
   const receive = (event: MessageEvent) => {
     const install = decodeWebMessagingInstallGrant(event.data);
     const waiting = install ? pending.get(install.nonce) : undefined;
@@ -86,12 +97,15 @@ export function webHostMessaging(
     try {
       target = request(waiting.serverId);
     } catch {
+      reportFinished(install, waiting.serverId, false);
       return;
     }
     forget(install.nonce);
     channel?.postMessage(webMessagingInstallReceipt(install.nonce));
-    void runTeamEffect(messagingConnectorComplete(target, install).pipe(Effect.mapError((error) => error.cause))).catch(
+    void runTeamEffect(messagingConnectorComplete(target, install).pipe(Effect.mapError((error) => error.cause))).then(
+      (accepted) => reportFinished(install, waiting.serverId, accepted),
       (error: unknown) => {
+        reportFinished(install, waiting.serverId, false);
         const { t, errorMessage } = currentText();
         const title = t(`connector.${install.platform}.actionFailed`);
         actionToast.error(title, {
@@ -111,6 +125,7 @@ export function webHostMessaging(
     )
       return;
     pending.set(nonce, { platform, serverId, expiresAt: now + WEB_MESSAGING_INSTALL_TTL_MS });
+    newest.set(place(platform, serverId), nonce);
     if (channel) return;
     channel = new BroadcastChannel(WEB_MESSAGING_INSTALL_CHANNEL);
     channel.onmessage = receive;
@@ -131,6 +146,7 @@ export function webHostMessaging(
       if (address && platform !== "telegram" && page.nonce !== null) remember(platform, page.nonce, serverId);
       if (address) tab.location.href = address;
       else tab.close();
+      return address;
     } catch (error) {
       tab.close();
       throw error;
@@ -139,16 +155,23 @@ export function webHostMessaging(
 
   return {
     api: {
+      onInstallFinished: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
       hostStatusMessages: (input, serverId) =>
         has(MESSAGING_STATUS_CAPABILITY)
           ? run(serverId, (target) => messagingStatusMessages(target, input))
           : Promise.resolve(null),
       hostOverview: (input, serverId) => run(serverId, (target) => messagingConnectorOverview(target, input)),
-      hostConnect: (input, serverId) =>
-        withTab(serverId, input.platform, (target) => messagingConnectorConnect(target, input)),
+      hostConnect: async (input, serverId) => {
+        const address = await withTab(serverId, input.platform, (target) => messagingConnectorConnect(target, input));
+        return input.platform === "telegram" ? address : null;
+      },
       hostDisconnect: (input, serverId) => run(serverId, (target) => messagingConnectorDisconnect(target, input)),
-      hostReconnect: (input, serverId) =>
-        withTab(serverId, input.platform, (target) => messagingConnectorReconnect(target, input)),
+      hostReconnect: async (input, serverId) => {
+        await withTab(serverId, input.platform, (target) => messagingConnectorReconnect(target, input));
+      },
       hostSetEnabled: (input, serverId) => run(serverId, (target) => messagingConnectorSetEnabled(target, input)),
       hostAddOrchestrator: (input, serverId) =>
         run(serverId, (target) => messagingConnectorAddOrchestrator(target, input)),
@@ -158,6 +181,7 @@ export function webHostMessaging(
     },
     dispose: () => {
       for (const nonce of [...pending.keys()]) forget(nonce);
+      listeners.clear();
       channel?.close();
       channel = null;
     },

@@ -70,7 +70,8 @@ export class McpOAuthStore implements McpOAuthStorage {
           record.client === undefined &&
           record.tokens === undefined &&
           record.discovery === undefined &&
-          record.lostAt === undefined
+          record.lostAt === undefined &&
+          record.signInAskedAt === undefined
         )
           next.delete(resource);
         else next.set(resource, record);

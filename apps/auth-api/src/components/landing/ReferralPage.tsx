@@ -4,8 +4,7 @@ import { LICENSE_YEAR_DISCOUNT_PERCENT, licensePlanPrice } from "@openbot/contra
 import { REFERRAL_SHARE_PERCENT } from "@openbot/contracts/referral";
 import type { TranslatedLocale } from "@openbot/i18n";
 import { createFormat } from "@openbot/i18n/format";
-import { formatMinorMoney } from "@openbot/ui/features/billing/money";
-import { yearlyDiscountPercent } from "@openbot/ui/features/billing/OrderForm";
+import { formatMinorMoney, yearlyDiscountPercent } from "@openbot/ui/features/billing/money";
 import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { landingAnalytics } from "../../lib/analytics";
 import type { PricingOffer } from "../../lib/pricing-page";

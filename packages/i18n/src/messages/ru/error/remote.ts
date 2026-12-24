@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Сеанс удалённого управления не найден.",
   "error.remote.controlNotAllowed": "Владелец этого компьютера не разрешает вашей роли управлять им.",
   "error.remote.controlDeclined": "Человек за этим компьютером не разрешил удалённое управление.",
+  "error.remote.controlAskUnavailable":
+    "У этого сервера нет окна для вопроса, поэтому он не может спрашивать перед удалённым управлением.",
+  "error.remote.controlAskLocalOnly": "Отключить этот вопрос может только человек за этим компьютером.",
   "error.remote.testRuntimeUpdate":
     "Обновите среду выполнения удалённого рабочего стола для macOS, чтобы запустить эту проверку.",
   "error.remote.testOtherSessions": "Завершите другие сеансы удалённого рабочего стола, прежде чем начинать проверку.",
@@ -75,6 +78,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "Служба учётных записей приняла другой хост.",
   "error.remote.inviteIdentityChanged": "Идентификатор хоста приглашения изменился, пока приглашение принималось.",
   "error.remote.localServerRemove": "Локальный сервер удалить нельзя.",
+  "error.remote.localServerTrashFailed":
+    "OpenBot не может переместить файлы этого сервера в корзину. Закройте программы, которые используют эти файлы, или перезапустите компьютер, а затем повторите попытку.",
   "error.remote.desktopSetupHostUpdate":
     "Чтобы проверить настройку удалённого рабочего стола, обновите OpenBot на хосте.",
   "error.remote.desktopTestHostUpdate":
@@ -185,6 +190,8 @@ export const messages = {
   "error.remote.sessionNotActive": "Удалённый сеанс не активен.",
   "error.remote.accountSessionEnded": "Сеанс аккаунта завершён.",
   "error.remote.hostOffline": "Хост офлайн.",
+  "error.remote.ownerSignedOutHere":
+    "Этот сервер находится на этом компьютере. Он работает, только пока здесь в OpenBot выполнен вход в аккаунт его владельца. Войдите в аккаунт владельца, чтобы открыть его.",
   "error.remote.sessionEnded": "Удалённый сеанс завершён.",
   "error.remote.ticketInvalidOrExpired": "Удалённый билет недействителен или истёк.",
   "error.remote.signalInvalidMessage": "Signal вернул недопустимое сообщение.",
@@ -230,6 +237,8 @@ export const messages = {
   "error.remote.hostRefused": "Хост отклонил запрос ({status}).",
   "error.remote.formUnavailable": "Эта форма больше недоступна.",
   "error.remote.hostedServerRemoval": "Чтобы удалить размещённый сервер, используйте раздел «Оплата».",
+  "error.remote.hostInUseElsewhere":
+    "Сейчас этот сервер использует другая копия OpenBot. Закройте OpenBot на другом компьютере или повторите попытку через 10 минут.",
   "error.remote.hostRemoved": "Владелец удалил этот сервер из аккаунта.",
   "error.remote.ownerTransferSelf": "Этот сервер уже принадлежит вам. Введите email нового владельца.",
   "error.remote.ownerTransferHosted": "Сервер, который размещает OpenBot, не может сменить владельца.",
@@ -242,6 +251,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "Не удалось загрузить сервер. Повторите попытку.",
   "error.remote.localServerNotStarted":
     "Сервер на этом компьютере не запустился. Повторите попытку. Если он не запустится, перезапустите OpenBot на этом компьютере.",
+  "error.remote.localServerDatabaseDamaged":
+    "Данные этого сервера повреждены, поэтому сервер не может запуститься. OpenBot не изменял и не удалял данные. Другие ваши серверы продолжают работать. Выберите Справка > Сообщить о проблеме, чтобы получить помощь.",
   "error.remote.restoreConflict":
     "Некоторые файлы сервера отсутствуют или изменены. OpenBot не может безопасно восстановить сервер.",
   "error.remote.localServerShared":

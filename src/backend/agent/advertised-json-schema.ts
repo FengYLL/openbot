@@ -2,7 +2,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { z } from "zod";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
-interface JsonObject {
+export interface JsonObject {
   [key: string]: JsonValue;
 }
 type ObjectBranch = JsonObject & { properties: JsonObject };

@@ -18,6 +18,14 @@ import {
   AGENT_THREAD_PAGES_CAPABILITY,
   AGENT_THREAD_PAGES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
+import {
+  AGENT_THREAD_READS_CAPABILITY,
+  AGENT_THREAD_READS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
+import {
+  AGENT_THREADS_ARCHIVE_CAPABILITY,
+  AGENT_THREADS_ARCHIVE_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import {
   DASHBOARD_PAGES_CAPABILITY,
@@ -35,6 +43,7 @@ import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/provide
 import { PROVIDERS_RUNTIMES_V2_ROUTES } from "@openbot/contracts/team-protocol/providers-v2";
 import { PROVIDERS_SIGN_IN_V3_ROUTES } from "@openbot/contracts/team-protocol/providers-v3";
 import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
+import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Toaster } from "@openbot/ui";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -42,12 +51,15 @@ import { ChatChartProvider } from "../src/features/conversation/chat-chart";
 import { saveRemoteWorkspaceFrame } from "../src/features/servers/remote-workspace-frame";
 import { WebWorkspace } from "../src/features/web-client/WebWorkspace";
 import type { WebRuntimeFactory } from "../src/features/web-client/web-client-context";
+import { writeCachedWebHosts } from "../src/features/web-client/web-host-cache";
+import type { WebHostConnections } from "../src/features/web-client/web-host-connections";
 import { WebHostOtherTabError } from "../src/features/web-client/web-host-lock";
 import {
   WebHostIncompatibleError,
   type WebRuntimeEvents,
   type WebWorkspaceRuntime,
 } from "../src/features/web-client/web-runtime";
+import { writeWebServerSelection } from "../src/features/web-client/web-server-selection";
 import { createBenchWebRuntime } from "../src/preview/bench-web-runtime";
 import { mockAccountCatalogFetch } from "../src/preview/mock-account-catalog";
 import { MOCK_DASHBOARD_ALL_CHARTS, MOCK_DASHBOARD_SPARKLINES } from "../src/preview/mock-dashboard";
@@ -216,6 +228,210 @@ export const StatusReadyDuringConnect: Story = {
   args: { createRuntime: statusReadyDuringConnectRuntime },
 };
 
+const OFFLINE_SERVER: RemoteTeamHost = {
+  hostId: "offline-server",
+  name: "Studio Mac",
+  logoKey: null,
+  devicePublicKey: "offline-server-key",
+  membershipId: "offline-server-membership",
+  role: "owner",
+};
+
+const unavailableHostRead = async (): Promise<never> => {
+  throw new Error("No preview answer for a server in the background.");
+};
+
+function previewHostConnections(events: WebRuntimeEvents, online: boolean): WebHostConnections {
+  return {
+    setHosts: (hosts) => {
+      for (const { hostId } of hosts)
+        if (hostId !== OFFLINE_SERVER.hostId) events.hostState?.(hostId, online ? "online" : "offline");
+    },
+    select: async () => {},
+    demote: () => false,
+    handOver: () => null,
+    holdSelected: () => {},
+    reportSelected: () => {},
+    refresh: () => {},
+    hostPresence: () => {},
+    hostPresenceCleared: () => {},
+    agentNotificationLevels: unavailableHostRead,
+    followUpRequest: () => undefined,
+    notificationSettings: unavailableHostRead,
+    agentPicture: unavailableHostRead,
+    setAgentNotificationLevel: unavailableHostRead,
+    setOwnServerNotificationLevel: unavailableHostRead,
+    notificationRules: async () => null,
+    notificationRulesSettings: unavailableHostRead,
+    setNotificationDefaults: unavailableHostRead,
+    setNotificationException: unavailableHostRead,
+    removeNotificationException: unavailableHostRead,
+    dispose: async () => {},
+  };
+}
+
+interface OfflineServerCase {
+  accountId: string;
+  otherName?: string;
+  otherOnline?: boolean;
+  cached?: boolean;
+  hidden?: boolean;
+  savedChat?: boolean;
+  savedOnline?: boolean;
+  cachedKey?: string;
+}
+
+const SAVED_SERVER_ONLINE_EVENT = "preview-saved-server-online";
+
+function savedServerConnection(events: WebRuntimeEvents, startsOnline: boolean) {
+  let online = startsOnline;
+  let held = false;
+  return {
+    isHeld: () => held,
+    open: async (host: RemoteTeamHost) => {
+      if (online) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return;
+      }
+      held = true;
+      events.connection({
+        hostId: host.hostId,
+        state: "connecting",
+        message: "The desktop went offline.",
+        hostOffline: true,
+      });
+      await new Promise((resolve) => window.addEventListener(SAVED_SERVER_ONLINE_EVENT, resolve, { once: true }));
+      held = false;
+      online = true;
+      if (host.devicePublicKey !== OFFLINE_SERVER.devicePublicKey) throw new Error("The server key changed.");
+    },
+  };
+}
+
+function offlineServerStory({
+  accountId,
+  otherName = "Cloud server",
+  otherOnline = true,
+  cached = false,
+  hidden = false,
+  savedChat = false,
+  savedOnline = false,
+  cachedKey = OFFLINE_SERVER.devicePublicKey,
+}: OfflineServerCase): Story {
+  const createRuntime: WebRuntimeFactory = (id, events, fetchAccount) => {
+    const runtime = createMockWebRuntime(id, events, fetchAccount);
+    const saved = savedServerConnection(events, savedOnline);
+    let connecting: object | null = null;
+    return {
+      ...runtime,
+      hosts: previewHostConnections(events, otherOnline),
+      listHosts: async () => {
+        const [other] = await runtime.listHosts();
+        if (!other) return [];
+        if (savedChat) {
+          const agents = await createMockOpenBot().api.agent.listAgents();
+          saveRemoteWorkspaceFrame(id, OFFLINE_SERVER.hostId, { agents, selectedAgentId: agents[0]?.id ?? null });
+        }
+        return [
+          { ...OFFLINE_SERVER, ...(hidden ? { hidden: true as const } : {}) },
+          { ...other, name: otherName },
+        ];
+      },
+      connect: async (host, options) => {
+        if (saved.isHeld() && host.hostId !== OFFLINE_SERVER.hostId) connecting = null;
+        if (connecting) {
+          document.documentElement.dataset.previewConnectionOverlap = "true";
+          throw new Error("The connection is changing.");
+        }
+        const attempt = {};
+        connecting = attempt;
+        try {
+          if (host.hostId === OFFLINE_SERVER.hostId) await saved.open(host);
+          return await runtime.connect(host, options);
+        } finally {
+          if (connecting === attempt) connecting = null;
+        }
+      },
+    };
+  };
+  return {
+    args: { accountId, createRuntime },
+    beforeEach: () => {
+      writeWebServerSelection(accountId, OFFLINE_SERVER.hostId);
+      writeCachedWebHosts(accountId, cached ? [{ ...OFFLINE_SERVER, devicePublicKey: cachedKey }] : []);
+    },
+  };
+}
+
+export const OfflineServer: Story = offlineServerStory({ accountId: "offline-server" });
+
+export const OfflineServerFromCache: Story = offlineServerStory({ accountId: "offline-server-cached", cached: true });
+
+export const OfflineServerSavedChat: Story = offlineServerStory({
+  accountId: "offline-server-saved-chat",
+  otherName: "Marketing and support, Frankfurt",
+  savedChat: true,
+});
+
+export const OfflineServerOnly: Story = offlineServerStory({ accountId: "offline-server-only", otherOnline: false });
+
+export const OfflineServerHidden: Story = offlineServerStory({ accountId: "offline-server-hidden", hidden: true });
+
+export const OfflineServerHiddenAfterCache: Story = offlineServerStory({
+  accountId: "offline-server-hidden-after-cache",
+  cached: true,
+  hidden: true,
+});
+
+export const HiddenServerOnlineAfterCache: Story = offlineServerStory({
+  accountId: "hidden-server-online-after-cache",
+  cached: true,
+  hidden: true,
+  savedOnline: true,
+});
+
+export const OfflineServerNewKey: Story = offlineServerStory({
+  accountId: "offline-server-new-key",
+  cached: true,
+  cachedKey: "old-offline-server-key",
+});
+
+const invitedToSleepingServerRuntime: WebRuntimeFactory = (id, events, fetchAccount) => {
+  const runtime = createMockWebRuntime(id, events, fetchAccount);
+  const saved = savedServerConnection(events, false);
+  let accepted = false;
+  return {
+    ...runtime,
+    listHosts: async () => (accepted ? [OFFLINE_SERVER] : []),
+    previewInvite: async () => ({
+      serverId: OFFLINE_SERVER.hostId,
+      serverName: OFFLINE_SERVER.name,
+      apiHostname: "openbot.run",
+      role: "member",
+      expiresAt: "2030-01-01T00:00:00.000Z",
+      emailBound: false,
+      permanent: false,
+    }),
+    acceptInvite: async () => {
+      accepted = true;
+      return OFFLINE_SERVER;
+    },
+    connect: async (host, options) => {
+      await saved.open(host);
+      return runtime.connect(host, options);
+    },
+  };
+};
+
+export const InvitedToSleepingServer: Story = {
+  args: {
+    accountId: "invited-to-sleeping-server",
+    createRuntime: invitedToSleepingServerRuntime,
+    inviteUrl: "https://openbot.run/join/preview",
+  },
+  beforeEach: () => writeCachedWebHosts("invited-to-sleeping-server", []),
+};
+
 export const NoHost: Story = {
   args: { accountEmail: "you@example.com", createRuntime: noHostRuntime },
 };
@@ -345,6 +561,12 @@ function threadsRuntime(events: WebRuntimeEvents, options = THREAD_OPTIONS): Web
     [AGENT_TASKS_ROUTES.stop]: (body) => agent.stopTask({ agentId: body.agentId ?? "", taskId: body.taskId ?? "" }),
     [AGENT_TASKS_ROUTES.close]: (body) => agent.closeTask({ agentId: body.agentId ?? "", taskId: body.taskId ?? "" }),
     [AGENT_TASKS_ROUTES.reopen]: (body) => agent.reopenTask({ agentId: body.agentId ?? "", taskId: body.taskId ?? "" }),
+    [AGENT_THREAD_READS_ROUTES.mark]: (body) =>
+      agent.markTaskRead({
+        agentId: body.agentId ?? "",
+        taskId: body.taskId ?? "",
+        throughMessageId: body.throughMessageId ?? "",
+      }),
     [AGENT_THREADS_ROUTES.rename]: (body) =>
       agent.renameTask({ agentId: body.agentId ?? "", taskId: body.taskId ?? "", title: body.title ?? "" }),
     [AGENT_THREADS_ROUTES.delete]: (body) =>
@@ -385,6 +607,17 @@ function threadsRuntime(events: WebRuntimeEvents, options = THREAD_OPTIONS): Web
         }),
       );
     }
+    if (url.pathname === AGENT_THREAD_READS_ROUTES.list)
+      return decode({ reads: await agent.listTaskReads(fields.agentId ?? "") });
+    if (url.pathname === AGENT_THREADS_ARCHIVE_ROUTES.archive) {
+      const taskIds = body && typeof body === "object" && "taskIds" in body ? body.taskIds : null;
+      return decode(
+        await agent.archiveTasks({
+          agentId: fields.agentId ?? "",
+          taskIds: Array.isArray(taskIds) ? taskIds.map(String) : [],
+        }),
+      );
+    }
     if (url.pathname === AGENT_TASKS_ROUTES.read)
       return decode(
         await agent.readTask({
@@ -403,6 +636,8 @@ function threadsRuntime(events: WebRuntimeEvents, options = THREAD_OPTIONS): Web
       ...(await base.connect(host)),
       AGENT_TASKS_CAPABILITY,
       AGENT_ARCHIVED_THREADS_CAPABILITY,
+      AGENT_THREADS_ARCHIVE_CAPABILITY,
+      AGENT_THREAD_READS_CAPABILITY,
       AGENT_THREAD_PAGES_CAPABILITY,
       AGENT_THREADS_CAPABILITY,
       MESSAGE_PINS_CAPABILITY,
@@ -536,6 +771,72 @@ const otherTabServersRuntime: WebRuntimeFactory = (...args) => {
       return runtime.connect(host, options);
     },
   };
+};
+
+const FOLDER_SERVERS_ACCOUNT = "folder-servers";
+const SLOW_SWITCH_ACCOUNT = "slow-server-switch";
+const SLOW_FOLDER_SAVE_MS = 6_000;
+
+const folderServersRuntime: WebRuntimeFactory = (_id, events) => {
+  const servers = ["First server", "Second server"].map((name, index) => {
+    const mock = createMockOpenBot();
+    const host: RemoteTeamHost = { ...OFFLINE_SERVER, hostId: `folder-server-${index + 1}`, name };
+    return { agent: mock.api.agent, host, runtime: mockWebRuntimeFor(mock, { ...events, connection: () => {} }) };
+  });
+  const [first] = servers;
+  if (!first) throw new Error("The folder servers are missing.");
+  let current = first;
+  const saves: { server: string; name: string }[] = [];
+  return {
+    ...first.runtime,
+    hosts: previewHostConnections(events, true),
+    listHosts: async () => servers.map(({ host }) => host),
+    listAgents: () => current.runtime.listAgents(),
+    getSidebarLayout: () => current.agent.getSidebarLayout(),
+    connect: async (host, options) => {
+      current = servers.find((server) => server.host.hostId === host.hostId) ?? current;
+      const capabilities = await current.runtime.connect(host, options);
+      events.connection({ hostId: host.hostId, state: "online", message: null });
+      return capabilities;
+    },
+    mutateSidebarLayout: async (action) => {
+      const server = current;
+      if (action.type === "create") {
+        saves.push({ server: server.host.name, name: action.name });
+        document.documentElement.dataset.previewFolderSaves = JSON.stringify(saves);
+        if (action.name.startsWith("Slow")) {
+          await new Promise((resolve) => setTimeout(resolve, SLOW_FOLDER_SAVE_MS));
+          document.documentElement.dataset.previewSlowFolderSaved = "true";
+        }
+      }
+      const layout = await server.agent.mutateSidebarLayout(action);
+      if (server !== current) throw new Error("The server changed.");
+      return layout;
+    },
+  };
+};
+
+export const FolderServers: Story = {
+  args: { accountId: FOLDER_SERVERS_ACCOUNT, createRuntime: folderServersRuntime },
+  beforeEach: () => writeWebServerSelection(FOLDER_SERVERS_ACCOUNT, "folder-server-1"),
+};
+
+const SLOW_SWITCH_MS = 1_500;
+
+const slowServerSwitchRuntime: WebRuntimeFactory = (...args) => {
+  const runtime = folderServersRuntime(...args);
+  return {
+    ...runtime,
+    connect: async (host, options) => {
+      await new Promise((resolve) => setTimeout(resolve, SLOW_SWITCH_MS));
+      return runtime.connect(host, options);
+    },
+  };
+};
+
+export const SlowServerSwitch: Story = {
+  args: { accountId: SLOW_SWITCH_ACCOUNT, createRuntime: slowServerSwitchRuntime },
+  beforeEach: () => writeWebServerSelection(SLOW_SWITCH_ACCOUNT, "folder-server-1"),
 };
 
 export const OpenInAnotherTabWithServers: Story = {

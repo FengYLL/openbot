@@ -147,6 +147,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Bu adım artık iş akışında yok.",
   "mobile.workflow.step.agent": "Ajan",
   "mobile.workflow.step.agentHint": "Ajan, görevi önceki adımın çıktısıyla yapar.",
+  "mobile.workflow.step.runInThread": "Ayrı bir dizide çalıştır",
   "mobile.workflow.step.noAgents": "Bu sunucuda kullanabileceğiniz ajan yok.",
   "mobile.workflow.step.task": "Görev",
   "mobile.workflow.step.model": "Model",
@@ -242,6 +243,10 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Çıktıyı gizle",
   "mobile.workflow.run.answerYes": "Yanıt: evet",
   "mobile.workflow.run.answerNo": "Yanıt: hayır",
+  "mobile.workflow.run.startWaitRetry": "{provider} başlamadı. OpenBot yeniden deneyecek: {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} hazır değil. Bu adım, {provider} hazır olduğunda başlar. Kontrol etmek için OpenBot'u çalıştıran bilgisayarda Sağlayıcılar sayfasını açın.",
+  "mobile.workflow.run.inputShortened": "Girdi çok uzundu. Bu adım girdinin tamamını almadı.",
   "mobile.workflow.run.approve": "Onayla",
   "mobile.workflow.run.decline": "Reddet",
   "mobile.workflow.run.retry": "Adımı yinele",
@@ -305,7 +310,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Sorun kapatıldı",
   "mobile.workflow.github.event.issue.labeled": "Sorun etiketlendi",
   "mobile.workflow.github.event.pr.opened": "Çekme isteği açıldı",
-  "mobile.workflow.github.event.pr.updated": "Yeni commit'ler",
+  "mobile.workflow.github.event.pr.updated": "Çekme isteği commit'leri",
   "mobile.workflow.github.event.pr.reviewRequested": "İnceleme istendi",
   "mobile.workflow.github.event.pr.reviewSubmitted": "İnceleme gönderildi",
   "mobile.workflow.github.event.pr.checksFailed": "Denetimler başarısız",
@@ -330,6 +335,8 @@ export const messages = {
   "mobile.workflow.github.alert.readOnly":
     "OpenBot, {repository} deposundaki sorunları ve çekme isteklerini değiştiremez.",
   "mobile.workflow.github.alert.eventsOff": "GitHub henüz {repository} deposundan olay göndermiyor.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot şu anda {repository} deposundan olay almıyor. Yeniden bağlanana kadar yeni olaylar çalıştırma başlatmaz.",
   "mobile.workflow.github.alert.noEvent":
     "Tetikleyici bir GitHub olayı değil. Bir depo seçin ve numarayı girdiden alın.",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -426,6 +433,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot anıldı",
   "mobile.workflow.telegram.text": "Metin içerir",
   "mobile.workflow.telegram.anyText": "Herhangi bir metin",
+  "mobile.workflow.telegram.directChatText": "Botla özel sohbette bu metni içeren bir mesaj iş akışını başlatır.",
+  "mobile.workflow.telegram.directChatNoText": "İş akışını botla özel sohbetten başlatmak için yukarıya metin ekleyin.",
   "mobile.workflow.telegram.on": "Hedef",
   "mobile.workflow.telegram.sameMessage": "Aynı mesaj",
   "mobile.workflow.telegram.action": "Eylem",

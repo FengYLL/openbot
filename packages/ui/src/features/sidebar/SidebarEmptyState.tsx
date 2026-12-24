@@ -7,13 +7,12 @@ import { useSidebarScope } from "./sidebar-scope";
 export function SidebarEmptyState() {
   const { props } = useSidebarScope();
   const { t } = useText();
+  const emptyText = () => {
+    if (props.agentsDisconnected) return t("sidebar.empty.notConnected");
+    return props.agentsConnecting ? t("common.connecting") : t("sidebar.empty.noAgents");
+  };
   return (
-    <Show
-      when={props.emptyAction}
-      fallback={
-        <p class="empty-search">{props.agentsConnecting ? t("common.connecting") : t("sidebar.empty.noAgents")}</p>
-      }
-    >
+    <Show when={props.emptyAction} fallback={<p class="empty-search">{emptyText()}</p>}>
       {(action) => (
         <div class={props.layout.sections.length === 0 ? "sidebar-first-agent-state" : undefined}>
           <Button

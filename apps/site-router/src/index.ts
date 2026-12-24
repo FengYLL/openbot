@@ -1,3 +1,4 @@
+import { hostedGameEngineRequest } from "@openbot/contracts/game-studio";
 import {
   decodeHostedSiteRouteManifest,
   type HostedSiteRouteFile,
@@ -91,10 +92,10 @@ export const routeRequest = Effect.fn("SiteRouter.routeRequest")(
       response.headers.set("Allow", "GET, HEAD");
       return response;
     }
-    if (env.SITE_SERVE_ENABLED !== "true") return errorResponse(request, env, "hostingDisabled");
-
     const url = new URL(request.url);
     const hostname = url.hostname.toLowerCase();
+    if (hostname === HOSTED_SITE_APEX) return apexRedirect(request, env);
+    if (env.SITE_SERVE_ENABLED !== "true") return errorResponse(request, env, "hostingDisabled");
     if (!isHostedSiteHostname(hostname)) return errorResponse(request, env, "siteNotFound");
     if (url.pathname === "/_openbot/report" || url.pathname === "/_openbot/report/") {
       const report = accountUrl(env, "/report-site");
@@ -105,6 +106,9 @@ export const routeRequest = Effect.fn("SiteRouter.routeRequest")(
         headers: secureHeaders({ Location: report.toString(), "Cache-Control": "no-store" }),
       });
     }
+    const engine = hostedGameEngineRequest(url.pathname);
+    if (engine === "unknown") return errorResponse(request, env, "pageNotFound");
+    if (engine) return yield* gameEngineResponse(request, env, engine);
     for (let attempt = 0; attempt < 2; attempt++) {
       const bypassCache = attempt > 0;
       const [blocked, routeRead] = yield* Effect.all(
@@ -179,6 +183,24 @@ export const routeRequest = Effect.fn("SiteRouter.routeRequest")(
   (operation, _request, env, _now, _runtime?: SiteRouterRuntime) =>
     operation.pipe(Effect.provide(SiteStorage.layer(env.SITES))),
 );
+
+const gameEngineResponse = Effect.fn("SiteRouter.gameEngineResponse")(function* (
+  request: Request,
+  env: SiteRouterEnv,
+  engine: { key: string; type: string },
+) {
+  const storage = yield* SiteStorage;
+  const object = yield* storage.get(engine.key);
+  if (!object || !hasBody(object)) return errorResponse(request, env, "pageNotFound");
+  const headers = secureHeaders({
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Encoding": "gzip",
+    "Content-Type": engine.type,
+    "Cross-Origin-Resource-Policy": "cross-origin",
+  });
+  return new Response(request.method === "HEAD" ? null : object.body, { headers, encodeBody: "manual" });
+});
 
 type RouteLookup =
   | { readonly kind: "ok"; readonly route: HostedSiteRouteManifest; readonly fromCache: boolean }
@@ -389,6 +411,17 @@ function assetRevalidationHeaders(request: Request, mimeType: string): Headers |
 
 function hasBody(object: R2Object | R2ObjectBody): object is R2ObjectBody {
   return "body" in object;
+}
+
+const HOSTED_SITE_APEX = "openbot.site";
+
+function apexRedirect(request: Request, env: SiteRouterEnv): Response {
+  const home = accountUrl(env, "/");
+  if (!home) return errorResponse(request, env, "siteNotFound");
+  return new Response(null, {
+    status: 302,
+    headers: secureHeaders({ Location: home.toString(), "Cache-Control": "no-store" }),
+  });
 }
 
 function isHostedSiteHostname(hostname: string): boolean {

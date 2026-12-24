@@ -3,6 +3,7 @@ import {
   isFreeOpencodeModel,
   isKnownAgentProvider,
   OPENCODE_DEFAULT_FREE_MODEL,
+  providerRunsToolless,
 } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderRef,
@@ -74,6 +75,7 @@ export interface WorkflowDiscordServer {
 export interface WorkflowTelegramChat {
   connectionId: string;
   name: string;
+  direct?: boolean | undefined;
 }
 
 export interface WorkflowSlackWorkspace {
@@ -133,6 +135,8 @@ export interface WorkflowCatalogs {
   mediaSize?: boolean | undefined;
   agentFiles?: boolean | undefined;
   answers?: boolean | undefined;
+  stepThread?: boolean | undefined;
+  telegramDirect?: boolean | undefined;
   preference?: CreationPreference | null | undefined;
   stepSettings?: ((stepId: string) => Promise<WorkflowStepSettings>) | undefined;
   files: readonly StoredFileRow[];
@@ -156,8 +160,9 @@ export function offeredModelProviders(catalogs: WorkflowCatalogs, current?: Agen
 }
 
 export function workflowModelProviders(catalogs: WorkflowCatalogs, current?: AgentProviderRef): AgentProviderRef[] {
-  const offered = offeredModelProviders(catalogs, current);
-  return offered.length ? offered : [...new Set(catalogs.models.map((option) => option.provider))];
+  const runsSteps = (provider: AgentProviderRef) => provider === current || providerRunsToolless(provider);
+  const offered = offeredModelProviders(catalogs, current).filter(runsSteps);
+  return offered.length ? offered : [...new Set(catalogs.models.map((option) => option.provider))].filter(runsSteps);
 }
 
 function startingModel(

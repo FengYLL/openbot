@@ -1,19 +1,16 @@
-import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { Effect, Option } from "effect";
 import { getPlatformProxy } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { AuthService } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { createMailDomainCheck, type MailDomainCheck } from "../src/server/mail-domain";
 
-const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const SOURCE = join(ROOT, "apps", "auth-api");
 const OUT_DIR = join(ROOT, ".openbot-build", "mail-domain-guard");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const MISSING_DOMAIN = `openbot-no-such-domain-${crypto.randomUUID().slice(0, 8)}.com`;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -55,11 +52,7 @@ await writeFile(
     ],
   }),
 );
-await run(
-  WRANGLER,
-  ["d1", "migrations", "apply", "openbot-auth-mail-domain", "--local", "--persist-to", state, "-c", config],
-  { cwd: work, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, maxBuffer: 64 * 1024 * 1024 },
-);
+await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth-mail-domain" });
 const proxy = await getPlatformProxy<{ DB: D1Database }>({
   configPath: config,
   persist: { path: join(state, "v3") },

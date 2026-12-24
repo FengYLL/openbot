@@ -31,6 +31,9 @@ export const messages = defineMessages("error.workflow", {
     "A step before this one failed or stopped the last time it ran. Run that step again first.",
   "error.workflow.checkInvalid": "The check of this step is not valid. Correct it, then run the step again.",
   "error.workflow.modelFailed": "The model could not answer. Run the step again.",
+  "error.workflow.modelNoAnswer": "The model gave no usable answer. Choose a different model, or run the step again.",
+  "error.workflow.modelStopped":
+    "The model stopped before it answered. Run the step again, or choose a different model.",
   "error.workflow.modelTimedOut":
     "The model did not answer in time. Choose a lower effort or a faster model for this step, then run it again.",
   "error.workflow.modelToolUse":
@@ -40,6 +43,8 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.modelImageType":
     "A model step can read only PNG, JPEG, GIF and WebP pictures. Connect a picture of one of these types.",
   "error.workflow.modelUnavailable": "The model of this step is not available. Choose a different model for this step.",
+  "error.workflow.providerNoSteps":
+    "{provider} cannot run workflow steps. Choose a model from a different provider for this step.",
   "error.workflow.providerBusy": "The provider is busy. Wait a few minutes, then run the step again.",
   "error.workflow.providerOffline":
     "OpenBot could not reach the provider. Check the internet connection, then run the step again.",
@@ -152,6 +157,8 @@ export const messages = defineMessages("error.workflow", {
     "This Higgsfield model needs a Higgsfield plan. Get a plan at higgsfield.ai/pricing, or select a different model.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield did not make the file because its content check stopped it. Change the prompt or the input pictures, then run the step again.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "This Higgsfield model cannot use start or end frames together with reference media. Remove the frames or the references, then run the step again.",
   "error.workflow.higgsfieldFailed": "Higgsfield could not make the file: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield did not finish the file in time. Look in your history on higgsfield.ai before you run the step again.",

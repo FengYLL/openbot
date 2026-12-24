@@ -323,7 +323,7 @@
   padding-inline: var(--openbot-space-2);
 }
 
-.keyboard-selection-settings .voice-segment-control {
+.read-selection-settings .voice-segment-control {
   width: 100%;
   justify-content: center;
   padding-inline: var(--openbot-space-1);
@@ -365,37 +365,61 @@
   flex-basis: 36ch;
 }
 
-.keyboard-selection-settings {
+.read-selection-settings {
   container: reader-settings / inline-size;
 }
 
-.keyboard-selection-settings .settings-speech-row {
+.read-aloud-model-button {
+  width: 100%;
+  min-width: 0;
+  height: var(--openbot-control-md);
+  justify-content: space-between;
+  padding-inline: 10px var(--openbot-space-2);
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-surface-raised);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-regular);
+}
+
+.read-selection-settings :is(.settings-speech-row, .settings-voice-key-row) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 264px;
 }
 
-.keyboard-selection-settings .settings-speech-row > .ui-item-content {
+.read-selection-settings :is(.settings-speech-row, .settings-voice-key-row) > .ui-item-content {
   min-width: 0;
 }
 
-.keyboard-selection-settings .settings-speech-row :is(.ui-item-actions, .settings-modal-select, .voice-segments) {
+.read-selection-settings
+  :is(.settings-speech-row, .settings-voice-key-row)
+  :is(.ui-item-actions, .settings-modal-select, .voice-segments, .settings-voice-model-actions) {
   width: 100%;
 }
 
-.keyboard-selection-settings .voice-segment {
+.read-selection-settings .settings-voice-key-row .settings-voice-model-actions {
+  justify-content: flex-end;
+}
+
+.read-selection-settings .settings-voice-key-row .settings-voice-key-field {
+  width: auto;
+  min-width: 0;
   flex: 1;
 }
 
-.keyboard-selection-settings .voice-segment-control:hover:not([data-checked], [data-disabled]) {
+.read-selection-settings .voice-segment {
+  flex: 1;
+}
+
+.read-selection-settings .voice-segment-control:hover:not([data-checked], [data-disabled]) {
   background-color: var(--openbot-dialog-ring);
 }
 
 @container reader-settings (max-width: 448px) {
-  .keyboard-selection-settings .keyboard-shortcut-button {
+  .read-selection-settings .keyboard-shortcut-button {
     padding-inline: var(--openbot-space-2);
   }
 
-  .keyboard-selection-settings .settings-speech-row {
+  .read-selection-settings :is(.settings-speech-row, .settings-voice-key-row) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -495,6 +519,10 @@
 .voice-model-search > .ui-input {
   width: 100%;
   padding-inline-start: var(--openbot-space-8);
+}
+
+.read-selection-settings .settings-voice-key-field > .ui-input {
+  height: var(--openbot-control-md);
 }
 
 .voice-model-sheet-body {

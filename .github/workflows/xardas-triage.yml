@@ -1,0 +1,33 @@
+name: xardas triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  triage:
+    if: vars.XARDAS_HOME != ''
+    runs-on: [xardas]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: openbot-hub/xardas
+          ref: 8a24e91463ac6d641f67111f58d6300b91e2b250
+          token: ${{ secrets.XARDAS_READ_TOKEN }}
+          path: .xardas
+          persist-credentials: false
+      - uses: ./.xardas
+        with:
+          command: triage
+          home: ${{ vars.XARDAS_HOME }}
+          judge-model: claude-sonnet-5-6
+          judge-effort: high
+          confirm-model: claude-sonnet-5-6
+          score-features: "true"
+          score-bugs: "true"

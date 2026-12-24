@@ -1,45 +1,12 @@
-.marketplace-suggestion.ui-block-card {
-  max-width: 520px;
-}
-
-.marketplace-suggestion .marketplace-suggestion-icon {
-  width: var(--openbot-control-lg);
-  height: var(--openbot-control-lg);
-  flex: none;
-  border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-surface-raised);
-  color: var(--openbot-text-primary);
-}
-
-.marketplace-suggestion .marketplace-suggestion-icon img {
-  border-radius: inherit;
-}
-
-.marketplace-suggestion .marketplace-suggestion-icon > .connector-brand-tile {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
-
-.marketplace-suggestion .ui-block-title,
-.marketplace-suggestion .ui-block-subtitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .marketplace-suggestion .marketplace-suggestion-name {
-  display: inline-block;
+  display: inline;
   height: auto;
-  max-width: 100%;
-  overflow: hidden;
+  border: 0;
   padding: 0;
   color: inherit;
   font: inherit;
-  text-overflow: ellipsis;
-  vertical-align: top;
-  white-space: nowrap;
+  text-align: start;
+  white-space: normal;
 }
 
 .marketplace-suggestion-controls {
@@ -49,8 +16,6 @@
 .marketplace-suggestion-question {
   margin: 0;
   color: var(--openbot-text-secondary);
-  font-size: var(--openbot-text-sm);
-  line-height: var(--openbot-leading-sm);
   overflow-wrap: anywhere;
 }
 
@@ -67,15 +32,14 @@
 .marketplace-suggestion .marketplace-suggestion-button.ui-button[data-state="connected"],
 .marketplace-suggestion .marketplace-suggestion-button.ui-button[data-state="connected"]:hover {
   border-color: transparent;
-  background: var(--openbot-success);
-  color: var(--openbot-text-on-light);
+  padding-inline: 0;
+  background: transparent;
+  color: var(--openbot-text-primary);
   cursor: default;
 }
 
-:root[data-openbot-color-scheme="light"]
-  .marketplace-suggestion
-  .marketplace-suggestion-button.ui-button[data-state="connected"] {
-  background: var(--openbot-success-text);
+.marketplace-suggestion-button[data-state="connected"] [data-layer="done"] > svg {
+  color: var(--openbot-question-badge-text);
 }
 
 .marketplace-suggestion-stage {
@@ -194,8 +158,6 @@
   margin: 0;
   gap: var(--openbot-space-2);
   color: var(--openbot-text-secondary);
-  font-size: var(--openbot-text-sm);
-  line-height: var(--openbot-leading-sm);
 }
 
 .marketplace-suggestion-unavailable svg {

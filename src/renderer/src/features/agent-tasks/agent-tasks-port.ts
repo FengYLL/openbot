@@ -1,4 +1,4 @@
-import type { AgentTaskInput, OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import type { AgentTaskInput, OpenBotDesktopApi, QueuedMessageReceipt } from "@openbot/contracts/ipc";
 import { noteAgentRequest } from "../../agent-requests";
 
 export interface AgentTasksPort
@@ -23,8 +23,9 @@ export interface AgentTasksPort
       replyToMessageId?: string;
       clientMessageId: string;
     },
-  ): Promise<unknown>;
+  ): Promise<QueuedMessageReceipt>;
   runQueuedMessageAsTask?: OpenBotDesktopApi["agent"]["runQueuedMessageAsTask"];
+  archiveTasks?: OpenBotDesktopApi["agent"]["archiveTasks"];
   listArchivedTasks?: OpenBotDesktopApi["agent"]["listArchivedTasks"];
   readTaskPage?: OpenBotDesktopApi["agent"]["readTaskPage"];
   readTaskAround?: OpenBotDesktopApi["agent"]["readTaskAround"];
@@ -57,6 +58,7 @@ export function agentTasksPort(server: string): AgentTasksPort {
     stopRoutineRun: (input) => agent.stopRoutineRun(input, server),
     stopTask: (input) => agent.stopTask(input, server),
     closeTask: (input, serverId) => agent.closeTask(input, serverId ?? server),
+    archiveTasks: (input) => agent.archiveTasks(input, server),
     reopenTask: (input, serverId) => agent.reopenTask(input, serverId ?? server),
     renameTask: (input) => agent.renameTask(input, server),
     deleteTask: (input, serverId) => agent.deleteTask(input, serverId ?? server),

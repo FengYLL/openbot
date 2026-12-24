@@ -1,4 +1,4 @@
-import { browserAddressPasteSupported } from "@openbot/contracts/agent-providers";
+import { browserAddressPasteSupported, codeSignInFromAddressPaste } from "@openbot/contracts/agent-providers";
 import { type AgentProviderId, agentProviderDescriptor, type ServerSummary } from "@openbot/contracts/ipc";
 import {
   hostSignInProviders,
@@ -19,6 +19,7 @@ export interface ProviderConnectRoute {
   connect: ProviderSignInMethod | null;
   alternative: ProviderSignInMethod | null;
   addressWhileSigningIn?: boolean;
+  codeFromAddressPaste?: boolean;
 }
 
 const NO_ROUTE: ProviderConnectRoute = { connect: null, alternative: null };
@@ -33,6 +34,7 @@ export function providerConnectRoute(
       connect: "browser",
       alternative: localCodeSignInProviders(place.platform).includes(provider) ? "code" : null,
       addressWhileSigningIn: place.platform !== undefined && browserAddressPasteSupported(provider, place.platform),
+      codeFromAddressPaste: place.platform !== undefined && codeSignInFromAddressPaste(provider, place.platform),
     };
   }
   const code = serverCodeRouteProviders(place.server).includes(provider);

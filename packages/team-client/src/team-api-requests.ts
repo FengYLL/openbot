@@ -15,7 +15,9 @@ import {
   type AgentTaskWindow,
   type ApplyAgentImportInput,
   type ApplyInstanceTransferInput,
+  type ArchiveAgentTasksInput,
   type ArchivedAgentMemory,
+  type ArchivedAgentTaskIds,
   type ArchivedAgentTasksPage,
   type AttachmentSummary,
   BROWSER_SECRET_RESPONSE_PATH,
@@ -51,6 +53,7 @@ import {
   isAgentTasksSnapshot,
   isAgentTaskWindow,
   isArchivedAgentMemory,
+  isArchivedAgentTaskIds,
   isArchivedAgentTasksPage,
   isAttachmentSummary,
   isConversationSnapshot,
@@ -120,6 +123,7 @@ import { AGENT_THREAD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
+import { AGENT_THREADS_ARCHIVE_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import {
   ATTENTION_QUEUE_ROUTES,
@@ -127,6 +131,7 @@ import {
   decodeAttentionQueueResponse,
 } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { BROWSER_SECRET_VAULT_ROUTES } from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
+import { CHANNEL_THREADS_ROUTES } from "@openbot/contracts/team-protocol/channel-threads-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
@@ -135,6 +140,7 @@ import {
   GEMINI_LIVE_VOICE_ROUTES,
   type GeminiLiveVoiceAskRequest,
   type GeminiLiveVoiceSessionResponse,
+  type GeminiLiveVoiceStartRequest,
   type GeminiLiveVoiceStatus,
 } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import {
@@ -190,6 +196,7 @@ import { WORKFLOW_BUILDER_ROUTES } from "@openbot/contracts/team-protocol/workfl
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { base64ToBytes, bytesToBase64 } from "./base64";
+import { decodeChannelThreadPage, readChannelThreadPages } from "./channel-thread-pages";
 import type { RemoteFileUpload, RemoteFileUploadSource } from "./file-upload";
 import { copyTransfer } from "./instance-transfer-copy";
 import {
@@ -350,10 +357,10 @@ export const setGeminiLiveVoiceKey = Effect.fn("TeamClient.setGeminiLiveVoiceKey
 
 export const startGeminiLiveVoice = Effect.fn("TeamClient.startGeminiLiveVoice")(function* (
   request: TeamApiRequest,
-  agentId: string,
+  input: GeminiLiveVoiceStartRequest,
 ): Effect.fn.Return<GeminiLiveVoiceSessionResponse, TeamRequestError> {
   return yield* teamCall(() =>
-    request("POST", GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, { agentId }),
+    request("POST", GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, { ...input }),
   );
 });
 
@@ -384,6 +391,7 @@ const decodeTaskConversation = guardedDecoder(isConversationSnapshot, "task conv
 const decodeTaskPage = guardedDecoder(isAgentTaskPage, "thread page response");
 const decodeTaskWindow = guardedDecoder(isAgentTaskWindow, "thread part response");
 const decodeTaskReceipt = guardedDecoder(isQueuedMessageReceipt, "task message receipt");
+const decodeArchivedTaskIds = guardedDecoder(isArchivedAgentTaskIds, "thread archive response");
 const decodeArchivedTasks = guardedDecoder(isArchivedAgentTasksPage, "archived threads response");
 
 export const listAgentTasks = Effect.fn("TeamClient.listAgentTasks")(function* (
@@ -573,6 +581,15 @@ export const renameAgentThread = Effect.fn("TeamClient.renameAgentThread")(funct
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() =>
     request("POST", AGENT_THREADS_ROUTES.rename, ignoreResponse, { agentId, taskId, title }),
+  );
+});
+
+export const archiveAgentThreads = Effect.fn("TeamClient.archiveAgentThreads")(function* (
+  request: TeamApiRequest,
+  { agentId, taskIds }: ArchiveAgentTasksInput,
+): Effect.fn.Return<ArchivedAgentTaskIds, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", AGENT_THREADS_ARCHIVE_ROUTES.archive, decodeArchivedTaskIds, { agentId, taskIds }),
   );
 });
 
@@ -1037,6 +1054,8 @@ export type TeamChannelsApi = Pick<
   | "listChannels"
   | "readChannel"
   | "channelCommand"
+  | "listChannelThreads"
+  | "channelThreadCommand"
   | "listChannelMemories"
   | "createChannelMemory"
   | "updateChannelMemory"
@@ -1071,6 +1090,9 @@ export function teamChannelsApi(
       return { ...page, channel: image(page.channel) };
     },
     channelCommand: async (command) => image(await post(CHANNEL_ROUTES.command, decodeChannel, command)),
+    listChannelThreads: () =>
+      readChannelThreadPages((input) => post(CHANNEL_THREADS_ROUTES.list, decodeChannelThreadPage, input)),
+    channelThreadCommand: (command) => post(CHANNEL_THREADS_ROUTES.command, ignoreResponse, command),
     listChannelMemories: (channelId) => post(CHANNEL_ROUTES.memories, decodeChannelMemories, { channelId }),
     createChannelMemory: (input) => post(CHANNEL_ROUTES.memoryCreate, decodeChannelMemory, input),
     updateChannelMemory: (input) => post(CHANNEL_ROUTES.memoryUpdate, decodeChannelMemory, input),

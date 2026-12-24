@@ -86,6 +86,8 @@ export const messages = {
   "marketplace.app.reconnect": "Reconnecter",
   "marketplace.app.connectNamed": "Connecter {name}",
   "marketplace.app.reconnectNamed": "Reconnecter {name}",
+  "marketplace.app.addAgent": "Ajouter un agent",
+  "marketplace.app.addAgentNamed": "Ajouter un agent pour {name}",
   "marketplace.app.connected": "Connecté",
   "marketplace.app.attention": "Action requise",
   "marketplace.app.partialTitle": "{name} n’est pas complet",
@@ -325,7 +327,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.audit":
     "Vérifiez ce fichier pour trouver les espacements et les couleurs incohérents.",
   "marketplace.plugin.figma.prompt.assets": "Extrayez les icônes marketing en 2x pour le bundle de l’app.",
-  "marketplace.plugin.paper.tagline": "Canevas de design basé sur HTML et CSS",
+  "marketplace.plugin.paper.tagline": "Utilise Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper permet aux agents de lire et d’écrire le fichier de design ouvert dans Paper Desktop : inspecter les plans de travail, les sélections, les styles calculés, le JSX et les tokens, et créer ou modifier des cadres, du texte et des styles. Installez Paper Desktop, ouvrez-le une fois et ouvrez un fichier avant de commencer. OpenBot démarre la CLI Paper que Paper Desktop installe. Paper ne demande aucune clé. Les outils d’écriture modifient le fichier ouvert : vérifiez chaque écriture avant de l’approuver.",
   "marketplace.plugin.paper.app":
@@ -336,6 +338,13 @@ export const messages = {
     "Utilisez les styles de ce dépôt et concevez une page de réglages dans Paper.",
   "marketplace.plugin.paper.prompt.tokens":
     "Listez les tokens de design du fichier Paper ouvert et comparez-les avec notre thème.",
+  "marketplace.plugin.paperCloud.tagline": "Sans Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper permet aux agents de lire et d’écrire vos fichiers de design Paper : inspecter les plans de travail, les sélections, les styles calculés, le JSX et les tokens, et créer ou modifier des cadres, du texte et des styles. Connectez-vous avec votre compte Paper. OpenBot se connecte au serveur MCP distant de Paper : vous n’avez pas besoin de Paper Desktop, même quand vos agents tournent sur un serveur. Paper présente ce serveur comme un accès anticipé. Les outils d’écriture modifient votre fichier : vérifiez chaque écriture avant de l’approuver.",
+  "marketplace.plugin.paperCloud.app":
+    "Lit et écrit vos fichiers Paper, via le serveur MCP distant de Paper. Chaque utilisateur se connecte avec son propre compte Paper.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "Listez les tokens de design de mon fichier Paper et comparez-les avec notre thème.",
   "marketplace.plugin.higgsfield.tagline": "Images, vidéos et audio par IA",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield permet aux agents de générer des images, des vidéos, des personnages et de l'audio avec des modèles Higgsfield comme Seedance, Kling, Veo et MiniMax Hailuo, de consulter le solde de crédits et de parcourir l'Asset Library. Les résultats sont enregistrés dans les Assets Higgsfield de l'utilisateur. Chaque utilisateur se connecte à son propre compte Higgsfield dans le navigateur. Chaque génération utilise des crédits de ce compte au tarif standard, même avec un forfait illimité.",
@@ -492,7 +501,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.recall": "Que disent mes notes sur les décisions de ce projet ?",
   "marketplace.plugin.obsidian.prompt.save": "Enregistrez cette décision dans une nouvelle note de mon coffre.",
   "marketplace.plugin.obsidian.prompt.log": "Ajoutez un résumé du travail d'aujourd'hui à ma note Journal de travail.",
-  "marketplace.plugin.obsidian.hint.apiKey": "Dans Obsidian, ouvrez Settings > Local REST API et copiez la clé API.",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    "Dans Obsidian, ouvrez Paramètres > Modules complémentaires > Parcourir, puis installez et activez « Local REST API with MCP » de Adam Coddington. Copiez la clé API depuis les paramètres du module.",
   "marketplace.plugin.resend.tagline": "E-mails transactionnels",
   "marketplace.plugin.resend.description":
     "Resend permet aux agents d’envoyer des e-mails transactionnels et de vérifier leur livraison via une seule API. Une clé API du tableau de bord Resend est transmise au serveur local dans une variable d’environnement.",
@@ -768,6 +778,7 @@ export const messages = {
   "marketplace.skills.github.openName": "Ouvrir {repository} sur GitHub",
   "marketplace.skills.status.notAdded": "Non ajoutée",
   "marketplace.skills.status.on": "Activée sur {agents}",
+  "marketplace.skills.status.newAgents": "Sur les nouveaux agents",
   "marketplace.skills.agentCount": { one: "{count} agent", other: "{count} agents" },
   "marketplace.skills.allAgents": "tous les agents",
   "marketplace.skills.agentsTitle": "Agents · {total}",
@@ -787,6 +798,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Ajouter à des agents",
   "marketplace.skills.onOf": "Activée : {have} sur {total}",
   "marketplace.skills.chooseAgents": "{name} est sur {agents}. Choisir les agents",
+  "marketplace.skills.newAgents.choice": "Ajouter aussi aux nouveaux agents",
+  "marketplace.skills.newAgents.title": "Nouveaux agents",
+  "marketplace.skills.newAgents.description": "Les agents créés plus tard reçoivent cette compétence",
+  "marketplace.skills.newAgents.inline": "nouveaux agents",
+  "marketplace.skills.newAgents.removeName": "Retirer {name} des nouveaux agents",
   "marketplace.skills.dialog.list": "Agents avec {name}",
   "marketplace.skills.dialog.search": {
     one: "Rechercher parmi {count} agent",
@@ -839,6 +855,8 @@ export const messages = {
     one: "{name} supprimé de {count} agent.",
     other: "{name} supprimé de {count} agents.",
   },
+  "marketplace.notice.newAgentsOn": "{name} est ajoutée à chaque nouvel agent.",
+  "marketplace.notice.newAgentsOff": "{name} n’est plus ajoutée aux nouveaux agents.",
   "marketplace.error.skillPartial": "{name} n’a pas changé sur ces agents : {agents}. {reason}",
 
   "marketplace.error.openLink": "Impossible d’ouvrir le lien.",

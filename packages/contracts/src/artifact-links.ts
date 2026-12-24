@@ -1,4 +1,5 @@
 export const DASHBOARD_ARTIFACT_DESCRIPTION = "OpenBot Dashboard [dashboard-pages-v1]";
+export const SHARED_GAME_DESCRIPTION = "Made with OpenBot App Studio [shared-game-v1]";
 export const OPENBOT_ARTIFACT_ORIGIN = "https://openbot.run";
 export const OPENBOT_ARTIFACT_PATH_PREFIX = "/artifacts/";
 

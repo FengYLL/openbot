@@ -9,7 +9,8 @@ import {
   collectionFeedUrl,
   collectionIndexUrl,
 } from "./content-collection";
-import { pluginUrl, type SitePlugin } from "./plugins";
+import { pluginUrl } from "./plugin-links";
+import type { SitePlugin } from "./plugins";
 import {
   OPENBOT_LOGO_URL,
   OPENBOT_SITE_TITLE,

@@ -1,12 +1,21 @@
 import { contextBridge } from "electron";
 
-function matchChromePageValues(hostArch: string): void {
+const PAGE_PROMPT_REFUSED_MARKER = "openbot:page-prompt-refused";
+
+interface OpenFilePickerOptions {
+  multiple?: boolean;
+  types?: { accept?: Record<string, string | string[]> }[];
+}
+
+function matchChromePageValues(hostArch: string, promptRefusedMarker: string): void {
   const nativesRequest = "matchChromePageValues:natives";
   const onWindows = navigator.userAgent.includes("Windows");
   const onMac = navigator.userAgent.includes("Macintosh");
   const onLinux = navigator.userAgent.includes("Linux");
   const frameWidth = onWindows ? 16 : 0;
   const toolbarHeight = onWindows ? 87 : 85;
+  const promptRefusalsPerInput = 3;
+  const electronPromptError = "prompt() is not supported.";
 
   const isGlobal = (value: Window | null): value is Window & typeof globalThis => {
     try {
@@ -71,11 +80,14 @@ function matchChromePageValues(hostArch: string): void {
     return proxy;
   };
 
-  const wrapGetter = <Owner extends typeof globalThis | HTMLIFrameElement, Key extends keyof Owner & string>(
+  const wrapGetter = <
+    Owner extends typeof globalThis | HTMLIFrameElement | PermissionStatus,
+    Key extends keyof Owner & string,
+  >(
     realm: typeof globalThis,
     owner: Owner,
     key: Key,
-    fix: (value: Owner[Key]) => Owner[Key],
+    fix: (value: Owner[Key], self: unknown) => Owner[Key],
   ): void => {
     const descriptor = Object.getOwnPropertyDescriptor(owner, key);
     const get = descriptor?.get;
@@ -88,7 +100,7 @@ function matchChromePageValues(hostArch: string): void {
         removeTrapFrame(error);
         throw error;
       }
-      return fix(value);
+      return fix(value, self);
     });
     natives.set(wrapped, `get ${key}`);
     Object.defineProperty(owner, key, { ...descriptor, get: wrapped });
@@ -153,6 +165,173 @@ function matchChromePageValues(hostArch: string): void {
       natives.set(silenced, name);
       Object.defineProperty(prototype, name, { ...descriptor, value: silenced });
     }
+  };
+
+  const mayAskForLocation = (target: typeof globalThis): boolean => {
+    const document: Document & { featurePolicy?: { allowsFeature(feature: string): boolean } } = target.document;
+    return target.isSecureContext && document.featurePolicy?.allowsFeature("geolocation") === true;
+  };
+
+  const reportUnansweredLocation = (target: typeof globalThis): void => {
+    if (!("PermissionStatus" in target) || !("Geolocation" in target)) return;
+    const permissionRefused = 1;
+    let refused = false;
+    const geolocation = target.Geolocation.prototype;
+    for (const name of ["getCurrentPosition", "watchPosition"] as const) {
+      const descriptor = Object.getOwnPropertyDescriptor(geolocation, name);
+      if (!descriptor || typeof descriptor.value !== "function") continue;
+      const request = nativeProxy(
+        target,
+        descriptor.value,
+        (method, self: unknown, args: Parameters<Geolocation["getCurrentPosition"]>) => {
+          const [, onError] = args;
+          const watched: typeof args = [...args];
+          if (args.length > 0 && (onError === undefined || onError === null || typeof onError === "function")) {
+            watched[1] = (error) => {
+              if (error.code === permissionRefused) refused = true;
+              onError?.(error);
+            };
+          }
+          try {
+            return method.apply(self, watched);
+          } catch (error) {
+            removeTrapFrame(error);
+            throw error;
+          }
+        },
+      );
+      natives.set(request, name);
+      Object.defineProperty(geolocation, name, { ...descriptor, value: request });
+    }
+    wrapGetter(target, target.PermissionStatus.prototype, "state", (state, self) =>
+      state === "denied" &&
+      !refused &&
+      self instanceof target.PermissionStatus &&
+      self.name === "geolocation" &&
+      mayAskForLocation(target)
+        ? "prompt"
+        : state,
+    );
+  };
+
+  const refusePromptDialogs = (target: typeof globalThis): void => {
+    const descriptor = Object.getOwnPropertyDescriptor(target, "prompt");
+    if (!descriptor || typeof descriptor.value !== "function") return;
+    const warn = target.console.warn.bind(target.console);
+    const functionSource = target.Function.prototype.toString;
+    let refusalsLeft = 0;
+    const allowRefusalsAfterInput = (event: Event): void => {
+      if (event.isTrusted) refusalsLeft = promptRefusalsPerInput;
+    };
+    target.addEventListener("pointerdown", allowRefusalsAfterInput, { capture: true });
+    target.addEventListener("keydown", allowRefusalsAfterInput, { capture: true });
+    const prompt = nativeProxy(target, descriptor.value, () => {
+      if (refusalsLeft > 0) {
+        refusalsLeft -= 1;
+        warn(promptRefusedMarker);
+        return null;
+      }
+      const error = new target.Error(electronPromptError);
+      removeTrapFrame(error);
+      throw error;
+    });
+    natives.set(prompt, "prompt");
+    Object.defineProperty(target, "prompt", { ...descriptor, value: prompt });
+    const restoreAfterFrameSetup = (): void => {
+      const current = Object.getOwnPropertyDescriptor(target, "prompt");
+      if (!current || current.value === prompt || typeof current.value !== "function") return;
+      if (functionSource.call(current.value) !== "function prompt() { [native code] }") return;
+      Object.defineProperty(target, "prompt", { ...current, value: prompt });
+    };
+    target.addEventListener("DOMContentLoaded", restoreAfterFrameSetup, { capture: true, once: true });
+  };
+
+  const readsTopDocument = (target: typeof globalThis): boolean => {
+    try {
+      return Boolean(target.top?.document);
+    } catch {
+      return false;
+    }
+  };
+
+  const acceptedFileTypes = (options: OpenFilePickerOptions | null | undefined): string =>
+    (options?.types ?? [])
+      .flatMap((type) => Object.entries(type.accept ?? {}).flat(2))
+      .filter((type) => type !== "*/*")
+      .join(",");
+
+  const pickedFileHandle = (target: typeof globalThis, file: File): FileSystemFileHandle => {
+    const refuseWrite = () =>
+      target.Promise.reject(
+        new target.DOMException(
+          "The request is not allowed by the user agent or the platform in the current context.",
+          "NotAllowedError",
+        ),
+      );
+    const permission = (descriptor?: { mode?: string }) =>
+      target.Promise.resolve(descriptor?.mode === "readwrite" ? "denied" : "granted");
+    const handle: FileSystemFileHandle = Object.create(target.FileSystemFileHandle.prototype);
+    const methods = {
+      getFile: () => target.Promise.resolve(file),
+      createWritable: refuseWrite,
+      isSameEntry: (other: unknown) => target.Promise.resolve(other === handle),
+      queryPermission: permission,
+      requestPermission: permission,
+    };
+    for (const [name, method] of Object.entries(methods)) natives.set(method, name);
+    for (const [key, value] of Object.entries({ kind: "file", name: file.name, ...methods })) {
+      Object.defineProperty(handle, key, { value, enumerable: true, configurable: true });
+    }
+    return handle;
+  };
+
+  const openFileInputs = new Set<HTMLInputElement>();
+  const pickFilesWithFileInput = (target: typeof globalThis): void => {
+    const descriptor = Object.getOwnPropertyDescriptor(target, "showOpenFilePicker");
+    if (!descriptor || typeof descriptor.value !== "function") return;
+    const native: (options?: OpenFilePickerOptions | null) => Promise<FileSystemFileHandle[]> = descriptor.value;
+    const fileInput = (options: OpenFilePickerOptions | null | undefined): HTMLInputElement | null => {
+      try {
+        const input = target.document.createElement("input");
+        input.type = "file";
+        input.multiple = Boolean(options?.multiple);
+        input.accept = acceptedFileTypes(options);
+        return input;
+      } catch {
+        return null;
+      }
+    };
+    const picker = nativeProxy(target, native, (method, self: unknown, args: [OpenFilePickerOptions?]) => {
+      const permitted = target.navigator.userActivation.isActive && readsTopDocument(target);
+      const input = permitted && (self === undefined || self === target) ? fileInput(args[0]) : null;
+      if (!input) {
+        try {
+          return method.apply(self, args);
+        } catch (error) {
+          removeTrapFrame(error);
+          throw error;
+        }
+      }
+      return new target.Promise<FileSystemFileHandle[]>((resolve, reject) => {
+        openFileInputs.add(input);
+        input.addEventListener("change", () => {
+          openFileInputs.delete(input);
+          resolve(Array.from(input.files ?? [], (file) => pickedFileHandle(target, file)));
+        });
+        input.addEventListener("cancel", () => {
+          openFileInputs.delete(input);
+          reject(
+            new target.DOMException(
+              "Failed to execute 'showOpenFilePicker' on 'Window': The user aborted a request.",
+              "AbortError",
+            ),
+          );
+        });
+        input.click();
+      });
+    });
+    natives.set(picker, "showOpenFilePicker");
+    Object.defineProperty(target, "showOpenFilePicker", { ...descriptor, value: picker });
   };
 
   const debugVendor = 0x9245; // WEBGL_debug_renderer_info.UNMASKED_VENDOR_WEBGL
@@ -279,6 +458,9 @@ function matchChromePageValues(hostArch: string): void {
     if (onMac || onLinux) refusePasskeyDialogs(target);
     refusePrintDialogs(target);
     silenceAppBadge(target);
+    refusePromptDialogs(target);
+    reportUnansweredLocation(target);
+    pickFilesWithFileInput(target);
     if (onLinux) replaceSoftwareGpuName(target);
 
     const chrome = existing ?? {};
@@ -327,4 +509,4 @@ function matchChromePageValues(hostArch: string): void {
   install(globalThis);
 }
 
-contextBridge.executeInMainWorld({ func: matchChromePageValues, args: [process.arch] });
+contextBridge.executeInMainWorld({ func: matchChromePageValues, args: [process.arch, PAGE_PROMPT_REFUSED_MARKER] });

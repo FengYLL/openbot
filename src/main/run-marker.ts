@@ -2,6 +2,7 @@ import { type Dirent, readdirSync, readFileSync, renameSync, rmSync, statSync, w
 import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Option, Schema } from "effect";
+import type { ClosedPeriod } from "../backend/routine-store";
 
 export const RUN_MARKER_FILE = "openbot-run-marker-v1.json";
 const RUN_HEARTBEAT_MS = 60_000;
@@ -74,7 +75,11 @@ export class RunMarker {
     this.#record = record;
   }
 
-  static start(options: RunMarkerOptions): { marker: RunMarker; previous: UncleanExitProperties | null } {
+  static start(options: RunMarkerOptions): {
+    marker: RunMarker;
+    previous: UncleanExitProperties | null;
+    closedPeriod: ClosedPeriod | undefined;
+  } {
     const path = join(options.userDataPath, RUN_MARKER_FILE);
     const read = Effect.runSync(
       Effect.try({
@@ -83,6 +88,7 @@ export class RunMarker {
       }).pipe(Effect.orElseSucceed(() => Option.none<RunMarkerRecord>())),
     );
     const previous = Option.isSome(read) ? uncleanExit(read.value, options) : null;
+    const closedPeriod = Option.isSome(read) ? closedPeriodBefore(read.value, options) : undefined;
     const marker = new RunMarker(path, {
       version: 1,
       appVersion: options.appVersion,
@@ -97,7 +103,7 @@ export class RunMarker {
     marker.#writeNow();
     marker.#heartbeat = setInterval(() => marker.#updateLater({}), RUN_HEARTBEAT_MS);
     marker.#heartbeat.unref();
-    return { marker, previous };
+    return { marker, previous, closedPeriod };
   }
 
   suspend(): void {
@@ -226,6 +232,13 @@ export class RunMarker {
 
 function recordContent(record: RunMarkerRecord): string {
   return `${JSON.stringify(record)}\n`;
+}
+
+function closedPeriodBefore(record: RunMarkerRecord, { now, bootedAt }: RunMarkerOptions): ClosedPeriod | undefined {
+  const stopRecorded = record.state !== "running" || record.osShutdown;
+  const computerRestarted = bootedAt > record.heartbeatAt && !record.sleeping;
+  if (!(stopRecorded || computerRestarted) || record.heartbeatAt >= now) return undefined;
+  return { since: new Date(record.heartbeatAt), until: new Date(now) };
 }
 
 function uncleanExit(record: RunMarkerRecord, options: RunMarkerOptions): UncleanExitProperties | null {

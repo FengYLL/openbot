@@ -383,6 +383,25 @@ export const AgentRunning: Story = {
   render: () => <RunningAgentGallery />,
 };
 
+export const AgentWaitsForProvider: Story = {
+  name: "Agent, provider did not start",
+  render: () => (
+    <NodeGallery
+      status={{ retried: "running", held: "running", again: "running" }}
+      startWait={{
+        retried: { provider: "ChatGPT", retryAt: todayAt(14, 20) },
+        held: { provider: "ChatGPT", retryAt: null },
+        again: { provider: "ChatGPT", retryAt: todayAt(14, 20) },
+      }}
+      results={{ again: [{ id: "earlier-result", at: todayAt(9, 14), value: RESULT }] }}
+    >
+      <AgentNode id="retried" agentId={AGENT} task={TASK} />
+      <AgentNode id="held" agentId={AGENT} task={TASK} />
+      <AgentNode id="again" agentId={AGENT} task={TASK} />
+    </NodeGallery>
+  ),
+};
+
 export const Llm: Story = {
   name: "LLM",
   render: () => (

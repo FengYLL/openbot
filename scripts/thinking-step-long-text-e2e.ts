@@ -3,13 +3,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { MARKDOWN_PREVIEW_SOURCE_LIMIT, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import type { AgentMessage } from "@openbot/ui/data";
 import { createRoot } from "solid-js";
 import {
   parseFinishedChatMarkdown,
   parseStreamingChatMarkdown,
   walkChatMarkdown,
 } from "../apps/mobile/src/features/chat/model/chat-markdown-parser";
-import { turnThinkingSteps } from "../apps/mobile/src/features/chat/model/turn-thinking";
+import { chatTurnSummaries, turnThinkingSteps } from "../apps/mobile/src/features/chat/model/turn-thinking";
 import { createTurnSteps } from "../src/renderer/src/features/conversation/turn-steps";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/thinking-step-long-text-e2e");
@@ -48,6 +49,73 @@ function desktopThought(text: string): string {
   });
 }
 
+interface StepsPlacement {
+  live: string[];
+  listed: Record<string, string[]>;
+  trace: string[];
+  phone: Record<string, number>;
+}
+
+function turnMessage(id: string, second: number, itemType?: string): ConversationMessage {
+  return {
+    id,
+    turnId: "two-replies",
+    author: itemType ? "assistant" : "user",
+    text: id,
+    createdAt: `2026-12-12T10:00:0${second}Z`,
+    status: "completed",
+    ...(itemType ? { itemType } : {}),
+  };
+}
+
+function desktopRows(messages: readonly ConversationMessage[]): AgentMessage[] {
+  const thoughts = messages.filter(({ itemType }) => itemType === "commentary");
+  const thinking: AgentMessage = {
+    id: "thinking",
+    turnId: "two-replies",
+    author: "agent",
+    kind: "thinking",
+    body: "",
+    time: "10:00",
+    items: thoughts.map(({ text }) => text),
+    itemIds: thoughts.map(({ id }) => id),
+    itemCreatedAt: thoughts.map(({ createdAt }) => createdAt),
+  };
+  const replies = messages.flatMap(({ id, itemType, text, createdAt }): AgentMessage[] =>
+    itemType === "final_answer"
+      ? [{ id, turnId: "two-replies", author: "agent", kind: "text", body: text, time: "10:00", createdAt }]
+      : [],
+  );
+  return [thinking, ...replies];
+}
+
+function stepsPlacement(messages: ConversationMessage[], activeTurnId: string | null): StepsPlacement {
+  return createRoot((dispose) => {
+    try {
+      const steps = createTurnSteps({
+        messages: () => desktopRows(messages),
+        lines: () => undefined,
+        activeTurnId: () => activeTurnId,
+        answerShown: () => true,
+      });
+      const replies = messages.filter(({ itemType }) => itemType === "final_answer").map(({ id }) => id);
+      const listed = replies.flatMap((id) => {
+        const list = steps.stepsAbove(id);
+        return list ? [[id, list.map((step) => step.id)] as const] : [];
+      });
+      const phone = chatTurnSummaries(messages, activeTurnId, {}, new Set());
+      return {
+        live: steps.activeSteps().map(({ id }) => id),
+        listed: Object.fromEntries(listed),
+        trace: replies.filter((id) => steps.factsAbove(id) !== undefined),
+        phone: Object.fromEntries([...phone].map(([id, summary]) => [id, summary.steps])),
+      };
+    } finally {
+      dispose();
+    }
+  });
+}
+
 const longThoughts: Record<string, string> = {
   closingTagLines: `I will call the tool now.\n<tool_call>\n${repeated("</tool_call>\n")}`,
   closingTagsInline: `I will call the tool now.\n${repeated("</｜DSML｜invoke>")}`,
@@ -70,10 +138,17 @@ interface CaseReport {
   endsWithEllipsis: boolean;
 }
 
-const report: { limit: number; long: CaseReport[]; short: { text: string; preview: string }[]; passed: boolean } = {
+const report: {
+  limit: number;
+  long: CaseReport[];
+  short: { text: string; preview: string }[];
+  twoReplies: { running?: StepsPlacement; finished?: StepsPlacement };
+  passed: boolean;
+} = {
   limit: MARKDOWN_PREVIEW_SOURCE_LIMIT,
   long: [],
   short: [],
+  twoReplies: {},
   passed: false,
 };
 
@@ -136,6 +211,26 @@ try {
   assert.ok(visibleText.includes("“Hi” Chat"), "The phone lost a quote or a linked thread.");
   const fullMessage = `${"word ".repeat(MARKDOWN_PREVIEW_SOURCE_LIMIT)}last word`;
   assert.ok(markdownPreviewText(fullMessage).endsWith("last word"), "The full Markdown conversion lost the last word.");
+  const running = [
+    turnMessage("question", 0),
+    turnMessage("first thought", 1, "commentary"),
+    turnMessage("opener", 2, "final_answer"),
+    turnMessage("later thought", 3, "commentary"),
+  ];
+  report.twoReplies.running = stepsPlacement(running, "two-replies");
+  assert.deepEqual(report.twoReplies.running, {
+    live: ["later thought"],
+    listed: { opener: ["first thought"] },
+    trace: ["opener"],
+    phone: { opener: 2 },
+  });
+  report.twoReplies.finished = stepsPlacement([...running, turnMessage("final reply", 4, "final_answer")], null);
+  assert.deepEqual(report.twoReplies.finished, {
+    live: [],
+    listed: { "final reply": ["first thought", "later thought"] },
+    trace: ["opener", "final reply"],
+    phone: { "final reply": 2 },
+  });
   report.passed = true;
 } finally {
   mkdirSync(OUT, { recursive: true });

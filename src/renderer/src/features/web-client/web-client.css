@@ -73,9 +73,10 @@
   margin-top: 1px;
 }
 
-.account-login-legal .first-run-consent-notice {
+.sign-in-footer .first-run-consent-notice {
   width: auto;
   margin: 0;
+  text-align: inherit;
 }
 
 .web-consent-row .first-run-choice-improve-pop {

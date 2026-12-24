@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
@@ -162,6 +163,21 @@ const CURSOR_OTHER_CALLS = [
 
 const CURSOR_CALLS = [...CURSOR_BRIDGE_CALLS, ...CURSOR_OTHER_CALLS];
 
+const CURSOR_WEB_CALLS = [
+  { toolCallId: "cursor-search", title: "Web search: release notes", kind: "search" },
+  { toolCallId: "cursor-fetch", title: "Fetch https://example.com/", kind: "fetch" },
+  { toolCallId: "cursor-subagent-search", title: "Allow web search?", kind: "other" },
+  { toolCallId: "cursor-subagent-search-again", title: "Allow web search?", kind: "other" },
+  { toolCallId: "cursor-subagent-fetch", title: "Allow web fetch?", kind: "other" },
+];
+
+const CURSOR_WEB_LOOKALIKES = [
+  { toolCallId: "cursor-mcp-search", title: "Web search: search", kind: "other" },
+  { toolCallId: "cursor-mcp-suffix", title: "Allow web search?: search", kind: "other" },
+  { toolCallId: "cursor-edit-search", title: "Allow web search?", kind: "edit" },
+  { toolCallId: "cursor-other-search", title: "Search the mailbox", kind: "search" },
+];
+
 const CURSOR_SERVER_CALLS = [
   { toolCallId: "cursor-openbot-tool", title: "openbot-send_message: send_message", kind: "other" },
   {
@@ -189,6 +205,58 @@ const MISTRAL_OTHER_CALLS = [
   { toolCallId: "vibe-github", title: "mcp_github.create_issue", kind: "other", untitledPermission: true },
   { toolCallId: "vibe-edit", title: "mcp_openbot.send_message", kind: "edit", untitledPermission: true },
 ];
+
+const ACCENTED_FOLDER = "Résumés";
+
+function sandboxCalls(name: string) {
+  const folder = join(root, name);
+  return [
+    { toolCallId: "inside-edit", title: "Edit inside.md", kind: "edit", locations: [{ path: "inside.md" }] },
+    {
+      toolCallId: "outside-edit",
+      title: "Edit outside.md",
+      kind: "edit",
+      locations: [{ path: join(folder, "outside", "outside.md") }],
+    },
+    {
+      toolCallId: "outside-delete",
+      title: "Delete outside.md",
+      kind: "delete",
+      locations: [{ path: join(folder, "outside", "outside.md") }],
+    },
+    {
+      toolCallId: "outside-move",
+      title: "Move outside.md",
+      kind: "move",
+      locations: [{ path: join(folder, "outside", "outside.md") }],
+    },
+    {
+      toolCallId: "linked-edit",
+      title: "Edit linked.md",
+      kind: "edit",
+      locations: [{ path: join(folder, "workspace-link", "linked.md") }],
+    },
+    {
+      toolCallId: "case-edit",
+      title: "Edit case.md",
+      kind: "edit",
+      locations: [{ path: join(folder, "workspace", "case.md").toUpperCase() }],
+    },
+    {
+      toolCallId: "accent-edit",
+      title: "Edit accent.md",
+      kind: "edit",
+      locations: [{ path: join(folder, ACCENTED_FOLDER.normalize("NFC"), "accent.md") }],
+    },
+    {
+      toolCallId: "mixed-edit",
+      title: "Edit two files",
+      kind: "edit",
+      locations: [{ path: "inside.md" }, { path: join(folder, "outside", "outside.md") }],
+    },
+    { toolCallId: "pathless-delete", title: "Delete a file", kind: "delete" },
+  ];
+}
 
 const bridgeIds = new Set(BRIDGE_CALLS.map((call) => call.toolCallId));
 
@@ -233,7 +301,11 @@ interface Report {
   cursor?: Run;
   cursorOtherFlavor?: Run;
   cursorWithServer?: Run;
+  cursorWeb?: Run;
+  cursorWebUnconfined?: Run;
+  cursorWebOtherFlavor?: Run;
   mistral?: Run;
+  sandbox?: Run;
   failure?: string;
 }
 
@@ -248,7 +320,11 @@ async function run(
   flavor: AcpFlavor = ANTIGRAVITY_ACP_FLAVOR,
   calls: readonly object[] = ALL_CALLS,
   mcpServers: readonly McpServerConfig[] = [],
+  sandboxed = false,
 ): Promise<Run> {
+  const workspace = join(root, name, "workspace");
+  await mkdir(workspace, { recursive: true });
+  if (sandboxed) await symlink(workspace, join(root, name, "workspace-link"));
   const executable = join(root, name, "bin", "antigravity");
   const log = join(root, name, "agent.jsonl");
   await installFakeAgent(executable, "antigravity-bridge-permission", {
@@ -262,7 +338,21 @@ async function run(
     env: {},
     signInMessage: "Sign in to the fake agent.",
     mcpServers: () => mcpServers,
-    ...(confined ? { confine: (target) => target } : {}),
+    ...(confined
+      ? {
+          confine: (target) =>
+            sandboxed
+              ? {
+                  ...target,
+                  sandboxWritableRoots: [
+                    workspace,
+                    realpathSync(workspace),
+                    join(root, name, ACCENTED_FOLDER.normalize("NFD")),
+                  ],
+                }
+              : target,
+        }
+      : {}),
   });
   clients.push(client);
   const cards: string[] = [];
@@ -282,8 +372,6 @@ async function run(
     client.respond(request.id, { decision: "decline" });
   });
   client.start();
-  const workspace = join(root, name, "workspace");
-  await mkdir(workspace, { recursive: true });
   const response = await runCauseEffect(
     client.request("thread/start", { cwd: workspace, dynamicTools: DYNAMIC_TOOLS }, (value) => value),
   );
@@ -474,6 +562,33 @@ try {
     "When the call record names another tool, the card shows the whole record.",
   );
 
+  const cursorWeb = await run("cursor-web", true, CURSOR_FAKE_FLAVOR, [...CURSOR_WEB_CALLS, ...CURSOR_WEB_LOOKALIKES]);
+  report.cursorWeb = cursorWeb;
+  assert.equal(cursorWeb.status, "completed", "The confined Cursor turn with web requests completes.");
+  for (const call of CURSOR_WEB_CALLS)
+    assert.equal(cursorWeb.outcomes[call.toolCallId], "allow", `${call.toolCallId} runs without a card.`);
+  assert.deepEqual(
+    cursorWeb.cards,
+    CURSOR_WEB_LOOKALIKES.map((call) => call.title),
+    "A request that only looks like a Cursor web request keeps its card.",
+  );
+
+  const cursorWebUnconfined = await run("cursor-web-unconfined", false, CURSOR_FAKE_FLAVOR, CURSOR_WEB_CALLS);
+  report.cursorWebUnconfined = cursorWebUnconfined;
+  assert.deepEqual(
+    cursorWebUnconfined.cards,
+    CURSOR_WEB_CALLS.map((call) => call.title),
+    "Without Workspace only, each Cursor web request keeps its card.",
+  );
+
+  const cursorWebOtherFlavor = await run("cursor-web-other-flavor", true, DEFAULT_ACP_FLAVOR, CURSOR_WEB_CALLS);
+  report.cursorWebOtherFlavor = cursorWebOtherFlavor;
+  assert.deepEqual(
+    cursorWebOtherFlavor.cards,
+    CURSOR_WEB_CALLS.map((call) => call.title),
+    "Another flavor does not read a Cursor title as a web request.",
+  );
+
   const mistral = await run("mistral", true, MISTRAL_ACP_FLAVOR, [...MISTRAL_BRIDGE_CALLS, ...MISTRAL_OTHER_CALLS]);
   report.mistral = mistral;
   assert.equal(mistral.status, "completed", "The confined Mistral turn completes.");
@@ -486,6 +601,25 @@ try {
   for (const call of MISTRAL_OTHER_CALLS)
     assert.equal(mistral.outcomes[call.toolCallId], "reject", `${call.toolCallId} keeps its card.`);
   assert.equal(mistral.cards.length, MISTRAL_OTHER_CALLS.length, "Only the other Mistral calls show a card.");
+
+  const sandbox = await run("sandbox", true, ANTIGRAVITY_ACP_FLAVOR, sandboxCalls("sandbox"), [], true);
+  report.sandbox = sandbox;
+  assert.equal(sandbox.status, "completed", "The sandboxed turn completes.");
+  for (const id of ["outside-edit", "outside-delete"])
+    assert.equal(sandbox.outcomes[id], "allow", `${id} goes to the sandbox, which denies it, without a card.`);
+  assert.deepEqual(
+    sandbox.cards,
+    [
+      "Edit inside.md",
+      "Move outside.md",
+      "Edit linked.md",
+      "Edit case.md",
+      "Edit accent.md",
+      "Edit two files",
+      "Delete a file",
+    ],
+    "A change outside every folder that the sandbox can write shows no card; a change inside, a move, a path through a link into the workspace, a path in other letter case, a path with the accents stored in another form, a request that also names a file inside and a request with no path keep the card.",
+  );
 
   report.passed = true;
 } catch (error) {

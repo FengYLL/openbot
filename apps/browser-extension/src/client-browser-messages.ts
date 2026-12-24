@@ -31,6 +31,7 @@ const ACTIONS = [
   "screenshot",
   "click",
   "type",
+  "select",
   "press",
   "scroll",
   "wait_for",
@@ -120,9 +121,19 @@ export function decodeSharingGroupId(value: unknown): number | null {
   return isDynamicRecord(value) && isNumber(value.groupId) ? value.groupId : null;
 }
 
+export const BLANK_PAGE = "about:blank";
+
+export function siteOf(url: string | undefined): string | null {
+  if (!url || !URL.canParse(url)) return null;
+  const { origin } = new URL(url);
+  return /^https?:/u.test(origin) ? origin : null;
+}
+
 export function sanitizePresenceUrl(url: string): string {
+  if (url === BLANK_PAGE) return url;
   if (!url || !URL.canParse(url)) return "";
   const parsed = new URL(url);
+  if (parsed.protocol === "blob:") return siteOf(url) ? `blob:${parsed.origin}` : "";
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
   parsed.search = "";
   parsed.hash = "";

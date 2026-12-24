@@ -6,6 +6,7 @@ import {
   type AgentTasksSnapshot,
   type AgentTaskWindow,
   type AgentWaitsSnapshot,
+  type ArchivedAgentTaskIds,
   type ArchivedAgentTasksPage,
   type AttachmentDownloadProgress,
   type AttachmentImportProgress,
@@ -25,6 +26,7 @@ import {
   isAgentTasksSnapshot,
   isAgentTaskWindow,
   isAgentWaitsSnapshot,
+  isArchivedAgentTaskIds,
   isArchivedAgentTasksPage,
   isAttachmentSummary,
   isConversationMessage,
@@ -248,6 +250,11 @@ export function decodeAgentTasks(value: unknown): AgentTasksSnapshot {
   if (!isAgentTasksSnapshot(value)) {
     throw new Error("Invalid task list response.");
   }
+  return value;
+}
+
+export function decodeArchivedAgentTaskIds(value: unknown): ArchivedAgentTaskIds {
+  if (!isArchivedAgentTaskIds(value)) throw new Error("OpenBot returned an invalid thread archive response.");
   return value;
 }
 

@@ -1,4 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
+import { isAgentProviderRef } from "@openbot/contracts/agent-providers";
+import { claudeAsideNotesWithLaterNote, isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import {
   AGENT_EXCHANGE_ITEM_TYPE,
   AGENT_WELCOME_ITEM_TYPE,
@@ -22,6 +24,19 @@ import {
   requiredStringColumn,
 } from "./database-rows";
 
+const RESET_MEMO_THREADS = 4096;
+const PROGRESS_NOTE_SCAN = 1_000;
+const NOTE_CANDIDATE = `(item_type = 'commentary' AND author = 'assistant'
+  AND (message_id GLOB '*:narration:*' OR message_id GLOB '*:assistant*' OR message_id GLOB '*:text:*'
+    OR message_id GLOB 'msg_*')
+  AND message_id NOT GLOB '*:silent' AND json_extract(message_json, '$.status') <> 'streaming'
+  AND TRIM(json_extract(message_json, '$.text'), char(9, 10, 13, 32)) <> '')`;
+
+interface ThreadReset {
+  readonly sequence: number;
+  readonly messageId: string | null;
+}
+
 export interface AgentHistorySelection {
   before?: string;
   messageId?: string;
@@ -31,7 +46,13 @@ export interface AgentHistorySelection {
   acrossResets?: boolean;
   activeUserMessages?: boolean;
   excludeRoutineReports?: boolean;
+  progressNotes?: boolean;
   limit: number;
+}
+
+export interface TurnProgressNote {
+  readonly id: string;
+  readonly text: string;
 }
 
 export class HistoryReferenceUnavailable extends Error {
@@ -42,15 +63,15 @@ export class HistoryReferenceUnavailable extends Error {
 
 export class AgentHistoryQueries {
   readonly #core: DatabaseCore;
-  readonly #lastReset = new WeakMap<DatabaseSync, { threadId: string; sequence: number; messageId: string | null }>();
+  readonly #lastResets = new WeakMap<DatabaseSync, Map<string, ThreadReset>>();
 
   constructor(core: DatabaseCore) {
     this.#core = core;
   }
 
   #resetMessageId(threadId: string, sequence: number | null): string | null {
-    const previous = this.#lastReset.get(this.#core.connection);
-    if (previous?.threadId === threadId && sequence === previous.sequence) return previous.messageId;
+    const previous = this.#lastResets.get(this.#core.connection)?.get(threadId);
+    if (previous && sequence === previous.sequence) return previous.messageId;
     const reset = databaseRow(
       this.#core
         .statement(
@@ -62,17 +83,24 @@ export class AgentHistoryQueries {
         .get(threadId, CONTEXT_RESET_ITEM_TYPE),
     );
     const resetMessageId = reset ? requiredStringColumn(reset, "message_id") : null;
-    if (sequence !== null)
-      this.#lastReset.set(this.#core.connection, { threadId, sequence, messageId: resetMessageId });
+    if (sequence !== null) this.#rememberReset(threadId, { sequence, messageId: resetMessageId });
     return resetMessageId;
+  }
+
+  #rememberReset(threadId: string, reset: ThreadReset): void {
+    const connection = this.#core.connection;
+    const resets = this.#lastResets.get(connection) ?? new Map<string, ThreadReset>();
+    if (resets.size >= RESET_MEMO_THREADS) resets.clear();
+    resets.set(threadId, reset);
+    this.#lastResets.set(connection, resets);
   }
 
   read(agentId: string, threadId: string, selection: AgentHistorySelection) {
     const owner = databaseRow(
       this.#core
         .statement(
-          `SELECT (SELECT MAX(sequence) FROM sync_message_changes WHERE scope = 'thread' AND owner_id = ?) AS sequence
-       FROM projection_threads WHERE thread_id = ? AND agent_id = ?`,
+          `SELECT (SELECT MAX(sequence) FROM sync_message_changes WHERE scope = 'thread' AND owner_id = ?) AS sequence,
+         active_turn_id FROM projection_threads WHERE thread_id = ? AND agent_id = ?`,
         )
         .get(threadId, threadId, agentId),
     );
@@ -109,13 +137,14 @@ export class AgentHistoryQueries {
     const anchorMessageId = anchor ? requiredStringColumn(anchor, "message_id") : null;
     const messageId = selection.messageId === undefined ? null : anchorMessageId;
     const before = selection.before === undefined ? null : anchorMessageId;
-    const rows = databaseRows(
-      this.#core
-        .statement(`${cte}
-      SELECT message_json,
-        COALESCE((${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM boundary), 0) AS before_reset,
-        (SELECT provider_session_id FROM projection_turns WHERE thread_id = ? AND turn_id = json_extract(allowed.message_json, '$.turnId')) AS provider_session_id
-      FROM allowed WHERE (author IN ('user', 'assistant', 'agent') OR (? AND author = 'system'
+    const keptBindings = [
+      selection.outgoing ? 1 : 0,
+      selection.notices ? 1 : 0,
+      selection.activeUserMessages ? 1 : 0,
+      selection.author ?? null,
+      selection.author ?? null,
+    ];
+    const kept = `((author IN ('user', 'assistant', 'agent') OR (? AND author = 'system'
           AND item_type = '${AGENT_EXCHANGE_ITEM_TYPE}' AND json_extract(message_json, '$.exchange.direction') = 'outgoing')
           OR (? AND author = 'system' AND item_type IN ('${NO_ANSWER_NOTICE_ITEM_TYPE}', '${TURN_FAILURE_NOTICE_ITEM_TYPE}')))
         AND COALESCE(item_type, '') NOT IN ('commentary', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
@@ -123,31 +152,94 @@ export class AgentHistoryQueries {
           OR (? AND author = 'user' AND json_extract(message_json, '$.source') = 'user'
             AND json_extract(message_json, '$.delivery.status') IN ('starting', 'running')))
         AND (? IS NULL OR author = ?)
-        ${selection.excludeRoutineReports ? `AND message_id NOT GLOB '${routineReportMessageId("*")}'` : ""}
-        ${messageId ? "AND message_id = ?" : ""}
-        ${before ? `AND (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?)` : ""}
+        ${selection.excludeRoutineReports ? `AND message_id NOT GLOB '${routineReportMessageId("*")}'` : ""})`;
+    const rowOrder = (comparison: "<" | ">=") =>
+      `AND (${ORDER_KEY_COLUMNS}) ${comparison} (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?)`;
+    const range = `${messageId ? "AND message_id = ?" : ""} ${before ? rowOrder("<") : ""}`;
+    const rangeBindings = [...(messageId ? [messageId] : []), ...(before ? [before] : [])];
+    const activeTurnId = optionalStringColumn(owner, "active_turn_id");
+    const oldest =
+      selection.progressNotes && !messageId
+        ? databaseRow(
+            this.#core
+              .statement(
+                `${cte} SELECT message_id FROM allowed WHERE ${kept} ${range} ORDER BY ${ORDER_KEY_DESC} LIMIT 1 OFFSET ?`,
+              )
+              .get(...bindings, ...keptBindings, ...rangeBindings, selection.limit - 1),
+          )
+        : null;
+    const limit = selection.limit + (selection.progressNotes ? PROGRESS_NOTE_SCAN : 0);
+    const rows = databaseRows(
+      this.#core
+        .statement(`${cte}
+      SELECT message_id, message_json, item_type,
+        COALESCE((${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM boundary), 0) AS before_reset,
+        (SELECT provider_session_id FROM projection_turns WHERE thread_id = ? AND turn_id = json_extract(allowed.message_json, '$.turnId')) AS provider_session_id
+      FROM allowed WHERE (${kept} ${selection.progressNotes ? `OR (${NOTE_CANDIDATE} AND json_extract(message_json, '$.turnId') IS NOT ?)` : ""})
+        ${range} ${oldest ? rowOrder(">=") : ""}
       ORDER BY ${ORDER_KEY_DESC} LIMIT ?`)
         .all(
           ...bindings,
           threadId,
-          selection.outgoing ? 1 : 0,
-          selection.notices ? 1 : 0,
-          selection.activeUserMessages ? 1 : 0,
-          selection.author ?? null,
-          selection.author ?? null,
-          ...(messageId ? [messageId] : []),
-          ...(before ? [before] : []),
-          selection.limit,
+          ...keptBindings,
+          ...(selection.progressNotes ? [activeTurnId] : []),
+          ...rangeBindings,
+          ...(oldest ? [requiredStringColumn(oldest, "message_id")] : []),
+          limit,
         ),
     );
+    const turnNotes = new Map<string, ReadonlySet<string>>();
+    const isShownNote = (messageId: string, turnId: string | undefined): boolean => {
+      if (turnId === undefined) return false;
+      const ids = turnNotes.get(turnId) ?? new Set(this.turnProgressNotes(threadId, turnId).map((note) => note.id));
+      turnNotes.set(turnId, ids);
+      return ids.has(messageId);
+    };
+    const last = selection.progressNotes && rows.length === limit ? rows.at(-1) : undefined;
     return {
       resetMessageId,
-      messages: rows.map((row) => ({
-        message: decodeConversationMessageJson(requiredStringColumn(row, "message_json")),
-        providerSessionId: optionalStringColumn(row, "provider_session_id"),
-        beforeReset: requiredNumberColumn(row, "before_reset") === 1,
-      })),
+      notesCutAt: last ? requiredStringColumn(last, "message_id") : null,
+      messages: rows.flatMap((row) => {
+        const message = decodeConversationMessageJson(requiredStringColumn(row, "message_json"));
+        const progressNote = optionalStringColumn(row, "item_type") === "commentary";
+        if (progressNote && !isShownNote(message.id, message.turnId)) return [];
+        return [
+          {
+            message,
+            providerSessionId: optionalStringColumn(row, "provider_session_id"),
+            beforeReset: requiredNumberColumn(row, "before_reset") === 1,
+            progressNote,
+          },
+        ];
+      }),
     };
+  }
+
+  turnProgressNotes(threadId: string, turnId: string): TurnProgressNote[] {
+    const turn = databaseRow(
+      this.#core
+        .statement(
+          `SELECT thread.active_turn_id, (SELECT session.provider FROM projection_turns AS turn
+            JOIN projection_provider_sessions AS session ON session.id = turn.provider_session_id
+            WHERE turn.turn_id = ?) AS provider
+          FROM projection_threads AS thread WHERE thread.thread_id = ?`,
+        )
+        .get(turnId, threadId),
+    );
+    if (!turn || optionalStringColumn(turn, "active_turn_id") === turnId) return [];
+    const session = optionalStringColumn(turn, "provider");
+    const provider = isAgentProviderRef(session) ? session : "codex";
+    const notes = databaseRows(
+      this.#core
+        .statement(
+          `SELECT message_id, json_extract(message_json, '$.text') AS text
+          FROM projection_thread_messages INDEXED BY thread_messages_turn
+          WHERE thread_id = ? AND turn_id = ? AND ${NOTE_CANDIDATE} ORDER BY created_at, ordinal, message_id`,
+        )
+        .all(threadId, turnId),
+    ).map((row) => ({ id: requiredStringColumn(row, "message_id"), text: requiredStringColumn(row, "text") }));
+    const asides = claudeAsideNotesWithLaterNote(notes.map((note) => note.id));
+    return notes.filter((note) => isNarrationItemId(note.id, provider) || asides.has(note.id));
   }
 
   turnTrace(threadId: string, turnId: string): ConversationTurnTrace | null {

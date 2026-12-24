@@ -7,10 +7,45 @@ import {
   type AppSetupState,
   type ClientAgentModelOption,
   defaultProviderModel,
+  firstChatModel,
   PICKER_PROVIDERS,
+  type SaveSetupInput,
 } from "@openbot/contracts/ipc";
 
-export type CreationPreference = Pick<AppSetupState, "preferredProvider" | "preferredModel">;
+export type CreationPreference = Omit<AppSetupState, "completed">;
+
+export function savedCreationDefault(
+  previous: CreationPreference | null | undefined,
+  provider: AgentProviderId,
+  model?: AgentModelId | null,
+  effort?: AgentReasoningEffort,
+): SaveSetupInput {
+  const kept = previous?.preferredProvider === provider ? previous : null;
+  const preferredModel = model === undefined ? (kept?.preferredModel ?? null) : model;
+  const keptEffort = kept?.preferredModel === preferredModel ? kept.preferredReasoningEffort : undefined;
+  const preferredReasoningEffort = preferredModel === null ? undefined : (effort ?? keptEffort);
+  return {
+    preferredProvider: provider,
+    preferredModel,
+    ...(preferredReasoningEffort === undefined ? {} : { preferredReasoningEffort }),
+  };
+}
+
+export function savedDefaultRuns(
+  { preferredProvider: provider }: CreationPreference,
+  models: readonly ClientAgentModelOption[] | undefined,
+  status: AgentStatus,
+  runsSavedEndpoint: boolean,
+): boolean {
+  if (!provider) return false;
+  if (provider === "acp") return true;
+  const row = status.providers?.find((item) => item.id === provider);
+  if (!row) return true;
+  if (row.off) return false;
+  if (row.state === "checking" || row.state === "not-started" || runsSavedEndpoint) return true;
+  if (row.state !== "available") return false;
+  return !models || models.some((model) => model.provider === provider && model.listing !== "kept");
+}
 
 export interface CreationModelChoice {
   provider: AgentProviderId;
@@ -52,9 +87,15 @@ export function resolveCreationModel(
     if (options.length === 0) continue;
     if (provider === preferred && setup?.preferredModel) {
       const kept = options.find((option) => option.id === setup.preferredModel);
-      if (kept) return { provider, model: kept.id };
+      const effort = setup.preferredReasoningEffort;
+      if (kept)
+        return {
+          provider,
+          model: kept.id,
+          ...(effort && kept.supportedReasoningEfforts.includes(effort) ? { reasoningEffort: effort } : {}),
+        };
     }
-    const fallback = options.find((option) => option.id === defaultProviderModel(provider)) ?? options[0];
+    const fallback = options.find((option) => option.id === defaultProviderModel(provider)) ?? firstChatModel(options);
     if (fallback) return { provider, model: fallback.id };
   }
   return null;

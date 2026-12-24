@@ -1,7 +1,8 @@
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-preview-edit-v1";
 import { withWholePromptText } from "@openbot/team-client/runtime-attention";
 import type { QuestionPromptComposerAnswer } from "@openbot/ui/components/QuestionPromptBubble";
-import { createMemo, Loading, Show } from "solid-js";
+import { CardAgent } from "@openbot/ui/features/conversation/CardAgent";
+import { createMemo, Loading, Show, untrack } from "solid-js";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { QuestionPromptBubble, UiBlockPrompt } from "./conversation-cards";
@@ -19,7 +20,10 @@ export function ConversationQuestionPrompt(props: {
     openExternalMessageUrl,
     keepUnsentPromptAnswer,
     keepTypedPromptAnswers,
-    typedPromptAnswersOfOpenPrompt,
+    typedPromptAnswersKey,
+    typedPromptAnswersOf,
+    keepConfirmingAction,
+    confirmingActionOfOpenPrompt,
   } = useConversationViewScope();
   let cachedPrompt: { key: string; prompt: NonNullable<ConversationProps["prompt"]> } | null = null;
   const promptKey = (prompt: NonNullable<ConversationProps["prompt"]>) =>
@@ -49,44 +53,51 @@ export function ConversationQuestionPrompt(props: {
         };
         const presentResolution = () =>
           view.onPromptResolutionPresented?.(entry.prompt.agentId, entry.prompt.turnId, entry.prompt.requestId);
+        const answersKey = untrack(() => typedPromptAnswersKey(entry.key));
         const keepDrafts = (drafts: Record<string, string> | undefined) => {
-          if (keyedPrompt() === entry) keepTypedPromptAnswers(drafts);
+          if (drafts === undefined || keyedPrompt() === entry) keepTypedPromptAnswers(answersKey, drafts);
         };
         return (
-          <Loading>
-            <Show
-              when={pendingPromptBlock()}
-              fallback={
-                <QuestionPromptBubble
-                  questions={shownQuestions()}
-                  elementRef={(element) => props.elementRef?.(element)}
-                  registerComposerAnswer={props.registerComposerAnswer}
-                  drafts={typedPromptAnswersOfOpenPrompt()}
-                  onDraftsChange={keepDrafts}
-                  sendShortcut={deviceSendShortcut(view.platform)}
-                  onSubmit={answer}
-                  onResolutionPresented={presentResolution}
-                  onOpenLink={(url) => void openExternalMessageUrl(url)}
-                />
-              }
-            >
-              {(block) => (
-                <UiBlockPrompt
-                  block={block()}
-                  agents={view.agents}
-                  agentId={entry.prompt.agentId}
-                  onSelectAgent={view.onSelectAgent}
-                  onOpenLink={(url) => void openExternalMessageUrl(url)}
-                  elementRef={(element) => props.elementRef?.(element)}
-                  onAnswer={answer}
-                  canEditPreview={serverSupportsCapability(view.server, UI_BLOCK_PREVIEW_EDIT_CAPABILITY)}
-                  onUnsentPreviewChange={keepUnsentPromptAnswer}
-                  onUnsavedKeyChange={props.onUnsavedKeyChange}
-                  onAnswered={presentResolution}
-                />
-              )}
-            </Show>
-          </Loading>
+          <CardAgent agent={view.agents.find((agent) => agent.id === entry.prompt.agentId)}>
+            <Loading>
+              <Show
+                when={pendingPromptBlock()}
+                fallback={
+                  <QuestionPromptBubble
+                    questions={shownQuestions()}
+                    elementRef={(element) => props.elementRef?.(element)}
+                    registerComposerAnswer={props.registerComposerAnswer}
+                    drafts={typedPromptAnswersOf(entry.key)}
+                    onDraftsChange={keepDrafts}
+                    sendShortcut={deviceSendShortcut(view.platform)}
+                    onSubmit={answer}
+                    onResolutionPresented={presentResolution}
+                    onOpenLink={(url) => void openExternalMessageUrl(url)}
+                  />
+                }
+              >
+                {(block) => (
+                  <UiBlockPrompt
+                    block={block()}
+                    agents={view.agents}
+                    threads={view.threads}
+                    agentId={entry.prompt.agentId}
+                    onSelectAgent={view.onSelectAgent}
+                    onOpenLink={(url) => void openExternalMessageUrl(url)}
+                    elementRef={(element) => props.elementRef?.(element)}
+                    onAnswer={answer}
+                    canEditPreview={serverSupportsCapability(view.server, UI_BLOCK_PREVIEW_EDIT_CAPABILITY)}
+                    answersAsMember={view.server?.kind === "remote" && view.server.role === "member"}
+                    onUnsentPreviewChange={keepUnsentPromptAnswer}
+                    confirmingActionId={confirmingActionOfOpenPrompt()}
+                    onConfirmingChange={keepConfirmingAction}
+                    onUnsavedKeyChange={props.onUnsavedKeyChange}
+                    onAnswered={presentResolution}
+                  />
+                )}
+              </Show>
+            </Loading>
+          </CardAgent>
         );
       }}
     </Show>

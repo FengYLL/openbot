@@ -8,6 +8,8 @@ export const messages = {
   "error.email.auth": "Le serveur de messagerie n’accepte pas ce nom d’utilisateur et ce mot de passe.",
   "error.email.appPassword":
     "Ce fournisseur exige un mot de passe d’application, pas votre mot de passe habituel. Créez un mot de passe d’application dans les réglages de votre compte et utilisez-le ici.",
+  "error.email.appPasswordRefused":
+    "Le fournisseur n’a pas accepté le nom d’utilisateur ou le mot de passe d’application. Vérifiez les deux : un mot de passe habituel ne fonctionne pas, et le nom d’utilisateur dans « Réglages du serveur » peut être différent de votre adresse e-mail.",
   "error.email.oauthOnly":
     "Ce fournisseur accepte uniquement sa propre connexion, pas un mot de passe. OpenBot ne peut pas encore s’y connecter.",
   "error.email.network":

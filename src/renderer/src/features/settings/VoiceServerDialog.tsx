@@ -9,7 +9,13 @@ import {
   type VoiceServerRoutes,
   type VoiceServerSettings,
 } from "@openbot/contracts/ipc";
-import { fitVoiceServerRoutes, shortVoiceServerModel } from "@openbot/contracts/voice-server";
+import {
+  fitVoiceServerRoutes,
+  shortVoiceServerModel,
+  voiceServerModelChoices,
+  voiceServerSpeechChoice,
+  voiceServerVoiceChoices,
+} from "@openbot/contracts/voice-server";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
@@ -101,6 +107,7 @@ function createServerForm(
       draft.known = {
         transcription: [...result.models.transcription],
         speech: [...result.models.speech],
+        other: [...result.models.other],
         voices: [...result.models.voices],
       };
       draft.routes = fitVoiceServerRoutes(draft.routes, result.models);
@@ -191,12 +198,15 @@ interface RoutesProps {
 function RouteLines(props: RoutesProps) {
   const { t } = useText();
   const keep = (value: string) => value;
+  const chooseSpeechModel = (routes: VoiceServerRoutes, model: string | null) =>
+    Object.assign(routes, voiceServerSpeechChoice(props.models, model, routes.voice));
   return (
     <ItemGroup class="settings-modal-card">
       <For each={ROUTES}>
         {(entry) => {
           const speech = entry.capability === "speech";
-          const models = () => (speech ? props.models.speech : props.models.transcription);
+          const choices = () => voiceServerModelChoices(props.models, entry.capability);
+          const models = () => choices().options;
           const available = () => models().length > 0;
           const on = () => available() && (speech ? props.routes.speech : props.routes.dictation);
           const model = () => (speech ? props.routes.speechModel : props.routes.transcriptionModel);
@@ -204,21 +214,26 @@ function RouteLines(props: RoutesProps) {
           const locked = () => props.disabled || !available();
           const setOn = (next: boolean) =>
             props.setRoutes((routes) => {
-              if (speech) routes.speech = next;
-              else routes.dictation = next;
+              if (speech) {
+                routes.speech = next;
+                chooseSpeechModel(routes, routes.speechModel ?? models()[0] ?? null);
+              } else {
+                routes.dictation = next;
+                routes.transcriptionModel ??= models()[0] ?? null;
+              }
             });
           const setModel = (next: string) =>
             props.setRoutes((routes) => {
-              if (speech) routes.speechModel = next;
+              if (speech) chooseSpeechModel(routes, next);
               else routes.transcriptionModel = next;
             });
           return (
             <div class="voice-server-line">
               <div class="voice-server-name">
                 <Text variant="label">{t(entry.label)}</Text>
-                <Show when={!available()}>
+                <Show when={!available() || choices().other}>
                   <Text variant="caption" tone="secondary">
-                    {t("settings.voice.server.route.missing")}
+                    {t(available() ? "settings.voice.server.route.other" : "settings.voice.server.route.missing")}
                   </Text>
                 </Show>
               </div>
@@ -238,7 +253,7 @@ function RouteLines(props: RoutesProps) {
                   <div class="voice-server-voice">
                     <OptionSelect
                       label={t("settings.voice.server.route.voice")}
-                      options={props.models.voices}
+                      options={voiceServerVoiceChoices(props.models, props.routes.speechModel)}
                       value={props.routes.voice}
                       disabled={props.disabled}
                       mount={props.mount}

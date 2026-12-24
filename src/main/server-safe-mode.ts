@@ -6,7 +6,7 @@ import type { ServerSafeModeReason } from "@openbot/contracts/team-protocol/serv
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Schema, Scope } from "effect";
-import { app, session } from "electron";
+import { app } from "electron";
 import { createCentralAuthManager } from "./account-service-access";
 import { isFinalClientError } from "./central-auth-manager";
 import { readSignalHomeChoice, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
@@ -88,7 +88,7 @@ const open = Effect.fn("ServerSafeMode.open")(function* (options: ServerSafeMode
     .issueRemoteHostTicket(identity.serverId, { preferredSignalHome })
     .pipe(Effect.mapError(unavailable));
 
-  if (!session.defaultSession.protocol.isProtocolHandled("openbot-app")) configureApplicationProtocol();
+  configureApplicationProtocol();
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const bridge = yield* Effect.acquireRelease(
     Effect.sync(

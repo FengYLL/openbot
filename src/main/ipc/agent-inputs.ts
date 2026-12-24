@@ -1,4 +1,4 @@
-import { CHAT_VISUAL_PAGE_LIMIT } from "@openbot/contracts/chat-visual";
+import { PAGE_FILE_LIMIT } from "@openbot/contracts/chat-visual";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AcknowledgeFailedTurnInput,
@@ -6,6 +6,7 @@ import {
   type AgentMemoryArchiveInput,
   type AgentMemorySelectionChange,
   type AgentTaskInput,
+  type ArchiveAgentTasksInput,
   agentThreadTitle,
   type BranchAgentTaskInput,
   type CancelAgentWaitInput,
@@ -110,6 +111,8 @@ import {
 } from "@openbot/contracts/ipc";
 import { isBoolean, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { AGENT_ACTIVE_QUEUES_LIMIT } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
+import { agentFirstRequest } from "@openbot/contracts/team-protocol/agent-first-request-v1";
+import { AGENT_THREADS_ARCHIVE_LIMIT } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { approvalAnswerScope } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { decodeQueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -153,7 +156,7 @@ export function parseAttachmentId(value: unknown): string {
 }
 
 export function parsePreviewPageHtml(value: unknown): string {
-  if (typeof value !== "string" || value.length > CHAT_VISUAL_PAGE_LIMIT) throw new Error("Invalid preview page.");
+  if (typeof value !== "string" || value.length > PAGE_FILE_LIMIT) throw new Error("Invalid preview page.");
   return value;
 }
 
@@ -255,6 +258,11 @@ export function parseSidebarLayoutAction(value: unknown): SidebarLayoutAction {
 
 export function parseCreateAgent(value: unknown): CreateAgentInput {
   if (!isObject(value)) throw new Error("Invalid agent creation request.");
+  if (value.setupGuide !== undefined && (value.setupGuide !== true || value.name !== "OpenBot")) {
+    throw new Error("Invalid setup agent.");
+  }
+  if (value.quietStart !== undefined && value.quietStart !== true) throw new Error("Invalid quiet start.");
+  const firstRequest = agentFirstRequest(value);
   const avatarHue = value.avatarHue;
   if (!isAvatarSeed(value.avatarSeed)) throw new Error("Invalid avatar seed.");
   if (avatarHue !== null && !isAvatarHue(avatarHue)) throw new Error("Invalid avatar hue.");
@@ -262,13 +270,18 @@ export function parseCreateAgent(value: unknown): CreateAgentInput {
   if (avatarColor !== undefined && avatarColor !== null && !isAvatarColor(avatarColor)) {
     throw new Error("Invalid avatar color.");
   }
+  if (!isString(value.description)) throw new Error("Invalid description.");
+  if (value.description.length > INPUT_LIMITS.agentDescription) throw new Error("description is too long.");
   const result: CreateAgentInput = {
+    ...(value.setupGuide ? { setupGuide: true } : {}),
+    ...(value.quietStart ? { quietStart: true } : {}),
     name: requireString(value.name, "name", INPUT_LIMITS.agentName),
-    description: requireString(value.description, "description", INPUT_LIMITS.agentDescription),
+    description: value.description,
     avatarSeed: value.avatarSeed,
     avatarHue,
     ...(avatarColor === undefined ? {} : { avatarColor }),
     initialMessage: requireString(value.initialMessage, "initialMessage", INPUT_LIMITS.messageText),
+    ...firstRequest,
   };
   if (value.provider !== undefined) {
     if (!isAgentProvider(value.provider)) throw new Error("Invalid agent provider.");
@@ -548,10 +561,11 @@ export function parseReadConversationPage(value: unknown): ReadConversationPageI
 }
 
 export function parseOpenMessageLink(value: unknown): OpenMessageLinkInput {
-  if (!isObject(value)) throw new Error("Invalid message link request.");
+  if (!isObject(value) || typeof value.showSource !== "boolean") throw new Error("Invalid message link request.");
   return {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     url: requireString(value.url, "URL", INPUT_LIMITS.browserUrl),
+    showSource: value.showSource,
   };
 }
 
@@ -706,6 +720,15 @@ export function parseListArchivedAgentTasks(value: unknown): ListArchivedAgentTa
   return {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     before: value.before === null ? null : { updatedAt: value.before.updatedAt, threadId: value.before.threadId },
+  };
+}
+
+export function parseArchiveAgentTasks(value: unknown): ArchiveAgentTasksInput {
+  if (!isObject(value) || !Array.isArray(value.taskIds) || value.taskIds.length > AGENT_THREADS_ARCHIVE_LIMIT)
+    throw new Error("Invalid task request.");
+  return {
+    agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
+    taskIds: value.taskIds.map((taskId) => requireString(taskId, "taskId", INPUT_LIMITS.identifier)),
   };
 }
 
@@ -918,6 +941,9 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
         ...(providerAccountId === undefined ? {} : { providerAccountId }),
         ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
       })),
+      ...(value.backupModels.switchAtPercentLeft === undefined
+        ? {}
+        : { switchAtPercentLeft: value.backupModels.switchAtPercentLeft }),
     };
   }
   if (value.leaveUsageLimit !== undefined) {
@@ -1050,6 +1076,7 @@ export function parseOpenAttachment(value: unknown): OpenAttachmentInput {
     attachmentId: requireString(value.attachmentId, "attachmentId"),
     action: value.action,
     ...(isNumber(value.size) ? { size: value.size } : {}),
+    ...(isString(value.name) ? { name: value.name.slice(0, INPUT_LIMITS.attachmentName) } : {}),
   };
 }
 

@@ -13,6 +13,10 @@ export const messages = {
     "Le serveur de {provider} est occupé ou en erreur. Nouvelle tentative {attempt} sur {maxAttempts}.",
   "status.provider.retryUnreachableAgain": "{provider} ne peut pas se connecter à son serveur et réessaie.",
   "status.provider.retryServerErrorAgain": "Le serveur de {provider} est occupé ou en erreur. {provider} réessaie.",
+  "status.provider.retryNow": "Nouvel essai avec {provider}…",
+  "status.provider.retryEmptyAnswer":
+    "Le modèle a envoyé une réponse vide à {provider}. Nouvelle tentative {attempt} sur {maxAttempts}.",
+  "status.provider.retryEmptyAnswerAgain": "Le modèle a envoyé une réponse vide à {provider}. {provider} réessaie.",
   "status.provider.modelRetryUnreachable":
     "{provider} ne peut pas se connecter au fournisseur du modèle. Nouvel essai : tentative {attempt}.",
   "status.provider.modelRetryServerError":

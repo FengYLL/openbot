@@ -1,59 +1,39 @@
-import type { UiBlockState, UiBlockStatus } from "@openbot/contracts/ui-blocks";
-import {
-  Badge,
-  Bubble,
-  BubbleContent,
-  Button,
-  Check,
-  CircleCheck,
-  Clock3,
-  LoaderCircle,
-  Spinner,
-  X,
-} from "@openbot/ui";
+import type { UiBlockState } from "@openbot/contracts/ui-blocks";
+import { Bubble, BubbleContent, Button, ChevronRight, Spinner } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { children, createUniqueId, Match, Show, Switch, untrack } from "solid-js";
+import { children, createSignal, createUniqueId, Show, untrack } from "solid-js";
 import { useText } from "../../../text";
-import { cx } from "../../../utils";
+import { useCardAccent } from "../CardAgent";
+import { type ClosedUiBlockStatus, StatusMark } from "./card-status";
+import { UiBlockActions } from "./UiBlockActions";
 
 export interface UiBlockCardProps extends Pick<UiBlockState, "status"> {
   title?: JSX.Element | undefined;
   subtitle?: JSX.Element | undefined;
   outcome?: string | undefined;
   icon?: JSX.Element | undefined;
+  report?: boolean | undefined;
   danger?: boolean | undefined;
   busy?: boolean | undefined;
   waiting?: boolean | undefined;
   waitingLabel?: string | undefined;
-  outcomeBadge?: boolean | undefined;
   outcomeIcon?: JSX.Element | undefined;
-  answerInBody?: boolean | undefined;
   error?: string | undefined;
   onSkip?: (() => void) | undefined;
+  onOpen?: ((trigger: HTMLElement) => void) | undefined;
+  openLabel?: string | undefined;
   actions?: JSX.Element | undefined;
-  inlineActions?: boolean | undefined;
   footerStart?: JSX.Element | undefined;
   class?: string | undefined;
   elementRef?: ((element: HTMLElement) => void) | undefined;
   children?: JSX.Element;
 }
 
-const outcomes = {
-  answered: { key: "uiBlock.status.answered", icon: CircleCheck },
-  expired: { key: "uiBlock.outcome.expired", icon: Clock3 },
-  closed: { key: "uiBlock.outcome.closed", icon: X },
+const outcomeKeys = {
+  answered: "uiBlock.status.answered",
+  expired: "uiBlock.outcome.expired",
+  closed: "uiBlock.outcome.closed",
 } as const;
-
-function OutcomeLine(props: { status: Exclude<UiBlockStatus, "pending">; text: string }) {
-  const Icon = outcomes[props.status].icon;
-  const className = () => (props.status === "answered" ? "ui-block-outcome-check" : "");
-  return (
-    <p data-status={props.status} class="ui-block-outcome">
-      <Icon class={className()} aria-hidden="true" />
-      <span class="ui-block-outcome-text">{props.text}</span>
-    </p>
-  );
-}
 
 function slot(read: () => JSX.Element) {
   const content = children(read);
@@ -67,31 +47,40 @@ export function UiBlockCard(props: UiBlockCardProps) {
   const subtitle = slot(() => props.subtitle);
   const icon = slot(() => props.icon);
   const outcomeIcon = slot(() => props.outcomeIcon);
+  const body = slot(() => props.children);
+  const footerStart = slot(() => props.footerStart);
   const actions = slot(() => props.actions);
+  const cardAccent = useCardAccent();
   const titleId = createUniqueId();
+  const detailsId = createUniqueId();
   const labelId = () => (heading.present() ? titleId : undefined);
+  const [expanded, setExpanded] = createSignal(false);
+  const pending = () => props.status === "pending";
+  const recordStatus = (): ClosedUiBlockStatus | undefined =>
+    props.status === "pending" || props.report ? undefined : props.status;
+  const live = () => recordStatus() === undefined;
   const outcomeText = () => {
     if (props.outcome?.trim()) return props.outcome;
-    return props.status === "pending" ? "" : t(outcomes[props.status].key);
+    const status = recordStatus();
+    return status ? t(outcomeKeys[status]) : "";
   };
-  const footerOutcome = () => {
-    if (props.status === "pending" || props.outcomeBadge) return;
-    if (props.answerInBody && props.status === "answered") return;
-    return props.status;
-  };
-  const pending = () => props.status === "pending";
   const waiting = () => props.waiting === true && pending() && props.busy !== true;
-  const headerOutcome = () => props.outcomeBadge === true && !pending();
-  const openedPending = untrack(() => props.status === "pending");
+  const openedPending = untrack(pending);
   const settled = () => openedPending && !pending();
-  const badgeVariant = () => (props.status === "answered" ? ("success-light" as const) : ("outline" as const));
+  const hasDetails = () => !live() && (subtitle.present() || body.present());
+  const detailsShown = () => live() || expanded();
+  const footerShown = () => live() && (actions.present() || footerStart.present() || Boolean(props.onSkip));
+  const sending = () => props.busy === true && live();
   return (
     <Bubble
       variant="muted"
-      class={cx("ui-block-card", props.class)}
+      class={["ui-block-card", cardAccent.classes(), props.class]}
+      style={cardAccent.style()}
       data-status={props.status}
+      data-report={props.report ? "" : undefined}
+      data-record={live() ? undefined : ""}
+      data-expanded={hasDetails() && expanded() ? "" : undefined}
       data-danger={props.danger ? "" : undefined}
-      data-inline-actions={props.inlineActions ? "" : undefined}
       data-settled={settled() ? "" : undefined}
       ref={(element: HTMLDivElement) => props.elementRef?.(element)}
     >
@@ -101,78 +90,113 @@ export function UiBlockCard(props: UiBlockCardProps) {
         aria-labelledby={labelId()}
         aria-busy={props.busy ? "true" : undefined}
       >
-        <Show when={heading.present() || subtitle.present() || icon.present() || waiting() || headerOutcome()}>
-          <header class="ui-block-header">
-            {icon.content()}
-            <div class="ui-block-heading">
-              <Show when={heading.present()}>
-                <h3 id={titleId} class="ui-block-title">
-                  {heading.content()}
-                </h3>
-              </Show>
-              <Show when={subtitle.present()}>
-                <p class="ui-block-subtitle">{subtitle.content()}</p>
-              </Show>
-            </div>
-            <Show when={waiting()}>
-              <Badge variant="warning-light" class="ui-block-status conversation-interaction-status" role="status">
-                <LoaderCircle class="conversation-interaction-spinner" data-icon="inline-start" aria-hidden="true" />
-                {props.waitingLabel ?? t("uiBlock.status.waiting")}
-              </Badge>
+        <header class="ui-block-header">
+          <span class="ui-block-mark">
+            <Show when={recordStatus()} fallback={icon.content()} keyed>
+              {(status) => (
+                <Show when={outcomeIcon.present()} fallback={<StatusMark status={status} />}>
+                  {outcomeIcon.content()}
+                </Show>
+              )}
             </Show>
-            <Show when={headerOutcome()}>
-              <Badge variant={badgeVariant()} class="ui-block-status conversation-interaction-status" role="status">
-                <Switch fallback={<X data-icon="inline-start" aria-hidden="true" />}>
-                  <Match when={outcomeIcon.present()}>{outcomeIcon.content()}</Match>
-                  <Match when={props.status === "answered"}>
-                    <Check data-icon="inline-start" aria-hidden="true" />
-                  </Match>
-                  <Match when={props.status === "expired"}>
-                    <Clock3 data-icon="inline-start" aria-hidden="true" />
-                  </Match>
-                </Switch>
+          </span>
+          <div class="ui-block-heading">
+            <Show when={heading.present()}>
+              <h3 id={titleId} class="ui-block-title">
+                {heading.content()}
+              </h3>
+            </Show>
+            <Show when={outcomeText()}>
+              <span class="ui-block-outcome" role="status">
                 {outcomeText()}
-              </Badge>
+              </span>
             </Show>
-          </header>
+            <Show when={waiting()}>
+              <span class={props.waitingLabel ? "ui-block-aside" : "sr-only"} role="status">
+                {props.waitingLabel ?? t("uiBlock.status.waiting")}
+              </span>
+            </Show>
+            <Show when={live() && subtitle.present()}>
+              <p class="ui-block-subtitle">{subtitle.content()}</p>
+            </Show>
+          </div>
+          <Show when={live() && props.onOpen}>
+            {(open) => (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                class="ui-block-open"
+                aria-label={props.openLabel ?? t("chat.actionCard.open")}
+                aria-describedby={labelId()}
+                onClick={(event) => open()(event.currentTarget)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            )}
+          </Show>
+          <Show when={hasDetails()}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              class="ui-block-open"
+              aria-label={t("update.provider.showDetails")}
+              aria-describedby={labelId()}
+              aria-expanded={expanded() ? "true" : "false"}
+              aria-controls={expanded() ? detailsId : undefined}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </Show>
+        </header>
+        <Show when={detailsShown() && (body.present() || !live())}>
+          <div class="ui-block-body" id={detailsId}>
+            <Show when={!live() && subtitle.present()}>
+              <p class="ui-block-subtitle">{subtitle.content()}</p>
+            </Show>
+            {body.content()}
+          </div>
         </Show>
-        <div class="ui-block-body">{props.children}</div>
-        <Show when={pending() && props.error}>
+        <Show when={live() && props.error}>
           <p class="ui-block-error" role="alert">
             {props.error}
           </p>
         </Show>
-        <Show when={pending() && (actions.present() || props.onSkip)}>
+        <Show when={footerShown()}>
           <footer class="ui-block-card-footer">
-            {props.footerStart}
-            <Show when={props.busy}>
-              <span class="ui-block-sending" role="status">
-                <Spinner size="sm" />
-                {t("common.sending")}
-              </span>
-            </Show>
-            <span class="ui-block-actions">
-              <Show when={props.onSkip}>
-                {(skip) => (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    class="ui-block-skip"
-                    aria-describedby={labelId()}
-                    disabled={props.busy === true}
-                    onClick={() => skip()()}
-                  >
-                    {t("uiBlock.skip")}
-                  </Button>
-                )}
+            <div class="ui-block-footer-note">
+              {footerStart.content()}
+              <Show when={sending()}>
+                <span class="ui-block-sending" role="status">
+                  <Spinner size="sm" />
+                  {t("common.sending")}
+                </span>
               </Show>
+            </div>
+            <UiBlockActions
+              skip={
+                <Show when={props.onSkip}>
+                  {(skip) => (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      class="ui-block-skip"
+                      aria-describedby={labelId()}
+                      disabled={props.busy === true}
+                      onClick={() => skip()()}
+                    >
+                      {t("uiBlock.skip")}
+                    </Button>
+                  )}
+                </Show>
+              }
+            >
               {actions.content()}
-            </span>
+            </UiBlockActions>
           </footer>
-        </Show>
-        <Show when={footerOutcome()} keyed>
-          {(status) => <OutcomeLine status={status} text={outcomeText()} />}
         </Show>
       </BubbleContent>
     </Bubble>

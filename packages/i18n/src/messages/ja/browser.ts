@@ -74,6 +74,10 @@ export const messages = {
   "browser.liveView.dialog.page": "このページからのメッセージ",
   "browser.liveView.dialog.waiting": "ページはあなたの回答を待っています。",
   "browser.liveView.dialog.ok": "OK",
+  "browser.liveView.files.site": "{site} にアップロード",
+  "browser.liveView.files.page": "このページにアップロード",
+  "browser.liveView.files.choose": "このコンピュータから選択…",
+  "browser.liveView.files.failed": "このページにファイルを追加できませんでした。もう一度お試しください。",
   "browser.previews.label": "ブラウザーのプレビュー",
   "browser.previews.resize": "右のパネルのサイズを変更",
   "browser.previews.empty": "ブラウザーのタブはありません",
@@ -156,6 +160,12 @@ export const messages = {
   "browser.dock.held.sending": "前のメッセージの送信が終わるまで待ってから、もう一度送信してください。",
   "browser.tab.newRight": "右に新しいタブ",
   "browser.tab.duplicate": "複製",
+  "browser.siteData.action": "サイトデータを消去",
+  "browser.siteData.title": "{site} のデータを消去しますか？",
+  "browser.siteData.description":
+    "このブラウザープロファイルで {site} からサインアウトし、その Cookie と保存データを削除します。ほかのサイトはサインインしたままです。開いている {site} のページは再読み込みされます。",
+  "browser.siteData.confirm": "データを消去",
+  "browser.siteData.failed": "OpenBot はサイトデータを消去できませんでした。",
   "browser.tab.moveLeft": "タブを左へ移動",
   "browser.tab.moveRight": "タブを右へ移動",
   "browser.tab.close": "タブを閉じる",
@@ -183,6 +193,7 @@ export const messages = {
   "browser.signIn.windowClosed":
     "サインインウィンドウは閉じています。完了を選択してサインインを送信するか、ウィンドウをもう一度開いてください。",
   "browser.signIn.reopen": "サインインウィンドウを開く",
+  "browser.signIn.restart": "最初からやり直す",
   "browser.signIn.sending": "{server} に送信中…",
   "browser.signIn.sent": "{site} のサインインを {server} に送信しました",
   "browser.signIn.notFound":
@@ -264,7 +275,12 @@ export const messages = {
   "browser.location.block": "ブロック",
   "browser.location.allow": "許可",
   "browser.location.allowAlways": "常に許可",
-  "browser.location.unavailable": "このデバイスの位置情報を取得できませんでした。",
+  "browser.location.retry":
+    "このデバイスの位置情報を取得できませんでした。もう一度試すには「許可」を、やめるには「ブロック」をクリックしてください。",
+  "browser.location.denied":
+    "このデバイスは位置情報を共有しませんでした。このデバイスまたはブラウザの設定で OpenBot の位置情報をオンにしてから、もう一度「許可」をクリックしてください。リクエストを止めるには「ブロック」をクリックしてください。",
+  "browser.location.deniedMac":
+    "この Mac は位置情報を共有しませんでした。システム設定 > プライバシーとセキュリティ > 位置情報サービスを開き、位置情報サービスと OpenBot をオンにしてから、もう一度「許可」をクリックしてください。リクエストを止めるには「ブロック」をクリックしてください。",
   "browser.location.answerFailed": "位置情報のリクエストに応答できませんでした。",
   "browser.elementNotes.pick": "要素にコメント",
   "browser.elementNotes.list": "ページ要素のメモ",

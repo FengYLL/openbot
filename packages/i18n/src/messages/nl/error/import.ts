@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: {skipped} herinneringen zijn overgeslagen, omdat ze leeg zijn of langer dan {limit} tekens.",
   "error.import.memoryLimit": "{name}: alleen de eerste {limit} herinneringen zijn geïmporteerd.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot kon niet herstellen welke herinneringen in elke chat worden gebruikt en heeft ze opnieuw gekozen.",
   "error.import.manifestMissing": "De export moet {manifest} bevatten.",
   "error.import.skillFolderMissing": "{name}: de vaardigheidsmap {skill} heeft geen SKILL.md.",
   "error.import.avatarSkipped":
@@ -43,6 +45,19 @@ export const messages = {
   "error.import.entryDamaged": "Het bestand is beschadigd in de export.",
   "error.import.foldersSkipped":
     "{number} bestanden in .git- en node_modules-mappen worden weggelaten. Een tool kan ze opnieuw maken.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} bestand wordt overgeslagen, omdat de naam een volledig computerpad is.",
+    other: "{count} bestanden worden overgeslagen, omdat hun namen volledige computerpaden zijn.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} vaardigheid wordt overgeslagen, omdat de mapnaam een volledig computerpad is.",
+    other: "{name}: {count} vaardigheden worden overgeslagen, omdat hun mapnamen volledige computerpaden zijn.",
+  },
+  "error.import.onlyFullPaths":
+    "Alle bestandsnamen in de export zijn volledige computerpaden, dus er kan niets worden geïmporteerd. Maak de export opnieuw met de OpenBot-exportagent.",
+  "error.import.transferChannelThreadsLeftOut": "De threads van {name} worden niet overgezet, alleen de hoofdchat.",
+  "error.import.transferFoldersLeftOut":
+    "Mappen zoals node_modules, .venv en .git worden weggelaten uit de werkruimtebestanden.",
   "error.import.empty": "De export is leeg.",
   "error.import.remoteZipTooLarge":
     "Om te importeren in een server waaraan je deelneemt, moet de export een .zip van minder dan 100 MB zijn.",
@@ -84,6 +99,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: het model “{model}” is hier nog niet beschikbaar, dus de agent gebruikt het standaardmodel. Kies het model opnieuw als de aanbieder klaar is.",
   "error.import.transferSettingSkipped": "{name} is niet geïmporteerd. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: het model “{model}” van routine “{routine}” is hier nog niet beschikbaar. De routine gebruikt het model van de agent.",
   "error.import.transferRunsSkipped": "{name}: de rungeschiedenis van routine “{routine}” is niet geïmporteerd.",
   "error.import.transferSharedSkillsSkipped":
     "De gedeelde vaardigheden konden niet worden gelezen, dus ze staan niet in het bestand.",
@@ -102,10 +119,20 @@ export const messages = {
   "error.import.transferRoutineFlowSkipped": "De import heeft een routineflow weggelaten. {reason}",
   "error.import.transferCustomAgentCommand":
     "{name}: aangepaste agents worden niet geïmporteerd, omdat ze een opdracht uitvoeren. Controleer de opdracht “{command}” en voeg de agent opnieuw toe in Instellingen.",
+  "error.import.transferOlderSkillLimit":
+    "Een oudere OpenBot-versie importeert alleen de eerste {limit} vaardigheden van elke agent.",
   "error.import.transferSkillLimit":
     "{name}: alleen de eerste {limit} van de {total} vaardigheden staan in het bestand, omdat een agent {limit} vaardigheden kan hebben.",
   "error.import.transferFilesGone":
     "{number} bestanden zijn verwijderd terwijl de export liep, dus ze staan niet in het bestand.",
+  "error.import.transferFileBusy":
+    "Een ander programma gebruikt “{item}”, dus de export kan het niet lezen. Sluit dat programma en probeer het opnieuw.",
+  "error.import.transferFileNoAccess":
+    "OpenBot heeft geen machtiging om “{item}” te lezen. Wijzig de machtigingen en probeer het opnieuw.",
+  "error.import.transferFilePathLong":
+    "Het pad van “{item}” is te lang, dus de export kan het niet lezen. Verplaats het of wijzig de naam zodat het pad korter wordt, en probeer het opnieuw.",
+  "error.import.transferFileUnreadable":
+    "De export kan “{item}” niet lezen. Sluit de programma's die het gebruiken of verplaats het uit deze map, en probeer het opnieuw.",
   "error.import.transferProviderKey": "{name}: voer de API-sleutel opnieuw in bij Instellingen.",
   "error.import.transferAgentEnv": "{name}: voer de waarden van {names} opnieuw in bij Instellingen.",
   "error.import.transferMcpValues":
@@ -117,4 +144,6 @@ export const messages = {
   "error.import.transferSharedKept": "{number} bestanden in de map Shared staan hier al, dus ze blijven zoals ze zijn.",
   "error.import.transferPartSkipped":
     "Sommige delen van het bestand konden niet worden geïmporteerd. De andere delen staan op deze server, dus importeer het bestand niet opnieuw.",
+  "error.import.transferStalled":
+    "Het uploaden is gestopt omdat de server niet reageerde. Controleer de verbinding en probeer het opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -35,6 +35,7 @@ export const UI_BLOCK_LIMITS = {
   label: 120,
   meta: 60,
   preview: 8_000,
+  archiveThreads: INPUT_LIMITS.agentTasks,
   fieldValue: 8_000,
 } as const;
 
@@ -103,7 +104,6 @@ export interface UiFormTextField extends FieldInput {
   placeholder?: string;
 }
 export type UiFormField = UiFormDateField | UiFormOptionsField | UiFormTextField;
-export type UiFormFieldKind = UiFormField["kind"];
 export interface UiFormBlock extends Submission {
   type: "form";
   fields: UiFormField[];
@@ -169,6 +169,11 @@ export interface UiBlockVaultRequest {
   kind: UiVaultRequestKind;
   saved?: UiVaultSavedItem;
 }
+export interface UiArchiveThread {
+  id: string;
+  title: string;
+  updatedAt: string;
+}
 export interface ConversationUiBlock {
   version: typeof UI_BLOCK_VERSION;
   blockId: string;
@@ -178,6 +183,8 @@ export interface ConversationUiBlock {
   health?: UiBlockHealthRequest;
   location?: true;
   apiKey?: true;
+  adminActionIds?: string[];
+  archiveThreads?: UiArchiveThread[];
 }
 
 const limits = UI_BLOCK_LIMITS;
@@ -357,9 +364,6 @@ function parseSpec(input: unknown): UiBlockSpec {
 export function normalizeUiBlockSpec(value: unknown): UiBlockSpec | null {
   return read(() => parseSpec(value));
 }
-export function isUiBlockSpec(input: unknown): input is UiBlockSpec {
-  return accepts(input, normalizeUiBlockSpec);
-}
 
 function menuFields(spec: UiConfirmBlock): UiConfirmSelectField[] {
   return spec.fields?.filter((field) => "select" in field) ?? [];
@@ -415,9 +419,6 @@ function parseResponse(spec: UiBlockSpec, input: unknown, stored: boolean): UiBl
 }
 export function validateUiBlockResponse(spec: UiBlockSpec, value: unknown): UiBlockResponse | null {
   return read(() => parseResponse(spec, value, false));
-}
-export function isUiBlockResponseFor(spec: UiBlockSpec, input: unknown): input is UiBlockResponse {
-  return accepts(input, (answer) => validateUiBlockResponse(spec, answer));
 }
 
 function restricted(spec: UiConfirmBlock, button: UiAction): boolean {
@@ -476,6 +477,17 @@ function parseState(spec: UiBlockSpec, input: unknown): UiBlockState {
   if (autoAnswer !== undefined) state.autoAnswer = timer(spec, autoAnswer);
   return state;
 }
+function parseArchiveThreads(input: unknown): UiArchiveThread[] {
+  const threads = unpack(input, limits.archiveThreads, (item) => {
+    const { id, title, updatedAt } = record(item);
+    requireValid(isIdentifier(id));
+    const at = stringValue(updatedAt, limits.timestamp);
+    requireValid(Number.isFinite(Date.parse(at)));
+    return { id, title: stringValue(title, INPUT_LIMITS.agentTaskTitle), updatedAt: at };
+  });
+  distinct(threads.map((thread) => thread.id));
+  return threads;
+}
 export function normalizeConversationUiBlock(value: unknown): ConversationUiBlock | null {
   return read(() => {
     const raw = record(value);
@@ -493,6 +505,15 @@ export function normalizeConversationUiBlock(value: unknown): ConversationUiBloc
       if (raw.location === true) result.location = true;
       const health = parseHealthRequest(raw.health);
       if (health) result.health = health;
+    }
+    if (spec.type === "confirm" && Array.isArray(raw.adminActionIds)) {
+      const listed: readonly unknown[] = raw.adminActionIds;
+      const adminActionIds = spec.actions.flatMap(({ id }) => (listed.includes(id) ? [id] : []));
+      if (adminActionIds.length > 0) result.adminActionIds = adminActionIds;
+    }
+    if (spec.type === "confirm" && raw.archiveThreads !== undefined) {
+      const archiveThreads = read(() => parseArchiveThreads(raw.archiveThreads));
+      if (archiveThreads) result.archiveThreads = archiveThreads;
     }
     return result;
   });

@@ -24,7 +24,9 @@ import { useThreadVisualReplyCard } from "./ChatVisualReply";
 import { ConversationBrowserLocation } from "./ConversationBrowserLocation";
 import { ConversationBrowserTakeover } from "./ConversationBrowserTakeover";
 import { ConversationQuestionPrompt } from "./ConversationQuestionPrompt";
+import { answerShownApproval, useCardPaymentApproval } from "./card-payment-approval";
 import { chatSearchOpensMessage } from "./chat-search";
+import { shownVisualReply } from "./chat-visual-url";
 import { latestVisibleAgentMessageId } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
@@ -36,13 +38,17 @@ import { useMessageBackdropAction } from "./message-backdrop";
 import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
 import { classicThreadRows, naturalThreadRows, questionContextRows } from "./narration-rows";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
+import { createPlacedPages } from "./placed-pages";
 import { threadReadingPlaces } from "./reading-places";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
+import { composerUploadFiles } from "./stores/attachment-upload-store";
 import { withQuestionContext } from "./stores/scroll-store";
 import { createThreadQuestionCard } from "./ThreadQuestionCard";
+import { linesUntilTrace } from "./turn-step-lines";
 import { createTurnSteps } from "./turn-steps";
 import { createTurnStreamHold } from "./turn-stream-hold";
 import { useTurnTrace } from "./turn-trace";
+import { useThreadUsageReadingCard } from "./UsageReadingChatCard";
 
 export function ConversationThread() {
   const {
@@ -62,11 +68,16 @@ export function ConversationThread() {
     taggableThreads,
     openTaggedReference,
     threadComposer,
+    threadUploads,
+    threadUploadFailed,
+    removeUpload,
+    retryUpload,
     threadQueue,
     threadFocusRequest,
     requestThreadFocus,
     messagePins,
     threadVoice,
+    threadVoiceCall,
     sideQuestionAvailable,
     openSideQuestion,
     threadSearch,
@@ -87,6 +98,7 @@ export function ConversationThread() {
     channel,
     canTeachBrowserTask,
     openBrowserTeach,
+    typedPromptAnswersOf,
   } = useConversationViewScope();
   const remoteChatContent = useRemoteChatContent();
   const backdropAction = useMessageBackdropAction(conversationRuntime(props));
@@ -94,6 +106,10 @@ export function ConversationThread() {
     taskId === undefined ? undefined : props.backgroundWorkSince?.(taskId);
   const { t, errorMessage } = useText();
   const { card: nearPaymentCard } = useNearPaymentApproval(() => nearWalletApi(props.server, props.runtime));
+  const { card: cardPaymentCard } = useCardPaymentApproval(
+    () => props.server,
+    () => props.runtime,
+  );
   const readingPlaces = createMemo(() => threadReadingPlaces(props.server?.id ?? LOCAL_SERVER_ID));
   const [picker, setPicker] = createSignal<HTMLInputElement>();
   const failureToast = (fallback: AppTextKey) => ({
@@ -125,10 +141,18 @@ export function ConversationThread() {
       (thinking) => questionContextRows(thinking, props.agent?.provider),
     ),
   );
+  const placedPages = createPlacedPages(
+    shownMessages,
+    untrack(() => conversationRuntime(props).visualPage),
+  );
+  const stepLines = createMemo(() => linesUntilTrace(props.turnStepLines, messages, props.threads?.open?.activeTurnId));
   const turnSteps = createTurnSteps({
     messages: () => messages,
-    lines: () => undefined,
+    lines: stepLines,
+    pagePlaced: (messageId) => placedPages().replyByPage.has(messageId),
+    drawnAsPage: (message) => shownVisualReply(message, conversationRuntime(props).visualPage) !== null,
     activeTurnId: () => props.threads?.open?.activeTurnId,
+    shownRows: shownMessages,
   });
   const turnTrace = useTurnTrace({
     turnSteps,
@@ -149,7 +173,9 @@ export function ConversationThread() {
       if (taskId && messageId && read) read(messageId);
     },
   );
-  const awaiting = createMemo(() => threadAwaitingReplies(props.threads?.open, props.agents, props.agentWaits));
+  const awaiting = createMemo(() =>
+    threadAwaitingReplies(props.threads?.open, props.agents, props.agentWaits, props.queue),
+  );
   const view = () => {
     const agent = props.agent;
     const threads = props.threads;
@@ -171,6 +197,10 @@ export function ConversationThread() {
   };
   const attachPickedFiles = (files: File[]) => {
     if (!files.length) return;
+    if (props.runtime?.importFiles) {
+      void props.runtime.importFiles(files);
+      return;
+    }
     const end = (draft()?.text ?? "").length;
     void threadComposer.pasteFiles(files, { start: end, end });
   };
@@ -241,6 +271,7 @@ export function ConversationThread() {
   );
   const marketplaceCard = useThreadMarketplaceSuggestionCard();
   const settingLinkCard = useThreadSettingLinkCard();
+  const usageReadingCard = useThreadUsageReadingCard();
   const dashboardPageCard = useThreadDashboardPageCard();
   const paymentRecordCard = useThreadNearPaymentCard();
   const visualReplyCard = useThreadVisualReplyCard(
@@ -250,8 +281,10 @@ export function ConversationThread() {
   );
   const questionCard = createThreadQuestionCard({
     agents: () => props.agents,
+    threads: () => props.threads,
     onSelectAgent: (agentId) => props.onSelectAgent(agentId),
     onOpenLink: (url) => void openExternalMessageUrl(url, { fromThread: true }),
+    typedAnswers: typedPromptAnswersOf,
   });
   const attention = () => {
     if (!hasAttention()) return undefined;
@@ -312,6 +345,7 @@ export function ConversationThread() {
             agent={current().agent}
             agents={props.agents}
             messages={shownMessages()}
+            placedPages={placedPages()}
             skills={installedSkills()}
             skillsLoadFailed={installedSkillsLoadFailed()}
             mcpServers={mcpServers()}
@@ -322,6 +356,10 @@ export function ConversationThread() {
             draftAttachments={draft()?.attachments}
             rowAttachments={rowImages()}
             pendingImages={threadComposer.pendingImages(threadComposer.openDraftKey())}
+            uploads={composerUploadFiles(threadUploads(threadComposer.openDraftKey()))}
+            uploadFailed={threadUploadFailed(threadComposer.openDraftKey())}
+            onRemoveUpload={removeUpload}
+            onRetryUpload={retryUpload}
             onRemoveAttachment={(attachment) =>
               threadComposer.removeAttachment(threadComposer.openDraftKey(), attachment.id)
             }
@@ -338,17 +376,19 @@ export function ConversationThread() {
             onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
             voice={threadVoice(threadComposer.openDraftKey())}
+            voiceCall={threadVoiceCall(current().threads.open?.id)}
             focusRequest={focusRequest()}
             onSend={(text) => {
               const key = threadComposer.openDraftKey();
               return key && threadQueue.editOf(current().threads.open?.id)
-                ? threadComposer.importsEnded(key).then(() => threadQueue.save(key))
+                ? threadComposer.afterUploads(key, () => threadQueue.save(key))
                 : threadComposer.send(current().threads, text);
             }}
             onStop={() => current().threads.onStop()}
             onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
-            onOpenFile={(kind, agentId, path, asWritten) =>
-              fromThread(() => openThreadFile(kind, agentId, path, asWritten))
+            mailLinks
+            onOpenFile={(kind, agentId, path, asWritten, cutPath) =>
+              fromThread(() => openThreadFile(kind, agentId, path, asWritten, cutPath))
             }
             onSelectAgent={props.onSelectAgent}
             changeMarkerActions={changeMarkerActions}
@@ -364,13 +404,15 @@ export function ConversationThread() {
             onRespondApproval={(decision) =>
               current().threads.onRespondApproval(decision, failureToast("prompt.approval.answerFailed"))
             }
-            approvalCard={(approval) =>
-              nearPaymentCard(
-                approval,
-                () => current().threads.onRespondApproval("accept", failureToast("prompt.approval.answerFailed")),
-                () => current().threads.onRespondApproval("decline", failureToast("prompt.approval.answerFailed")),
-              )
-            }
+            approvalCard={(approval) => {
+              const accept = () =>
+                answerShownApproval(approval, current().threads.approval, () =>
+                  current().threads.onRespondApproval("accept", failureToast("prompt.approval.answerFailed")),
+                );
+              const decline = () =>
+                current().threads.onRespondApproval("decline", failureToast("prompt.approval.answerFailed"));
+              return nearPaymentCard(approval, accept, decline) ?? cardPaymentCard(approval, accept, decline);
+            }}
             context={contextUsageView(current().threads.contextState)}
             onCompactContext={current().threads.onCompactContext}
             waitsForAnswer={props.prompt !== undefined || props.browserTakeover !== undefined}
@@ -380,6 +422,7 @@ export function ConversationThread() {
               mcpSignInCard(message) ??
               marketplaceCard(message) ??
               settingLinkCard(message) ??
+              usageReadingCard(message) ??
               dashboardPageCard(message) ??
               paymentRecordCard(message) ??
               questionCard(message)
@@ -390,6 +433,7 @@ export function ConversationThread() {
             factsAbove={turnSteps.factsAbove}
             traceAbove={turnTrace}
             activeSteps={turnSteps.activeSteps()}
+            latestStepInChat={turnSteps.latestStepInChat()}
             backgroundWorkSince={threadBackgroundWorkSince(current().threads.open?.id)}
             stepsOpenByDefault={showAgentSteps()}
             sendShortcut={deviceSendShortcut(props.platform)}
@@ -410,6 +454,7 @@ export function ConversationThread() {
             onCancelReply={() => threadComposer.setReply(threadComposer.openDraftKey(), null)}
             queue={threadQueue.view(current().threads.open, threadComposer.openDraftKey())}
             awaiting={awaiting()}
+            onOpenWaitingChannel={props.onOpenChannel}
             selectionActions={selectionActions(current().threads)}
             subagents={{ selectedId: shownSubagentId(), onOpen: toggleSubagentPanel }}
           />

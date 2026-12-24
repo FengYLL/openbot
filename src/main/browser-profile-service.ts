@@ -42,6 +42,7 @@ export interface BrowserProfileServiceDependencies {
   proxies: Pick<
     BrowserProxyStore,
     | "list"
+    | "moveComputer"
     | "get"
     | "password"
     | "assignments"
@@ -80,6 +81,7 @@ export interface BrowserProfileService {
   tabProfiles(): BrowserTabProfile[];
   listProxies(memberId?: string): BrowserProxyList;
   saveOwnComputer(memberId: string): Effect.Effect<BrowserProxyComputer, BrowserProfileFailure>;
+  moveComputer(memberId: string, nextMemberId: string): Effect.Effect<void, BrowserProfileFailure>;
   saveProxy(input: SaveBrowserProxyInput): Effect.Effect<BrowserProxySummary, BrowserProfileFailure>;
   deleteProxy(input: DeleteBrowserProxyInput): Effect.Effect<void, BrowserProfileFailure>;
   setProfileProxy(input: SetBrowserProfileProxyInput): Effect.Effect<void, BrowserProfileFailure>;
@@ -278,6 +280,17 @@ export function createBrowserProfileService({
     });
   });
 
+  const moveComputer = Effect.fn("BrowserProfiles.moveComputer")(function* (memberId: string, nextMemberId: string) {
+    const profileIds = yield* check(() => {
+      const proxy = proxies.list().find((entry) => entry.kind === "computer" && entry.memberId === memberId);
+      if (!proxy) return [];
+      proxies.moveComputer(memberId, nextMemberId);
+      browser.forgetProxyFailure(proxy.id);
+      return profilesOf(proxy.id, proxies.assignments());
+    });
+    yield* closeProfileTabs(profileIds);
+  });
+
   const deleteProxy = Effect.fn("BrowserProfiles.deleteProxy")(function* ({
     proxyId,
     profileIds: seen,
@@ -405,6 +418,7 @@ export function createBrowserProfileService({
       };
     },
     saveOwnComputer: (memberId) => serialized(saveOwnComputer(memberId)),
+    moveComputer: (memberId, nextMemberId) => serialized(moveComputer(memberId, nextMemberId)),
     saveProxy: (input) => serialized(saveProxy(input)),
     deleteProxy: (input) => serialized(deleteProxy(input)),
     setProfileProxy: (input) => serialized(setProfileProxy(input)),

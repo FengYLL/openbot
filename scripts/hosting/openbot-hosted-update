@@ -13,6 +13,8 @@ REQUESTS=/run/openbot
 STATE=/run/openbot-update.state
 UNIT_DIRECTORY=/etc/systemd/system
 MEMORY_GUARD_CONFIG=/etc/systemd/oomd.conf.d/50-openbot.conf
+TMP_MOUNT_UNIT=/usr/lib/systemd/system/tmp.mount
+TMP_MOUNT_FROM_FSTAB=/run/systemd/generator/tmp.mount
 REQUEST_UNITS=(openbot-update-request.path openbot-update-request.service)
 UNITS=(openbot.service openbot-update.service openbot-update.timer openbot-update-apply.service "${REQUEST_UNITS[@]}")
 BOAT_USER=user
@@ -22,6 +24,7 @@ START_LOOP_STATUS=78
 SAFE_MODE_MARKER=$REQUESTS/server-safe-mode
 STAGE_STAMP=/run/openbot-update.staged
 STAGE_INTERVAL_MINUTES=360
+ANSWERED_INSTALL_REQUEST_MINUTES=5
 RELEASE_FILES=(packages.txt optional-packages.txt openbot-hosted.apparmor openbot-boat-pre-stop "${HOSTED_FILES[@]}" "${UNITS[@]}")
 
 fail() {
@@ -137,6 +140,7 @@ prepare_release() {
 copy_release() {
   rm -rf "$2"
   cp -a --no-preserve=ownership "$1" "$2"
+  sync -f "$2"
 }
 
 repair_release_modes() {
@@ -147,18 +151,29 @@ repair_release_modes() {
 
 swap_in() {
   : >"$INSTALL/.applying"
+  sync -f "$INSTALL"
   copy_release "$INSTALL/staged" "$INSTALL/app"
 }
 
+discard_staged() {
+  if [ -e "$INSTALL/staged.ready" ]; then
+    rm -f "$INSTALL/staged.ready"
+    sync -f "$INSTALL"
+  fi
+  rm -rf "$INSTALL/staged"
+}
+
 finish_swap() {
+  sync -f "$INSTALL" /etc
   rm -f "$INSTALL/.applying"
-  rm -rf "$INSTALL/staged" "$INSTALL/staged.ready"
+  discard_staged
 }
 
 stage_release() {
   rm -f "$INSTALL/staged.ready"
   copy_release "$1" "$INSTALL/staged"
   version_of "$INSTALL/staged" >"$INSTALL/staged.ready"
+  sync -f "$INSTALL"
 }
 
 recover() {
@@ -179,11 +194,21 @@ stage_due() {
   [ -z "$(find "$STAGE_STAMP" -mmin "-$STAGE_INTERVAL_MINUTES" 2>/dev/null)" ]
 }
 
+repair_request_watcher() {
+  [ -e "$UNIT_DIRECTORY/openbot-update-request.path" ] || return 0
+  systemctl is-failed --quiet openbot-update-request.path || return 0
+  echo "The update request watcher failed. Starting it again."
+  find "$REQUESTS" -maxdepth 1 -name update-install -mmin "+$ANSWERED_INSTALL_REQUEST_MINUTES" -delete 2>/dev/null
+  systemctl reset-failed "${REQUEST_UNITS[@]}" 2>/dev/null || true
+  systemctl start --no-block openbot-update-request.path
+}
+
 check() {
   local staged=0 stopped=0 safe_mode=0
   if [ -x "$INSTALL/hosted/openbot-hosted-keyring" ]; then
     "$INSTALL/hosted/openbot-hosted-keyring" backup || echo "The copy of the keyring is not refreshed." >&2
   fi
+  repair_request_watcher || echo "The update request watcher is not started again." >&2
   if start_loop_stopped || safe_mode_running; then stopped=1; fi
   if [ "$stopped" -eq 1 ] || stage_due; then
     set +e
@@ -210,6 +235,7 @@ check() {
     systemctl start --no-block openbot.service
   fi
   install_memory_guard "$INSTALL/app/resources/hosting" || echo "The memory guard is not installed." >&2
+  keep_tmp_on_disk || echo "The next boot still puts /tmp in the memory." >&2
   return "$staged"
 }
 
@@ -326,6 +352,13 @@ install_memory_guard() {
   systemctl restart systemd-oomd.service
 }
 
+keep_tmp_on_disk() {
+  if self_hosted || [ -d "$RESTORE" ] || [ ! -f "$TMP_MOUNT_UNIT" ]; then return 0; fi
+  if [ -e "$TMP_MOUNT_FROM_FSTAB" ] || [ -e "$UNIT_DIRECTORY/tmp.mount" ]; then return 0; fi
+  systemctl mask --quiet tmp.mount || return 1
+  echo "The next boot puts /tmp on the disk."
+}
+
 install_pre_stop() {
   local source=$1/openbot-boat-pre-stop
   if self_hosted || [ ! -f "$source" ] || ! id "$BOAT_USER" >/dev/null 2>&1; then return 0; fi
@@ -388,7 +421,7 @@ stage() {
   [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The release manifest has no valid version."
   [ "$path" = "OpenBot-$version-$architecture.AppImage" ] || fail "The release manifest names another file."
   [[ $sha512 =~ ^[A-Za-z0-9+/]{86}==$ ]] || fail "The release manifest has no valid SHA-512."
-  if [ "$(staged_version)" != "$version" ]; then rm -rf "$INSTALL/staged" "$INSTALL/staged.ready"; fi
+  if [ "$(staged_version)" != "$version" ]; then discard_staged; fi
   current=$(version_of "$INSTALL/app")
   [ -n "$current" ] || fail "The installed version is not known."
   newer "$version" "$current" || return 0
@@ -423,7 +456,7 @@ apply() {
   fi
   current=$(version_of "$INSTALL/app")
   if [ ! -e "$INSTALL/.applying" ] && [ -d "$INSTALL/app" ] && ! newer "$staged" "$current"; then
-    rm -rf "$INSTALL/staged" "$INSTALL/staged.ready"
+    discard_staged
     return 0
   fi
   swap_in

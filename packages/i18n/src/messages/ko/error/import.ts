@@ -17,6 +17,8 @@ export const messages = {
     '{name}: 루틴 "{routine}"은(는) 이름, 텍스트 또는 일정이 올바르지 않아서 건너뛰었어요.',
   "error.import.memoriesSkipped": "{name}: 비어 있거나 {limit}자보다 긴 메모리 {skipped}개를 건너뛰었어요.",
   "error.import.memoryLimit": "{name}: 처음 {limit}개의 메모리만 가져왔어요.",
+  "error.import.memoryInclusionReset":
+    "{name}: 모든 채팅에서 사용할 메모리를 복원하지 못해 OpenBot이 다시 선택했습니다.",
   "error.import.manifestMissing": "내보내기 파일에 {manifest}이(가) 있어야 해요.",
   "error.import.skillFolderMissing": "{name}: 스킬 폴더 {skill}에 SKILL.md가 없어요.",
   "error.import.avatarSkipped": "{name}: 아바타가 512 KB 이하의 PNG, JPEG 또는 WebP가 아니어서 건너뛰었어요.",
@@ -40,6 +42,16 @@ export const messages = {
     "선택한 파일이 올바른 .zip이 아니에요. Grok Bot이 아직 저장 중이라면 잠시 기다린 후 다시 선택해 주세요.",
   "error.import.entryDamaged": "내보내기 파일 안의 파일이 손상되었어요.",
   "error.import.foldersSkipped": ".git 및 node_modules 폴더의 파일 {number}개는 제외돼요. 도구로 다시 만들 수 있어요.",
+  "error.import.fullPathsSkipped": {
+    other: "이름이 컴퓨터의 전체 경로라서 파일 {count}개는 제외돼요.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    other: "{name}: 폴더 이름이 컴퓨터의 전체 경로라서 스킬 {count}개는 제외돼요.",
+  },
+  "error.import.onlyFullPaths":
+    "내보내기의 모든 파일 이름이 컴퓨터의 전체 경로라서 아무것도 가져올 수 없어요. OpenBot 내보내기 에이전트로 다시 내보내 주세요.",
+  "error.import.transferChannelThreadsLeftOut": "{name}의 스레드는 옮기지 않아요. 메인 채팅만 옮겨요.",
+  "error.import.transferFoldersLeftOut": "node_modules, .venv, .git 같은 폴더는 워크스페이스 파일에서 제외돼요.",
   "error.import.empty": "내보내기 파일이 비어 있어요.",
   "error.import.remoteZipTooLarge": "참여 중인 서버로 가져오려면 내보내기 파일이 100 MB 이하의 .zip이어야 해요.",
   "error.import.hostBusy": "서버가 다른 내보내기 파일을 읽고 있어요. 몇 분 후 다시 시도해 주세요.",
@@ -78,6 +90,8 @@ export const messages = {
   "error.import.transferModelMissing":
     '{name}: 모델 "{model}"을(를) 아직 여기서 사용할 수 없어서 에이전트가 기본 모델을 사용해요. 제공자가 준비되면 모델을 다시 선택해 주세요.',
   "error.import.transferSettingSkipped": "{name}을(를) 가져오지 않았어요. {reason}",
+  "error.import.transferRoutineModelMissing":
+    '{name}: 루틴 "{routine}"의 모델 "{model}"을(를) 아직 여기서 사용할 수 없어서 에이전트의 모델을 사용해요.',
   "error.import.transferRunsSkipped": '{name}: 루틴 "{routine}"의 실행 기록은 가져오지 않아요.',
   "error.import.transferSharedSkillsSkipped": "공유 스킬을 읽을 수 없어서 파일에 포함되지 않았어요.",
   "error.import.transferSharedSkillsNotAdded": "파일의 공유 스킬을 이 서버에 추가할 수 없었어요.",
@@ -91,9 +105,18 @@ export const messages = {
   "error.import.transferRoutineFlowSkipped": "가져오기에서 루틴 플로우 하나를 제외했어요. {reason}",
   "error.import.transferCustomAgentCommand":
     '{name}: 커스텀 에이전트는 명령을 실행하므로 가져오지 않았어요. 명령 "{command}"을(를) 확인한 후 설정에서 에이전트를 다시 추가해 주세요.',
+  "error.import.transferOlderSkillLimit": "이전 버전의 OpenBot은 각 에이전트의 처음 {limit}개 스킬만 가져와요.",
   "error.import.transferSkillLimit":
     "{name}: 에이전트는 스킬을 {limit}개까지 가질 수 있어서, 스킬 {total}개 중 처음 {limit}개만 파일에 있어요.",
   "error.import.transferFilesGone": "내보내는 동안 파일 {number}개가 삭제되어 파일에 포함되지 않았어요.",
+  "error.import.transferFileBusy":
+    "다른 프로그램이 “{item}”을(를) 사용하고 있어서 내보내기에서 읽을 수 없어요. 그 프로그램을 닫은 다음 다시 시도해 주세요.",
+  "error.import.transferFileNoAccess":
+    "OpenBot에 “{item}”을(를) 읽을 권한이 없어요. 권한을 변경한 다음 다시 시도해 주세요.",
+  "error.import.transferFilePathLong":
+    "“{item}”의 경로가 너무 길어서 내보내기에서 읽을 수 없어요. 경로가 짧아지도록 옮기거나 이름을 바꾼 다음 다시 시도해 주세요.",
+  "error.import.transferFileUnreadable":
+    "내보내기에서 “{item}”을(를) 읽을 수 없어요. 이 항목을 사용하는 프로그램을 닫거나 이 폴더 밖으로 옮긴 다음 다시 시도해 주세요.",
   "error.import.transferProviderKey": "{name}: 설정에서 API 키를 다시 입력해 주세요.",
   "error.import.transferAgentEnv": "{name}: 설정에서 {names} 값을 다시 입력해 주세요.",
   "error.import.transferMcpValues":
@@ -105,4 +128,5 @@ export const messages = {
   "error.import.transferSharedKept": "공유 폴더의 파일 {number}개는 이미 여기에 있어서 그대로 두었어요.",
   "error.import.transferPartSkipped":
     "파일의 일부를 가져오지 못했어요. 나머지 부분은 이 서버에 있으니 파일을 다시 가져오지 마세요.",
+  "error.import.transferStalled": "서버가 응답하지 않아 업로드가 멈췄어요. 연결을 확인한 다음 다시 시도하세요.",
 } as const satisfies PartialTranslation<typeof source>;

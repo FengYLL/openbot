@@ -2,9 +2,11 @@ import { stat } from "node:fs/promises";
 import {
   type AgentModelId,
   type AgentProviderId,
+  type AgentReasoningEffort,
   type AppSetupState,
   isAgentModel,
   isAgentProvider,
+  isReasoningEffort,
   type SaveSetupInput,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -16,6 +18,7 @@ interface StoredSetup {
   version: 2;
   preferredProvider: AgentProviderId;
   preferredModel?: AgentModelId;
+  preferredReasoningEffort?: AgentReasoningEffort;
   completedAt: string;
 }
 
@@ -44,10 +47,14 @@ export function readSetupState(path: string): Effect.Effect<AppSetupState, Prefe
     ) {
       return { ...EMPTY_SETUP };
     }
+    const preferredModel = isAgentModel(parsed.preferredModel) ? parsed.preferredModel : null;
     return {
       completed: true,
       preferredProvider: parsed.preferredProvider,
-      preferredModel: isAgentModel(parsed.preferredModel) ? parsed.preferredModel : null,
+      preferredModel,
+      ...(preferredModel !== null && isReasoningEffort(parsed.preferredReasoningEffort)
+        ? { preferredReasoningEffort: parsed.preferredReasoningEffort }
+        : {}),
     };
   }).pipe(
     Effect.catch((failure) => {
@@ -67,6 +74,9 @@ export function writeSetupState(
       version: 2,
       preferredProvider: input.preferredProvider,
       ...(input.preferredModel === null ? {} : { preferredModel: input.preferredModel }),
+      ...(input.preferredReasoningEffort === undefined
+        ? {}
+        : { preferredReasoningEffort: input.preferredReasoningEffort }),
       completedAt: new Date().toISOString(),
     };
     yield* writePreferenceFile(path, stored);

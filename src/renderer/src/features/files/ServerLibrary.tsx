@@ -10,7 +10,7 @@ import { LIBRARY_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/lib
 import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
-import type { FileTransferProgress } from "@openbot/ui/features/conversation/FilePreviewPanel";
+import type { FileTransferProgress } from "@openbot/ui/features/conversation/FileTransferTooltip";
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { LibraryPage } from "@openbot/ui/features/files/LibraryPage";
 import { useText } from "@openbot/ui/text";
@@ -60,6 +60,7 @@ export interface ServerLibraryProps {
   onOpenUrl: (url: string) => void;
   mediaSource?: AttachmentMediaSource | undefined;
   opensFiles?: boolean | undefined;
+  onPlayGame?: ((agentId: string) => void) | undefined;
 }
 
 export function ServerLibrary(props: ServerLibraryProps) {
@@ -204,6 +205,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
               mediaSource={props.mediaSource}
               pictureUrl={thumbnailUrl}
               opensFiles={props.opensFiles}
+              onPlayGame={props.onPlayGame}
             />
           )}
         </Show>

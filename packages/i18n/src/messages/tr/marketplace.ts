@@ -95,6 +95,8 @@ export const messages = {
   "marketplace.app.reconnect": "Yeniden bağlan",
   "marketplace.app.connectNamed": "{name} bağla",
   "marketplace.app.reconnectNamed": "{name} yeniden bağla",
+  "marketplace.app.addAgent": "Ajan ekle",
+  "marketplace.app.addAgentNamed": "{name} için ajan ekle",
   "marketplace.app.connected": "Bağlı",
   "marketplace.app.attention": "Dikkat gerekiyor",
   "marketplace.app.partialTitle": "{name} tamamlanmadı",
@@ -324,7 +326,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "Ödeme dosyasını teslim et: ekranları, bileşenleri ve stilleri listele.",
   "marketplace.plugin.figma.prompt.audit": "Bu dosyayı tutarsız boşluk ve renk kullanımı açısından denetle.",
   "marketplace.plugin.figma.prompt.assets": "Pazarlama simgelerini uygulama paketi için 2x boyutunda dışa aktar.",
-  "marketplace.plugin.paper.tagline": "HTML ve CSS üzerine kurulu tasarım tuvali",
+  "marketplace.plugin.paper.tagline": "Paper Desktop kullanır",
   "marketplace.plugin.paper.description":
     "Paper, ajanların Paper Desktop'ta açık olan tasarım dosyasını okuyup yazmasına olanak tanır: çizim yüzeylerini, seçimleri, hesaplanan stilleri, JSX'i ve token'ları inceler; çerçeveler, metinler ve stiller oluşturur veya değiştirir. Başlamadan önce Paper Desktop'u yükleyin, bir kez açın ve bir dosya açın. OpenBot, Paper Desktop'un yüklediği Paper CLI'yi başlatır. Paper anahtar gerektirmez. Yazma araçları açık dosyayı değiştirir, bu yüzden her yazmayı onaylamadan önce inceleyin.",
   "marketplace.plugin.paper.app":
@@ -335,6 +337,13 @@ export const messages = {
     "Bu depodaki stilleri kullan ve Paper'da bir ayarlar sayfası tasarla.",
   "marketplace.plugin.paper.prompt.tokens":
     "Açık Paper dosyasındaki tasarım token'larını listele ve temamızla karşılaştır.",
+  "marketplace.plugin.paperCloud.tagline": "Paper Desktop gerekmez",
+  "marketplace.plugin.paperCloud.description":
+    "Paper, ajanların Paper tasarım dosyalarınızı okuyup yazmasına olanak tanır: çizim yüzeylerini, seçimleri, hesaplanan stilleri, JSX'i ve token'ları inceler; çerçeveler, metinler ve stiller oluşturur veya değiştirir. Paper hesabınızla oturum açın. OpenBot, Paper'ın uzak MCP sunucusuna bağlanır; bu yüzden ajanlarınız bir sunucuda çalışsa bile Paper Desktop gerekmez. Paper bu sunucuyu erken erişim olarak sunar. Yazma araçları dosyanızı değiştirir, bu yüzden her yazmayı onaylamadan önce inceleyin.",
+  "marketplace.plugin.paperCloud.app":
+    "Paper dosyalarınızı Paper'ın uzak MCP sunucusu üzerinden okur ve yazar. Her kullanıcı kendi Paper hesabıyla oturum açar.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "Paper dosyamdaki tasarım token'larını listele ve temamızla karşılaştır.",
   "marketplace.plugin.higgsfield.tagline": "Yapay zekâ ile görsel, video ve ses",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield, ajanların Seedance, Kling, Veo ve MiniMax Hailuo gibi Higgsfield modelleriyle görsel, video, karakter ve ses üretmesini, kredi bakiyesini kontrol etmesini ve Asset Library'ye göz atmasını sağlar. Sonuçlar kullanıcının Higgsfield Assets alanına kaydedilir. Her kullanıcı tarayıcıda kendi Higgsfield hesabına giriş yapar. Her üretim, sınırsız planda da o hesabın kredilerini standart ücretle kullanır.",
@@ -479,7 +488,7 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.save": "Bu kararı kasamda yeni bir not olarak kaydet.",
   "marketplace.plugin.obsidian.prompt.log": "Bugünkü çalışmanın özetini İş günlüğü notuma ekle.",
   "marketplace.plugin.obsidian.hint.apiKey":
-    "Obsidian'da Settings > Local REST API bölümünü aç ve API anahtarını kopyala.",
+    'Obsidian\'da Ayarlar > Topluluk Eklentileri > Göz at bölümünü aç, ardından Adam Coddington tarafından geliştirilen "Local REST API with MCP" eklentisini yükle ve etkinleştir. API anahtarını eklentinin ayarlarından kopyala.',
   "marketplace.plugin.resend.tagline": "İşlemsel e-posta",
   "marketplace.plugin.resend.description":
     "Resend, ajanların tek bir API üzerinden işlemsel e-posta göndermesine ve teslimatı kontrol etmesine olanak tanır. Resend panosundaki API anahtarı yerel sunucuya tek bir ortam değişkeni olarak aktarılır.",
@@ -736,6 +745,7 @@ export const messages = {
   "marketplace.skills.github.openName": "{repository} deposunu GitHub'da aç",
   "marketplace.skills.status.notAdded": "Eklenmedi",
   "marketplace.skills.status.on": "Açık: {agents}",
+  "marketplace.skills.status.newAgents": "Yeni ajanlarda açık",
   "marketplace.skills.agentCount": { one: "{count} ajan", other: "{count} ajan" },
   "marketplace.skills.allAgents": "tüm ajanlar",
   "marketplace.skills.agentsTitle": "Ajanlar · {total}",
@@ -755,6 +765,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Ajanlara ekle",
   "marketplace.skills.onOf": "{total} ajandan {have} tanesinde açık",
   "marketplace.skills.chooseAgents": "{name} şu ajanlarda var: {agents}. Ajanları seç",
+  "marketplace.skills.newAgents.choice": "Yeni ajanlara da ekle",
+  "marketplace.skills.newAgents.title": "Yeni ajanlar",
+  "marketplace.skills.newAgents.description": "Sonradan oluşturulan ajanlar bu beceriyi alır",
+  "marketplace.skills.newAgents.inline": "yeni ajanlar",
+  "marketplace.skills.newAgents.removeName": "{name} becerisini yeni ajanlardan kaldır",
   "marketplace.skills.dialog.list": "{name} becerisine sahip ajanlar",
   "marketplace.skills.dialog.search": { one: "{count} ajan içinde ara", other: "{count} ajan içinde ara" },
   "marketplace.skills.dialog.all": { one: "{count} ajan", other: "Tüm {count} ajan" },
@@ -802,6 +817,8 @@ export const messages = {
     one: "{name}, {count} ajandan kaldırıldı.",
     other: "{name}, {count} ajandan kaldırıldı.",
   },
+  "marketplace.notice.newAgentsOn": "{name} her yeni ajana eklenir.",
+  "marketplace.notice.newAgentsOff": "{name} artık yeni ajanlara eklenmez.",
   "marketplace.error.skillPartial": "{name} şu ajanlarda değişmedi: {agents}. {reason}",
   "marketplace.error.openLink": "Bağlantı açılırken bir sorun çıktı.",
   "marketplace.error.copyLink": "Bağlantı kopyalanırken bir sorun çıktı.",

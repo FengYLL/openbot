@@ -1,5 +1,7 @@
+import { decodeMessagingInstallFinished } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
+  decodeTelegramLinkReply,
   decodeWhatsAppGroupsReply,
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
@@ -90,5 +92,50 @@ describe("WhatsApp replies from main", () => {
     {},
   ])("rejects a malformed group list %#", (value) => {
     expect(() => decodeWhatsAppGroupsReply(value)).toThrow();
+  });
+});
+
+describe("Telegram link replies from main", () => {
+  it("accepts a t.me link or no link", () => {
+    expect(decodeTelegramLinkReply("https://t.me/meetOpenBot?start=abc123")).toBe(
+      "https://t.me/meetOpenBot?start=abc123",
+    );
+    expect(decodeTelegramLinkReply(null)).toBeNull();
+  });
+
+  it.each([
+    "http://t.me/meetOpenBot?start=abc123",
+    "https://t.me.example.com/meetOpenBot",
+    "https://t.me:8443/meetOpenBot",
+    "javascript:alert(1)",
+    "",
+    42,
+    undefined,
+    { url: "https://t.me/meetOpenBot" },
+  ])("refuses %j", (value) => {
+    expect(() => decodeTelegramLinkReply(value)).toThrow("Invalid Telegram link response.");
+  });
+});
+
+describe("Slack and Discord install results from main", () => {
+  const finished = { platform: "discord", serverId: null, accepted: false };
+
+  it("keeps only the platform, the server and the result", () => {
+    expect(decodeMessagingInstallFinished({ ...finished, nonce: "nonce", grant: "grant" })).toEqual(finished);
+    expect(decodeMessagingInstallFinished({ ...finished, platform: "slack", serverId: "server-1" })).toEqual({
+      platform: "slack",
+      serverId: "server-1",
+      accepted: false,
+    });
+  });
+
+  it.each([
+    null,
+    "discord",
+    { ...finished, platform: "telegram" },
+    { ...finished, serverId: 1 },
+    { ...finished, accepted: "yes" },
+  ])("drops an invalid result", (value) => {
+    expect(decodeMessagingInstallFinished(value)).toBeNull();
   });
 });

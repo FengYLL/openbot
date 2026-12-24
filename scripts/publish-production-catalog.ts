@@ -5,9 +5,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { APPS_D1_DATABASE, readAppsD1Truth } from "./apps-d1-truth";
+import { APPS_D1_DATABASE, APPS_D1_TRUTH_SQL, readAppsD1Truth } from "./apps-d1-truth";
 import { buildProductionCatalog } from "./build-production-catalog";
 import { cloudflareAccessHeaders } from "./cloudflare-access-headers";
+import { sqlStatements, withLocalWorkerStorage } from "./local-worker-storage";
 
 const logger = createOpenBotLogger("publish-production-catalog");
 
@@ -18,6 +19,7 @@ const wrangler = join(projectRoot, "node_modules", ".bin", `wrangler${executable
 const productionApiUrl = "https://api.openbot.run";
 const productionDatabase = "openbot-auth";
 const productionBucket = "openbot-skills";
+const localBucket = "openbot-skills-test";
 const owner = {
   id: "openbot-production-catalog",
   identityKey: "openbot-production-catalog",
@@ -119,8 +121,6 @@ export async function publishProductionCatalog(
   apply: boolean,
   target: "local" | "production" = "production",
 ): Promise<void> {
-  const mode = target === "local" ? "--local" : "--remote";
-  const bucket = target === "local" ? "openbot-skills-test" : productionBucket;
   const temporaryRoot = await mkdtemp(join(tmpdir(), "openbot-production-publish-"));
   try {
     const artifactRoot = join(temporaryRoot, "artifacts");
@@ -139,58 +139,96 @@ export async function publishProductionCatalog(
       return;
     }
 
-    if (target === "production") {
-      const token = process.env.SKILLS_ADMIN_TOKEN;
-      if (!token) throw new Error("SKILLS_ADMIN_TOKEN is required for production publication.");
-      await verifyProductionAdmin(token);
-    }
-
-    for (const skill of publication.skills) {
-      await run(wrangler, [
-        "r2",
-        "object",
-        "put",
-        `${bucket}/${remoteBundleKey(skill)}`,
-        mode,
-        "--file",
-        join(artifactRoot, skill.bundle),
-        "--content-type",
-        "application/zip",
-        "--force",
-      ]);
-      await run(wrangler, [
-        "r2",
-        "object",
-        "put",
-        `${bucket}/${remoteIconKey(skill)}`,
-        mode,
-        "--file",
-        join(artifactRoot, skill.icon),
-        "--content-type",
-        "image/svg+xml",
-        "--force",
-      ]);
-    }
-
-    const publishedAt = Date.now();
-    const sqlPath = join(temporaryRoot, "publish.sql");
-    if (readAppsD1Truth({ wrangler, cwd: authApiRoot, location: mode }) === "apps") {
-      const split = createSplitPublicationSql(publication, publishedAt);
-      const appsSqlPath = join(temporaryRoot, "publish-apps.sql");
-      await writeFile(sqlPath, split.main);
-      await writeFile(appsSqlPath, split.apps);
-      await run(wrangler, ["d1", "execute", productionDatabase, mode, "--file", sqlPath, "--yes"]);
-      await run(wrangler, ["d1", "execute", APPS_D1_DATABASE, mode, "--file", appsSqlPath, "--yes"]);
-    } else {
-      await writeFile(sqlPath, createPublicationSql(publication, publishedAt));
-      await run(wrangler, ["d1", "execute", productionDatabase, mode, "--file", sqlPath, "--yes"]);
-    }
+    if (target === "local") await publishToLocalStorage(publication, artifactRoot);
+    else await publishToProduction(publication, artifactRoot, temporaryRoot);
     process.stdout.write(
       `Published ${publication.skills.length} skills and ${publication.agents.length} agents to ${target} under owner ${owner.name}, and unlisted ${publication.retiredAgents.length} retired agents.\n`,
     );
   } finally {
     await rm(temporaryRoot, { recursive: true, force: true });
   }
+}
+
+async function publishToProduction(
+  publication: Publication,
+  artifactRoot: string,
+  temporaryRoot: string,
+): Promise<void> {
+  const token = process.env.SKILLS_ADMIN_TOKEN;
+  if (!token) throw new Error("SKILLS_ADMIN_TOKEN is required for production publication.");
+  await verifyProductionAdmin(token);
+
+  for (const skill of publication.skills) {
+    await run(wrangler, [
+      "r2",
+      "object",
+      "put",
+      `${productionBucket}/${remoteBundleKey(skill)}`,
+      "--remote",
+      "--file",
+      join(artifactRoot, skill.bundle),
+      "--content-type",
+      "application/zip",
+      "--force",
+    ]);
+    await run(wrangler, [
+      "r2",
+      "object",
+      "put",
+      `${productionBucket}/${remoteIconKey(skill)}`,
+      "--remote",
+      "--file",
+      join(artifactRoot, skill.icon),
+      "--content-type",
+      "image/svg+xml",
+      "--force",
+    ]);
+  }
+
+  const publishedAt = Date.now();
+  const sqlPath = join(temporaryRoot, "publish.sql");
+  if (readAppsD1Truth({ wrangler, cwd: authApiRoot, location: "--remote" }) === "apps") {
+    const split = createSplitPublicationSql(publication, publishedAt);
+    const appsSqlPath = join(temporaryRoot, "publish-apps.sql");
+    await writeFile(sqlPath, split.main);
+    await writeFile(appsSqlPath, split.apps);
+    await run(wrangler, ["d1", "execute", productionDatabase, "--remote", "--file", sqlPath, "--yes"]);
+    await run(wrangler, ["d1", "execute", APPS_D1_DATABASE, "--remote", "--file", appsSqlPath, "--yes"]);
+  } else {
+    await writeFile(sqlPath, createPublicationSql(publication, publishedAt));
+    await run(wrangler, ["d1", "execute", productionDatabase, "--remote", "--file", sqlPath, "--yes"]);
+  }
+}
+
+async function publishToLocalStorage(publication: Publication, artifactRoot: string): Promise<void> {
+  const location = {
+    config: join(authApiRoot, "wrangler.jsonc"),
+    persistTo: join(authApiRoot, ".wrangler", "state"),
+    buckets: [localBucket],
+  };
+  await withLocalWorkerStorage(location, async (storage) => {
+    const bucket = await storage.bucket(localBucket);
+    for (const skill of publication.skills) {
+      await bucket.put(remoteBundleKey(skill), await readFile(join(artifactRoot, skill.bundle)), {
+        httpMetadata: { contentType: "application/zip" },
+      });
+      await bucket.put(remoteIconKey(skill), await readFile(join(artifactRoot, skill.icon)), {
+        httpMetadata: { contentType: "image/svg+xml" },
+      });
+    }
+
+    const publishedAt = Date.now();
+    const main = await storage.database(productionDatabase);
+    const apps = await storage.database(APPS_D1_DATABASE);
+    const truth = await apps.prepare(APPS_D1_TRUTH_SQL).first<string>("truth");
+    if (truth === "apps") {
+      const split = createSplitPublicationSql(publication, publishedAt);
+      await main.batch(sqlStatements(main, split.main));
+      await apps.batch(sqlStatements(apps, split.apps));
+    } else {
+      await main.batch(sqlStatements(main, createPublicationSql(publication, publishedAt)));
+    }
+  });
 }
 
 interface CatalogListing {

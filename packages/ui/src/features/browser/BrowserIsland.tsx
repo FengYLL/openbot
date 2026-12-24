@@ -4,6 +4,7 @@ import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubbl
 import type { ComposerAgent } from "@openbot/ui/data";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { BrowserSecretCard, type BrowserSecretVault } from "@openbot/ui/features/conversation/BrowserSecretCard";
+import { CardAgent } from "@openbot/ui/features/conversation/CardAgent";
 import { ApprovalCard } from "@openbot/ui/features/conversation/ConversationPrompts";
 import { RichMessageText } from "@openbot/ui/features/conversation/RichMessageText";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
@@ -64,130 +65,132 @@ export function BrowserIslandFace(props: BrowserIslandFaceProps) {
       : t("browser.dock.needsYou", { name: props.agent.name });
   };
   return (
-    <Switch>
-      <Match when={activity()}>
-        {(current) => (
-          <div class="browser-dock-island-face browser-dock-island-activity">
-            <output class="browser-dock-status">
-              <Show when={current().control === "agent"} fallback={<MousePointer2 aria-hidden="true" />}>
-                <LoaderCircle class="browser-dock-spin" aria-hidden="true" />
+    <CardAgent agent={props.agent}>
+      <Switch>
+        <Match when={activity()}>
+          {(current) => (
+            <div class="browser-dock-island-face browser-dock-island-activity">
+              <output class="browser-dock-status">
+                <Show when={current().control === "agent"} fallback={<MousePointer2 aria-hidden="true" />}>
+                  <LoaderCircle class="browser-dock-spin" aria-hidden="true" />
+                </Show>
+                <span ref={(element) => props.statusRef?.(element)}>{statusText()}</span>
+              </output>
+              <Show when={props.onHandoff}>
+                {(handoff) => (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    class="browser-dock-handoff"
+                    loading={props.handoffPending === true}
+                    onClick={() => handoff()()}
+                  >
+                    {current().control === "agent" ? t("island.action.takeOver") : t("prompt.browser.done")}
+                  </Button>
+                )}
               </Show>
-              <span ref={(element) => props.statusRef?.(element)}>{statusText()}</span>
-            </output>
-            <Show when={props.onHandoff}>
-              {(handoff) => (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  class="browser-dock-handoff"
-                  loading={props.handoffPending === true}
-                  onClick={() => handoff()()}
-                >
-                  {current().control === "agent" ? t("island.action.takeOver") : t("prompt.browser.done")}
-                </Button>
-              )}
-            </Show>
-          </div>
-        )}
-      </Match>
-      <Match when={secret()}>
-        {(current) => (
-          <div class="browser-dock-island-face">
-            <BrowserSecretCard
-              variant="island"
-              request={current().request}
-              vault={props.vault}
-              onRespond={props.onRespondSecret}
-            />
-          </div>
-        )}
-      </Match>
-      <Match when={prompt()}>
-        {(current) => (
-          <section
-            class="browser-dock-island-face browser-dock-island-card"
-            aria-label={t("browser.dock.needsAnswer", { name: props.agent.name })}
-          >
-            <header class="browser-dock-reply-header">
-              <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
-              <strong>{t("browser.dock.needsAnswer", { name: props.agent.name })}</strong>
-            </header>
-            <Show keyed when={browserIslandKey(current())}>
-              {(_attempt) => (
-                <QuestionPromptBubble
-                  questions={current().questions}
-                  sendShortcut={props.sendShortcut}
-                  onSubmit={(answers) => props.onAnswerPrompt(current().requestId, answers)}
-                  onOpenLink={props.onOpenLink}
-                />
-              )}
-            </Show>
-          </section>
-        )}
-      </Match>
-      <Match when={approval()}>
-        {(current) => (
-          <section
-            class="browser-dock-island-face browser-dock-island-card"
-            aria-label={t("browser.dock.needsApproval", { name: props.agent.name })}
-          >
-            <header class="browser-dock-reply-header">
-              <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
-              <strong>{t("browser.dock.needsApproval", { name: props.agent.name })}</strong>
-            </header>
-            <Show keyed when={browserIslandKey(current())}>
-              {(_attempt) => (
-                <ApprovalCard
-                  approval={current().approval}
-                  onApprove={() => props.onRespondApproval(current().approval.requestId, "accept")}
-                  onReject={() => props.onRespondApproval(current().approval.requestId, "decline")}
-                  media={props.media}
-                />
-              )}
-            </Show>
-          </section>
-        )}
-      </Match>
-      <Match when={reply()}>
-        {(current) => (
-          <div
-            class="browser-dock-island-face browser-dock-island-reply"
-            role="status"
-            aria-label={t("chat.row.label", { name: props.agent.name })}
-          >
-            <header class="browser-dock-reply-header">
-              <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
-              <strong>{props.agent.name}</strong>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                class="browser-dock-reply-close"
-                aria-label={t("island.action.dismiss")}
-                onClick={() => props.onDismissReply(current().id)}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </header>
-            <div class="browser-dock-reply-body">
-              <RichMessageText
-                body={current().body}
-                agents={props.agents}
-                onSelectAgent={props.onSelectAgent}
-                onOpenLink={props.onOpenLink}
+            </div>
+          )}
+        </Match>
+        <Match when={secret()}>
+          {(current) => (
+            <div class="browser-dock-island-face">
+              <BrowserSecretCard
+                variant="island"
+                request={current().request}
+                vault={props.vault}
+                onRespond={props.onRespondSecret}
               />
             </div>
-            <Show when={current().answerInChat && props.onOpenChat}>
-              {(openChat) => (
-                <div class="browser-dock-reply-actions">
-                  <Button variant="secondary" size="xs" onClick={() => openChat()()}>
-                    {t("browser.dock.answerInChat")}
-                  </Button>
-                </div>
-              )}
-            </Show>
-          </div>
-        )}
-      </Match>
-    </Switch>
+          )}
+        </Match>
+        <Match when={prompt()}>
+          {(current) => (
+            <section
+              class="browser-dock-island-face browser-dock-island-card"
+              aria-label={t("browser.dock.needsAnswer", { name: props.agent.name })}
+            >
+              <header class="browser-dock-reply-header">
+                <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
+                <strong>{t("browser.dock.needsAnswer", { name: props.agent.name })}</strong>
+              </header>
+              <Show keyed when={browserIslandKey(current())}>
+                {(_attempt) => (
+                  <QuestionPromptBubble
+                    questions={current().questions}
+                    sendShortcut={props.sendShortcut}
+                    onSubmit={(answers) => props.onAnswerPrompt(current().requestId, answers)}
+                    onOpenLink={props.onOpenLink}
+                  />
+                )}
+              </Show>
+            </section>
+          )}
+        </Match>
+        <Match when={approval()}>
+          {(current) => (
+            <section
+              class="browser-dock-island-face browser-dock-island-card"
+              aria-label={t("browser.dock.needsApproval", { name: props.agent.name })}
+            >
+              <header class="browser-dock-reply-header">
+                <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
+                <strong>{t("browser.dock.needsApproval", { name: props.agent.name })}</strong>
+              </header>
+              <Show keyed when={browserIslandKey(current())}>
+                {(_attempt) => (
+                  <ApprovalCard
+                    approval={current().approval}
+                    onApprove={() => props.onRespondApproval(current().approval.requestId, "accept")}
+                    onReject={() => props.onRespondApproval(current().approval.requestId, "decline")}
+                    media={props.media}
+                  />
+                )}
+              </Show>
+            </section>
+          )}
+        </Match>
+        <Match when={reply()}>
+          {(current) => (
+            <div
+              class="browser-dock-island-face browser-dock-island-reply"
+              role="status"
+              aria-label={t("chat.row.label", { name: props.agent.name })}
+            >
+              <header class="browser-dock-reply-header">
+                <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
+                <strong>{props.agent.name}</strong>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  class="browser-dock-reply-close"
+                  aria-label={t("island.action.dismiss")}
+                  onClick={() => props.onDismissReply(current().id)}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </header>
+              <div class="browser-dock-reply-body">
+                <RichMessageText
+                  body={current().body}
+                  agents={props.agents}
+                  onSelectAgent={props.onSelectAgent}
+                  onOpenLink={props.onOpenLink}
+                />
+              </div>
+              <Show when={current().answerInChat && props.onOpenChat}>
+                {(openChat) => (
+                  <div class="browser-dock-reply-actions">
+                    <Button variant="secondary" size="xs" onClick={() => openChat()()}>
+                      {t("browser.dock.answerInChat")}
+                    </Button>
+                  </div>
+                )}
+              </Show>
+            </div>
+          )}
+        </Match>
+      </Switch>
+    </CardAgent>
   );
 }

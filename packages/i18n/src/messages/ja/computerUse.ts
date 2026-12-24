@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "スイッチがすでにオンの場合は、「アクセシビリティ」から − で OpenBot を削除して、もう一度追加してください。",
   "computerUse.permission.accessibility.pane": "アクセシビリティ",
+  "computerUse.permission.accessibility.newName":
+    "macOS 27 では、「アクセシビリティ」は「システムとアプリの保護の上書き」という名前です。",
   "computerUse.error.check": "OpenBot は Computer Use を確認できませんでした。",
   "computerUse.error.openSettings": "OpenBot はシステム設定を開けませんでした。",
   "computerUse.error.startDriver": "OpenBot は Computer Use ドライバーを起動できませんでした。",

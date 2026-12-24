@@ -139,6 +139,77 @@ await linuxProbeSuite("gpu-fallback", { steps }, async (root, spawn) => {
   await quit(launch);
   assert(!existsSync(marker));
   steps.push({ step: "Ignore a crash record from a different Chromium release", ready: launch.ready });
+
+  const onX11 = ["--ozone-platform=x11"];
+  const movedToX11 = [...onX11, "--moved-for-software-rendering"];
+  const oldCrash = join(root, "old-crash");
+  const oldCrashFile = join(oldCrash, GPU_CRASH_FILE);
+  const crashPlatform = (file: string) => {
+    const record = JSON.parse(readFileSync(file, "utf8"));
+    assert(isDynamicRecord(record));
+    return record.platform;
+  };
+  await mkdir(oldCrash, { recursive: true });
+  const oldRecord = JSON.stringify({ version: 2, chromium: crashRecord.chromium });
+  await writeFile(join(oldCrash, GPU_START_FILE), oldRecord);
+  await writeFile(oldCrashFile, oldRecord);
+  launch = await start(oldCrash, 1_000, {}, onX11);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
+  steps.push({ step: "X11 start with a crash record that names no platform", ready: launch.ready });
+  await quit(launch);
+  await mkdir(join(launch.ready.crashDumps, "pending"), { recursive: true });
+  await writeFile(join(launch.ready.crashDumps, "pending", "gpu-process.dmp"), "");
+  assert(existsSync(join(oldCrash, GPU_START_FILE)), "a CPU start keeps the start file of the crashed start");
+  launch = await start(oldCrash, 1_000, {}, movedToX11);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "wayland-gpu-process-crash" });
+  await until(() => crashPlatform(oldCrashFile) === "wayland", "the confirmed XWayland start to name Wayland");
+  steps.push({ step: "XWayland restart with a crash record that names no platform", ready: launch.ready });
+  await quit(launch);
+  launch = await start(oldCrash, 600_000, {}, onX11);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "wayland-gpu-process-crash" });
+  steps.push({ step: "X11 start after a GPU process crash on Wayland", ready: launch.ready });
+  process.kill(await until(() => gpuChild(launch.ready.pid), "the XWayland GPU process"), "SIGSEGV");
+  await until(() => crashPlatform(oldCrashFile) === "x11", "the XWayland GPU failure record");
+  await quit(launch);
+  launch = await start(oldCrash, 1_000, {}, movedToX11);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
+  steps.push({ step: "XWayland restart after the GPU process also crashed there", ready: launch.ready });
+  await quit(launch);
+
+  const stuckOnXWayland = join(root, "stuck-on-xwayland");
+  await mkdir(stuckOnXWayland, { recursive: true });
+  await writeFile(
+    join(stuckOnXWayland, GPU_CRASH_FILE),
+    JSON.stringify({ version: 2, chromium: crashRecord.chromium, platform: "wayland" }),
+  );
+  for (const reason of ["wayland-gpu-process-crash", "unfinished-start-retry"]) {
+    launch = await start(stuckOnXWayland, 600_000, {}, movedToX11);
+    assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason });
+    await interrupt(launch);
+  }
+  launch = await start(stuckOnXWayland, 1_000, {}, movedToX11);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "unfinished-start" });
+  steps.push({ step: "XWayland restart after two unfinished GPU starts there", ready: launch.ready });
+  await quit(launch);
+
+  if (process.env.WAYLAND_DISPLAY) {
+    const onWayland = ["--ozone-platform=wayland"];
+    const wayland = join(root, "wayland");
+    launch = await start(wayland, 600_000, {}, onWayland);
+    process.kill(await until(() => gpuChild(launch.ready.pid), "the Wayland GPU process"), "SIGILL");
+    await until(() => existsSync(join(wayland, GPU_CRASH_FILE)), "the Wayland GPU failure record");
+    assert.equal(crashPlatform(join(wayland, GPU_CRASH_FILE)), "wayland");
+    await interrupt(launch);
+    launch = await start(wayland, 1_000, {}, onWayland);
+    assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
+    steps.push({ step: "Wayland start after a GPU process crash on Wayland", ready: launch.ready });
+    await quit(launch);
+    launch = await start(wayland, 1_000, {}, movedToX11);
+    assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "wayland-gpu-process-crash" });
+    steps.push({ step: "XWayland restart after a GPU process crash on Wayland", ready: launch.ready });
+    await quit(launch);
+  }
+
   const staleRecords = join(root, "stale-records");
   await mkdir(staleRecords, { recursive: true });
   const staleRecord = JSON.stringify({ version: 1, chromium: crashRecord.chromium });
@@ -221,12 +292,34 @@ await linuxProbeSuite("gpu-fallback", { steps }, async (root, spawn) => {
   );
   steps.push({ step: "server", ready: launch.ready, gpuProcess: serverGpuProcess });
   process.kill(serverGpuProcess, "SIGSEGV");
-  await until(() => existsSync(join(server, GPU_CRASH_FILE)), "a server GPU crash writes the crash file");
+  await until(() => gpuChild(launch.ready.pid, serverGpuProcess), "a new server GPU process after a crash");
+  assert.equal(existsSync(join(server, GPU_CRASH_FILE)), false, "a server GPU crash writes no crash file");
   await quit(launch);
+  await writeFile(join(server, GPU_CRASH_FILE), JSON.stringify({ version: 2, chromium: crashRecord.chromium }));
   launch = await start(server, 1_000, {}, ["--server"]);
-  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
-  assert.equal(launch.ready.hardwareAccelerationEnabled, false);
-  steps.push({ step: "server after gpu crash", ready: launch.ready });
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "server" });
+  assert.match(launch.ready.webglRenderer ?? "", /SwiftShader/iu, "a server keeps WebGL with an old crash file");
+  steps.push({ step: "server with an old crash file", ready: launch.ready });
+  let serverLoopGpuProcess = await until(() => gpuChild(launch.ready.pid), "a server GPU process");
+  let serverLooping = true;
+  void launch.exited.then(() => {
+    serverLooping = false;
+  });
+  while (serverLooping) {
+    process.kill(serverLoopGpuProcess, "SIGKILL");
+    const previous = serverLoopGpuProcess;
+    const next = await until(
+      () => !serverLooping || gpuChild(launch.ready.pid, previous),
+      "a new server GPU process or the quit",
+    );
+    if (typeof next === "number") serverLoopGpuProcess = next;
+  }
+  assert.equal(await launch.exited, 0, "a server GPU process restart loop ends with a clean quit");
+  assert(existsSync(join(server, "gpu-restart-loop.json")), "a server GPU process restart loop writes its record");
+  launch = await start(server, 1_000, {}, ["--server"]);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "server-gpu-restart-loop" });
+  assert.equal(launch.ready.webglRenderer, null, "a server after a GPU process restart loop starts with no WebGL");
+  steps.push({ step: "server after a GPU process restart loop", ready: launch.ready });
   await quit(launch);
   launch = await start(join(root, "server-forced-software"), 1_000, { OPENBOT_DISABLE_GPU: "1" }, ["--server"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "environment-off" });

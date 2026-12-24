@@ -75,6 +75,10 @@ export const messages = {
   "browser.liveView.dialog.page": "Esta página diz",
   "browser.liveView.dialog.waiting": "A página aguarda sua resposta.",
   "browser.liveView.dialog.ok": "OK",
+  "browser.liveView.files.site": "Enviar para {site}",
+  "browser.liveView.files.page": "Enviar para esta página",
+  "browser.liveView.files.choose": "Escolher neste computador…",
+  "browser.liveView.files.failed": "Não foi possível adicionar os arquivos a esta página. Tente novamente.",
   "browser.previews.label": "Pré-visualizações do navegador",
   "browser.previews.resize": "Ajustar largura do painel direito",
   "browser.previews.empty": "Sem abas no navegador",
@@ -155,6 +159,12 @@ export const messages = {
   "browser.dock.held.sending": "Aguarde o envio da última mensagem. Depois envie novamente.",
   "browser.tab.newRight": "Nova aba à direita",
   "browser.tab.duplicate": "Duplicar",
+  "browser.siteData.action": "Limpar dados do site",
+  "browser.siteData.title": "Limpar os dados de {site}?",
+  "browser.siteData.description":
+    "Isso encerra a sessão em {site} e exclui os cookies e dados salvos dele neste perfil do navegador. Os outros sites continuam conectados. As páginas abertas de {site} são recarregadas.",
+  "browser.siteData.confirm": "Limpar dados",
+  "browser.siteData.failed": "O OpenBot não conseguiu limpar os dados do site.",
   "browser.tab.moveLeft": "Mover para a esquerda",
   "browser.tab.moveRight": "Mover para a direita",
   "browser.tab.close": "Fechar aba",
@@ -184,6 +194,7 @@ export const messages = {
   "browser.signIn.windowClosed":
     "A janela de login está fechada. Selecione Concluído para enviar o login ou abra a janela novamente.",
   "browser.signIn.reopen": "Abrir a janela de login",
+  "browser.signIn.restart": "Recomeçar",
   "browser.signIn.sending": "Enviando para {server}…",
   "browser.signIn.sent": "Login de {site} enviado para {server}",
   "browser.signIn.notFound": "O OpenBot não encontrou um login para {site}. Entre na janela e selecione Concluído.",
@@ -266,7 +277,12 @@ export const messages = {
   "browser.location.block": "Bloquear",
   "browser.location.allow": "Permitir",
   "browser.location.allowAlways": "Permitir sempre",
-  "browser.location.unavailable": "Não foi possível obter a localização deste dispositivo.",
+  "browser.location.retry":
+    "Não foi possível obter a localização deste dispositivo. Clique em Permitir para tentar de novo, ou em Bloquear.",
+  "browser.location.denied":
+    "Este dispositivo não compartilhou a localização. Ative a localização para o OpenBot nos ajustes deste dispositivo ou do navegador e clique em Permitir de novo. Para parar o pedido, clique em Bloquear.",
+  "browser.location.deniedMac":
+    "Este Mac não compartilhou a localização. Abra Ajustes do Sistema > Privacidade e Segurança > Serviços de Localização, ative os Serviços de Localização e o OpenBot e clique em Permitir de novo. Para parar o pedido, clique em Bloquear.",
   "browser.location.answerFailed": "Não foi possível responder ao pedido de localização.",
   "browser.elementNotes.pick": "Comentar elementos",
   "browser.elementNotes.list": "Notas sobre elementos da página",

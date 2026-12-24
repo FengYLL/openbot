@@ -1,8 +1,21 @@
 import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
+  type AttentionLevel,
+  decodeFollowUpControlsResponse,
+  type FOLLOW_UP_CONTROLS_CAPABILITY,
+  FOLLOW_UP_CONTROLS_ROUTES,
+  type FollowUpCalendarEvent,
+  type FollowUpCalendarIssue,
+  type FollowUpClearAction,
+  type FollowUpControls,
+  type FollowUpControlsChange,
+} from "@openbot/contracts/team-protocol/follow-up-controls-v1";
+import {
   decodeFollowUpsResponse,
+  FOLLOW_UP_LIMITS,
   FOLLOW_UP_ROUTES,
   FOLLOW_UP_TOPICS,
+  type FOLLOW_UPS_CAPABILITY,
   type FollowUpChange,
   type FollowUpInclusion,
   type FollowUpItem,
@@ -16,6 +29,7 @@ import {
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import {
+  type ASSISTANCE_CAPABILITY,
   ASSISTANCE_ROUTES,
   type AssistanceChange,
   type AssistanceIssue,
@@ -71,6 +85,19 @@ export function requestAssistance(request: TeamApiRequest, change?: AssistanceCh
   const route = change ? ASSISTANCE_ROUTES.change : ASSISTANCE_ROUTES.list;
   return request("POST", route, decodeAssistanceResponse, decodeTeamProtocolV2Json(change ?? {}));
 }
+
+export function requestFollowUpControls(
+  request: TeamApiRequest,
+  change?: FollowUpControlsChange,
+): Promise<FollowUpControls> {
+  const route = change ? FOLLOW_UP_CONTROLS_ROUTES.change : FOLLOW_UP_CONTROLS_ROUTES.list;
+  return request("POST", route, decodeFollowUpControlsResponse, decodeTeamProtocolV2Json(change ?? {}));
+}
+
+export type FollowUpCapability =
+  | typeof FOLLOW_UPS_CAPABILITY
+  | typeof ASSISTANCE_CAPABILITY
+  | typeof FOLLOW_UP_CONTROLS_CAPABILITY;
 
 export type FollowUpView = "today" | "following" | "history";
 export type SnoozeChoice = "hour" | "tomorrow" | "week";
@@ -209,6 +236,33 @@ function dueText(
   return t(relative === "overdue" ? "followUps.overdue" : "followUps.due", { time });
 }
 
+export function followUpMeetingTime(
+  instant: string,
+  timezone: string,
+  t: FollowUpTranslate,
+  format: AppFormat,
+  now = Date.now(),
+) {
+  const relative = followUpDeadline(instant, timezone, now);
+  return relative === "today" || relative === "tomorrow"
+    ? dueText(instant, timezone, t, format, now, true)
+    : format.date(new Date(instant), followUpDateFormat(instant, timezone));
+}
+
+export function followUpSnoozeText(
+  until: string,
+  timezone: string,
+  t: FollowUpTranslate,
+  format: AppFormat,
+  now = Date.now(),
+) {
+  const options: Intl.DateTimeFormatOptions =
+    followUpDeadline(until, timezone, now) === "today"
+      ? { timeZone: timezone, hour: "numeric", minute: "2-digit" }
+      : followUpDateFormat(until, timezone);
+  return t("followUps.snoozed", { time: format.date(new Date(until), options) });
+}
+
 export function followUpDateFormat(instant: string, timezone: string): Intl.DateTimeFormatOptions {
   return instant.length === 10
     ? { timeZone: "UTC", month: "short", day: "numeric" }
@@ -314,15 +368,280 @@ export interface FollowUpServer {
 }
 
 export interface FollowUpGroup extends FollowUpServer {
-  hasAssistance?: boolean;
-  assistance?: AssistanceSnapshot | null;
-  status?: FollowUpServerStatus | null;
+  hasAssistance?: boolean | undefined;
+  assistance?: AssistanceSnapshot | null | undefined;
+  hasControls?: boolean | undefined;
+  controls?: FollowUpControls | null | undefined;
+  status?: FollowUpServerStatus | null | undefined;
   snapshot: FollowUpSnapshot | null;
   failed: boolean;
 }
 
 export function followUpScope(groups: readonly FollowUpGroup[], serverId: string) {
   return serverId ? groups.filter((group) => group.id === serverId) : groups;
+}
+
+export interface FollowUpAgentChoice {
+  key: string;
+  serverId: string;
+  serverName: string;
+  agentId: string;
+  name: string;
+}
+
+export function followUpAgentChoices(groups: readonly FollowUpGroup[]): FollowUpAgentChoice[] {
+  return groups.flatMap((group) => {
+    if (!group.online || group.failed || !group.snapshot) return [];
+    const used = new Set([
+      ...group.snapshot.items.map((item) => item.agentId),
+      ...(group.controls?.events ?? []).map((event) => event.agentId),
+    ]);
+    return group.snapshot.agents
+      .filter((agent) => used.has(agent.id))
+      .map((agent) => ({
+        key: JSON.stringify([group.id, agent.id]),
+        serverId: group.id,
+        serverName: group.name,
+        agentId: agent.id,
+        name: agent.name,
+      }));
+  });
+}
+
+export function followUpAgentScope(
+  groups: readonly FollowUpGroup[],
+  choice: Pick<FollowUpAgentChoice, "serverId" | "agentId"> | null,
+): readonly FollowUpGroup[] {
+  if (!choice) return groups;
+  const mine = (entry: { agentId: string }) => entry.agentId === choice.agentId;
+  return groups
+    .filter((group) => group.id === choice.serverId)
+    .map((group) => ({
+      ...group,
+      snapshot: group.snapshot && {
+        ...group.snapshot,
+        items: group.snapshot.items.filter(mine),
+        watches: [],
+        unwatched: [],
+      },
+      controls: group.controls && { ...group.controls, events: group.controls.events.filter(mine) },
+      assistance:
+        group.assistance?.settings.agentId === choice.agentId
+          ? group.assistance
+          : group.assistance && { ...group.assistance, offers: [] },
+    }));
+}
+
+export interface FollowUpClearBatch {
+  serverId: string;
+  ids: string[];
+}
+
+function isOldFollowUp(item: FollowUpItem, timezone: string, now: number) {
+  if (item.pinned || item.snoozedUntil) return false;
+  if (!item.dueAt) return now - Date.parse(item.updatedAt) > 7 * 86_400_000;
+  const end = followUpOrderAt(item, timezone) + (item.dueAt.length === 10 ? 86_400_000 : 0);
+  return now - end > 86_400_000;
+}
+
+function upcomingEvents({ snapshot, controls }: FollowUpGroup, now: number) {
+  if (!snapshot?.included || !controls) return [];
+  return controls.events.filter((event) => event.state === "open" && Date.parse(event.startAt) > now);
+}
+
+export function followUpClearBatches(
+  groups: readonly FollowUpGroup[],
+  scope: "old" | "all",
+  now = Date.now(),
+): FollowUpClearBatch[] {
+  return groups.flatMap((group) => {
+    const { snapshot, controls } = group;
+    if (!group.online || group.failed || !snapshot || !controls) return [];
+    const ids = [
+      ...snapshot.items
+        .filter(
+          (item) => item.state === "open" && (scope === "all" || isOldFollowUp(item, snapshot.settings.timezone, now)),
+        )
+        .map((item) => item.id),
+      ...(scope === "all" ? upcomingEvents(group, now) : []).map((event) => event.id),
+    ].slice(0, FOLLOW_UP_LIMITS.items);
+    return ids.length ? [{ serverId: group.id, ids }] : [];
+  });
+}
+
+export const followUpClearCount = (batches: readonly FollowUpClearBatch[]) =>
+  batches.reduce((total, batch) => total + batch.ids.length, 0);
+
+export function followUpClearChange(batch: FollowUpClearBatch, action: FollowUpClearAction): FollowUpControlsChange {
+  return { kind: "clear", ids: batch.ids, action };
+}
+
+export interface FollowUpEventRow {
+  key: string;
+  serverId: string;
+  serverName: string;
+  timezone: string;
+  agentName: string | undefined;
+  event: FollowUpCalendarEvent;
+}
+
+export function followUpEventRows(groups: readonly FollowUpGroup[], now = Date.now()): FollowUpEventRow[] {
+  return groups
+    .flatMap((group) => {
+      const { snapshot } = group;
+      if (!group.online || group.failed || !snapshot) return [];
+      return upcomingEvents(group, now).map((event) => ({
+        key: JSON.stringify([group.id, event.id]),
+        serverId: group.id,
+        serverName: group.name,
+        timezone: snapshot.settings.timezone,
+        agentName: snapshot.agents.find((agent) => agent.id === event.agentId)?.name,
+        event,
+      }));
+    })
+    .sort((a, b) => a.event.startAt.localeCompare(b.event.startAt));
+}
+
+export function followUpEventMove(groups: readonly FollowUpGroup[], move: FollowUpMove | null) {
+  if (!move || move.state === "snoozed") return null;
+  const group = groups.find((entry) => entry.id === move.serverId && entry.online && !entry.failed);
+  const event = group?.controls?.events.find((entry) => entry.id === move.id && entry.state === move.state);
+  if (!event) return null;
+  return {
+    event,
+    serverId: move.serverId,
+    reverse: { kind: "item", id: event.id, action: "reopen" } satisfies FollowUpChange,
+  };
+}
+
+export function followUpCleared(groups: readonly FollowUpGroup[], now = Date.now()) {
+  const servers = groups.flatMap((group) => {
+    const cleared = group.online && !group.failed ? group.controls?.cleared : null;
+    return cleared && now - Date.parse(cleared.at) < 3_600_000
+      ? [
+          {
+            serverId: group.id,
+            change: { kind: "restore", at: cleared.at } satisfies FollowUpControlsChange,
+            count: cleared.count,
+          },
+        ]
+      : [];
+  });
+  return servers.length ? { servers, count: servers.reduce((total, server) => total + server.count, 0) } : null;
+}
+
+export const attentionLabel = {
+  off: "followUps.attentionOff",
+  low: "followUps.attentionLow",
+  normal: "followUps.normal",
+  high: "followUps.attentionHigh",
+} as const satisfies Record<AttentionLevel, keyof AppMessages>;
+
+export const attentionDetail = {
+  off: "followUps.attentionOffDetail",
+  low: "followUps.attentionLowDetail",
+  normal: "followUps.attentionNormalDetail",
+  high: "followUps.attentionHighDetail",
+} as const satisfies Record<AttentionLevel, keyof AppMessages>;
+
+export const calendarIssueLabel = {
+  connection: "followUps.calendarIssue",
+  access: "followUps.calendarAccess",
+} as const satisfies Record<FollowUpCalendarIssue, keyof AppMessages>;
+
+export type FollowUpSourceDraft = Pick<FollowUpControls, "mailboxes" | "calendars">;
+
+export function sourceDraftFor(
+  draft: FollowUpSourceDraft,
+  settings: Pick<FollowUpSettings, "agentIds">,
+): FollowUpSourceDraft {
+  const allowed = ({ agentId }: { agentId: string }) =>
+    settings.agentIds === null || settings.agentIds.includes(agentId);
+  return { mailboxes: draft.mailboxes.filter(allowed), calendars: draft.calendars.filter(allowed) };
+}
+
+export function sourceAgents<T extends { id: string }>(
+  agentIds: readonly string[] | null | undefined,
+  agents: readonly T[],
+  chosenId?: string,
+): readonly T[] {
+  return agentIds ? agents.filter(({ id }) => id === chosenId || agentIds.includes(id)) : agents;
+}
+
+export function settingsWithSources(settings: FollowUpSettings, draft: FollowUpSourceDraft): FollowUpSettings {
+  const { mailboxes } = sourceDraftFor(draft, settings);
+  const first = mailboxes.find((source) => source.mailboxId === settings.mailboxId) ?? mailboxes[0];
+  return { ...settings, mailboxId: first?.mailboxId ?? null, mailAgentId: first?.agentId ?? null };
+}
+
+export function sourcesChanged(before: FollowUpSourceDraft, after: FollowUpSourceDraft): boolean {
+  const key = (draft: FollowUpSourceDraft) =>
+    JSON.stringify([
+      draft.mailboxes.map(({ mailboxId, agentId }) => [mailboxId, agentId]).sort(),
+      draft.calendars.map(({ calendarId, agentId }) => [calendarId, agentId]).sort(),
+    ]);
+  return key(before) !== key(after);
+}
+
+export function sourcesToSave(
+  controls: FollowUpControls,
+  draft: FollowUpSourceDraft,
+  before: FollowUpSettings,
+  after: FollowUpSettings,
+): FollowUpSourceDraft | undefined {
+  const next = sourceDraftFor(draft, after);
+  const mailMoved = before.mailboxId !== after.mailboxId || before.mailAgentId !== after.mailAgentId;
+  return mailMoved || sourcesChanged(controls, next) ? next : undefined;
+}
+
+export function removesSources(before: FollowUpSourceDraft, after: FollowUpSourceDraft): boolean {
+  return (
+    before.mailboxes.some(
+      (source) =>
+        !after.mailboxes.some((next) => next.mailboxId === source.mailboxId && next.agentId === source.agentId),
+    ) ||
+    before.calendars.some(
+      (source) =>
+        !after.calendars.some((next) => next.calendarId === source.calendarId && next.agentId === source.agentId),
+    )
+  );
+}
+
+export type PrimaryAgentChoice =
+  | { kind: "change"; change: AssistanceChange }
+  | { kind: "current" }
+  | { kind: "review" };
+
+export function primaryAgentChoice(snapshot: AssistanceSnapshot, agentId: string): PrimaryAgentChoice {
+  if (snapshot.settings.agentId === agentId) return { kind: "current" };
+  const choice = snapshot.choices.find((entry) => entry.agentId === agentId);
+  if (!choice?.priced) return { kind: "review" };
+  return {
+    kind: "change",
+    change: {
+      kind: "settings",
+      revision: snapshot.revision,
+      settings: {
+        ...snapshot.settings,
+        ...primarySelection(snapshot, choice.selection),
+        contact: snapshot.settings.contact,
+      },
+    },
+  };
+}
+
+export function primaryAgentUndo(
+  before: AssistanceSnapshot,
+  latest: AssistanceSnapshot,
+  chosenId: string,
+): AssistanceChange | null {
+  if (latest.settings.agentId !== chosenId) return null;
+  const { agentId, selection, allowUnpriced, contact } = before.settings;
+  return {
+    kind: "settings",
+    revision: latest.revision,
+    settings: { ...latest.settings, agentId, selection, allowUnpriced, contact },
+  };
 }
 
 export interface FollowUpListRow {
@@ -455,6 +774,10 @@ export function unavailableReason(server: Pick<FollowUpServer, "unavailable">) {
   return "followUps.serverOffline";
 }
 
+export function followUpControlsServer(group: FollowUpGroup): FollowUpGroup {
+  return group.online && !group.hasControls ? { ...group, online: false, unavailable: "update" } : group;
+}
+
 export function followUpSourceStatus(group: FollowUpGroup, t: FollowUpTranslate, format: AppFormat, now = Date.now()) {
   const { snapshot, assistance } = group;
   if (!snapshot || group.failed || !group.online) return null;
@@ -521,7 +844,7 @@ export function followUpOverview(groups: readonly FollowUpGroup[], view: FollowU
   return { rows, views, hasContent, title: upcoming ? "followUps.upcoming" : viewLabel[view] } as const;
 }
 
-export function followUpSummary(groups: readonly FollowUpGroup[]) {
+export function followUpSummary(groups: readonly FollowUpGroup[], view: FollowUpView | null = null) {
   const snapshots = connectedSnapshots(groups);
   const last = snapshots
     .flatMap((snapshot) => snapshot.lastCheckedAt ?? [])
@@ -546,8 +869,8 @@ export function followUpSummary(groups: readonly FollowUpGroup[]) {
     incomplete:
       groups.some((server) => server.failed || !server.online) ||
       snapshots.some((snapshot) => snapshot.settings.enabled && snapshot.issue),
-    reviewing: snapshots.some((snapshot) => snapshot.reviewing),
-    pending: snapshots.reduce((n, s) => n + s.pending, 0),
+    reviewing: view !== "history" && snapshots.some((snapshot) => snapshot.reviewing),
+    pending: view === "history" ? 0 : snapshots.reduce((n, s) => n + s.pending, 0),
     last,
     next,
   };

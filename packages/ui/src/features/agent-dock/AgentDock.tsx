@@ -169,6 +169,8 @@ export interface AgentDockVoiceTarget {
   setDraft: (text: string) => void;
   send: (text: string) => void;
   showError: (message: string) => void;
+  clearError: () => void;
+  replaceError: (shown: string | null, next: string | null) => void;
   focus: () => void;
 }
 
@@ -820,6 +822,14 @@ export function AgentDock(props: AgentDockProps) {
             setState((draft) => {
               draft.errors[id] = message;
             }),
+          clearError: () =>
+            setState((draft) => {
+              draft.errors[id] = null;
+            }),
+          replaceError: (shown, next) =>
+            setState((draft) => {
+              if ((draft.errors[id] ?? null) === shown) draft.errors[id] = next;
+            }),
           focus: () => {
             if (state.open === id)
               setState((draft) => {
@@ -1256,13 +1266,28 @@ export function AgentDock(props: AgentDockProps) {
     },
   );
 
+  const microphoneInUse = () => {
+    const phase = props.voice?.phase;
+    return phase === "preparing" || phase === "requesting" || phase === "recording";
+  };
+
   createEffect(
     () => props.blurRequest,
     (request, previous) => {
-      if (request !== previous && previous !== undefined && !untrack(() => state.pinned))
-        untrack(() => closeChat(false));
+      if (request === previous || previous === undefined) return;
+      untrack(() => {
+        const recordsHere = microphoneInUse() && props.voice?.seatKey === state.open;
+        if (!state.pinned && !recordsHere) closeChat(false);
+      });
     },
   );
+
+  createEffect(microphoneInUse, (inUse, wasInUse) => {
+    if (inUse || !wasInUse) return;
+    untrack(() => {
+      if (props.blurRequest !== undefined && !state.pinned && !document.hasFocus()) closeChat(false);
+    });
+  });
 
   createEffect(
     () => props.tucked ?? false,

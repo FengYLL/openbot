@@ -1,3 +1,4 @@
+import type { PlanLimitRow, PlanLimits } from "@openbot/team-client/plan-limits";
 import { Typography } from "heroui-native";
 import { View } from "react-native";
 import { PLAN_LIMIT_TONE_TEXT, PlanLimitRing } from "@/features/servers/components/plan-limit-ring";
@@ -5,6 +6,7 @@ import {
   lowestPlanLimitsFirst,
   PLAN_LIMIT_RESET_FORMAT,
   planLimitListedWindowLabel,
+  planLimitMoney,
   planLimitName,
   planLimitResetDate,
   planLimitUnavailableText,
@@ -18,59 +20,70 @@ const RING_SIZE = 34;
 const RING_GAP = 12;
 
 export function PlanLimitsSummary({ serverId }: { serverId: string }) {
-  const { t, format } = useText();
+  const { t } = useText();
   const { rows, accounts } = usePlanLimits(serverId);
   if (rows.length === 0) return null;
   return (
     <SettingsSection title={t("mobile.server.planLimits.title")} footer={t("mobile.server.usage.planLimitsNote")}>
       {lowestPlanLimitsFirst(rows).map((row) => (
-        <View key={`${row.provider}-${row.accountId ?? ""}`} className="gap-1 px-4 py-3">
-          <Typography.Paragraph
-            className="font-semibold"
-            numberOfLines={1}
-            style={{ marginLeft: RING_SIZE + RING_GAP }}
-          >
-            {planLimitName(row, accounts, t)}
-          </Typography.Paragraph>
-          <View className="flex-row items-center" style={{ gap: RING_GAP }}>
-            <PlanLimitRing row={row} size={RING_SIZE} />
-            <View className="min-w-0 flex-1 gap-1">
-              {row.unavailable ? (
-                <Typography type="body-sm" className="text-grouped-secondary">
-                  {planLimitUnavailableText(row.unavailable, t)}
-                </Typography>
-              ) : null}
-              {row.listedWindows.map((window, index) => {
-                const resetsAt = planLimitResetDate(window);
-                return (
-                  <View
-                    key={planLimitWindowKey(window, index)}
-                    className="flex-row flex-wrap items-baseline justify-between gap-x-3"
-                  >
-                    <Typography
-                      type="body-sm"
-                      className={PLAN_LIMIT_TONE_TEXT[window.tone]}
-                      style={{ fontVariant: ["tabular-nums"] }}
-                    >
-                      {t("mobile.server.planLimits.windowLeft", {
-                        window: planLimitListedWindowLabel(window, t),
-                        percent: window.remainingPercent,
-                      })}
-                    </Typography>
-                    {resetsAt ? (
-                      <Typography type="body-xs" className="text-grouped-secondary">
-                        {t("mobile.server.planLimits.resetsAt", {
-                          time: format.date(resetsAt, PLAN_LIMIT_RESET_FORMAT),
-                        })}
-                      </Typography>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
+        <View key={`${row.provider}-${row.accountId ?? ""}`} className="px-4 py-3">
+          <PlanLimitDetails row={row} accounts={accounts} />
         </View>
       ))}
     </SettingsSection>
+  );
+}
+
+export function PlanLimitDetails({ row, accounts }: { row: PlanLimitRow; accounts: PlanLimits["accounts"] }) {
+  const text = useText();
+  const { t, format } = text;
+  return (
+    <View className="gap-1">
+      <Typography.Paragraph className="font-semibold" numberOfLines={1} style={{ marginLeft: RING_SIZE + RING_GAP }}>
+        {planLimitName(row, accounts, t)}
+      </Typography.Paragraph>
+      <View className="flex-row items-center" style={{ gap: RING_GAP }}>
+        <PlanLimitRing row={row} size={RING_SIZE} />
+        <View className="min-w-0 flex-1 gap-1">
+          {row.unavailable ? (
+            <Typography type="body-sm" className="text-grouped-secondary">
+              {planLimitUnavailableText(row.unavailable, t)}
+            </Typography>
+          ) : null}
+          {row.listedWindows.map((window, index) => {
+            const resetsAt = planLimitResetDate(window);
+            return (
+              <View
+                key={planLimitWindowKey(window, index)}
+                className="flex-row flex-wrap items-baseline justify-between gap-x-3"
+              >
+                <Typography
+                  type="body-sm"
+                  className={PLAN_LIMIT_TONE_TEXT[window.tone]}
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {t("mobile.server.planLimits.windowLeft", {
+                    window: planLimitListedWindowLabel(window, t),
+                    percent: window.remainingPercent,
+                  })}
+                </Typography>
+                {resetsAt ? (
+                  <Typography type="body-xs" className="text-grouped-secondary">
+                    {t("mobile.server.planLimits.resetsAt", {
+                      time: format.date(resetsAt, PLAN_LIMIT_RESET_FORMAT),
+                    })}
+                  </Typography>
+                ) : null}
+              </View>
+            );
+          })}
+          {planLimitMoney(row, text).map(({ label, amount }) => (
+            <Typography key={`${label}-${amount}`} type="body-sm" style={{ fontVariant: ["tabular-nums"] }}>
+              {`${label} ${amount}`}
+            </Typography>
+          ))}
+        </View>
+      </View>
+    </View>
   );
 }

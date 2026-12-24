@@ -2,7 +2,7 @@ import type { AppTextKey } from "@openbot/i18n";
 
 const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
   "agent-turn": "server.update.reason.agentTurn",
-  "background-work": "server.update.reason.agentTurn",
+  "background-work": "server.update.reason.drainTask",
   "queued-delivery": "server.update.reason.queuedDelivery",
   "drain-task": "server.update.reason.drainTask",
   "routine-run": "server.update.reason.routineRun",
@@ -17,6 +17,6 @@ const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
   "open-question": "server.update.reason.openQuestion",
 };
 
-export function restartReasonKey(reason: string): AppTextKey {
-  return RESTART_REASON_LABELS[reason] ?? "server.update.reason.other";
+export function restartReasonKeys(reasons: readonly string[]): AppTextKey[] {
+  return [...new Set(reasons.map((reason) => RESTART_REASON_LABELS[reason] ?? "server.update.reason.other"))];
 }

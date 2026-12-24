@@ -6,10 +6,20 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  GAME_STUDIO_PROFILE,
+  isStudioHistoryResult,
+  isStudioShareResult,
+  type StudioHistoryInput,
+  type StudioHistoryResult,
+  type StudioShareInput,
+  type StudioShareResult,
+} from "@openbot/contracts/game-studio";
+import {
   type AgentEvent,
   type AgentModelOption,
   type ConversationMessage,
   type ConversationPage,
+  type CreateAgentInput,
   LEGACY_AGENT_REASONING_EFFORTS,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -17,6 +27,8 @@ import {
   createTeamProtocolV2Request,
   decodeTeamProtocolSupportV9,
   decodeTeamProtocolV2AuthFrame,
+  decodeTeamProtocolV2FileChunk,
+  decodeTeamProtocolV2FileControlFrame,
   decodeTeamProtocolV2RpcFrame,
   encodeTeamProtocolV2Frame,
   TEAM_APP_VERSION_HEADER,
@@ -28,6 +40,8 @@ import {
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import {
+  AGENT_FIRST_REQUEST_CAPABILITY,
+  AGENT_SETUP_GUIDE_CAPABILITY,
   CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   expandTeamCapabilitiesV10,
   TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES,
@@ -37,12 +51,23 @@ import {
   teamCapabilityLists,
   teamWebRtcClientProtocol,
 } from "@openbot/contracts/team-protocol/current";
+import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
+import { TEAM_PROMPT_ANSWERED_BY_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
+import { TEAM_PROMPT_CLOSE_REASON_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import {
   TEAM_REASONING_EFFORTS,
   TEAM_REASONING_EFFORTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
+import { TEAM_REPLY_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import { STOPPED_NOTICE_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/stopped-notice-turn-v1";
+import { STUDIO_HISTORY_CAPABILITY, STUDIO_HISTORY_ROUTE } from "@openbot/contracts/team-protocol/studio-history-v1";
+import { STUDIO_SHARE_CAPABILITY, STUDIO_SHARE_ROUTE } from "@openbot/contracts/team-protocol/studio-share-v1";
+import { TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-admin-actions-v1";
+import { TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-archive-threads-v1";
+import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-health-v1";
+import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-location-v1";
+import { TEAM_UI_BLOCK_VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
 import {
   decodeTeamProtocolV8BaseCurrentEvent,
   encodeTeamProtocolV8BaseCurrentEvent,
@@ -54,7 +79,10 @@ import {
   TEAM_CAPABILITY_BASELINE_CAPABILITY,
   TEAM_PROTOCOL_V10,
 } from "@openbot/contracts/team-protocol/v10";
-import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
+import {
+  decodeTeamProtocolV10WebRtcHttpResponse,
+  encodeTeamProtocolV10WebRtcHttpRequest,
+} from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -76,6 +104,12 @@ const STEP_DEADLINE_MS = 30_000;
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const MEMBER = { username: "member-user", password: "member-password-123" };
 const MAC_APPS_LIMIT = "mac-apps-limit-v1";
+const SHARED_GAME: StudioShareResult = {
+  kind: "shared",
+  url: "https://shared-game.openbot.site/",
+  expiresAt: 1_800_000_000_000,
+  current: true,
+};
 
 plugin({
   name: "team-api-electron-boundary",
@@ -220,11 +254,13 @@ async function http(
 
 class LoopbackBridge extends TeamWebRtcBridge {
   readonly sent: { peerId: string; channel: TeamWebRtcChannel; data: string }[] = [];
+  readonly files = new Map<string, Uint8Array[]>();
   readonly #waiters = new Set<() => void>();
 
   override readonly send = (peerId: string, channel: TeamWebRtcChannel, data: string | ArrayBuffer) =>
     Effect.sync(() => {
       if (typeof data === "string") this.sent.push({ peerId, channel, data });
+      if (channel === "files") this.#receiveFile(peerId, data);
       for (const wake of this.#waiters) wake();
     });
 
@@ -233,6 +269,21 @@ class LoopbackBridge extends TeamWebRtcBridge {
       queueMicrotask(() => this.emit("disconnected", peerId));
       for (const wake of this.#waiters) wake();
     });
+
+  #receiveFile(peerId: string, data: string | ArrayBuffer) {
+    if (typeof data !== "string") {
+      const chunk = decodeTeamProtocolV2FileChunk(data);
+      this.files.get(chunk.transferId)?.push(chunk.bytes);
+      return;
+    }
+    const frame = decodeTeamProtocolV2FileControlFrame(data);
+    if (frame.type === "file-open") this.files.set(frame.transferId, []);
+    else if (frame.type !== "file-complete") return;
+    const { transferId } = frame;
+    const receivedThrough = Buffer.concat(this.files.get(transferId) ?? []).byteLength;
+    const reply = encodeTeamProtocolV2Frame({ version: 2, type: "file-ack", transferId, receivedThrough });
+    queueMicrotask(() => this.emit("data", peerId, "files", reply));
+  }
 
   rpcFrom<T>(from: number, pick: (data: string) => T | null): Promise<T> {
     return new Promise((resolveValue) => {
@@ -321,7 +372,22 @@ try {
   await runCauseEffect(agentStore.initialize());
   await runCauseEffect(mailbox.initialize());
   await runCauseEffect(team.initialize());
-  agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
+  const sharedGames = new Set<string>();
+  agents = new AgentService({
+    store: agentStore,
+    mailbox,
+    browser: agentBrowser,
+    sidebarLayout: sidebar,
+    studioShare: {
+      request: ({ kind }, agent) =>
+        Effect.sync((): StudioShareResult => {
+          if (kind === "share") sharedGames.add(agent.id);
+          if (kind === "stop") sharedGames.delete(agent.id);
+          return sharedGames.has(agent.id) ? SHARED_GAME : { kind: "private" };
+        }),
+      removeAgent: (agentId) => Effect.sync(() => void sharedGames.delete(agentId)),
+    },
+  });
   const identity = await runCauseEffect(team.configure("E2E Host", OWNER.username, OWNER.password));
   const source = await runCauseEffect(
     agents.createAgentProfile({ name: "Research", description: "Finds sources.", avatarSeed: "r", avatarHue: null }),
@@ -353,6 +419,7 @@ try {
       navigate: unused,
       reload: unused,
       stop: unused,
+      clearSiteData: unused,
       answerPermission: unused,
       takeUserControl: unused,
       startTeach: unused,
@@ -370,6 +437,7 @@ try {
       dispatchViewInput: unused,
       copyViewSelection: unused,
       answerViewDialog: unused,
+      answerViewFileChooser: unused,
       importSignIn: unused,
       answerHttpSignIn: unused,
       changeElementNotes: unused,
@@ -428,11 +496,12 @@ try {
       const support = decodeTeamProtocolSupportV10(response.body);
       assert.ok(support.capabilities.includes(TEAM_CAPABILITY_BASELINE_CAPABILITY));
       assert.ok(support.capabilities.includes(TEAM_LONG_CAPABILITY_LISTS_CAPABILITY));
-      assert.ok(
-        support.capabilities.length < protocol9List.length,
+      const baseline = new Set<string>(TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES);
+      assert.deepEqual(
+        support.capabilities.filter((capability) => baseline.has(capability)),
+        [TEAM_LONG_CAPABILITY_LISTS_CAPABILITY],
         "The protocol 10 `capabilities` list repeats the baseline.",
       );
-      const baseline = new Set<string>(TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES);
       assert.ok(support.absent.every((capability) => baseline.has(capability)));
       assert.deepEqual(
         sorted(support.absent),
@@ -654,7 +723,11 @@ try {
       return frame?.type === "auth-confirmed" ? frame : null;
     });
 
-    async function call(path: string, keys: { capabilities: string[]; absent?: string[] }) {
+    async function call(
+      path: string,
+      keys: { capabilities: string[]; absent?: string[] },
+      body?: ReturnType<typeof encodeTeamProtocolV10WebRtcHttpRequest>,
+    ) {
       const requestId = randomUUID();
       const from = bridge.sent.length;
       bridge.emit(
@@ -662,12 +735,17 @@ try {
         peerId,
         "rpc",
         encodeTeamProtocolV2Frame(
-          createTeamProtocolV2Request(requestId, "http.request", { method: "GET", path, body: null, ...keys }),
+          createTeamProtocolV2Request(requestId, "http.request", {
+            method: body === undefined ? "GET" : "POST",
+            path,
+            body: body ?? null,
+            ...keys,
+          }),
         ),
       );
       return bridge.rpcFrom(from, rpcResponse(requestId));
     }
-    return { call };
+    return { call, files: bridge.files };
   }
 
   const web = await connectWebRtc("peer-web");
@@ -691,6 +769,287 @@ try {
     assert.equal(sent.length, 2, "The web client did not read the protocol 10 lists.");
     assert.deepEqual(sorted(support.capabilities), sorted(protocol10Set.expanded));
     return { protocol: negotiated.protocol, reads: sent, names: support.capabilities.length };
+  });
+
+  await step("App Studio history uses the same project and access rules over HTTP and WebRTC", async () => {
+    const path = STUDIO_HISTORY_ROUTE;
+    const full = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(protocol10Set.expanded.includes(STUDIO_HISTORY_CAPABILITY));
+    assert.ok(!protocol9List.includes(STUDIO_HISTORY_CAPABILITY));
+    const game = await runCauseEffect(
+      hostAgents.createAgentProfile({
+        name: "History game",
+        description: GAME_STUDIO_PROFILE,
+        avatarSeed: "studio",
+        avatarHue: null,
+      }),
+    );
+    const agentId = game.id;
+    const file = join(game.workspacePath, "index.html");
+    const large = `<p>${"3D ".repeat(1_000_000)}</p>`;
+    writeFileSync(file, large);
+    await Effect.runPromise(agentStore.studioHistory.save(agentId, "after", "large"));
+    writeFileSync(file, "<p>First game</p>");
+    await Effect.runPromise(agentStore.studioHistory.save(agentId, "after", "first"));
+    writeFileSync(file, "<p>New game</p>");
+    await Effect.runPromise(agentStore.studioHistory.save(agentId, "after", "second"));
+    const post = (body: unknown, capabilities = full) =>
+      http(
+        port,
+        { protocol: TEAM_PROTOCOL_V10, method: "POST", path, body, token },
+        teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities),
+      );
+    async function fromWeb(input: StudioHistoryInput): Promise<StudioHistoryResult> {
+      const frame = await web.call(path, teamCapabilityLists(TEAM_PROTOCOL_V10, full), { ...input });
+      assert.ok("result" in frame, JSON.stringify(frame));
+      const response = record(frame.result, "history reply");
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      if (response.file) {
+        const { inline, transferId, mimeType, size } = record(response.file, "preview file");
+        assert.equal(mimeType, "text/html; charset=utf-8");
+        const bytes =
+          typeof inline === "string"
+            ? Buffer.from(inline, "base64")
+            : Buffer.concat(web.files.get(String(transferId)) ?? []);
+        assert.equal(bytes.byteLength, size);
+        return { kind: "web", html: bytes.toString("utf8") };
+      }
+      assert.ok(isStudioHistoryResult(response.body));
+      return response.body;
+    }
+    const ids = new Set([agentId]);
+    const level = (value: "view" | "chat" | "none") =>
+      Effect.runPromise(
+        access.set(
+          identity.serverId,
+          {
+            revision: access.get(identity.serverId).revision,
+            everyone: { [agentId]: value },
+            roles: [],
+          },
+          ids,
+          new Set(hostAgents.listAgents().map((agent) => agent.id)),
+          null,
+        ),
+      );
+    const query = { kind: "list", agentId } as const;
+    assert.equal(
+      (
+        await post(
+          query,
+          full.filter((name) => name !== STUDIO_HISTORY_CAPABILITY),
+        )
+      ).status,
+      400,
+    );
+    assert.equal((await post({ kind: "preview", agentId, version: "../other" })).status, 400);
+    await level("view");
+    const list = await post(query);
+    assert.equal(list.status, 200);
+    assert.ok(isStudioHistoryResult(list.body) && list.body.kind === "versions");
+    assert.equal(list.body.canRestore, false);
+    const [current, first, largest] = list.body.items;
+    assert.ok(current && first && largest);
+    assert.equal(first.messageId, "first");
+    const restore = { kind: "restore", agentId, current: current.id, version: first.id } as const;
+    assert.equal((await post(restore)).status, 403);
+    assert.equal(readFileSync(file, "utf8"), "<p>New game</p>");
+    assert.deepEqual(await fromWeb({ kind: "preview", agentId, version: first.id }), {
+      kind: "web",
+      html: "<p>First game</p>",
+    });
+    assert.deepEqual(await fromWeb({ kind: "preview", agentId, version: largest.id }), { kind: "web", html: large });
+    assert.equal(web.files.size, 1);
+    await level("none");
+    assert.equal((await post(query)).status, 404);
+    await level("chat");
+    const page = await fromWeb(query);
+    assert.ok(page.kind === "versions" && page.canRestore && !page.busy);
+    const restored = await fromWeb(restore);
+    assert.equal(restored.kind, "restored");
+    assert.equal(readFileSync(file, "utf8"), "<p>First game</p>");
+    assert.deepEqual((await post(restore)).body, { kind: "changed" });
+    const undo = await post({ kind: "restore", agentId, current: restored.version, version: restored.previous });
+    assert.ok(isStudioHistoryResult(undo.body) && undo.body.kind === "restored");
+    assert.equal(readFileSync(file, "utf8"), "<p>New game</p>");
+    return { versions: list.body.items.length, viewOnly: true, hidden: true, restore: "WebRTC", undo: "HTTP" };
+  });
+
+  await step("a game is shared from the web client, and only a member who can change the game can do it", async () => {
+    const full = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(protocol10Set.expanded.includes(STUDIO_SHARE_CAPABILITY));
+    assert.ok(!protocol9List.includes(STUDIO_SHARE_CAPABILITY));
+    const profile = { avatarSeed: "studio", avatarHue: null };
+    const game = await runCauseEffect(
+      hostAgents.createAgentProfile({ ...profile, name: "Shared game", description: GAME_STUDIO_PROFILE }),
+    );
+    const helper = await runCauseEffect(
+      hostAgents.createAgentProfile({ ...profile, name: "Not a game", description: "Reads the mail" }),
+    );
+    const level = (value: "view" | "chat" | "none") =>
+      Effect.runPromise(
+        access.set(
+          identity.serverId,
+          {
+            revision: access.get(identity.serverId).revision,
+            everyone: { [game.id]: value, [helper.id]: "chat" },
+            roles: [],
+          },
+          new Set([game.id, helper.id]),
+          new Set(hostAgents.listAgents().map((agent) => agent.id)),
+          null,
+        ),
+      );
+    const post = (body: StudioShareInput) =>
+      http(
+        port,
+        { protocol: TEAM_PROTOCOL_V10, method: "POST", path: STUDIO_SHARE_ROUTE, body, token },
+        teamCapabilityHeaders(TEAM_PROTOCOL_V10, full),
+      );
+    async function fromWeb(input: StudioShareInput): Promise<StudioShareResult> {
+      const frame = await web.call(STUDIO_SHARE_ROUTE, teamCapabilityLists(TEAM_PROTOCOL_V10, full), { ...input });
+      assert.ok("result" in frame, JSON.stringify(frame));
+      const response = record(frame.result, "share reply");
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      assert.ok(isStudioShareResult(response.body));
+      return response.body;
+    }
+    const agentId = game.id;
+    await level("view");
+    assert.equal((await post({ kind: "share", agentId })).status, 403);
+    await level("none");
+    assert.equal((await post({ kind: "share", agentId })).status, 404);
+    assert.equal(sharedGames.size, 0);
+    await level("chat");
+    assert.deepEqual(await fromWeb({ kind: "status", agentId }), { kind: "private" });
+    assert.deepEqual(await fromWeb({ kind: "share", agentId }), SHARED_GAME);
+    assert.deepEqual((await post({ kind: "status", agentId })).body, SHARED_GAME);
+    assert.deepEqual(await fromWeb({ kind: "share", agentId: helper.id }), { kind: "unavailable" });
+    assert.deepEqual((await post({ kind: "stop", agentId })).body, { kind: "private" });
+    assert.deepEqual(await fromWeb({ kind: "status", agentId }), { kind: "private" });
+    return { share: "WebRTC", stop: "HTTP", viewOnly: 403, hidden: 404 };
+  });
+
+  await step("A first request starts an agent without a welcome over HTTP and WebRTC", async () => {
+    const path = TEAM_API_ROUTES.agents.all;
+    const full = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(protocol10Set.expanded.includes(AGENT_FIRST_REQUEST_CAPABILITY));
+    assert.ok(!protocol9List.includes(AGENT_FIRST_REQUEST_CAPABILITY));
+    const input: CreateAgentInput = {
+      name: "App Studio",
+      description: "Make a game.",
+      avatarSeed: "studio",
+      avatarHue: null,
+      provider: wideModel.provider,
+      model: wideModel.id,
+      initialMessage: "Help a fox jump between islands.",
+      operationId: randomUUID(),
+    };
+    const calls: { input: CreateAgentInput; welcome: boolean }[] = [];
+    const createAgent: AgentService["createAgent"] = (input, _configure, _operationId, _sender, welcome = false) => {
+      calls.push({ input, welcome });
+      return Effect.succeed(source);
+    };
+    const original = hostAgents.createAgent;
+    Object.assign(hostAgents, { createAgent });
+    try {
+      const first = { ...input, firstRequest: true };
+      const options = { agentCreateModel: true };
+      const post = (body: unknown, capabilities = full) =>
+        http(
+          port,
+          { protocol: TEAM_PROTOCOL_V10, method: "POST", path, body, token },
+          teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities),
+        );
+      const encode = (body: unknown) =>
+        JSON.parse(teamHttpCodec(TEAM_PROTOCOL_V10).encodeRequest("POST", path, body, options));
+      const unsupported = await post(
+        encode(first),
+        full.filter((name) => name !== AGENT_FIRST_REQUEST_CAPABILITY),
+      );
+      assert.equal(unsupported.status, 400);
+      const invalid = await post({ ...first, firstRequest: "true" });
+      assert.equal(invalid.status, 400);
+      const withFiles = { ...first, attachmentDraftIds: ["draft-1", "draft-2"] };
+      const badFiles = [
+        { ...input, attachmentDraftIds: ["draft-1"] },
+        { ...first, attachmentDraftIds: ["draft-1", "draft-1"] },
+        { ...first, attachmentDraftIds: "draft-1" },
+        { ...first, attachmentDraftIds: Array.from({ length: 200 }, (_, index) => `draft-${index}`) },
+      ];
+      const badSpeeds = [
+        { ...input, fastMode: true },
+        { ...first, fastMode: "true" },
+        { ...first, fastMode: false },
+        { ...first, ultrafast: true },
+      ];
+      const withStarter = { ...first, starter: { app: "fox", language: "pl" } };
+      const badStarters = [
+        { ...input, starter: withStarter.starter },
+        { ...first, starter: "fox" },
+        { ...first, starter: { app: "../fox", language: "pl" } },
+        { ...first, starter: { app: "fox", language: "system" } },
+        { ...withStarter, attachmentDraftIds: ["draft-1"] },
+      ];
+      for (const body of [...badFiles, ...badSpeeds, ...badStarters]) assert.equal((await post(body)).status, 400);
+      assert.equal(calls.length, 0);
+      const created = await post(encode(first));
+      assert.equal(created.status, 201, JSON.stringify(created.body));
+      const frame = await web.call(
+        path,
+        teamCapabilityLists(TEAM_PROTOCOL_V10, full),
+        encodeTeamProtocolV10WebRtcHttpRequest("POST", path, first, options),
+      );
+      assert.ok("result" in frame, JSON.stringify(frame));
+      assert.equal(record(frame.result, "created agent").status, 201);
+      const ordinary = await post(encode(input));
+      assert.equal(ordinary.status, 201);
+      assert.equal((await post(encode(withFiles))).status, 201);
+      const filesFrame = await web.call(
+        path,
+        teamCapabilityLists(TEAM_PROTOCOL_V10, full),
+        encodeTeamProtocolV10WebRtcHttpRequest("POST", path, withFiles, options),
+      );
+      assert.ok("result" in filesFrame, JSON.stringify(filesFrame));
+      const fast = { ...first, fastMode: true };
+      const ultrafast = { ...fast, ultrafast: true };
+      assert.equal((await post(encode(fast))).status, 201);
+      const speedFrame = await web.call(
+        path,
+        teamCapabilityLists(TEAM_PROTOCOL_V10, full),
+        encodeTeamProtocolV10WebRtcHttpRequest("POST", path, ultrafast, options),
+      );
+      assert.ok("result" in speedFrame, JSON.stringify(speedFrame));
+      assert.equal((await post(encode(withStarter))).status, 201);
+      const starterFrame = await web.call(
+        path,
+        teamCapabilityLists(TEAM_PROTOCOL_V10, full),
+        encodeTeamProtocolV10WebRtcHttpRequest("POST", path, withStarter, options),
+      );
+      assert.ok("result" in starterFrame, JSON.stringify(starterFrame));
+      const files = { ...input, attachmentDraftIds: withFiles.attachmentDraftIds };
+      assert.deepEqual(calls, [
+        { input, welcome: false },
+        { input, welcome: false },
+        { input, welcome: true },
+        { input: files, welcome: false },
+        { input: files, welcome: false },
+        { input: { ...input, fastMode: true }, welcome: false },
+        { input: { ...input, fastMode: true, ultrafast: true }, welcome: false },
+        { input: { ...input, starter: withStarter.starter }, welcome: false },
+        { input: { ...input, starter: withStarter.starter }, welcome: false },
+      ]);
+      return {
+        firstRequests: 8,
+        withFiles: 2,
+        withSpeed: 2,
+        withStarter: 2,
+        welcomes: 1,
+        refused: 2 + badFiles.length + badSpeeds.length + badStarters.length,
+      };
+    } finally {
+      Object.assign(hostAgents, { createAgent: original });
+    }
   });
 
   await step("WebRTC web client: a host of protocols 1-9 stays on protocol 9 with one read", async () => {
@@ -739,6 +1098,67 @@ try {
     assert.deepEqual(left.supportedReasoningEfforts, [...LEGACY_AGENT_REASONING_EFFORTS]);
     return { full: full.defaultReasoningEffort, absent: left.defaultReasoningEffort };
   });
+
+  await step(
+    "Only clients that support the setup agent receive its flag. The host refuses all attempts to delete it",
+    async () => {
+      const guide = await runCauseEffect(
+        agentStore.createAgent({
+          name: "OpenBot",
+          setupGuide: true,
+          description: "First chat",
+          avatarSeed: "openbot:face:243",
+          avatarHue: null,
+        }),
+      );
+      const owner = await http(
+        port,
+        { protocol: TEAM_PROTOCOL_V1, method: "POST", path: "/v1/auth/login", body: OWNER },
+        v1Headers,
+      );
+      assert.equal(owner.status, 200);
+      const token = text(record(owner.body, "owner login").sessionToken, "owner session");
+      const full = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      assert.ok(full.includes(AGENT_SETUP_GUIDE_CAPABILITY));
+      assert.ok(!teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_SETUP_GUIDE_CAPABILITY));
+      const guideFrom = (agents: unknown) => {
+        assert.ok(Array.isArray(agents));
+        return record(
+          agents.find((entry) => isRecord(entry) && entry.id === guide.id),
+          "setup agent",
+        );
+      };
+      const path = TEAM_API_ROUTES.agents.all;
+      for (const enabled of [true, false]) {
+        const capabilities = enabled ? full : full.filter((item) => item !== AGENT_SETUP_GUIDE_CAPABILITY);
+        const headers = teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities);
+        const expected = enabled ? true : undefined;
+        const list = await http(port, { protocol: TEAM_PROTOCOL_V10, path, token }, headers);
+        assert.equal(list.status, 200);
+        assert.equal(guideFrom(list.body).setupGuide, expected);
+        const webList = await web.call(path, teamCapabilityLists(TEAM_PROTOCOL_V10, capabilities));
+        assert.ok("result" in webList);
+        const body = record(webList.result, "web roster").body;
+        assert.equal(guideFrom(decodeTeamProtocolV10WebRtcHttpResponse("GET", path, 200, body)).setupGuide, expected);
+        const encoded = encodeTeamProtocolV8BaseCurrentEvent(
+          { type: "agents-changed", agents: [guide] },
+          { agentSetupGuide: enabled },
+        );
+        assert.ok(encoded);
+        const event = decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(encoded));
+        assert.ok(event.kind === "known" && event.event.type === "agents-changed");
+        assert.equal(guideFrom(event.event.agents).setupGuide, expected);
+        const refused = await http(
+          port,
+          { protocol: TEAM_PROTOCOL_V10, path: TEAM_API_ROUTES.agent.one(guide.id), method: "DELETE", token },
+          headers,
+        );
+        assert.equal(refused.status, 409);
+        assert.deepEqual(agentStore.get(guide.id), guide);
+      }
+      return { capability: AGENT_SETUP_GUIDE_CAPABILITY, deleteStatus: 409 };
+    },
+  );
 
   await step("WebRTC protocol 10: a malformed list fails closed with protocol_error", async () => {
     const frame = await web.call("/v1/compatibility", {
@@ -982,6 +1402,251 @@ try {
       older.socket.close();
     }
   });
+
+  await step(
+    "a thread event keeps the request of a Health, Vault or location card, the admin actions, the reply steps, and the close reason of a question",
+    async () => {
+      const owner = await http(
+        port,
+        { protocol: TEAM_PROTOCOL_V1, method: "POST", path: "/v1/auth/login", body: OWNER },
+        v1Headers,
+      );
+      const ownerToken = text(record(owner.body, "owner login").sessionToken, "owner session token");
+      const adminActionIds = ["approve"];
+      const archiveThreads = [
+        { id: "openbot-thread-1", title: "Morning brief", updatedAt: "2026-12-22T00:10:00.000Z" },
+      ];
+      const stepTimes = { startedAt: "2026-12-22T00:13:00.000Z", endedAt: "2026-12-22T00:14:00.000Z" };
+      const shownStep = { id: "read", kind: "tool" as const, text: "Reading the notes", ...stepTimes };
+      const replySteps = { ...stepTimes, steps: [shownStep] };
+      const requests = {
+        health: {
+          action: "read",
+          types: ["steps"],
+          start: "2026-12-21T00:00:00.000Z",
+          end: "2026-12-22T00:00:00.000Z",
+          interval: "day",
+        },
+        vault: { kind: "login" },
+        location: true,
+      } as const;
+      const kinds = ["health", "vault", "location"] as const;
+      const messages: ConversationMessage[] = kinds.map((kind) => ({
+        id: `card-${kind}`,
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Private answer",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        uiBlock: {
+          version: 1,
+          blockId: `block-${kind}`,
+          spec: {
+            type: "form",
+            title: "Daily summary",
+            fields: [{ id: kind, kind: "text", label: "Private answer", secret: true }],
+            submit: "Send",
+          },
+          state: { status: "pending" },
+          ...(kind === "health"
+            ? { health: { ...requests.health, types: [...requests.health.types] } }
+            : kind === "vault"
+              ? { vault: requests.vault }
+              : { location: requests.location }),
+        },
+      }));
+      messages.push({
+        id: "card-admin",
+        turnId: "turn-card",
+        trace: { ...stepTimes, costUsd: 0.4242, steps: [{ ...shownStep, command: "cat private.txt" }] },
+        author: "assistant",
+        source: "assistant",
+        text: "Approve?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        uiBlock: {
+          version: 1,
+          blockId: "block-admin",
+          spec: {
+            type: "confirm",
+            title: "Approve?",
+            actions: [
+              { id: "approve", label: "Approve", style: "danger" },
+              { id: "cancel", label: "Cancel" },
+            ],
+          },
+          state: { status: "pending" },
+          adminActionIds,
+          archiveThreads,
+        },
+      });
+      const replyIndex = messages.length - 1;
+      const closedByMessage = { status: "cancelled", closedBy: "message" } as const;
+      messages.push({
+        id: "closed-question",
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Question: Send the report?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        questionPrompt: {
+          requestId: "request-closed",
+          questions: [{ id: "send", header: "Send", question: "Send the report?", isSecret: false, options: null }],
+          resolution: closedByMessage,
+        },
+      });
+      const answeredByPerson = {
+        status: "answered" as const,
+        responses: { send: { status: "answered" as const, answers: ["Yes"] } },
+      };
+      const answeredByTeammate = { ...answeredByPerson, answeredBy: "Lead" };
+      messages.push({
+        id: "answered-question",
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Question: Send the report?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        questionPrompt: {
+          requestId: "request-answered",
+          questions: [{ id: "send", header: "Send", question: "Send the report?", isSecret: false, options: null }],
+          resolution: answeredByTeammate,
+        },
+      });
+      const resolutionOf = (message: unknown) =>
+        record(record(message, "closed question").questionPrompt, "question prompt").resolution;
+      const cardRequests = (value: unknown) => {
+        const event = optionalTeamEvent(value, { agentTaskUiBlocks: true });
+        if (event?.type !== "agent-task-conversation" || !isRecord(value) || !isRecord(value.snapshot)) return null;
+        const sent = value.snapshot.messages;
+        assert.ok(Array.isArray(sent), "The thread event has no messages.");
+        const cards = [...kinds, "adminActionIds" as const].map((field, index) => {
+          const block = record(record(sent[index], field).uiBlock, `${field} card`);
+          return block[field] ?? null;
+        });
+        return [
+          ...cards,
+          record(record(sent[replyIndex], "reply").uiBlock, "card").archiveThreads ?? null,
+          record(sent[replyIndex], "reply").trace ?? null,
+          resolutionOf(sent.at(-2)),
+          resolutionOf(sent.at(-1)),
+        ];
+      };
+      const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+        (capability) => capability !== "agent-runtime-snapshots",
+      );
+      const cardCapabilities: readonly string[] = [
+        TEAM_UI_BLOCK_HEALTH_CAPABILITY,
+        TEAM_UI_BLOCK_VAULT_CAPABILITY,
+        TEAM_UI_BLOCK_LOCATION_CAPABILITY,
+        TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
+        TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY,
+        TEAM_REPLY_STEPS_CAPABILITY,
+        TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
+        TEAM_PROMPT_ANSWERED_BY_CAPABILITY,
+      ];
+      const listen = async (declared: readonly string[]) => {
+        const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+          TEAM_PROTOCOL_V1_WEBSOCKET,
+          `openbot-token.${ownerToken}`,
+        ]);
+        const scoped = Promise.withResolvers<void>();
+        const cards = Promise.withResolvers<ReturnType<typeof cardRequests>>();
+        socket.addEventListener("message", (message) => {
+          const frame = JSON.parse(String(message.data));
+          if (!isRecord(frame)) return;
+          if (frame.type === "chat-colors-changed") scoped.resolve();
+          if (frame.type === "agent-task-conversation") cards.resolve(cardRequests(frame));
+        });
+        await new Promise<void>((resolveOpen, reject) => {
+          socket.addEventListener("open", () => resolveOpen(), { once: true });
+          socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+        });
+        socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: true, capabilities: declared }));
+        await scoped.promise;
+        return { socket, cards: cards.promise };
+      };
+      const [current, without] = await Promise.all([
+        listen(capabilities),
+        listen(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
+      ]);
+      try {
+        hostAgents.emit("event", {
+          type: "agent-task-conversation",
+          taskId: "task-cards",
+          snapshot: {
+            agentId: source.id,
+            threadId: "thread-task-cards",
+            activeTurnId: "turn-card",
+            revision: 1,
+            messages,
+          },
+        });
+        const received = { current: await current.cards, without: await without.cards };
+        assert.deepEqual(received, {
+          current: [
+            requests.health,
+            requests.vault,
+            requests.location,
+            adminActionIds,
+            archiveThreads,
+            replySteps,
+            closedByMessage,
+            answeredByTeammate,
+          ],
+          without: [null, null, null, null, null, null, { status: "cancelled" }, answeredByPerson],
+        });
+        const pageCards = async (declared: readonly string[]) => {
+          const frame = await web.call(
+            TEAM_API_ROUTES.agent.conversationPage(source.id),
+            teamCapabilityLists(TEAM_PROTOCOL_V10, [...declared]),
+          );
+          assert.ok("result" in frame, JSON.stringify(frame));
+          const body = record(record(frame.result, "result").body, "page");
+          assert.ok(Array.isArray(body.messages), "The page has no messages.");
+          const cards = body.messages
+            .slice(0, replyIndex + 1)
+            .map((message) => record(record(message, "message").uiBlock, "card").adminActionIds ?? null);
+          return [
+            ...cards,
+            record(record(body.messages[replyIndex], "reply").uiBlock, "card").archiveThreads ?? null,
+            record(body.messages[replyIndex], "reply").trace ?? null,
+            resolutionOf(body.messages.at(-2)),
+            resolutionOf(body.messages.at(-1)),
+          ];
+        };
+        hostAgents.readConversationPageFor = () =>
+          Effect.succeed({
+            agentId: source.id,
+            threadId: "thread-task-cards",
+            activeTurnId: "turn-card",
+            revision: 1,
+            messages,
+            references: {},
+            pageInfo: { hasOlder: false, olderCursor: null },
+          });
+        const overWebRtc = {
+          current: await pageCards(capabilities),
+          without: await pageCards(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
+        };
+        assert.deepEqual(overWebRtc, {
+          current: [null, null, null, adminActionIds, archiveThreads, replySteps, closedByMessage, answeredByTeammate],
+          without: [null, null, null, null, null, null, { status: "cancelled" }, answeredByPerson],
+        });
+        return { ...received, overWebRtc };
+      } finally {
+        current.socket.close();
+        without.socket.close();
+      }
+    },
+  );
 
   report.passed = report.steps.every((entry) => entry.passed);
 } finally {

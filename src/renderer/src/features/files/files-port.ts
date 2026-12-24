@@ -8,6 +8,8 @@ export interface FilesPort {
         OpenBotDesktopApi["storage"],
         | "getRemovableRuntimes"
         | "removeRemovableRuntimes"
+        | "getGameEngineBytes"
+        | "removeGameEngine"
         | "getMachineMetrics"
         | "getDisk"
         | "getLibraryFolders"
@@ -15,9 +17,10 @@ export interface FilesPort {
       >
     >;
   hostAdmin?: Pick<OpenBotDesktopApi["hostAdmin"], "getMachineAlerts" | "setMachineAlerts">;
+  retention?: Pick<OpenBotDesktopApi["hostAdmin"], "getRetention" | "setRetention" | "previewRetention">;
   backgroundProcesses?: Pick<OpenBotDesktopApi["backgroundProcesses"], "list" | "stop">;
   onLibraryFoldersChanged?: (serverId: string, listener: () => void) => () => void;
-  onFileTransfer?: (listener: (progress: AttachmentDownloadProgress) => void) => () => void;
+  onFileTransfer?: ((listener: (progress: AttachmentDownloadProgress) => void) => () => void) | undefined;
 }
 
 export function filesPort(): FilesPort {
@@ -26,6 +29,7 @@ export function filesPort(): FilesPort {
     agent: api.agent,
     storage: api.storage,
     hostAdmin: api.hostAdmin,
+    retention: api.hostAdmin,
     backgroundProcesses: api.backgroundProcesses,
     onFileTransfer: api.agent.onAttachmentDownload,
     onLibraryFoldersChanged: (serverId, listener) =>

@@ -56,7 +56,7 @@ function DesktopWorkflowsCanvas(props: {
   admin: boolean;
   username: string | undefined;
 }) {
-  const { agentList, agentStatus, modelOptions, serverSetupChoice } = useAgents();
+  const { agentList, agentStatus, modelOptions, creationPreference } = useAgents();
   const { setupState } = useSetup();
   const { signedInAccount } = useAuth();
   const { turnProgress, turnStepLines } = useTurns();
@@ -85,7 +85,7 @@ function DesktopWorkflowsCanvas(props: {
       models={modelOptions()}
       status={agentStatus()}
       self={signedInAccount()?.name ?? undefined}
-      preference={serverSetupChoice() ?? setupState()}
+      preference={creationPreference() ?? setupState()}
       request={request}
       agentProgress={(agentId) => workflowAgentProgress(agentId, turnProgress()[agentId], turnStepLines())}
       members={teamPresence().members}

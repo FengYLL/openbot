@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderAccountStatus } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { Cause, Effect, Exit, Scope } from "effect";
+import { Cause, Effect, Exit, Fiber, Scope } from "effect";
 import { ProviderAccountStore } from "../src/backend/agent/provider-account-store";
 import { ProviderAccounts, type ProviderAccountsHost } from "../src/backend/agent/provider-accounts";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -21,10 +21,12 @@ const BAD_KEY = "sk-ant-e2e-refused-77f0";
 const SETTINGS_KEY = "sk-ant-e2e-provider-settings-5b21";
 const SAVED_KEY = "sk-ant-e2e-saved-provider-key-3d90";
 const VERSION = "2.1.310";
+const LOGIN_STATE = "e2e-login-state-18072";
 
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-key-accounts-"));
 const executable = join(root, "claude.cjs");
 const log = join(root, "claude.jsonl");
+const loginErrors = join(root, "login-errors.txt");
 const credentialPath = join(root, "profile", "provider-credentials.json");
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.ANTHROPIC_AUTH_TOKEN;
@@ -49,6 +51,11 @@ if (process.argv.slice(2).join(" ") === "auth status --json") {
   process.exit(0);
 }
 if (process.argv.slice(2).join(" ") === "auth logout") process.exit(0);
+if (process.argv.slice(2).join(" ") === "auth login --claudeai") {
+  process.stdout.write("If the browser didn't open, visit:\\nhttps://claude.example/authorize?state=${LOGIN_STATE}\\nPaste code here if prompted > ");
+  process.stderr.write(fs.readFileSync(${JSON.stringify(loginErrors)}, "utf8"));
+  process.exit(1);
+}
 process.exit(2);
 `;
 
@@ -132,7 +139,7 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
         return { client, account: read.account };
       }),
     stopClient: (client) => client.stop().pipe(Effect.ignore),
-    agentClient: () => null,
+    agentClients: () => [],
     isAccountBusy: () => false,
     stopAgentClients: () => Effect.void,
     readUsage: () =>
@@ -181,6 +188,7 @@ interface Report {
   accepted?: { row: ProviderAccountStatus | undefined; environmentKeys: string[]; starts: Start[] };
   storage?: { keyInCredentialFile: boolean; keyInAccountList: boolean; entry: string[] };
   browserSignIn?: { reconnect: string | null; opened: string[] };
+  failedAdd?: { error: string | null; silent: string | null; accounts: number };
   replaceRefused?: { error: string | null; keyKept: boolean };
   restart?: { usesApiKey: boolean | undefined; state: string };
   revoked?: { state: string; message: string | null };
@@ -269,6 +277,24 @@ try {
   assert.deepEqual(report.browserSignIn, {
     reconnect: sourceText("error.provider.accountUsesKey", { provider: "Claude" }),
     opened: [],
+  });
+
+  const addAccount = async (errors: string) => {
+    await writeFile(loginErrors, errors);
+    const added = await runCauseEffect(accounts.connect("claude", null, async () => {}, false));
+    return Effect.runPromise(Fiber.join(added.signIn));
+  };
+  report.failedAdd = {
+    error: await addAccount(
+      `Couldn't log in: Request to https://claude.example/token?state=${LOGIN_STATE} was refused\n`,
+    ),
+    silent: await addAccount(""),
+    accounts: store.list("claude").length,
+  };
+  assert.deepEqual(report.failedAdd, {
+    error: sourceText("error.provider.acpSignInFailedReason", { reason: "Request to … was refused" }),
+    silent: sourceText("error.provider.hostSignInEnded", { provider: "Claude" }),
+    accounts: 1,
   });
 
   const replaceRefused = await failureOf(accounts.connectKey("claude", account.id, BAD_KEY));

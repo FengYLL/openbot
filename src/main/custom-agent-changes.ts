@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type {
   CheckCustomAgentInput,
   CustomAgentCheckResult,
@@ -33,6 +35,17 @@ export interface CustomAgentChanges {
   remove(id: string): Effect.Effect<CustomAgentResult, ProviderRuntimeFailure>;
   check(input: CheckCustomAgentInput): Effect.Effect<CustomAgentCheckResult, ProviderRuntimeFailure>;
   usage(): Effect.Effect<CustomAgentUsage[]>;
+}
+
+export function resolveCustomAgentCommand(
+  installedExecutableFor: (command: string) => Effect.Effect<string | null>,
+): typeof resolveAgentCommand {
+  return (command, options) => {
+    const path = command.startsWith("~/") ? join(options?.home ?? homedir(), command.slice(2)) : command;
+    return resolveAgentCommand(command, options).pipe(
+      Effect.flatMap((found) => (found === null ? installedExecutableFor(path) : Effect.succeed(found))),
+    );
+  };
 }
 
 export function createCustomAgentChanges({

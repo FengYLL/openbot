@@ -89,6 +89,7 @@ export interface ServerSummary {
   logoUrl: string | null;
   appearance?: ServerAppearance | null;
   role: TeamRole | null;
+  memberId?: string;
   username?: string;
   active: boolean;
   memberLimit?: number;
@@ -174,6 +175,7 @@ export interface HostStatus {
   remoteDesktopActiveSessions: number;
   remoteDesktopMaxSessions: number;
   message: string | null;
+  formerMemberIds?: string[];
 }
 
 export interface ConfigureHostInput {
@@ -516,10 +518,36 @@ export interface RemoteControlPolicy {
   askOnHost: boolean;
 }
 
+export interface RemoteControlPolicySettings extends RemoteControlPolicy {
+  askAvailable: boolean;
+}
+
 export const DEFAULT_REMOTE_CONTROL_POLICY: RemoteControlPolicy = { access: "members", askOnHost: false };
 
 export function isRemoteControlAccess(value: unknown): value is RemoteControlAccess {
   return isOneOf(REMOTE_CONTROL_ACCESS_LEVELS, value);
+}
+
+export function decodeRemoteControlPolicySettings(value: unknown): RemoteControlPolicySettings {
+  if (
+    !isDynamicRecord(value) ||
+    !isRemoteControlAccess(value.access) ||
+    !isBoolean(value.askOnHost) ||
+    !isBoolean(value.askAvailable)
+  )
+    throw new Error("Invalid remote control policy.");
+  return { access: value.access, askOnHost: value.askOnHost, askAvailable: value.askAvailable };
+}
+
+export function remoteControlAskRefused(current: RemoteControlPolicySettings, next: RemoteControlPolicy): boolean {
+  return next.askOnHost && !current.askOnHost && !current.askAvailable;
+}
+
+export function remoteControlAskLockedRemotely(
+  current: RemoteControlPolicySettings,
+  next: RemoteControlPolicy,
+): boolean {
+  return current.askOnHost && current.askAvailable && !next.askOnHost;
 }
 
 export function remoteControlAllowsRole(access: RemoteControlAccess, role: TeamRole): boolean {

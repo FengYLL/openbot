@@ -247,7 +247,27 @@ function example(scenario: Example): MockOpenBotOptions {
           }
         : {},
     followUps: {
-      local: { snapshot: snapshot(local) },
+      local: {
+        snapshot: snapshot(local),
+        controls:
+          scenario === "busy"
+            ? {
+                calendarAccounts: [{ id: "work", name: "Google Calendar", agentIds: null }],
+                calendars: [{ calendarId: "work", agentId: "chief" }],
+                events: [
+                  {
+                    id: "planning",
+                    agentId: "chief",
+                    title: "Launch planning with Maya",
+                    reason: "Bring the revised estimate and the support plan.",
+                    startAt: at(1, 11),
+                    state: "open",
+                    snoozedUntil: null,
+                  },
+                ],
+              }
+            : {},
+      },
       team: { snapshot: teamSnapshot, previous: [earlier] },
     },
   };

@@ -61,6 +61,7 @@ export function outboxChatMessage(
     body: message.text,
     streaming: false,
     replyToMessageId: message.replyToMessageId,
+    createdAt: message.createdAt,
     attachments: message.files.map((file) => {
       const image = file.mimeType.startsWith("image/");
       return {

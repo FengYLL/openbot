@@ -149,7 +149,7 @@ export const messages = {
     "{name} executa seus endpoints personalizados. Os modelos deles estão na aba Personalizado.",
   "provider.picker.showCustomModels": "Ver modelos",
   "provider.picker.museNoModels":
-    "O Muse não enviou modelos para esta conta. O Muse pode não estar disponível no país onde este agente é executado. Escolha um modelo de outro provedor.",
+    "O Muse Code não enviou modelos para esta conta. O Muse Code pode não estar disponível no país onde este agente é executado. Escolha um modelo de outro provedor.",
   "provider.picker.customEmpty":
     "Adicione um endpoint compatível com a OpenAI — um servidor de modelos neste computador ou qualquer serviço com URL base e chave.",
   "provider.picker.customPending":
@@ -162,6 +162,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · Renova em {time}",
   "provider.picker.usageLimitLabel": "{name}, limite de uso atingido",
   "provider.picker.usageLimitResetsLabel": "{name}, limite de uso atingido, renova em {time}",
+  "provider.picker.thinking": "Raciocínio",
   "provider.picker.effort": "Esforço",
   "provider.picker.effortLabel": "Nível de esforço de raciocínio do agente",
   "provider.picker.effortFixed": "{effort}, definido por {provider}",
@@ -191,9 +192,9 @@ export const messages = {
   "provider.effort.max": "Máximo",
   "provider.effort.ultra": "Ultra",
   "provider.effort.persistent": "Persistente",
-  "provider.museKey.title": "Chave de API da Meta para o Muse",
+  "provider.museKey.title": "Chave de API da Meta para o Muse Code",
   "provider.museKey.description":
-    "Salve uma chave de API da Meta no computador anfitrião ou use a CLI do Muse para entrar.",
+    "Salve uma chave de API da Meta no computador anfitrião ou use a CLI do Muse Code para entrar.",
   "provider.museKey.label": "Chave de API da Meta",
   "provider.geminiKey.title": "Chave de API do Gemini",
   "provider.geminiKey.description":
@@ -203,7 +204,7 @@ export const messages = {
   "provider.geminiKey.label": "Chave de API do Gemini",
   "provider.claudeKey.title": "Chave de API da Anthropic",
   "provider.claudeKey.description":
-    'Salve uma chave de API da Anthropic no host. A Anthropic cobra cada solicitação no crédito de API da chave, não no seu plano do Claude. Para usá-la em um agente, selecione a conta "Chave de API" no menu de modelos do agente. Quando o Claude não está conectado, todos os agentes usam a chave.',
+    'Salve uma chave de API da Anthropic no host. A Anthropic cobra cada solicitação no crédito de API da chave, não no seu plano do Claude. Para usá-la em um agente, selecione a conta "Chave de API" no menu de modelos do agente. Se você nunca entrou no Claude, ou se o desconectar, todos os agentes usam a chave. Se o seu login no Claude expirar, os agentes dessa conta param até você entrar novamente.',
   "provider.claudeKey.label": "Chave de API da Anthropic",
   "provider.codexAccountKey.description":
     "O Codex salva a chave neste computador só para esta conta. A OpenAI cobra cada solicitação na chave, não em um plano do ChatGPT. Suas outras contas não mudam.",
@@ -223,6 +224,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "Cada conta do Cursor depois da primeira usa uma chave de API. Crie uma chave no painel do Cursor, em Integrations, e cole aqui. A chave é salva no computador anfitrião.",
   "provider.cursorKey.label": "Chave de API do Cursor",
+  "provider.openCodeAccountKey.title": "Adicionar uma conta OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "Cada conta OpenCode após a primeira usa uma chave OpenCode Go. Crie uma chave no console do OpenCode e cole-a aqui. A chave é salva neste computador.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "Cada conta OpenCode após a primeira usa uma chave OpenCode Go. Crie uma chave no console do OpenCode e cole-a aqui. A chave é salva no host.",
   "provider.inceptionKey.title": "Chave de API da Inception",
   "provider.inceptionKey.description":
     "Salve uma chave de API da Inception neste computador para usar os modelos Mercury. O OpenBot os executa na CLI do Pi que ele baixa.",
@@ -302,6 +308,9 @@ export const messages = {
   "provider.account.poolChip": "Grupo",
   "provider.account.poolCount": "Grupo de {accounts}",
   "provider.account.poolInUse": "{pool} · {name} em uso",
+  "provider.settings.defaultModel": "Modelo padrão",
+  "provider.settings.defaultModelHint": "Novos agentes começam com este modelo.",
+  "provider.settings.useRecommended": "Usar recomendado",
   "provider.settings.accountsPooledDescription": "{count} de {max}. Os agentes compartilham estas contas.",
   "provider.settings.disconnectTitle": "Desconectar {name}?",
   "provider.settings.disconnectOthers":
@@ -313,7 +322,11 @@ export const messages = {
   "provider.settings.disconnectHost": "O OpenBot sai do {provider} no servidor.",
   "provider.settings.geminiKeyReplacesAccount":
     "Uma chave de API do Gemini salva é usada no lugar de um login do Google. Para usar um plano do Google e os modelos dele, remova a chave.",
-  "provider.settings.museKeyInUse": "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
+  "provider.settings.claudeKeyAlternative":
+    "Ou use uma chave de API da Anthropic. Ela funciona sem um plano Claude. A Anthropic cobra cada solicitação na chave.",
+  "provider.settings.claudePlanHint": "O login no Claude precisa de um plano Claude que inclua o Claude Code.",
+  "provider.settings.museKeyInUse":
+    "O Muse Code usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "provider.settings.versionInstalledByUser": "{version} · instalada por você",
   "provider.settings.versionDownloaded": "{version} · baixada pelo OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Sem uso: {version} · instalada por você",
@@ -400,8 +413,7 @@ export const messages = {
   "provider.settings.deleteTitle": "Excluir {name}",
   "provider.settings.deleteOn":
     "Desativa {name} e exclui a CLI que o OpenBot baixou. Contas, logins e agentes continuam.",
-  "provider.settings.deleteOff":
-    "Exclui a CLI que o OpenBot baixou para {name} ({size}). Contas, logins e agentes continuam.",
+  "provider.settings.deleteOff": "Exclui a CLI que o OpenBot baixou ({size}). Contas, logins e agentes continuam.",
   "provider.settings.removeDownloadFailed": "Não foi possível remover o download.",
   "provider.settings.disconnectLocalOnly":
     "O OpenBot desconecta o {provider} neste computador. A CLI do {provider} no seu terminal mantém o próprio login.",

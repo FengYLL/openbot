@@ -163,7 +163,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "يشغّل {name} نقاط النهاية المخصصة لديك. نماذجها في تبويب مخصص.",
   "provider.picker.showCustomModels": "عرض النماذج",
   "provider.picker.museNoModels":
-    "لم يرسل Muse أي نماذج لهذا الحساب. قد لا يكون Muse متاحًا في البلد الذي يعمل فيه هذا الوكيل. اختر نموذجًا من مزوّد آخر.",
+    "لم يرسل Muse Code أي نماذج لهذا الحساب. قد لا يكون Muse Code متاحًا في البلد الذي يعمل فيه هذا الوكيل. اختر نموذجًا من مزوّد آخر.",
   "provider.picker.customEmpty":
     "أضف نقطة نهاية متوافقة مع OpenAI — خادم نماذج على هذا الحاسوب، أو أي خدمة لها عنوان URL أساسي ومفتاح.",
   "provider.picker.customPending": "لم يتم تحميل نماذج نقاط النهاية بعد. يقرأها المزوّد بعد توقف مهمته الحالية.",
@@ -175,6 +175,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · يُعاد التعيين {time}",
   "provider.picker.usageLimitLabel": "{name}، تم بلوغ حد الاستخدام",
   "provider.picker.usageLimitResetsLabel": "{name}، تم بلوغ حد الاستخدام، يُعاد التعيين {time}",
+  "provider.picker.thinking": "التفكير",
   "provider.picker.effort": "الجهد",
   "provider.picker.effortLabel": "جهد التفكير لدى الوكيل",
   "provider.picker.effortFixed": "{effort}، يحدده {provider}",
@@ -204,8 +205,8 @@ export const messages = {
   "provider.effort.max": "أقصى",
   "provider.effort.ultra": "فائق",
   "provider.effort.persistent": "مستمر",
-  "provider.museKey.title": "مفتاح Meta API لـ Muse",
-  "provider.museKey.description": "احفظ مفتاح Meta API على المضيف، أو استخدم Muse CLI لتسجيل الدخول.",
+  "provider.museKey.title": "مفتاح Meta API لـ Muse Code",
+  "provider.museKey.description": "احفظ مفتاح Meta API على المضيف، أو استخدم Muse Code CLI لتسجيل الدخول.",
   "provider.museKey.label": "مفتاح Meta API",
   "provider.geminiKey.title": "مفتاح Gemini API",
   "provider.geminiKey.description":
@@ -215,7 +216,7 @@ export const messages = {
   "provider.geminiKey.label": "مفتاح Gemini API",
   "provider.claudeKey.title": "مفتاح Anthropic API",
   "provider.claudeKey.description":
-    "احفظ مفتاح Anthropic API على المضيف. تحتسب Anthropic كل طلب على رصيد API للمفتاح، وليس على خطة Claude. لاستخدامه لوكيل، اختر حساب مفتاح API في قائمة نموذج الوكيل. عندما لا يكون Claude مسجّل الدخول، يستخدم كل الوكلاء المفتاح.",
+    "احفظ مفتاح Anthropic API على المضيف. تحتسب Anthropic كل طلب على رصيد API للمفتاح، وليس على خطة Claude. لاستخدامه لوكيل، اختر حساب مفتاح API في قائمة نموذج الوكيل. إذا لم تسجّل الدخول إلى Claude من قبل، أو قطعت اتصاله، يستخدم كل الوكلاء المفتاح. إذا انتهت صلاحية تسجيل دخولك إلى Claude، يتوقف الوكلاء على هذا الحساب حتى تسجّل الدخول مرة أخرى.",
   "provider.claudeKey.label": "مفتاح Anthropic API",
   "provider.codexKey.title": "تسجيل الدخول بمفتاح OpenAI API",
   "provider.codexKey.description":
@@ -241,6 +242,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "كل حساب Cursor بعد الأول يستخدم مفتاح API. أنشئ مفتاحًا في لوحة تحكم Cursor ضمن Integrations، ثم الصقه هنا. يُحفظ المفتاح على المضيف.",
   "provider.cursorKey.label": "مفتاح Cursor API",
+  "provider.openCodeAccountKey.title": "إضافة حساب OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "يستخدم كل حساب OpenCode بعد الأول مفتاح OpenCode Go. أنشئ مفتاحًا في وحدة تحكم OpenCode والصقه هنا. يُحفظ المفتاح على هذا الكمبيوتر.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "يستخدم كل حساب OpenCode بعد الأول مفتاح OpenCode Go. أنشئ مفتاحًا في وحدة تحكم OpenCode والصقه هنا. يُحفظ المفتاح على المضيف.",
   "provider.inceptionKey.title": "مفتاح Inception API",
   "provider.inceptionKey.description":
     "احفظ مفتاح Inception API على هذا الحاسوب لاستخدام نماذج Mercury. يشغّلها OpenBot في Pi CLI الذي ينزّله.",
@@ -338,6 +344,9 @@ export const messages = {
   "provider.settings.noMatch": "لا يوجد مزوّد يطابق «{query}».",
   "provider.settings.noConnectedMatch": "لا يوجد مزوّد متصل يطابق «{query}».",
   "provider.settings.defaultHint": "تبدأ الوكلاء الجدد بهذا المزوّد.",
+  "provider.settings.defaultModel": "النموذج الافتراضي",
+  "provider.settings.defaultModelHint": "تبدأ الوكلاء الجدد بهذا النموذج.",
+  "provider.settings.useRecommended": "استخدام الموصى به",
   "provider.settings.accountsWaiting": {
     zero: "{accounts}",
     one: "{accounts} · حساب واحد يحتاج إلى تسجيل الدخول",
@@ -387,11 +396,14 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "يُستخدم مفتاح Gemini API المحفوظ بدلًا من تسجيل الدخول بحساب Google. لاستخدام خطة Google ونماذجها، أزِل المفتاح.",
   "provider.settings.claudeKeyInUse":
-    "تحتسب Anthropic رصيد API للمفتاح، وليس خطة Claude. اختر حساب مفتاح API في قائمة نموذج الوكيل. عندما لا يكون Claude مسجّل الدخول، يستخدم كل الوكلاء المفتاح.",
+    "تحتسب Anthropic رصيد API للمفتاح، وليس خطة Claude. اختر حساب مفتاح API في قائمة نموذج الوكيل. إذا لم تسجّل الدخول إلى Claude من قبل، أو قطعت اتصاله، يستخدم كل الوكلاء المفتاح. إذا انتهت صلاحية تسجيل دخولك إلى Claude، يتوقف الوكلاء على هذا الحساب حتى تسجّل الدخول مرة أخرى.",
   "provider.settings.codexKeyInUse":
     "يستخدم ChatGPT هذا المفتاح، لا خطة ChatGPT. تحتسب OpenAI كل طلب على المفتاح. لا يُعرض استخدام الخطة.",
   "provider.settings.codexKeyAlternative": "أو سجّل الدخول بمفتاح OpenAI API. تحتسب OpenAI كل طلب على المفتاح.",
-  "provider.settings.museKeyInUse": "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
+  "provider.settings.claudeKeyAlternative":
+    "أو استخدم مفتاح Anthropic API. يعمل بدون خطة Claude، وتحتسب Anthropic كل طلب على المفتاح.",
+  "provider.settings.claudePlanHint": "يحتاج تسجيل الدخول إلى Claude إلى خطة Claude تتضمن Claude Code.",
+  "provider.settings.museKeyInUse": "يستخدم Muse Code هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "provider.settings.addKey": "إضافة مفتاح",
   "provider.settings.changeKey": "تغيير المفتاح",
   "provider.settings.runtime": "بيئة التشغيل",
@@ -496,7 +508,7 @@ export const messages = {
   "provider.settings.deleteOn":
     "يوقف {name} ويحذف واجهة CLI التي نزّلها OpenBot. تبقى الحسابات وبيانات تسجيل الدخول والوكلاء.",
   "provider.settings.deleteOff":
-    "يحذف واجهة CLI التي نزّلها OpenBot لـ {name} ({size}). تبقى الحسابات وبيانات تسجيل الدخول والوكلاء.",
+    "يحذف واجهة CLI التي نزّلها OpenBot ({size}). تبقى الحسابات وبيانات تسجيل الدخول والوكلاء.",
   "provider.settings.removeDownloadFailed": "تعذّرت إزالة التنزيل.",
   "provider.settings.endpoints": "نقاط النهاية",
   "provider.settings.noEndpoints": "لا نقاط نهاية.",

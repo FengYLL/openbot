@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "İstekler ve yanıtlar OpenBot üzerinden geçer. OpenBot bunları saklamaz.",
   "server.connection.planEnded": "{name} için plan sona erdi",
   "server.connection.wakeFailed": "{name} başlatılamadı",
   "server.connection.startTimeout": "{name} zamanında başlamadı",
@@ -31,6 +32,7 @@ export const messages = {
   "server.connection.panelsFailed": "Bazı çalışma alanı panelleri yüklenemedi. Tekrar deneyin.",
   "server.connection.retry": "Tekrar dene",
   "server.connection.manage": "Ayarları aç",
+  "server.connection.switchAccount": "Hesap değiştir",
   "server.connection.restored": "{name} ile bağlantı yeniden kuruldu",
   "server.connection.details": "Ayrıntılar",
 
@@ -372,6 +374,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "CRM sayfasını sahiplere ve yöneticilere gösterin, ajanların CRM'i okumasına izin verin ve Stripe'ı eşitleyin. Kapattığınızda veriler kalır.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "App Studio'yu bu sunucunun tüm üyelerine gösterin. Üyeler sohbetle uygulama yapabilir. Kapattığınızda uygulamalar kalır. Diğer bilgisayarlardaki üyeler değişikliği yeniden bağlandıklarında görür.",
+  "server.settings.appStudioLoadFailed": "Bu sunucunun App Studio ayarı yüklenemedi.",
   "server.settings.backgroundCompaction": "Arka planda sıkıştırma",
   "server.settings.backgroundCompactionDescription":
     "Claude ve Pi ajanları çalışırken bir sıkıştırma hazırlar, böylece uzun bir sohbet bunu beklemez. Hazırlanan her sıkıştırma bir model çağrısı daha demektir.",
@@ -486,6 +492,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "Kapalı",
   "server.settings.memoryReviewTurns": { one: "Her {count} turda", other: "Her {count} turda" },
   "server.settings.memoryReviewLoadFailed": "Bellek incelemesi ayarı yüklenemedi.",
+  "server.settings.skillLimit": "Ajan başına beceri",
+  "server.settings.skillLimitDescription": "Bu sunucudaki her ajanın sahip olabileceği beceri sayısı.",
+  "server.settings.skillLimitLoadFailed": "Bu sunucunun beceri sınırı yüklenemedi.",
   "server.settings.skillLearning": "Beceri öğrenme",
   "server.settings.skillLearningDescription":
     "Bu sunucudaki ajanların öğrendiklerini beceri olarak kaydedip kaydetmeyeceği.",
@@ -518,14 +527,24 @@ export const messages = {
   "server.settings.hostKeyChanged": "Son değişiklik",
   "server.settings.hostKeyChangedDescription": "{date}. Önceki anahtar ve yeni anahtar bu değişikliği imzaladı.",
   "server.settings.hostKeyOwnerOnly": "Sunucu anahtarını yalnızca sahip değiştirebilir.",
+  "server.settings.newServerTitle": "Yeni sunucu yap",
+  "server.settings.newServerDescription":
+    "Bu bilgisayar başka bir bilgisayardan, örneğin Geçiş Yardımcısı ile kopyalandıysa ve iki bilgisayar birbirinin sunucusunu görmüyorsa bunu kullanın.",
+  "server.settings.newServerAction": "Yeni sunucu",
+  "server.settings.newServerConfirmTitle": "Bu bilgisayar yeni bir sunucu yapılsın mı?",
+  "server.settings.newServerConfirmDescription":
+    "Bu bilgisayar yeni bir sunucu kimliği alır. Ajanları, sohbetleri ve dosyaları burada kalır. Eski sunucu; üyeleri, davetleri, kredileri, yayımlanan siteleri, webhook bağlantıları, diğer sunucularla bağlantıları ve Slack, Discord ve Telegram bağlantılarıyla diğer bilgisayarda kalır. Yeni sunucuda kişileri yeniden davet edin, siteleri yeniden yayımlayın, sunucuları ve sohbet uygulamalarını yeniden bağlayın.",
+  "server.settings.newServerDone": "Bu bilgisayar artık yeni bir sunucu",
   "server.settings.removeTitle": "Sunucuyu kaldır",
   "server.settings.removeDescription":
     "Bu sunucuyu tüm üyeler için hesap hizmetinden kaldırın. Bilgisayarı artık kullanılamadığında bunu kullanın.",
   "server.settings.removeConfirmTitle": "{name} kaldırılsın mı?",
   "server.settings.removeConfirmDescription":
-    "Bu işlem sunucuyu tüm üyeler için hesap hizmetinden kaldırır ve uzaktan erişimi sonlandırır. Bilgisayarındaki dosyalar ve sohbetler olduğu gibi kalır. Yeniden kullanmak için o bilgisayardan kaydedin.",
+    "Bu işlem sunucuyu tüm cihazlarınızda ve tüm üyeler için hesabınızdan kaldırır ve uzaktan erişimi sonlandırır. Bilgisayarındaki dosyalar ve sohbetler olduğu gibi kalır. Yeniden kullanmak için o bilgisayardaki OpenBot uygulamasında Sunucunun ayarları > Katılımcılar bölümünde Bu sunucuyu yayınla seçeneğini açın. O bilgisayarda OpenBot penceresi yoksa orada openbot mobile-connect komutunu çalıştırın. Diğer üyelere yeni bir davet gerekir.",
   "server.settings.removing": "Kaldırılıyor…",
   "server.settings.removedTitle": "{name} kaldırıldı",
+  "server.settings.removedDescription":
+    "Yeniden kullanmak için sunucunun bilgisayarındaki OpenBot uygulamasında Sunucunun ayarları > Katılımcılar bölümünde Bu sunucuyu yayınla seçeneğini açın. O bilgisayarda OpenBot penceresi yoksa orada openbot mobile-connect komutunu çalıştırın.",
   "server.settings.leaveTitle": "Sunucudan çık",
   "server.settings.leaveDescription": "Bu sunucuyu sunucu listenizden kaldırır. Sunucu ve diğer üyeleri kalır.",
   "server.settings.leaveConfirmTitle": "{name} sunucusundan ayrılınsın mı?",
@@ -777,6 +796,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "İndirme hazırlanıyor…",
   "server.update.dialog.downloadRunning": "{progress} · Ajanlar çalışmaya devam ediyor.",
   "server.update.dialog.downloadDone": "İndirildi.",
+  "server.update.dialog.downloadFailed":
+    "Son indirme başarısız oldu. Tekrar başarısız olursa ana makine yöneticisiyle iletişime geçin.",
   "server.update.dialog.restartStep": "{name} sunucusunu yeniden başlat",
   "server.update.dialog.restartPending": "Üyelerin bağlantısı yaklaşık bir dakika kesilir.",
   "server.update.dialog.restartWaiting": "Bitmesi beklenen işler: {reasons}.",

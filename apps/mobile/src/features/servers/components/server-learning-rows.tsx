@@ -21,7 +21,18 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
-import { BellRing, BookOpen, Bot, Brain, BrainCog, Coins, Globe, MousePointerClick, Smile } from "@/shared/ui/icons";
+import {
+  BellRing,
+  BookOpen,
+  Bot,
+  Brain,
+  BrainCog,
+  Coins,
+  Globe,
+  MousePointerClick,
+  Puzzle,
+  Smile,
+} from "@/shared/ui/icons";
 
 function onOffLabel(t: MobileText["t"], on: boolean | undefined): string | undefined {
   if (on === undefined) return undefined;
@@ -175,6 +186,51 @@ export function ServerMemoryReviewPage({ serverId }: { serverId: string }) {
       query={setting.query}
       loadFailed={setting.loadFailed}
       onChoose={(interval) => setting.save(() => setMemoryReview(interval, serverId))}
+    />
+  );
+}
+
+function useSkillLimit(serverId: string) {
+  const { t } = useText();
+  const { loadAgentSkillLimit } = useMobileWorkspaceActions();
+  return useHostSetting(
+    queryKeys.agentSkillLimit(useQueryScope(), serverId),
+    () => loadAgentSkillLimit(serverId),
+    t("mobile.server.settings.skillLimitLoadFailed"),
+    t("mobile.server.settings.skillLimitSaveFailed"),
+  );
+}
+
+export function ServerSkillLimitRow({ serverId }: { serverId: string }) {
+  const { t, format } = useText();
+  const current = useSkillLimit(serverId).value;
+  return (
+    <HostSettingLinkRow
+      icon={Puzzle}
+      title={t("mobile.server.settings.skillLimit")}
+      value={current ? format.number(current.limit) : undefined}
+      serverId={serverId}
+      setting="skillLimit"
+    />
+  );
+}
+
+export function ServerSkillLimitPage({ serverId }: { serverId: string }) {
+  const { t, format } = useText();
+  const { setAgentSkillLimit } = useMobileWorkspaceActions();
+  const setting = useSkillLimit(serverId);
+  const current = setting.value;
+  return (
+    <HostChoicePage<number>
+      choices={current ? choicesWithSaved(current.choices, current.limit) : []}
+      selected={current?.limit}
+      label={(choice) => format.number(choice)}
+      enabled={!setting.saving}
+      footer={t("mobile.server.settings.skillLimitDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+      onChoose={(limit) => setting.save(() => setAgentSkillLimit(limit, serverId))}
     />
   );
 }

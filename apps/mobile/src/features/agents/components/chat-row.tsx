@@ -5,7 +5,7 @@ import { type LayoutChangeEvent, useWindowDimensions, View } from "react-native"
 import { useTextScale } from "@/features/settings/model/text-size-store";
 import { hasTallScript, withoutLineHeight } from "@/shared/lib/tall-script";
 import { typeScale } from "@/shared/lib/type-scale";
-import { Pin } from "@/shared/ui/icons";
+import { Pin, Sparkles } from "@/shared/ui/icons";
 
 export const CHAT_ROW_AVATAR_SIZE = 60;
 export const PINNED_AVATAR_SIZE = 70;
@@ -35,11 +35,13 @@ export function ChatRowHeading({
   title,
   trailing,
   folderPinned = false,
+  primary = false,
 }: {
   name: string;
   title: string;
   trailing: ReactNode;
   folderPinned?: boolean;
+  primary?: boolean;
 }) {
   const textScale = useWindowDimensions().fontScale * useTextScale();
   const tallScript = hasTallScript(name, title);
@@ -49,6 +51,7 @@ export function ChatRowHeading({
   return (
     <View className="flex-row items-center gap-2">
       {folderPinned ? <FolderPinMark /> : null}
+      {primary ? <PrimaryAgentMark /> : null}
       <View
         style={{
           flex: 1,
@@ -91,6 +94,11 @@ export function ChatRowHeading({
 function FolderPinMark() {
   const muted = useThemeColor("muted");
   return <Pin color={String(muted)} size={13} style={{ marginEnd: -2 }} />;
+}
+
+export function PrimaryAgentMark() {
+  const muted = useThemeColor("muted");
+  return <Sparkles color={String(muted)} size={13} style={{ marginEnd: -2 }} />;
 }
 
 export function ChatRowTime({ label }: { label: string }) {

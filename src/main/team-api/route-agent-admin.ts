@@ -14,12 +14,14 @@ import {
   parseUpdateAgentSpeedInput,
   parseUpdateAgentTaskLimitInput,
   sameAgentModelChoice,
+  withAgentBackupSwitchPercent,
 } from "@openbot/contracts/ipc";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
 import {
   AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
+  AGENT_BACKUP_SWITCH_PERCENT_CAPABILITY,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import {
   AGENT_BUILTIN_MEMORY_CAPABILITY,
@@ -127,7 +129,7 @@ export async function routeAgentHostSettings(
 function keepSavedEfforts(next: AgentBackupModels | null, saved: AgentBackupModels | null): AgentBackupModels | null {
   if (!next || !saved) return next;
   return {
-    automatic: next.automatic,
+    ...next,
     order: next.order.map((choice) => {
       const reasoningEffort = saved.order.find((other) => sameAgentModelChoice(other, choice))?.reasoningEffort;
       return reasoningEffort === undefined ? choice : { ...choice, reasoningEffort };
@@ -162,6 +164,14 @@ export async function routeAgentBackupModels(
       input = {
         ...input,
         backupModels: keepSavedEfforts(input.backupModels, settings.readBackupModels(input.agentId).backupModels),
+      };
+    if (!capabilities.has(AGENT_BACKUP_SWITCH_PERCENT_CAPABILITY) && input.backupModels)
+      input = {
+        ...input,
+        backupModels: withAgentBackupSwitchPercent(
+          input.backupModels,
+          settings.readBackupModels(input.agentId).backupModels?.switchAtPercentLeft,
+        ),
       };
     return json(200, await runCauseEffect(settings.updateBackupModels(input)));
   } catch (error) {

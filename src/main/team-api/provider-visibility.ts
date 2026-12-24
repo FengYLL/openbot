@@ -1,5 +1,7 @@
 import { isAgentProvider } from "@openbot/contracts/agent-providers";
+import { isStudioProject } from "@openbot/contracts/game-studio";
 import type { AgentSummary } from "@openbot/contracts/ipc";
+import { STUDIO_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/studio-history-v1";
 import type { TeamProtocolV1JsonObject, TeamProtocolV1JsonValue } from "@openbot/contracts/team-protocol/v1";
 
 const FROZEN_PROVIDERS: ReadonlyMap<number, readonly string[]> = (() => {
@@ -30,8 +32,21 @@ function isPeerHiddenId(value: TeamProtocolV1JsonObject, protocol: number, listK
   return statusRow && isPeerHiddenProvider(value.id, protocol);
 }
 
-export function hiddenProviderAgentIds(agents: readonly AgentSummary[], protocol: number): Set<string> {
-  return new Set(agents.filter((agent) => isPeerHiddenProvider(agent.provider, protocol)).map((agent) => agent.id));
+export function showsStudioProjects(capabilities: ReadonlySet<string>): boolean {
+  return capabilities.has(STUDIO_HISTORY_CAPABILITY);
+}
+
+export function clientHiddenAgentIds(
+  agents: readonly AgentSummary[],
+  protocol: number,
+  capabilities: ReadonlySet<string>,
+): Set<string> {
+  const hidesProjects = !showsStudioProjects(capabilities);
+  return new Set(
+    agents
+      .filter((agent) => isPeerHiddenProvider(agent.provider, protocol) || (hidesProjects && isStudioProject(agent)))
+      .map((agent) => agent.id),
+  );
 }
 
 export function legacyProviderView(value: unknown, hiddenIds: ReadonlySet<string>): TeamProtocolV1JsonValue {

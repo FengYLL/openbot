@@ -8,6 +8,8 @@ export const messages = {
   "error.email.auth": "메일 서버가 이 사용자 이름과 비밀번호를 받아들이지 않아요.",
   "error.email.appPassword":
     "이 제공자는 일반 비밀번호가 아닌 앱 비밀번호가 필요해요. 계정 설정에서 앱 비밀번호를 만들어 여기에 사용하세요.",
+  "error.email.appPasswordRefused":
+    "제공자가 사용자 이름 또는 앱 비밀번호를 받아들이지 않았어요. 둘 다 확인하세요. 일반 비밀번호는 사용할 수 없고, ‘서버 설정’의 사용자 이름은 이메일 주소와 다를 수 있어요.",
   "error.email.oauthOnly":
     "이 제공자는 비밀번호가 아닌 자체 로그인만 받아들여요. OpenBot은 아직 이 제공자에 연결할 수 없어요.",
   "error.email.network": "OpenBot이 메일 서버에 연결할 수 없어요. 서버 이름, 포트, 인터넷 연결을 확인하세요.",

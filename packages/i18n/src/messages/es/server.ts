@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Las solicitudes y respuestas pasan por OpenBot. OpenBot no las almacena.",
   "server.connection.planEnded": "El plan de {name} terminó",
   "server.connection.wakeFailed": "No se pudo iniciar {name}",
   "server.connection.startTimeout": "{name} no se inició a tiempo",
@@ -31,6 +32,7 @@ export const messages = {
   "server.connection.panelsFailed": "Algunos paneles del espacio de trabajo no se pudieron cargar. Inténtalo de nuevo.",
   "server.connection.retry": "Reintentar",
   "server.connection.manage": "Abrir ajustes",
+  "server.connection.switchAccount": "Cambiar de cuenta",
   "server.connection.restored": "Conexión con {name} restablecida",
   "server.connection.details": "Detalles",
 
@@ -375,6 +377,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Muestra la página del CRM a propietarios y administradores, permite que los agentes lean el CRM y sincroniza Stripe. Al desactivarlo, los datos se conservan.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "Muestra App Studio a todos los miembros de este servidor. Pueden crear apps por chat. Al desactivarlo, las apps se conservan. Los miembros en otros ordenadores ven el cambio cuando se conectan de nuevo.",
+  "server.settings.appStudioLoadFailed": "No se pudo cargar el ajuste de App Studio de este servidor.",
   "server.settings.backgroundCompaction": "Compactación en segundo plano",
   "server.settings.backgroundCompactionDescription":
     "Los agentes de Claude y Pi preparan una compactación mientras trabajan, para que un chat largo no tenga que esperarla. Cada compactación preparada es una llamada más al modelo.",
@@ -492,6 +498,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "Desactivada",
   "server.settings.memoryReviewTurns": { one: "Cada {count} turno", other: "Cada {count} turnos" },
   "server.settings.memoryReviewLoadFailed": "No se pudo cargar el ajuste de revisión de recuerdos.",
+  "server.settings.skillLimit": "Habilidades por agente",
+  "server.settings.skillLimitDescription": "Cuántas habilidades puede tener cada agente en este servidor.",
+  "server.settings.skillLimitLoadFailed": "No se pudo cargar el límite de habilidades de este servidor.",
   "server.settings.skillLearning": "Aprendizaje de habilidades",
   "server.settings.skillLearningDescription":
     "Si los agentes de este servidor guardan lo que aprenden como habilidades.",
@@ -524,14 +533,24 @@ export const messages = {
   "server.settings.hostKeyChanged": "Último cambio",
   "server.settings.hostKeyChangedDescription": "{date}. La clave anterior y la clave nueva firmaron este cambio.",
   "server.settings.hostKeyOwnerOnly": "Solo el propietario puede cambiar la clave del servidor.",
+  "server.settings.newServerTitle": "Convertir en un servidor nuevo",
+  "server.settings.newServerDescription":
+    "Úsalo cuando este equipo se copió de otro equipo, por ejemplo con el Asistente de migración, y los dos equipos no ven el servidor del otro.",
+  "server.settings.newServerAction": "Servidor nuevo",
+  "server.settings.newServerConfirmTitle": "¿Convertir este equipo en un servidor nuevo?",
+  "server.settings.newServerConfirmDescription":
+    "Este equipo recibe una nueva identidad de servidor. Sus agentes, chats y archivos se quedan aquí. El servidor anterior se queda en el otro equipo con sus miembros, invitaciones, créditos, sitios publicados, enlaces de webhook, enlaces con otros servidores y conexiones con Slack, Discord y Telegram. En el servidor nuevo, vuelve a invitar a las personas, a publicar los sitios y a conectar los servidores y las apps de chat.",
+  "server.settings.newServerDone": "Este equipo ahora es un servidor nuevo",
   "server.settings.removeTitle": "Eliminar servidor",
   "server.settings.removeDescription":
     "Elimina este servidor del servicio de cuentas para todos los miembros. Úsalo cuando su equipo ya no esté disponible.",
   "server.settings.removeConfirmTitle": "¿Eliminar {name}?",
   "server.settings.removeConfirmDescription":
-    "Esto elimina el servidor del servicio de cuentas para todos los miembros y termina el acceso remoto. Los archivos y chats de su equipo se conservan. Para volver a usarlo, regístralo desde ese equipo.",
+    "Esto elimina el servidor de tu cuenta en todos tus dispositivos y para todos los miembros, y termina el acceso remoto. Los archivos y chats de su equipo se conservan. Para volver a usarlo, activa Publicar este servidor en Ajustes del servidor > Miembros en la app OpenBot de ese equipo. Si ese equipo no tiene ventana de OpenBot, ejecuta openbot mobile-connect en él. Los demás miembros necesitan una nueva invitación.",
   "server.settings.removing": "Eliminando…",
   "server.settings.removedTitle": "{name} eliminado",
+  "server.settings.removedDescription":
+    "Para volver a usarlo, activa Publicar este servidor en Ajustes del servidor > Miembros en la app OpenBot de su equipo. Si ese equipo no tiene ventana de OpenBot, ejecuta openbot mobile-connect en él.",
   "server.settings.leaveTitle": "Abandonar servidor",
   "server.settings.leaveDescription":
     "Elimina este servidor de tu lista de servidores. El servidor y sus otros miembros se conservan.",
@@ -786,6 +805,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "Preparando la descarga…",
   "server.update.dialog.downloadRunning": "{progress} · Los agentes siguen trabajando.",
   "server.update.dialog.downloadDone": "Descargada.",
+  "server.update.dialog.downloadFailed":
+    "La última descarga falló. Si vuelve a fallar, contacta con el administrador del host.",
   "server.update.dialog.restartStep": "Reiniciar {name}",
   "server.update.dialog.restartPending": "Los miembros pierden la conexión durante un minuto aproximadamente.",
   "server.update.dialog.restartWaiting": "Esperando a que termine {reasons}.",

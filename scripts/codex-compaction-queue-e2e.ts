@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -114,12 +115,13 @@ const answer = (message) => {
       return;
     }
     case "thread/compact/start": {
-      const { compactionMs, ignoreInterrupt, compactionStatus, editMemory, estimate } = control();
+      const { compactionMs, ignoreInterrupt, compactionStatus, editMemory, estimate, retry } = control();
       const turnId = "compact-turn-" + (++turns);
       const item = { type: "contextCompaction", id: "compact-item-" + turnId };
       write({ id: message.id, result: {} });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       write({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
+      if (retry) write({ method: "error", params: { threadId: params.threadId, turnId, willRetry: true, error: { message: "Reconnecting... 1/5" } } });
       const finish = (status) => {
         if (compacting.get(params.threadId)?.turnId !== turnId) return;
         compacting.delete(params.threadId);
@@ -276,7 +278,20 @@ const agents = new AgentService({
   contextCompactionSize: () => compactionSize,
 });
 let stopped = false;
+const compactionTimeline: string[] = [];
+let timelineAgentId: string | null = null;
+function recordCompaction(event: AgentEvent): void {
+  if (timelineAgentId === null) return;
+  if (event.type === "error" && event.agentId === timelineAgentId) compactionTimeline.push(event.code);
+  if (event.type !== "runtime-snapshot") return;
+  const running = event.snapshot.threadContextStates?.some(
+    (state) => state.agentId === timelineAgentId && state.compaction?.status === "running",
+  );
+  const step = running ? "running" : "not running";
+  if (compactionTimeline.at(-1) !== step) compactionTimeline.push(step);
+}
 agents.on("event", (event: AgentEvent) => {
+  recordCompaction(event);
   if (event.type === "error") errors.push({ code: event.code, ...(event.agentId ? { agentId: event.agentId } : {}) });
 });
 
@@ -679,6 +694,62 @@ try {
   assert.equal(contextSizes.modelLimit.autoCompactAt, 0.8, "context size: the model limit share");
   assert.ok(contextSizes.capped.compactStarts > 0, "context size: 110K of a 100K size started no compaction");
   assert.equal(contextSizes.capped.autoCompactAt, 0.1, "context size: the capped share");
+
+  await writeFile(
+    controlPath,
+    JSON.stringify({ compactionMs: 400, ignoreInterrupt: false, usedTokens: 30_000, retry: true }),
+  );
+  const member = await runCauseEffect(
+    agents.createAgent({
+      name: "Channel member",
+      description: "Checks the retry warning of a channel compaction.",
+      avatarSeed: "compaction-channel",
+      avatarHue: null,
+      initialMessage: "First message.",
+    }),
+  );
+  const channelId = randomUUID();
+  const channelActor = { id: "local", name: "Alex" };
+  const draft = {
+    name: "compaction",
+    title: "",
+    instructions: "Answer each request.",
+    members: [{ agentId: member.id }],
+    leadAgentId: member.id,
+  };
+  await runCauseEffect(
+    agents.channels.command({ type: "save", operationId: randomUUID(), channelId, draft }, channelActor),
+  );
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text: "Channel message.",
+        recipientAgentId: member.id,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      channelActor,
+    ),
+  );
+  await waitFor("the channel turn to end", () => {
+    const tasks = agents.channels.store.tasks(channelId);
+    return tasks.length > 0 && tasks.every((task) => !["queued", "running", "waiting"].includes(task.state));
+  });
+  timelineAgentId = member.id;
+  await runCauseEffect(agents.compactChannelContext(channelId));
+  await waitFor("the channel compaction to end", () => compactionTimeline.at(-1) === "not running", 5_000).catch(
+    () => null,
+  );
+  timelineAgentId = null;
+  Object.assign(report, { channelCompaction: compactionTimeline });
+  assert.deepEqual(
+    compactionTimeline,
+    ["running", "context_compaction_retrying", "not running"],
+    "channel compaction: the clients cannot see when the compaction of the retry warning ends",
+  );
 
   await writeFile(controlPath, JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, usageOnStop: true }));
   const lateErrors: string[] = [];

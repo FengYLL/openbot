@@ -87,6 +87,8 @@ export const messages = {
   "marketplace.app.reconnect": "重新接入",
   "marketplace.app.connectNamed": "接入 {name}",
   "marketplace.app.reconnectNamed": "重新接入 {name}",
+  "marketplace.app.addAgent": "添加助手",
+  "marketplace.app.addAgentNamed": "为 {name} 添加助手",
   "marketplace.app.connected": "已接入",
   "marketplace.app.attention": "需要处理",
 
@@ -288,7 +290,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "交付结账文件：列出界面、组件和样式。",
   "marketplace.plugin.figma.prompt.audit": "检查此文件中间距和颜色使用不一致的地方。",
   "marketplace.plugin.figma.prompt.assets": "为应用包提取 2 倍尺寸的营销图标。",
-  "marketplace.plugin.paper.tagline": "基于 HTML 和 CSS 的设计画布",
+  "marketplace.plugin.paper.tagline": "使用 Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper 让智能体读写 Paper Desktop 中打开的设计文件：检查画板、选区、计算样式、JSX 和设计令牌，并创建或更改画框、文字和样式。开始前请安装 Paper Desktop，打开一次，并打开一个文件。OpenBot 会启动 Paper Desktop 安装的 Paper CLI。Paper 不需要密钥。写入工具会更改打开的文件，请在批准前审查每次写入。",
   "marketplace.plugin.paper.app":
@@ -296,6 +298,12 @@ export const messages = {
   "marketplace.plugin.paper.prompt.implement": "按我们的代码规范，在此代码库中实现所选的 Paper 画框。",
   "marketplace.plugin.paper.prompt.codeToDesign": "使用此仓库中的样式，在 Paper 中设计一个设置页面。",
   "marketplace.plugin.paper.prompt.tokens": "列出打开的 Paper 文件中的设计令牌，并与我们的主题对比。",
+  "marketplace.plugin.paperCloud.tagline": "无需 Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper 让助手读写你的 Paper 设计文件：检查画板、选区、计算样式、JSX 与 token，并创建或修改画框、文本和样式。请用你的 Paper 账号登录。OpenBot 连接 Paper 的远程 MCP 服务器，因此不需要 Paper Desktop，助手在服务器上运行时也一样。Paper 将这个服务器列为抢先体验。写入类工具会改动你的文件，因此每次批准前请先核对。",
+  "marketplace.plugin.paperCloud.app":
+    "通过 Paper 的远程 MCP 服务器读写你的 Paper 文件。每位用户用自己的 Paper 账号登录。",
+  "marketplace.plugin.paperCloud.prompt.tokens": "列出我的 Paper 文件中的设计 token，并与我们的主题对比。",
   "marketplace.plugin.higgsfield.tagline": "AI 图片、视频和音频",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield 让助手使用 Seedance、Kling、Veo 和 MiniMax Hailuo 等 Higgsfield 模型生成图片、视频、角色和音频，查看积分余额，并浏览 Asset Library。结果保存到用户的 Higgsfield Assets。每个用户在浏览器中登录自己的 Higgsfield 账户。每次生成都按标准费率消耗该账户的积分，无限套餐也一样。",
@@ -422,7 +430,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.recall": "我的笔记里关于这个项目的决定是怎么写的？",
   "marketplace.plugin.obsidian.prompt.save": "把这个决定作为新笔记保存到我的仓库。",
   "marketplace.plugin.obsidian.prompt.log": "把今天工作的总结添加到我的“工作日志”笔记中。",
-  "marketplace.plugin.obsidian.hint.apiKey": "在 Obsidian 中打开 Settings > Local REST API，然后复制 API 密钥。",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    "在 Obsidian 中打开 设置 > 社区插件 > 浏览，安装并启用 Adam Coddington 的“Local REST API with MCP”。然后从该插件的设置中复制 API 密钥。",
   "marketplace.plugin.resend.tagline": "事务邮件",
   "marketplace.plugin.resend.description":
     "Resend 让智能体通过一个 API 发送事务邮件并检查送达情况。Resend 控制台中的 API 密钥会作为一个环境变量传给本地服务器。",
@@ -642,6 +651,7 @@ export const messages = {
   "marketplace.skills.github.openName": "在 GitHub 上打开 {repository}",
   "marketplace.skills.status.notAdded": "未添加",
   "marketplace.skills.status.on": "已开启：{agents}",
+  "marketplace.skills.status.newAgents": "已对新助手开启",
   "marketplace.skills.agentCount": { other: "{count} 个助手" },
   "marketplace.skills.allAgents": "所有助手",
   "marketplace.skills.agentsTitle": "助手 · {total}",
@@ -658,6 +668,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "添加到助手",
   "marketplace.skills.onOf": "已在 {have}/{total} 个助手上开启",
   "marketplace.skills.chooseAgents": "{name} 已在 {agents} 上。选择助手",
+  "marketplace.skills.newAgents.choice": "也添加到新助手",
+  "marketplace.skills.newAgents.title": "新助手",
+  "marketplace.skills.newAgents.description": "以后创建的助手会获得此技能",
+  "marketplace.skills.newAgents.inline": "新助手",
+  "marketplace.skills.newAgents.removeName": "从新助手移除 {name}",
   "marketplace.skills.dialog.list": "拥有 {name} 的助手",
   "marketplace.skills.dialog.search": { other: "搜索 {count} 个助手" },
   "marketplace.skills.dialog.all": { other: "全部 {count} 个助手" },
@@ -697,6 +712,8 @@ export const messages = {
   "marketplace.notice.skillRemoved": {
     other: "已将 {name} 从 {count} 个智能体中移除。",
   },
+  "marketplace.notice.newAgentsOn": "{name} 会添加到每个新助手。",
+  "marketplace.notice.newAgentsOff": "{name} 不再添加到新助手。",
   "marketplace.error.skillPartial": "{name} 在这些智能体上没有更改：{agents}。{reason}",
   "marketplace.error.openLink": "链接打不开。",
   "marketplace.error.copyLink": "链接复制失败。",

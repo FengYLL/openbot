@@ -2,6 +2,7 @@ import {
   type CustomProviderHarness,
   type CustomProviderHeader,
   type CustomProviderModel,
+  type CustomProviderReasoningEffort,
   customModelKey,
 } from "@openbot/contracts/ipc";
 import type { Schema } from "effect";
@@ -14,7 +15,7 @@ export interface CustomProviderConfig {
   readonly models: readonly CustomProviderModel[];
   readonly headers: readonly CustomProviderHeader[];
   readonly harness?: CustomProviderHarness;
-  readonly withoutReasoning?: readonly string[];
+  readonly endpointEfforts?: ReadonlyMap<string, readonly CustomProviderReasoningEffort[]>;
 }
 
 export type CustomProviderSource = () => readonly CustomProviderConfig[];
@@ -127,9 +128,10 @@ interface OpenCodeConfig {
   readonly provider?: Readonly<Record<string, OpenCodeProviderEntry | OpenCodeKeyEntry>>;
   readonly providers?: Readonly<Record<string, OpenCodeNativeProviderEntry>>;
   readonly experimental?: Schema.JsonObject;
+  readonly plugins?: readonly string[];
 }
 
-export type OpenCodeConfigBase = Omit<OpenCodeConfig, "agent" | "provider" | "providers">;
+export type OpenCodeConfigBase = Omit<OpenCodeConfig, "agent" | "provider" | "providers" | "plugins">;
 
 const OPENCODE_TITLE_OFF = { title: { disable: true } } as const;
 
@@ -202,7 +204,7 @@ function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
       provider.models.map((model) => {
         const key = customModelKey(provider.id, model.id);
         const entry = {
-          ...modelEntry(model, provider.withoutReasoning?.includes(model.id) === true),
+          ...modelEntry(model, model.reasoningEfforts ?? provider.endpointEfforts?.get(model.id)),
           provider: { npm },
         };
         return [key, key === model.id ? entry : { id: model.id, ...entry }];
@@ -217,19 +219,18 @@ export function customModelOutputLimit(model: CustomProviderModel, contextWindow
   return model.maxOutput ?? Math.min(DEFAULT_OUTPUT_LIMIT, Math.floor(contextWindow / 2));
 }
 
-function modelEntry(model: CustomProviderModel, withoutReasoning: boolean): OpenCodeModelEntry {
+function modelEntry(
+  model: CustomProviderModel,
+  efforts: readonly CustomProviderReasoningEffort[] | undefined,
+): OpenCodeModelEntry {
   return {
     name: model.name,
     ...(model.contextWindow === undefined
       ? {}
       : { limit: { context: model.contextWindow, output: customModelOutputLimit(model, model.contextWindow) } }),
-    ...(model.reasoningEfforts === undefined
-      ? withoutReasoning
-        ? { variants: {} }
-        : {}
-      : {
-          variants: Object.fromEntries(model.reasoningEfforts.map((effort) => [effort, { reasoningEffort: effort }])),
-        }),
+    ...(efforts === undefined
+      ? {}
+      : { variants: Object.fromEntries(efforts.map((effort) => [effort, { reasoningEffort: effort }])) }),
     ...(model.inputs === undefined ? {} : { modalities: { input: ["text", ...model.inputs], output: ["text"] } }),
   };
 }
@@ -304,21 +305,31 @@ function nativeProviderEntries(
   );
 }
 
+interface OpenCodePluginAddresses {
+  readonly goKey?: string | null;
+  readonly nulText?: string | null;
+}
+
 function mergeOpenCodeConfig(
   base: OpenCodeConfigBase,
   providers: readonly CustomProviderConfig[],
   apiKey: string | null,
+  plugins: OpenCodePluginAddresses,
 ): OpenCodeConfig {
+  const customEntries = customProviderEntries(providers);
   const entries = {
     ...(apiKey ? { [OPENCODE_GO_PROVIDER]: { options: { apiKey } } } : {}),
-    ...customProviderEntries(providers),
+    ...customEntries,
   };
+  const sendsGoKey = apiKey !== null && customEntries?.[OPENCODE_GO_PROVIDER] === undefined;
   const native = nativeProviderEntries(providers);
+  const loaded = [sendsGoKey ? plugins.goKey : null, plugins.nulText].filter((address) => address != null);
   return {
     ...base,
     agent: OPENCODE_TITLE_OFF,
     ...(Object.keys(entries).length > 0 ? { provider: entries } : {}),
     ...(native ? { providers: native } : {}),
+    ...(loaded.length > 0 ? { plugins: loaded } : {}),
   };
 }
 
@@ -330,8 +341,9 @@ export function openCodeConfigEnv(
   base: OpenCodeConfigBase,
   source: CustomProviderSource,
   apiKey: string | null,
+  plugins: OpenCodePluginAddresses = {},
 ): Record<string, string> {
-  return { [OPENCODE_CONFIG_ENV]: JSON.stringify(mergeOpenCodeConfig(base, source(), apiKey)) };
+  return { [OPENCODE_CONFIG_ENV]: JSON.stringify(mergeOpenCodeConfig(base, source(), apiKey, plugins)) };
 }
 
 const OPENCODE_PROVIDER_NAMES: Readonly<Record<string, string>> = {

@@ -8,9 +8,11 @@ export interface ResultWaveTransition {
   sweep?: "top";
 }
 
-const PRIMARY_BUTTON = ".ui-block-actions > .ui-button:last-child";
-const SECONDARY_BUTTON = ".ui-block-actions > .ui-button:first-child";
-const CARD_ICON = ".ui-block-icon";
+const ACTION_ROW = ".ui-block-actions:not([data-stacked]) > .ui-button";
+const ACTION_STACK = ".ui-block-actions[data-stacked] > .ui-button";
+const PRIMARY_BUTTON = `:is(${ACTION_ROW}:last-child, ${ACTION_STACK}:first-child)`;
+const SECONDARY_BUTTON = `:is(${ACTION_ROW}:first-child, ${ACTION_STACK}:last-child)`;
+const CARD_ICON = ".ui-block-header > .ui-block-mark";
 export const MEDIA_STAGE = ":is(.image-generation-stage, .media-generation-stage)";
 
 const RESULT_RING: WaveStyleInput = {

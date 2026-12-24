@@ -43,6 +43,7 @@ const INSTALLER_LIMIT_MS = 5 * 60_000;
 const POLL_MS = 250;
 const CUSTOM_AGENT_ID = "upgradecheck";
 const MAIN_PAGE_URL = "openbot-app://app/index.html";
+const CHANNELS_RETIRED_MESSAGE = "Channels are no longer supported.";
 
 type Target = "macos" | "windows" | "linux" | "linux-arm64";
 
@@ -674,22 +675,11 @@ async function seed(page: Page): Promise<Seed> {
 
   if (!api.channels) return seeded;
   const channelId = randomUUID();
-  await page.evaluate(
-    ({ channelId, agentIds }) =>
-      window.openbot.agent.channelCommand({
-        type: "save",
-        operationId: crypto.randomUUID(),
-        channelId,
-        draft: {
-          name: "upgrade-check",
-          title: "Upgrade check",
-          instructions: "",
-          members: agentIds.map((agentId) => ({ agentId })),
-          leadAgentId: null,
-        },
-      }),
-    { channelId, agentIds },
-  );
+  if (!(await saveSeedChannel(page, channelId, agentIds))) {
+    api.channels = false;
+    logger.warn("The previous release refuses new channels. The check continues without a channel.");
+    return seeded;
+  }
   await page.evaluate(
     ({ channelId, recipient }) =>
       window.openbot.agent.channelCommand({
@@ -715,6 +705,31 @@ async function seed(page: Page): Promise<Seed> {
   seeded.channelId = channelId;
   seeded.channelMessageIds = channelMessages.map((entry) => entry.id);
   return seeded;
+}
+
+async function saveSeedChannel(page: Page, channelId: string, agentIds: string[]): Promise<boolean> {
+  try {
+    await page.evaluate(
+      ({ channelId, agentIds }) =>
+        window.openbot.agent.channelCommand({
+          type: "save",
+          operationId: crypto.randomUUID(),
+          channelId,
+          draft: {
+            name: "upgrade-check",
+            title: "Upgrade check",
+            instructions: "",
+            members: agentIds.map((agentId) => ({ agentId })),
+            leadAgentId: null,
+          },
+        }),
+      { channelId, agentIds },
+    );
+    return true;
+  } catch (error) {
+    if (history && error instanceof Error && error.message.includes(CHANNELS_RETIRED_MESSAGE)) return false;
+    throw error;
+  }
 }
 
 async function searchSeedMessages(page: Page, agentId: string) {

@@ -1,8 +1,12 @@
 import { type AgentAccessRole, MCP_SERVERS_CAPABILITY, parseSetMcpAccessInput } from "@openbot/contracts/ipc";
-import { MCP_ACCESS_CAPABILITY, MCP_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/mcp-access-v1";
+import {
+  GITHUB_AGENT_ACCESS_CAPABILITY,
+  MCP_ACCESS_CAPABILITY,
+  MCP_ACCESS_ROUTES,
+} from "@openbot/contracts/team-protocol/mcp-access-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
-import { mcpAccessSnapshot } from "../mcp-access-store";
+import { mcpAccessIds, mcpAccessSnapshot } from "../mcp-access-store";
 import type { TeamApiMcpAccess, TeamApiMcpServerOwners, TeamApiMcpServers } from "./dependencies";
 import { HttpError } from "./http-error";
 import { requireMcpAccess } from "./mcp-member-access";
@@ -23,10 +27,11 @@ export async function routeMcpAccess(
     throw new HttpError(400, sourceText("error.team.mcpUnsupported"));
   requireMcpAccess(member, capabilities, owners);
   const body = await readJson(request);
+  const coversGitHub = member.role !== "member" && capabilities.has(GITHUB_AGENT_ACCESS_CAPABILITY);
   const snapshot = () =>
     mcpAccessSnapshot(
       access,
-      mcpServers.listMcpServers().map((server) => server.id),
+      mcpAccessIds(mcpServers.listMcpServers(), coversGitHub),
       member,
       roles(),
       (mcpServerId) => owners?.addedBy(mcpServerId, member.id) ?? false,
@@ -39,7 +44,7 @@ export async function routeMcpAccess(
   } catch {
     throw new HttpError(400, "Invalid MCP access change.");
   }
-  const existing = new Set(mcpServers.listMcpServers().map((server) => server.id));
+  const existing = new Set(mcpAccessIds(mcpServers.listMcpServers(), coversGitHub));
   if (!existing.has(change.mcpServerId)) throw new HttpError(400, "Invalid MCP access change.");
   const saved = await Effect.runPromise(Effect.result(access.set(change, existing)));
   if (Result.isFailure(saved)) {

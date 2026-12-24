@@ -5,6 +5,7 @@ import { TextProvider } from "@openbot/ui/text";
 import { createSignal, untrack } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { SignInScene } from "../src/features/onboarding/SignInScene";
 
 interface WheelArgs {
   systemLocale: string;
@@ -18,7 +19,7 @@ function LiveWheel(props: WheelArgs) {
   return (
     <TextProvider locale={language()}>
       <LanguageWheel
-        variant="production"
+        scene={() => <SignInScene />}
         systemLocale={props.systemLocale}
         language={language()}
         onChange={setLanguage}

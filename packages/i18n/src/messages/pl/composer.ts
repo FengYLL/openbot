@@ -37,6 +37,9 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Wykorzystano cały limit planu {provider}. Agenci używają Twoich kredytów do odnowienia: {reset}.",
   "composer.usageLimit.creditsTitle": "Używane są kredyty",
+  "composer.usageLimit.groupResets": "Wykorzystano cały limit {provider} dla {group}. Odnowienie: {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "Wykorzystano cały limit {provider} dla {group}. Wybierz inny model, aby kontynuować.",
   "composer.usageLimit.resets": "Wykorzystano cały limit {provider}. Odnowienie: {reset}.",
   "composer.usageLimit.selectModel": "Wykorzystano cały limit {provider}. Wybierz inny model, aby kontynuować.",
   "composer.usageLimit.title": "Osiągnięto limit użycia",
@@ -69,6 +72,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Niedostępny serwer MCP {name}",
   "composer.voice.stop": "Zatrzymaj nagrywanie głosu",
   "composer.voice.cancel": "Anuluj nagrywanie głosu",
+  "composer.voice.cancelStart": "Anuluj wprowadzanie głosowe",
   "composer.voice.preparing": "Pobieranie modelu głosowego",
   "composer.voice.starting": "Uruchamianie nagrywania głosu",
   "composer.voice.requesting": "Prośba o dostęp do mikrofonu",
@@ -87,6 +91,8 @@ export const messages = {
   "composer.reply.cancel": "Anuluj odpowiedź",
   "composer.attachment.remove": "Usuń {name}",
   "composer.attachment.adding": "Dodawanie {name}",
+  "composer.attachment.missing": "Już niedostępny. Załącz go ponownie.",
+  "composer.attachment.attachAgain": "Załącz ponownie {name}",
   "composer.placeholder.hostSetup": "Dokończ konfigurację dostawcy na hoście, aby zacząć",
   "composer.placeholder.connectHost": "Połącz się z hostem, aby zacząć",
   "composer.placeholder.hostSleeping": "Ten serwer śpi. Naciśnij klawisz lub kliknij, aby go wybudzić",
@@ -137,6 +143,7 @@ export const messages = {
   "composer.error.editEnded": "Edycja w kolejce zakończyła się.",
   "composer.error.keepAttachments": "Nie udało się zachować tych załączników w edycji.",
   "composer.error.attachmentLimit": "Maksymalna liczba plików: {limit}.",
+  "composer.error.folderNotAttached": "Nie można załączać folderów: {name}. Załącz pliki z folderu.",
   "composer.error.queuedUnavailable": "Ta wiadomość z kolejki nie jest już dostępna.",
   "composer.error.holdQueued": "Nie udało się wstrzymać wiadomości z kolejki do edycji.",
   "composer.error.cancelEdit": "Nie udało się anulować edycji w kolejce. Spróbuj ponownie.",
@@ -150,6 +157,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Nie udało się przygotować modelu głosowego. Spróbuj ponownie.",
   "composer.voice.noSpeechRecorded": "Nie nagrano mowy.",
   "composer.voice.noSpeechDetected": "Nie wykryto mowy.",
+  "composer.voice.transcriptTooShort": "Przetranskrybowano tylko niewielką część tego nagrania.",
   "composer.voice.silentMicrophone": "Mikrofon „{microphone}” nie przesłał dźwięku.",
   "composer.voice.silentMicrophoneUnnamed": "Mikrofon nie przesłał dźwięku.",
   "composer.voice.silentMicrophoneHelp.mac":

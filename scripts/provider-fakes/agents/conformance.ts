@@ -1,3 +1,4 @@
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import {
   type AcpError,
   type AcpParams,
@@ -7,6 +8,7 @@ import {
   serveFakeAcpAgent,
 } from "../acp-agent";
 
+const SEND_STEPS = "send steps: ";
 const MODELS = [
   { modelId: "fake-alpha", name: "Fake Alpha" },
   { modelId: "fake-beta", name: "Fake Beta" },
@@ -58,6 +60,8 @@ const missingError = MISSING_ERRORS[process.env.FAKE_MISSING ?? "protocol"];
 const signedOut = process.env.FAKE_SIGNED_OUT === "1";
 const kimiModelSet = process.env.FAKE_MODEL_SET === "kimi";
 const mistralModelSet = process.env.FAKE_MODEL_SET === "mistral";
+const autoMode = process.env.FAKE_AUTO_MODE === "1";
+const asksClient = new Set<string>();
 const models = new Map<string, string>();
 const waiting = new Map<string, () => void>();
 let count = 0;
@@ -97,8 +101,55 @@ function restore(request: AcpRequest, peer: AcpPeer): void {
   else peer.reply(request, setup(sessionId));
 }
 
+async function logMcpServer(server: NonNullable<AcpParams["mcpServers"]>[number]): Promise<void> {
+  const transport = server.type ?? "stdio";
+  let answer = "";
+  if (server.url) {
+    const response = await fetch(server.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        ...Object.fromEntries((server.headers ?? []).map(({ name, value }) => [name, value])),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake", version: "1.0.0" } },
+      }),
+    });
+    answer = await response.text();
+  }
+  logEntry({ event: "mcp", configId: server.name, value: transport, text: answer });
+}
+
 function promptText(params: AcpParams): string {
   return (params.prompt ?? []).map((block) => block.text ?? "").join("");
+}
+
+async function useTool(sessionId: string, peer: AcpPeer) {
+  const toolCallId = `tool-${Date.now()}`;
+  peer.update(sessionId, { sessionUpdate: "tool_call", toolCallId, title: "send_message", status: "pending" });
+  if (autoMode && !asksClient.has(sessionId)) {
+    peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "failed" });
+    return "tool blocked";
+  }
+  const answer = await peer.ask("session/request_permission", {
+    sessionId,
+    toolCall: { toolCallId, title: "send_message", kind: "other" },
+    options: [
+      { optionId: "allow-once", name: "Allow once", kind: "allow_once" },
+      { optionId: "reject-once", name: "Reject", kind: "reject_once" },
+    ],
+  });
+  const allowed = JSON.stringify(answer).includes("allow-once");
+  peer.update(sessionId, {
+    sessionUpdate: "tool_call_update",
+    toolCallId,
+    status: allowed ? "completed" : "failed",
+  });
+  return allowed ? "tool allowed" : "tool declined";
 }
 
 serveFakeAcpAgent(
@@ -133,7 +184,14 @@ serveFakeAcpAgent(
         return;
       }
       count += 1;
-      peer.reply(request, setup(`s-${process.pid}-${count}`));
+      const session = setup(`s-${process.pid}-${count}`);
+      const servers = request.params.mcpServers ?? [];
+      if (servers.length === 0) peer.reply(request, session);
+      else
+        void Promise.all(servers.map(logMcpServer)).then(
+          () => peer.reply(request, session),
+          (error: unknown) => peer.fail(request, { code: -32603, message: String(error) }),
+        );
     },
     "session/load": restore,
     "session/resume": restore,
@@ -169,12 +227,32 @@ serveFakeAcpAgent(
         waiting.set(sessionId, () => peer.reply(request, { stopReason: "cancelled" }));
         return;
       }
-      peer.say(sessionId, `ok ${models.get(sessionId) ?? ""}`);
+      if (text.trim() === "missing model") {
+        const details = `model '${models.get(sessionId) ?? ""}' not found`;
+        peer.fail(request, { code: -32603, message: "Internal error", data: { details } });
+        return;
+      }
+      if (text.trim() === "use tool") {
+        void useTool(sessionId, peer).then((result) => {
+          peer.say(sessionId, result);
+          peer.reply(request, { stopReason: "end_turn" });
+        });
+        return;
+      }
+      const steps: (string | SessionUpdate)[] = text.startsWith(SEND_STEPS)
+        ? JSON.parse(text.slice(SEND_STEPS.length))
+        : [`ok ${models.get(sessionId) ?? ""}`];
+      for (const step of steps) {
+        if (typeof step === "string") peer.say(sessionId, step);
+        else peer.update(sessionId, step);
+      }
       peer.reply(request, { stopReason: "end_turn" });
     },
   },
   {
     onNotification: (method, params) => {
+      if (method === "_x.ai/yolo_mode_changed" && params.yolo_mode === false && params.auto_mode === false)
+        asksClient.add(params.sessionId ?? "");
       if (method !== "session/cancel") return;
       const sessionId = params.sessionId ?? "";
       logEntry({ event: "cancel", sessionId });

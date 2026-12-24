@@ -2,21 +2,32 @@
 
 ## Read selected text aloud
 
-Turn on Read selected text aloud in Settings > Keyboard. Select text in an app and click
+Turn on Read selected text aloud in Settings > Read aloud. Select text in an app and click
 the speaker. The pop-up expands to show a waveform and a Stop reading button.
-The waveform follows the speech volume. The pop-up contracts and closes when reading
+While the model starts or prepares the next part, dots move along the waveform. When you hear the
+speech, the waveform follows its volume. The pop-up contracts and closes when reading
 stops. If you use Reduce Motion, the size changes without an animation.
 You can scroll, move a window, select other text or switch apps or workspaces while OpenBot reads
 the original text. The player stays in place. Drag the waveform to move it. Close
 hides the player for the rest of the reading. The shortcut can still stop it.
 
-Click the gear to open Read selected text aloud in Keyboard settings. The pop-up closes
-and playback continues. You can change the shortcut, select one of ten local voices and
-set the speed from 0.75× to 2×. A speed change takes effect immediately. A voice change
-starts the current part again. A part can contain several short sentences.
+Click the gear to open Settings > Read aloud. The pop-up closes
+and playback continues. You can change the shortcut, the voice model and its voice, and
+set the speed from 0.75× to 2×. A speed change takes effect immediately. A change of the model
+or the voice starts the current part again. A part can contain several short sentences.
 
-The reader starts with the speed and local voice in Voice settings. When you change
-either value, OpenBot saves both choices on this computer for selected text only.
+The reader uses the same model list as the spoken replies in Voice settings: Supertonic 3 on this
+computer, and the ElevenLabs and xAI models. Supertonic 3 is the default, also when the chat uses
+a cloud model. The reader and the chat share the saved API keys, but not the choice of the model.
+
+Supertonic 3 stays in memory for 60 seconds after a reading, or for 10 minutes after 3 readings
+in 10 minutes. Turn on **Keep the model loaded** to load it when OpenBot starts and to keep it in
+memory while the reader is on. The switch is not shown for a cloud model.
+
+While the reader is on, Settings > Keyboard also lists its shortcut.
+
+The reader starts with Supertonic 3 and the speed and voices in Voice settings. When you change
+a value, OpenBot saves the model, voices and speed on this computer for selected text only.
 The controls do not change how OpenBot reads chat replies.
 
 You can also press Option+Shift+R on Mac or Alt+Shift+R on Windows
@@ -24,7 +35,8 @@ and Linux to start or stop reading. OpenBot saves this setting on the computer. 
 with a local or joined workspace. The active server has no role in the request.
 
 The main process checks selection ranges and bounds with macOS Accessibility or Windows
-UI Automation. On X11 it checks for changes to the primary selection and for text formats.
+UI Automation. On macOS 27, the Accessibility page in Privacy & Security is named System & App
+Protection Override. On X11 it checks for changes to the primary selection and for text formats.
 The pop-up appears near the selection or the pointer. It does not take focus.
 On desktops that cannot place a window above other apps, use the shortcut. Some apps
 do not expose the selected text or its position.
@@ -32,19 +44,22 @@ do not expose the selected text or its position.
 `DesktopShortcut` registers each global shortcut. Only the main window can configure
 `SelectionSpeech`, request audio for an active reading, send its volume or report its end.
 Only the current pop-up can send its width or an action for the visible state. It can
-start or stop reading, open settings or close. It receives a state ID, the reading and
-closing states, the position of the small pop-up inside the player and the volume
-from the speech meter. It never receives the selected text or audio.
+start or stop reading, open settings, close or report that the pointer is on the visible part.
+The pop-up window always has the size of the open player, so the page can animate the change of size.
+The empty part of the window lets clicks through to the app below: on macOS the window ignores the
+mouse until the pointer is on the visible part, and on Windows and X11 the window has a shape.
+The page receives a state ID, the reading and closing states, the position of the small pop-up
+inside the player and the volume from the speech meter. It never receives the selected text or audio.
 The main window stops sending levels when the pop-up closes.
 
 Only a click on Read aloud or the global shortcut starts a text request. For a click,
 the main process checks that the selection still matches the pop-up. OpenBot does not
 simulate Copy or read the regular clipboard. You can select up to 100,000 characters
 (measured in UTF-16 code units). For a longer selection, OpenBot asks you to select less text.
-OpenBot masks secrets and detects the language. If the language is unsupported, the
-reader stops and shows a message.
-If the model is missing, OpenBot downloads and verifies Supertonic 3 before it sends the
-text to the main window.
+OpenBot masks secrets and detects the language. With Supertonic 3, the reader stops and shows a
+message if the language is unsupported. If the model is missing, OpenBot downloads and verifies it
+before it sends the text to the main window. With a cloud model, the provider can read languages
+that Supertonic 3 does not know. If the API key is missing, the reader stops and shows a message.
 
 OpenBot starts playback as soon as the first part is ready. It groups short sentences
 and divides long ones at punctuation or spaces where possible. It prepares one part at
@@ -54,16 +69,23 @@ uses the same five denoising steps as the start of a voice reply. OpenBot discar
 audio for each part after playback.
 
 Each `selectionSpeech.speak` request must have the active reading ID. The main process uses
-the selected voice, the detected language and `VoiceSpeechService.speakLocal`. A voice
+the selected model and voice and the detected language. `VoiceSpeechService.speakLocal` reads with
+Supertonic 3. For a cloud model, the main process masks secrets in each part again and
+`VoiceSpeechService.speakCloud` sends it to the provider. The API key stays in the main process:
+`selectionSpeech.keys` tells the main window only if a key is saved. A model or voice
 change cancels pending requests and assigns a new reading ID. The window discards
 queued audio and uses the text that remains in memory.
-The chat voice provider and voice server settings have no effect on the reader.
+The chat voice model and voice server settings have no effect on the reader.
 Stop reading or a second shortcut press cancels pending speech. Editing a shortcut leaves
 the current reading active. The app stops reading and checking the selection when the
 computer sleeps or the feature is off. On macOS and Windows it also stops on screen lock.
 
 Run `bun scripts/selection-speech-e2e.ts --allow-mutations` with the development app open.
-If both default shortcuts are free, add `--swap-shortcuts` to exchange the two global
+The test selects a cloud model for the reader, checks that the page names the provider and that the
+chat voice does not change. It also checks that Keep the model loaded is saved and is hidden for a
+cloud model. It sends no text to a provider.
+On a Mac, the test holds the reader shortcut and checks that the notice about it stays open
+after a start. If both default shortcuts are free, add `--swap-shortcuts` to exchange the two global
 shortcuts and check Reset all.
 On a Mac with the local speech runtime, add `--mac-selection`.
 The app needs Accessibility access. The test process needs permission
@@ -142,15 +164,6 @@ therefore holds a nonblocking exclusive lock for its shortcut in the user’s te
 The empty file name contains a hash of the accelerator. The system releases the lock when the
 file closes or the process exits. Other apps can still use the same shortcut on macOS.
 
-To test a change, open an agent chat in a development profile and run
-`bun scripts/screen-ask-shortcut-e2e.ts --allow-mutations`. The test restores the preferences.
-On Mac, add `--menu-bar` to open the selector from the native menu with the shortcut off.
-This check needs the menu bar icon, Accessibility access for the test process and Screen Recording
-access for the app. It cancels the selection without saving or sending the image.
-Use `--service=test-client` for the joined client. Add `--default-in-use` if a second instance
-holds the default and the test client uses a custom shortcut. The test then checks that
-Reset keeps the previous shortcut. Reports go to `.openbot-build/screen-ask-shortcut-<service>/`.
-
 To check the crop and delivery, start `bun run dev:test-client` and select a test agent on the
 local host. Run `bun scripts/screen-ask-e2e.ts --agent=<id> --allow-mutations` for the host.
 Add `--service=test-client` to run it from the joined desktop. Each run sends two questions about
@@ -199,6 +212,15 @@ fingerprint, so a name that moves at each launch replaces every session after a 
 has to hold still for the same reason: the packaged Linux build is an AppImage, whose resources are
 mounted somewhere else at each launch, so there the proxies are given a link below the profile that
 the runtime points at this run's driver.
+
+On macOS that directory is in `$TMPDIR`, and it can disappear while the driver runs (#31884). The
+process then stays alive, but each new call fails. So the runtime checks with `lstat` that `driver.sock`,
+`tap.sock` and each open agent socket are there: at each state read, and once a minute while the driver
+runs. When a file is gone (`ENOENT` only), it restarts the driver at the same paths, and an open `mcp`
+proxy connects again at its next call. A slow answer, a refused connection or a missing permission does
+not restart it. The minute check waits while an agent called Computer Use in the last 60 s, at most
+5 min, and repeated repairs wait 2 min, then twice as long each time, up to 1 h.
+`scripts/computer-use-lost-socket-e2e.ts` checks these rules; CI does not run it.
 
 One MCP entry reaches every provider. `CuaDriverRuntime.mcpServerConfig()` returns a config only
 while the daemon runs, and `AgentService.enabledMcpServers()` appends it, which is the one function
@@ -256,9 +278,9 @@ the `screenshot_width` of that end read (`observation.state` in the answer) as o
 
 OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
 Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
-(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
-Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
-compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and COSMIC (`x11OverlaysShow`), which show X11 overlay windows as framed app windows (#26384). Then,
+when agents share the user's display and the driver uses its native Wayland routes, OpenBot asks the
+compositor for `zwlr_layer_shell_v1` at startup. When the compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
 and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
 starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
 marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor
@@ -277,9 +299,198 @@ desktop point over no window, or over an OpenBot window, takes the rim down, as 
 names its window only by `app` or `window` title, because only the driver resolves it. When the agent names
 nothing, as with the driver's `browser_*`
 tools, which name only a tab, the rim stays on the window that it marked before, while the driver
-session is live. When the agent has named no window yet, no rim shows. OpenBot never marks the
+session is live. The session tools do not keep it there, and a successful `end_session` takes it
+down (see [One session for each agent](#one-session-for-each-agent)). When the agent has named no
+window yet, no rim shows. OpenBot never marks the
 front window as a guess: on a shared desktop that is often the user's own window, also on another
 display (#17288).
+
+### App Studio tests
+
+App Studio keeps each project in its own workspace. The desktop and web clients show the
+project in **App Studio**. They keep the selected agent and the project separate.
+The host uses the same workspace and conversation services for both. The project keeps its
+message history and model when the user changes projects.
+
+The four pictures on the start page open finished apps. Each one is one HTML file in
+`src/backend/agent/studio-starters/`. The create request has an optional `starter` with the app
+and the language. The host puts the words of that language in the file, writes it as `index.html`
+in the new workspace, and starts no AI turn. Sunset Racer and Rocket Timer are 3D: their file has the
+tag of the 3D library, so the host writes it as `game.html` and builds `index.html` from it at once
+(see [3D browser games](#3d-browser-games)). They stay Three.js pages on each host, also on one with Godot. The words are the `starterApp.*` keys of
+`@openbot/i18n`. The next request of the user changes this file. The card pictures and their
+short motion pictures are in `packages/ui/src/assets/game-studio/starter-*.webp`. Make them
+again when the look of a starter changes.
+
+The pane, the history and the app window show an app with `standalone` of `ChatVisual`. The page then
+gets no OpenBot theme and no base styles, so it looks the same as its shared copy.
+
+The host saves app files in a private Git repository per project under
+`<userData>/app-studio-history/<agentId>.git`. It uses the bundled Git library. It does
+not need an account or a Git installation. It leaves the workspace's Git settings, index,
+hooks and branches alone. Closing a tab keeps the repository. Permanent project deletion
+removes it.
+
+Before each request in the project chat, the host saves any changes made outside the chat.
+After a successful request, a worker saves the new tree if it changed. It includes app
+source, settings and assets up to 128 MiB per file. It skips links, hidden files, excluded
+folders, files that match ignore rules, and build output. A failed
+save does not change the working files or stop the chat.
+
+**History** lists saved versions in pages of 40. The host can save changes made outside
+the chat when an editor opens History. Each version can refer to a message ID. The client
+uses the visible conversation to show the request. The host does not copy chat text into
+Git. The list takes the place of the chat. An earlier version opens in a separate sandbox
+above the current app, which keeps its state. The current version is the app itself.
+
+The desktop uses `game-studio:history`. Joined clients use `POST /v1/studio-history` only
+when the host offers `studio-history-v1`. Viewing requires project view access. Restoring
+requires chat access. A restore only accepts a version from this project's history.
+The host checks that the current version and files still match. If they changed, the
+client reloads the list. A restore waits for saves and cannot start during a turn.
+It writes the selected files and advances the project history to a
+new version. Undo restores the previous version in the same way. An interrupted restore
+leaves a marker so that the next history operation can recover the files.
+
+When the user asks about an earlier version, `openbot.previous_game_file` gives the assistant
+a temporary copy of one file from the same project. It checks the current folder restrictions
+and ignore rules. The assistant can use that copy to make the requested edit. The host
+removes the copy when the request ends. Run `bun scripts/studio-history-e2e.ts` to check
+the stored versions, isolation, recovery, and cleanup. The check uses Git to verify the result.
+
+Run `bun scripts/app-studio-projects-e2e.ts --storybook=<url>` with the URL that Storybook
+shows. The test checks the app list, project selection, separate drafts, voice input, a late reply to
+project creation, version previews, restore, undo, rename, delete
+and the controls in a narrow window.
+
+An App Studio agent can call `openbot.playtest_game` in response to a user in its project.
+A channel, a linked chat app or a scheduled run cannot start a test. The tool uses the current
+agent's workspace. The caller cannot supply a path, a URL, a script or a command.
+
+The host builds a Godot project first, then reads `index.html`. Each test uses a new hidden window in an in-memory
+session. The window has no preload. It blocks external requests, navigation, downloads,
+popups and permission requests. The tool sends input only to that window. It returns the
+app image before and after the inputs, the visible text and canvas labels at each step,
+and up to 12 warnings or errors. A cancelled test releases the window. Run
+`bun scripts/browser-game-playtest-e2e.ts` to check this path.
+
+### App Studio app window
+
+On the desktop, the user can open the running app in its own window. `openGameWindow` in
+`src/main/main-window.ts` owns the window, with one window for each server and agent. It has the same
+sandbox, navigation policy and preload as the chat window, and the renderer shows only the app
+(`src/renderer/src/features/game-studio/GameWindow.tsx`). This window can call the App Studio IPC
+channels; the other secondary windows cannot.
+
+The app runs in one place only. The preview stops before the window opens, and it can run again
+after the window is closed. The app starts again after each move. When the window closes, the main
+process releases the preview pages that the window loaded. The window closes when the main window
+closes, or when its project or joined server is removed. The web client has no app window and keeps
+**Full screen**.
+
+### App Studio games with Godot
+
+On a desktop host, a new App Studio game is a Godot 4.8 project (`project.godot`, scenes and
+GDScript). A hosted server, a server in headless mode and an unsupported processor make browser games:
+a 2D game is one `index.html`, and a 3D game uses Three.js (see
+[3D browser games](#3d-browser-games)). An existing web game stays a web game.
+An app that is not a game, such as a timer or a quiz, is one `index.html` on every host.
+
+`GameEngine` (`src/main/game-engine.ts`) downloads the editor and the web templates from the Godot
+release on GitHub into `<userData>/game-engine/<version>` and compares each file with a pinned
+checksum. The templates are one 1.3 GB archive, so it requests only the byte range of the part that
+it needs. During a turn, the host looks every 2 seconds for `project.godot` and starts the download
+in the background when it is there, so an app that is not a game never gets the engine. A stopped download
+keeps its partial file and continues from the same byte. Storage > Clean up removes the engine, and
+the next game downloads it again. To change the engine version, update the
+addresses, offsets and checksums in `game-engine-files.ts`.
+
+`GameBuilder` (`src/main/game-builder.ts`) copies the project to a temporary folder, runs the engine
+without a window and with a private home folder, and writes the result to `index.html`. The page holds
+the game data (at most 24 MB) and loads the engine from `openbot-game-engine://engine`, a read-only
+scheme that serves only the four engine files. The build runs before each test and after each
+completed turn, before the version is saved. A build with the same source files is skipped. The page
+runs in the same sandbox as a web game. The private test uses the debug engine, so script errors
+reach the agent.
+
+`GameEngineStatus` holds the last problem of each game: `offline` (the download has no connection),
+`space` (the disk is full) or `broken` (the project does not build). When a build fails, the older
+`index.html` stays, so the user can play the version before the change. App Studio shows the problem
+in plain words with one button: **Try again** starts the build again, and **Fix it** sends a repair
+request to the agent. App Studio also builds the open project once when it opens, and again when the
+computer is online after an `offline` problem. `gameStudio.build` is local only, because it uses the
+engine and the files of this computer. A joined desktop host builds its games after each turn.
+
+A joined desktop client plays a Godot game with its own engine download. The web client has no
+engine file, because the file is 32 MB and one asset of the web client can be at most 25 MiB. It
+changes the engine address in the page to `https://play.openbot.site/_openbot/game-engine/4.8/boot.js`
+(`browserGamePage`), so it needs the engine files of the site router. While they are not there, and on
+the phone, the page shows a message.
+
+A game page can be at most 24 MB (`PAGE_FILE_LIMIT`), which is about 16 MB of pictures, sounds and
+3D models. A shared game can be at most 10 MB, about 6 MB of them. Each saved version of a Godot game
+keeps its whole page. On a joined server, the page of an old version crosses the Team API as a file,
+so a client can preview each version up to the 24 MB limit.
+
+**Save to my computer** writes an app to Downloads on this computer. It is local only, because the
+result is a file and a program for the computer in front of the user. The Mac app has an ad-hoc
+signature, so macOS shows a warning when another person opens a downloaded copy.
+
+Run `bun scripts/browser-godot-game-e2e.ts` to check the download, the build, the test and the saved app.
+
+### 3D browser games
+
+A host without the Godot engine makes 3D games with Three.js r187, and each host uses it for the 3D
+starter apps. The agent writes `game.html`, its
+scripts in `parts/` and its files in `art/`. The page has the tag
+`<script src="openbot-three.js"></script>`. `threeGameBuild` (`src/main/three-game-builder.ts`) replaces
+this tag with the library and with `ART`, an object that has the data address of each file in `art/`,
+and writes one `index.html`. Thus each client plays, saves and shares the game as a 2D browser game, and
+an older client needs no change. The agent never reads or writes the library.
+
+The build runs where the Godot build runs: before each test and after each completed turn. It takes some
+milliseconds and needs no download. The library adds about 0.8 MB to the page. A page that did not
+change is not written again. A missing script or too much art stops the build with a reason, and the
+older `index.html` stays. The library is one line, and each script keeps its name through
+`sourceURL`, so an error in the private test names the file and the line that the agent wrote.
+
+`threeGameLibrary` (`scripts/three-game-library-vite-plugin.ts`) bundles `tools/app-studio/three-library.js`
+into `three-game-library.js` next to the main process. This entry file lists the add-ons that a game
+can use. To change the version, change `three` in `package.json` and `THREE_LIBRARY` in
+`src/backend/agent/developer-instructions.ts`. The scripts and files in the page are base64, so the secret
+check before a share decodes them first.
+
+A hosted server draws WebGL on the processor, so a test of a 3D page has 45 seconds and not 20. On an
+Apple M4 Pro with processor graphics, a finished 3D game made 2 frames each second at 1280 by 720 and 10
+at 480 by 270. The instructions tell the agent to test small there and not to simplify the game.
+
+Run `bun scripts/browser-three-game-e2e.ts` to check the build, the test, the errors and the share check.
+On Linux, `OPENBOT_THREE_TEST_SOFTWARE=1` runs it with the graphics switches of a server.
+
+### Share an App Studio app
+
+**Share with friends** publishes the app with the hosted sites of the account service
+(`StudioGameSharing` in `src/main/studio-game-sharing.ts`). The address has the app name and a random
+part, and search engines are told not to list it. Anyone who has the link can open it. The limits, the
+30-day period, the report page and the operator block are those of a hosted site. **Update**
+publishes the app again and starts a new period. **Stop sharing** deletes the site.
+
+Only the finished page is published, never the project folder or the chat. Before that, the host
+checks the page, with the files that are embedded in it, for a known key format or a saved secret, and
+refuses to share when it finds one. For a Godot game it also checks the text files of the project. A plain password that is not saved in OpenBot is not found.
+The host keeps the site and a hash of the published page of each shared app in `openbot-shared-games-v1.json`,
+so the dialog can say that friends still see an older version. A server move does not copy this file.
+**Make this a new server** clears it: the old links belong to the old server, and they stop at their
+end date.
+
+A shared Godot game loads the engine from `/_openbot/game-engine/<version>/` on its own host name.
+The site router reads these files from the site bucket. `bun run sites:engine` uploads them; see
+[the site router](../../apps/site-router/README.md#game-engine-files).
+
+The desktop uses `game-studio:share`. Joined clients use `POST /v1/studio-share` when the host offers
+`studio-share-v1`. All three actions require chat access to the project. Run
+`bun scripts/studio-share-e2e.ts --api=<url> --godot-game=<folder>` against a local account service to
+check them.
 
 ### Signed-in Chrome profiles
 
@@ -305,6 +516,24 @@ The driver can enable remote debugging in Chrome. It checks which process owns t
 The agent must stop on refusal. Turning the switch off closes the connection and prevents a new
 attachment. It does not sign the user out.
 
+To turn remote debugging on, the driver opens a setup tab and must recognize the tab strip and the
+address field. It refuses with `browser_wrong_target_refused` when it cannot, for example with side
+tabs on Windows (trycua/cua#8860) or a large side panel on macOS (#36100). The driver's own hint then
+points to another window, which does not help. `withBrowserSetupHint`
+(`src/main/cua-driver-browser-setup.ts`) replaces that hint in the answer: the agent asks the person
+to turn on remote debugging at `chrome://inspect/#remote-debugging`, then tries one more time. The
+driver opens no setup tab when remote debugging is already on, so the tab layout has no effect. The
+driver also does not turn it off at the end, so the hint says how the person can. The tap runs on the
+computer that has the browser, so an agent on a joined server gets the same hint.
+
+Chrome shows "Allow remote debugging?" on its last active window, not on the window that the agent
+uses. It keeps the prompt open after the connection closes, so each try can add one more. The driver on
+Windows looks for the prompt only in the window of the agent. When nobody answers in 2 minutes, the
+driver always says that it closed the prompt, also when `abandoned_consent_prompt.closed` in the detail
+is `false` (#36324). `withBrowserSetupHint` then corrects the text and removes the automatic retry: the
+agent finds the prompts with `list_windows`, and asks the person to cancel them before one more try.
+The detail can be inside `cause` when the driver also turned remote debugging on.
+
 On macOS, run `bun run prepare:cua-driver` and `bun scripts/computer-use-chrome-e2e.ts`.
 The check opens a temporary Chrome profile with a local test sign-in. It checks refusal, access,
 persistence and revocation. Add `--allow-mutations` to let the driver enable remote debugging
@@ -315,7 +544,16 @@ in the test window. The report is `.openbot-build/computer-use-chrome/report.jso
 Each agent gets its own MCP configuration (`mcpServerConfig(agentId)`) and its own tap socket
 (`tap-<first 12 hex of sha256(agentId)>.sock`), so the tap knows which agent sends each call.
 `computerUseSessions()` lists the agents with a call in the past 60 s. `onComputerUseSessionsChanged`
-tells the listeners when an agent starts or ends a session.
+tells the listeners when an agent starts or ends a session. The session tools (`start_session`,
+`end_session`, `get_session` and `list_sessions`) do not count as calls: an agent that checks whether its session
+ended must not keep its rim and its tray item for 60 s more (#35572). When the driver answers an
+agent's `end_session` with success, the tap clears that agent's activity at once, as the tray's stop
+does. The agent stays active only when another of its driver sessions, in the
+past 60 s, controlled the desktop or a browser tab, or named a window. A read in the session with no name
+of the same connection does not count: agents mix such reads with calls that have a name. The rim then
+goes to the window of the other session. Each rim keeps the key of the session that named its window
+(`sessionKey`), so it never stays on a window that only the ended session named. A call that the driver
+refuses because its session ended has the same effect as `end_session`. A later call shows the rim again.
 
 `chooseTargets` gives one rim and one cursor to each active session, newest first, up to
 `COMPUTER_USE_HIGHLIGHT_LIMIT` (8). It reads `list_windows` once for all sessions, so 100 agents
@@ -360,9 +598,6 @@ The highlight controller sends the placements to an overlay when they change, an
 (`RESEND_AFTER_MS`), so an overlay page that loads again gets them. It reads
 `list_windows` every 33 ms while the placements change, and every 100 ms after 1 s with no change. Each
 tool call of an agent wakes it at once, so a click does not wait for the slower poll.
-`scripts/computer-use-cursor-motion-e2e.ts` measures these rules on the `AgentCursorMotion` story,
-with a covering "Mail" window, and writes its report to
-`.openbot-build/computer-use-cursor-motion-e2e/`.
 
 The driver lets only one `type_text` at a time into one app process. It refuses a second one at once
 with `input_busy`, also when two agents type into two windows of the same app, and the model must
@@ -372,8 +607,7 @@ tap sends all `type_text` calls, also those in `run_steps`, one at a time across
 the same connection wait with it, so their order stays the same. Typing takes about 1 s, so the wait
 is short. A wait ends after 30 s (`TYPING_WAIT_MAX_MS`): then the tap sends the call, and the driver can
 refuse it with `input_busy` as before. When the agent that waits is stopped, its call gets the stopped
-answer at once. `bun run test:computer-use-shared-app-typing` (macOS, Accessibility, TextEdit) types from
-two agents into two TextEdit documents at the same time, through the tap and straight to the driver.
+answer at once.
 
 The tray or menu bar menu shows a "Computer Use" heading and a "Stop <agent name>" item for each
 active session, up to `COMPUTER_USE_TRAY_LIMIT` (10). The other sessions go in a "More agents"
@@ -381,18 +615,39 @@ submenu. "Stop all Computer Use" shows when 2 or more agents work. The tray stay
 active, also when the app does not keep running in the background.
 
 A stop (`stopAgentComputerUse`) does not stop the turn and does not reset the agent or its thread.
-The tap sends `session_end` for the agent's driver sessions on a separate connection, and keeps the
-proxy's sockets open: when the tap closes them, the proxy stops and the provider gets
-"Not connected". Each later tool call of that agent gets a local refusal
+The tap calls the driver's `end_session` tool for each driver session that the agent used, the unnamed
+one and each `session` name, on a separate connection. This runs the driver's cleanup: it releases a
+held mouse button and ends the agent's own recording, but not the recording of another agent. The tap
+does not send `session_end`: the driver reads it as "the proxy has closed" and then refuses each name
+from that proxy, also in `start_session` (#25276). The tap keeps the proxy's sockets open: when it
+closes them, the proxy stops and the provider gets "Not connected". Each later tool call of that agent gets a local refusal
 (`error.computerUse.stoppedByUser`) in answer order, and does not reach the driver. The agent
 reads the refusal and continues without Computer Use. The tap follows the agent's running threads
 from the `turn-started` and `turn-completed` events. A stop applies to the threads that run at the
 time of the stop, and ends when the last of them completes without a continuation. A driver restart keeps the stop in effect.
 Another thread of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
-so a late menu click cannot refuse the next turn. When the stop ends, at the
-agent's next tool call, the tap first sends `start_session` with the old session ID on the proxy's
-connection, which revives the session, and drops that answer. A `session_begin` from another
-connection does not revive it.
+so a late menu click cannot refuse the next turn. When the stop ends, the
+tap sends `start_session` on the proxy's connection before the agent's next call in each session that
+the stop ended, and drops that answer. It does this until one succeeds, because the driver refuses it
+while a call from before the stop still runs. The driver keeps a name that `end_session` ended after
+its proxy closes, so the tap keeps the names for each agent: a new provider process, or the next
+session on a shared computer, can use the old name. A session that the agent ended itself stays ended.
+The driver lets one connection end the session of another. So the tap ends only sessions that the
+agent's own live proxies use: it forgets a name when the driver refuses it, because another agent can
+hold it, and when the proxy that used it closes, because another agent can take it over.
+A `session_begin` from another connection does not revive a session.
+
+A call with no `session` name uses the connection ID as its session. When that session is idle for 5
+minutes, drivers before 0.83.0 also end each Chrome permission of the connection, also one that a named
+session just got while Chrome showed its Allow prompt (#37115, upstream trycua/cua#9913).
+`browser_prepare` then answers `ok`, and the next `get_browser_state` asks for consent again. So, after a
+call with no name, the tap keeps the session of that connection in use: it calls `get_config` with no
+name on a separate connection when a named call starts, each 20 s while it runs, and when it ends. The
+session thus never ends before a named session of the same connection. `get_session` and
+`list_sessions` do not keep a session in use, and `start_session` starts one again that a stop ended. The tap does not add a name to
+the agent's calls: a recording that starts with no name keeps the actions of all sessions of its
+connection, and with a name it keeps only its own. Remove `#keepConnectionSession` when the pinned
+driver is 0.83.0 or newer.
 
 When the user turns off Computer Use in the agent's settings, `AgentService` sends the same stop
 (`stopComputerUse`), so a running turn loses Computer Use at once. The next turn starts without
@@ -403,15 +658,35 @@ A stop stays on the host. A joined server's agent uses the server's display, whi
 does not see. The chat Stop of the client already stops that turn through the Team API. A client
 tray item would need a new Team API capability for a display that the client does not show.
 
-On macOS, drivers 0.52.9 to 0.73.7 keep no screenshot frame after a read that ends in
+The pinned driver is 0.78.0. On Windows, drivers before 0.76.1 wait with no limit for the app to answer
+a click on an element. An app that does not answer holds the driver's one input lane, so each later
+click or key also times out after 150 s (#35846). Since trycua/cua#9434 the click waits at most 4 s.
+`invoke_menu` still has no limit (#19136). Do not pin 0.79.3 to 0.84.0 as they are: with them,
+`scripts/computer-use-stop-e2e.ts` finds no "Stop" item for a working agent in the tray, and from
+0.81.1 `scripts/cua-driver-foreground-input-e2e.ts` cannot type into an Electron window on Linux X11
+(`foreground_unavailable`). Run both scripts before you pin a newer driver.
+
+On Windows, Chromium stops drawing a page while other windows cover its window. A tab that is selected
+in that state was never drawn, so `get_window_state` returns a picture with the toolbar and a blank page,
+and no error (#36294): drivers 0.52.9 to 0.84.1 try another capture only when almost the whole picture is
+black. `launch_app` turns this Chromium behavior off, but not in a browser that the user started. The page
+picture of `get_browser_state` is correct also while the window is covered. After `bring_to_front`, the
+window picture stays blank until Chromium draws again, which took up to 1 s on Windows Server 2025. So the
+Windows agent instructions, and the turn note for a shared Windows computer, tell the agent to look at the
+picture first, to use these two ways, to try the last one twice, and never to send a blank picture. From
+0.84.0 the driver marks the accessibility tree of such a window as possibly stale, but not the picture.
+When a pinned driver also reports it for the picture, the rule can go.
+
+On macOS, drivers 0.52.9 to 0.78.0 keep no screenshot frame after a read that ends in
 `ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
 screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: true`) has no
-accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
-on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
+accessibility result to fail, so the driver keeps its frame. The macOS agent instructions, and the turn
+note for a shared Mac, name that read (`MACOS_UNRESOLVED_WINDOW_RULE`). When a driver release with
+trycua/cua#8117 is pinned, the rule can go.
 
-Drivers 0.52.9 to 0.73.7 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
+Drivers 0.52.9 to 0.78.0 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
 whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
 the tap reads every request line on every platform and removes `screenshot_out_file` when it is
@@ -422,18 +697,58 @@ is. When a driver release reads an empty path as no path, the rewrite can go.
 On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
 `CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
 call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that
-drivers 0.52.9 to 0.73.7 keep until the X server exits, and while it exists Chromium and Electron windows,
+drivers 0.52.9 to 0.78.0 keep until the X server exits, and while it exists Chromium and Electron windows,
 OpenBot included, get no keys from the user's keyboard (#15359, upstream trycua/cua#7930). The tap
 reads which tools take `delivery_mode` from the tool list, sets `delivery_mode: "foreground"` on
 calls to those tools and on each `run_steps` step that names a mode, and leaves a request line that
 it cannot parse, or that is too long, unchanged. It also removes `parallel_mouse_drag` from the
-tool list, because that tool has no foreground route on X11. The agent instructions on that desktop
-say that the app comes to the front for each action. `scripts/cua-driver-foreground-input-e2e.ts`
-runs the real driver behind the tap on Xvfb and checks that typed text reaches an Electron window
-and that no extra master device appears. When a driver release fixes trycua/cua#7930, the rewrite
-can go.
+tool list, because that tool has no foreground route on X11. The `run_script` tool takes no
+`delivery_mode`, so its actions go in the background and add the same pair (#38206). On that desktop
+the runtime sets `CUA_DRIVER_DISABLE_RUN_SCRIPT=1`, so the driver does not offer the tool, and agents
+use `run_steps`. The daemon and the `mcp` process of each agent both get the setting: the `mcp`
+process writes its own instructions, which name `run_script` without it. A hover ignores
+`delivery_mode`: `move_cursor` with a window target adds the pair also in the foreground, and needs no
+`/dev/uinput`. The tool is hidden, but `run_steps` also takes it as a step, with the names `hover` and
+`mouse_move`. So the tap refuses such a call before anything runs, and tells the agent to read the
+control with `get_window_state` instead. The agent instructions on that desktop say that the app comes
+to the front for each action. `scripts/cua-driver-foreground-input-e2e.ts` runs the real driver behind
+the tap on Xvfb and checks that typed text reaches an Electron window, that a window hover is refused,
+that no extra master device appears, and that the runtime does not offer `run_script`. When a driver
+release fixes trycua/cua#7930, the rewrite, the refusal and the setting can go.
 
-iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 to 0.73.7 on macOS 26,
+On a Linux desktop where the driver uses its Wayland routes (`cuaDriverDrivesWayland`), drivers
+0.41.3 to 0.82.1 start one libei worker for each process and hold its Remote Desktop portal session
+for the life of the process. When the compositor closes that session, the worker drops the EIS
+connection and does not open a new one, so each later click, key or scroll times out with
+`foreground_timeout` until the process ends (#10082). When the portal refuses a new session, for
+example while GNOME locks the screen, the worker exits and each later input fails with
+`libei worker channel closed` or `libei worker reply channel closed`. The tap marks each input call,
+also a `run_steps` call with an input step, and reports its answer to the runtime as worked, failed,
+lost (`foreground_timeout`, or a libei or EIS error) or dead (a closed worker channel).
+
+The runtime restarts the driver 1 s after the answer goes to the agent, in two cases:
+
+- A lost input after an input worked in this process, when the driver's portal restore token
+  (`cua-driver/libei-persistent.token` in the config folder) was written after this process
+  started. The driver writes a new token after each start that the user or a saved grant allows,
+  so this process has a live session and no consent dialog can be open. A token from before the
+  process can be revoked, and then a click can time out while the dialog is open: a restart would
+  close it. After a restart, the runtime waits for a working input before it restarts again.
+- A dead worker, when a token exists. The portal request has ended, so no dialog is open. A
+  dead-worker restart can come 60 s after the last restart, and each one doubles that gap, up to
+  30 min. Only a token that the driver wrote again after the last dead-worker restart, which proves
+  that a new portal session started, sets the gap back to 60 s. A working input does not: an
+  element click works through accessibility also while the worker is dead. Thus a locked screen
+  does not restart the driver on each click, and input comes back after the unlock. When the user
+  cancels the dialog of a revoked grant, the dialog comes back less and less often.
+
+The new process reads the saved token, so no consent dialog shows while that grant is valid. The
+restart closes active Computer Use connections, as above, so the agent gets Computer Use back after
+the tool refresh, usually in its next turn. The driver does not resend the failed action.
+`scripts/computer-use-wayland-input-restart-e2e.ts` checks these rules with a fake driver. When a
+driver release opens a new portal session after a lost one, the restart can go.
+
+iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 to 0.78.0 on macOS 26,
 and the driver answers `unverifiable` (#14837). A background click stamps the screen point, which
 the mirror does not map to the phone (upstream trycua/cua#4920; #5492 changes this only on macOS 27).
 A foreground window click is posted to the pid, and the mirror takes no pid-posted tap. Only the
@@ -447,6 +762,47 @@ HID report state and misses a press shorter than one report, so the daemon gets
 mirroir-mcp 50 ms for the same reason. A longer hold also suits an `NSButton` tracking loop, which
 the driver's own note says can miss a shorter one. When a driver release fixes the window routes,
 the rule can go.
+
+### Windows clicks with no window picture
+
+A pixel step of `run_steps` needs a picture of its window. When the session has none, the driver
+refuses the step and then reads that window by itself, with the full accessibility tree
+(`Recovery::after` in the driver's `batch_tools.rs`, 0.73.7 to 0.85.0). On Windows, one call asks the
+app for the whole tree, and an old app can stop responding to it (#37749, upstream trycua/cua#10233).
+
+So on Windows the tap keeps, for each driver session, the windows whose last read returned a picture.
+It adds `observe: { include_accessibility_tree: false, include_screenshot: true }` to a `run_steps`
+call that points at another window by `window_id`. The driver then returns only the picture that the
+step needs. The tap does not change a call that has its own `observe`, or a step that is not input or
+that finds or checks an element. When the tap is wrong, as after a `run_script` that took the
+picture, the agent gets one more picture. A read that the agent asks for does not change. When a
+pinned driver takes only a picture here, the rewrite can go. Check it with
+`bun scripts/computer-use-locked-screen-e2e.ts`.
+
+### Pictures while Windows is locked
+
+On Windows, the driver copies the area of a window from the screen when it cannot capture the window
+itself. It marks that picture with `screenshot_composited`. While Windows is locked, the copy can show
+the lock screen (#36280). No driver release checks the lock for a window picture, up to 0.84.1.
+
+Five driver tools can return a window picture: `get_window_state`, `run_steps`, `zoom`, `run_script`
+and `verify_state`. The tap reads the lock state from Electron (`powerMonitor.getSystemIdleState`)
+before a call to one of them and again at its answer. Electron also reports `locked` while the screen
+saver runs. When Windows is locked at one of the two times,
+`withoutLockedScreenPicture` (`src/main/cua-driver-locked-screen.ts`) does this:
+
+- It removes a marked picture with its size and file fields, and tells the agent that the computer is
+  locked. The window text and the snapshot stay. A read that has only the picture becomes an error.
+- It says that a file from `screenshot_out_file` has the same problem. It does not delete the file.
+- It removes each picture of `zoom`, `run_script` and `verify_state`, because the driver gives these
+  no mark. The text and the result of a script or a check stay.
+
+Another picture with no mark shows the app's own pixels and stays. `get_desktop_state` and input do not
+change, so a scheduled check that reads window text continues on a locked computer. The tap runs on
+the computer that has the apps, so an agent on a joined server gets the same answer. Check it with
+`bun scripts/computer-use-locked-screen-e2e.ts`. A newer driver can add a tool that returns a window
+picture: add it to `WINDOW_PICTURE_TOOLS` when you pin that driver. When a driver release refuses these pictures, the
+rule can go.
 
 ### Agents of a joined server
 
@@ -472,21 +828,31 @@ background: the dark color of the app (`#1a1a1a`) with the OpenBot logo (`deskto
 the lilac logo with a light name from `@openbot/brand`) in the center, at each display size. Without
 `hsetroot`, the white root stays, because a dark screen with no logo looks like no video.
 
+The script also starts a panel (`tint2`, with the settings in `desktop/tint2/openbot-panelrc`): a 32 px
+bar at the bottom with the buttons Terminal and Files and the open windows. Without it, users read the
+dark screen with the logo as a connection that did not finish. The panel reserves its space, so a
+maximized window ends above it. It is below all windows, so a window that asks for the size of the full
+display covers it and loses no pixels. A click on a window in the panel focuses and raises that window, and
+shows it again when its program minimized it. No panel action minimizes or closes a window. A button
+shows only when its program is installed. `tint2` is in `optional-packages.txt`: without it, the display
+has no panel, and the menu below stays. Agents see the panel in their screenshots and can click it. The
+panel does not start on a boat hosted server, whose desktop has its own.
+
 Windows get title bars, and a click focuses and raises a window. A right-click on the empty screen or
 on a title bar opens a menu: Terminal (`lxterminal`), Files (`pcmanfm`) and the open windows. A
 maximized window thus does not hide the menu. Openbox takes only Alt+Tab, Alt+Shift+Tab and Alt+F4;
 all other keys and mouse actions go to the window, so Computer Use input arrives as before. The
 configuration has one desktop and no iconify action, so nothing moves the windows of an agent out of
-view. The script starts Openbox again when it stops, and exits when the display stops or when
-Openbox fails 5 times in a row. When the `openbox` package is missing, it does nothing, so a server
-with the old package list keeps the bare display.
+view. The script starts Openbox and the panel again when they stop. For each of them, it ends when the
+display stops or after 5 failures in a row. When the `openbox` package is missing, it starts neither, so
+a server with the old package list keeps the bare display.
 
 Programs from the menu run as the service user, as the agents do, so the Terminal item gives a shell
 as that user. Remote control of a computer gives this control on a desktop host too, and only the
 roles that the owner permits in Server settings › Remote desktop can use input on the display.
-Openbox and the menu programs get the OOM value (500) and the nice value (10) of agent processes, so
-a build in that terminal does not take memory or CPU from main. The menu labels are in the Openbox
-configuration and are not translated.
+Openbox, the panel and their programs get the OOM value (500) and the nice value (10) of agent processes, so
+a build in that terminal does not take memory or CPU from main. The labels of the menu and the panel are
+in their configuration files and are not translated.
 
 A boat hosted server names its desktop `:0`, and OpenBot
 runs on an Xvfb display. Electron keeps its own `DISPLAY`: the built-in browser draws its tabs in
@@ -512,7 +878,7 @@ need this: tini signals only OpenBot.
 Because the driver draws no cursor, its motion styles do not apply. The renderer plays the driver's
 `adaptive` style itself (`agent-cursor-motion.ts`, a port of the driver's `trajectory.rs`): a Fitts
 min-jerk glide with a gentle bow, as "Cursor motion" above says. The tap delays only a `type_text` that waits for another
-one, so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
+one and a call that wakes a locked Mac display (see below), so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
 cursor uses the same planner.
 
 On macOS the daemon gets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0`, and OpenBot keeps the display awake
@@ -532,6 +898,19 @@ guard was. A call outside a turn, such as background provider work, thus keeps t
 time, and the display never stays on longer than before. The guard exists because display sleep locks the
 session, and a locked session gives Computer Use no windows and no input. OpenBot's own
 `list_windows` reads for the highlight go to the daemon socket, not to the tap, so they take no hold.
+
+The hold does not turn on a display that is already off. A routine that starts after the display
+slept thus found the session locked, and the driver refused with `screen_locked` (#20999). The driver
+itself wakes the display only for a display capture, not for a window read or input. So the
+first call that takes the hold, when `powerMonitor.getSystemIdleState` reports `locked`, wakes the
+display with `caffeinate -u -t 5` and waits up to 2 s for the lock to clear
+(`mac-screen-wake.ts`, the same wake as Control Computer, #15706). The tap keeps that call and the
+lines after it in the queue of the connection until the wait ends, so the order of requests and
+answers stays the same. A Mac that asks for a password stays locked: the call then goes to the driver after
+2 s, and the driver's refusal still tells the agent to ask for an unlock. A call from another
+connection (another agent) during the wake waits for the same wake. Later calls under the same hold
+do not wait again. `scripts/computer-use-display-wake-e2e.ts` drives the real tap with a fake
+daemon and a fake lock state for these cases.
 
 Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 `CUA_DRIVER_RS_UPDATE_CHECK=0`. OpenBot ships the driver, so its vendor analytics are not something
@@ -582,20 +961,49 @@ On a connection slower than the stream, each lost frame makes the streamer wait 
 which the connection loses again, so the picture stays black or frozen (#11271). The script counts
 the frames that the browser decodes (`framesDecoded` of Moonlight's peer connection). Sunshine
 sends at least half the frame rate, also for a still screen, so no frame for 20 s is a stall, or
-60 s before the first frame, as the viewer's own stream check waits. The script judges only while
-the page shows, a peer connection is up, and the browser reports video. It then reports `error`
+50 s before the first frame. Until the first frame, the script sends `connecting` again directly
+after Moonlight's early "connected", so "Connecting…" stays over the black picture and the 60 s timer
+of the desktop and phone viewers starts again. The first frame sends `connected`. The script judges only while
+the page shows, a peer connection is up, and the browser reports video. Chromium shows no
+`inbound-rtp` video entry until the first video packet comes, so before the first frame, a host
+that can switch to the software encoder (see below), or a connection with a TCP relay, does not need
+video to stall. That stall comes
+after 40 s, not 50 s: the desktop and phone viewers offer Retry 60 s after the page load, and a Retry
+before the report would use the same encoder again. The script then reports `error`
 with a text that says the connection is too slow, and `connected` again when frames come back.
 When Moonlight already reported its own error, such as for a host that stopped, the script stays
 quiet, so that text stays and the quality does not change. In the desktop app and the browser, a
 stall also sets Moonlight's `bitrate` and `fps` to the phone app's Data saver values (3 Mbit/s,
 30 fps) for the streams of that server in the next 24 hours, so Retry shows a picture. The key holds
 the server ID, because one viewer origin shows all joined servers. The phone app keeps the quality
-from its menu. A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
+from its menu.
+
+ICE keeps a UDP route while its small checks pass, also when the network drops most of the video on
+it (#36326). When a session has fewer than 30 frames 12 s after it connected, and no video came or
+more packets were lost than received, the script loads the viewer page again. The new peer gets only
+the TCP relay URLs (`transport=tcp`, also over TLS) with `iceTransportPolicy: "relay"`. Only the
+viewer changes its route: the host keeps its own ICE servers. This happens one time for each session:
+a mark in `sessionStorage` tells the new page, and its waits before the first frame are 12 s shorter.
+Try again makes a new session, which starts with all routes. A connection with no TCP relay, such as
+a private network route, and a live connection test do not change the route: the host closes a test
+session when its viewer reloads. When the TCP relay does not connect, the script shows the text about
+the slow connection after Moonlight's error, or changes the encoder of a Windows host as below when
+neither attempt gave a frame. A slow stream that loses few packets is not restarted.
+
+A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
 (AMD AMF on some drivers) pass Sunshine's start probe but never send a frame that the viewer can
 decode (#14210). When no frame came before the stall, the viewer is the only session of a Windows
 host, and that host does not use the software encoder yet, the text says that the next connection
-uses a different video setting, and the script sends `noPicture` with the `error` report. The host
-then writes the `sunshine-software-encoder` marker, with an expiry 7 days later, in the runtime
+uses a different video setting, and the script sends `noPicture` with the `error` report. Moonlight
+usually ends such a stream first: when it gets video packets but no key frame for 10 s, it stops
+with error -101, and the viewer reports "ConnectionTerminated with code -101" (#27537). Under the
+same conditions, the script then sends its own `noPicture` report after Moonlight's report, so the
+host and the viewer show the plain text and not the code. The streamer then closes its peer, and 15 s
+later Moonlight would report "Changing Peer State to failed" over that text. So after -101 the script
+closes the peers of the viewer, which gives no such report. After a `noPicture` report for a stall, a
+later Moonlight error does the same and the script sends the plain text again. For a `noPicture` report, the script tells
+the parent page only after the host answered, so the marker is saved before the user can click
+Retry. On a `noPicture` report, the host writes the `sunshine-software-encoder` marker, with an expiry 7 days later, in the runtime
 state folder. Retry closes the only session, so the runtime stops, and the next Sunshine start
 writes `encoder = software`. The expiry lets a host go back to the hardware encoder after a false
 alarm, such as a slow link, or after a driver update. With more than one session, the host does not
@@ -626,7 +1034,14 @@ The host owner chooses in Server settings › Remote desktop which roles may sta
 (`owner`, `admins` or `members`; `members` by default) and whether the person at the computer must
 allow each session. The section shows for the local server on every platform; the client setup
 steps in it stay macOS only. `remote-control-policy-store.ts` keeps both settings in a JSON file in
-userData, as the Private network setting does. The route checks the role on `sessions`, `setup`,
+userData, as the Private network setting does.
+
+Each server keeps its own policy. The owner of a joined server, an extra server on the same computer
+included, sets it through the optional capability `host-remote-control-policy-v1`
+(`route-host-remote-control-policy.ts`, owner only). The desktop and the web client show the
+selector only when the host has the capability. The host also sends `askAvailable`: a host with no
+question (an extra server, a headless or hosted server) hides the question switch and refuses to
+turn it on. The route checks the role on `sessions`, `setup`,
 `test` and `display`: a new display restarts every open stream.
 
 `remote-control-question.ts` asks with a sheet on the main window. A request is refused when
@@ -645,7 +1060,7 @@ or a short reconnect keeps the session. A local test session does not count.
 
 An extra server on the same computer (`local-server-child.ts`) runs its own gateway with its own
 policy file and no question, tray or notification. Its members are not covered by the desktop's
-settings.
+settings; its owner sets its policy as on any joined server.
 
 ### Remote desktop on the phone
 
@@ -681,8 +1096,11 @@ only its loopback address, and cannot call the app. The app calls the page with 
   in the sheet's header copies the shown values and Moonlight's raw values.
   OpenBot's patch hides Moonlight's sidebar, so the app adds a key bar above the phone keyboard.
 - Typing sends `keydown` and `keyup` of a US keyboard to the document, as the paste script does.
-  Sunshine on macOS does not type text ("Unicode input not yet implemented for MacOS"), so only a
-  character with no key goes through Moonlight's `sendText`, which Windows and Linux hosts type.
+  A character with no key, such as an Arabic letter, goes through Moonlight's `sendText`. Upstream
+  Sunshine at our pinned version does not type text on macOS, so OpenBot's patch adds it
+  (`src/platform/macos/openbot_text.h`): each character is a key event that carries the text, with no
+  modifier keys. A Mac host with an older OpenBot ignores these characters. On a Windows host, all
+  characters except Space, Enter and Tab go through `sendText`.
 - Zoom is a transform of Moonlight's `.video-stream` element. That element is `position: fixed`, so
   a transform of a parent would move it out of view. Moonlight's page animates every transform for
   0.25 s, so the script turns off the video's transition: each pan step reads the video's place,

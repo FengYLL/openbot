@@ -6,13 +6,13 @@ import { findPluginGuide } from "../../content/plugins";
 import { landingAnalytics } from "../../lib/analytics";
 import { EXTERNAL_LINK_REL } from "../../lib/landing-links";
 import { MARKETPLACE_APPS_ROUTE } from "../../lib/marketplace-routes";
+import { pluginPath } from "../../lib/plugin-links";
 import {
   pluginCategoryLabel,
   pluginConnectSteps,
   pluginExternalHref,
   pluginMcpIntro,
   pluginMcpServers,
-  pluginPath,
   pluginSkills,
   type SitePlugin,
   type SitePluginConnectStep,

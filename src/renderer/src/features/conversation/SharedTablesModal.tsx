@@ -3,6 +3,7 @@ import type { AppTranslate } from "@openbot/i18n";
 import { Button, Dialog, IconButton, Trash2, X } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { AgentProfile } from "@openbot/ui/data";
+import { tableOwnerLine } from "@openbot/ui/features/tables/table-records";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import { conversationPort, type SharedTableCalls } from "./conversation-port";
@@ -13,6 +14,7 @@ interface SharedTablesModalProps {
   onOpenChange: (open: boolean) => void;
   onCountChange: (count: number) => void;
   calls?: SharedTableCalls | undefined;
+  onOpenTable?: ((name: string) => void) | undefined;
 }
 
 export function SharedTablesModal(props: SharedTablesModalProps) {
@@ -65,11 +67,19 @@ export function SharedTablesModal(props: SharedTablesModalProps) {
     }
   }
 
-  function ownerLine(table: SharedTable): string {
-    if (!table.ownerAgentId) return t("sharedTable.madeOutside");
-    const owner = props.agents.find((agent) => agent.id === table.ownerAgentId);
-    return owner ? t("sharedTable.keptBy", { name: owner.name }) : t("sharedTable.keptByDeleted");
+  function openTable(name: string): void {
+    props.onOpenChange(false);
+    props.onOpenTable?.(name);
   }
+
+  const summary = (table: SharedTable) => (
+    <span class="shared-table-main">
+      <span class="shared-table-name">{table.name}</span>
+      <span class="agent-memory-meta">
+        {rowCount(table.rowCount, t)} · {tableOwnerLine(t, table, props.agents)}
+      </span>
+    </span>
+  );
 
   return (
     <Dialog.Root open={props.open} onOpenChange={props.onOpenChange}>
@@ -121,12 +131,16 @@ export function SharedTablesModal(props: SharedTablesModalProps) {
                   <For each={tables()}>
                     {(table) => (
                       <li class="shared-table-row">
-                        <div class="shared-table-main">
-                          <span class="shared-table-name">{table.name}</span>
-                          <span class="agent-memory-meta">
-                            {rowCount(table.rowCount, t)} · {ownerLine(table)}
-                          </span>
-                        </div>
+                        <Show when={props.onOpenTable} fallback={summary(table)}>
+                          <Button
+                            variant="ghost"
+                            class="shared-table-open"
+                            aria-label={t("sharedTable.openName", { name: table.name })}
+                            onClick={() => openTable(table.name)}
+                          >
+                            {summary(table)}
+                          </Button>
+                        </Show>
                         <Show
                           when={confirmName() === table.name}
                           fallback={

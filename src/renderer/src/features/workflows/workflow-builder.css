@@ -181,7 +181,7 @@
   padding: 4px 7px 0;
 }
 
-.wfb-composer > .composer[data-compact][data-stacked] > .composer-toolbar > .composer-button,
+.wfb-composer > .composer[data-compact][data-stacked] > .composer-toolbar > .composer-add-actions,
 .wfb-composer > .composer[data-compact][data-stacked] > .composer-toolbar > .composer-primary-actions {
   grid-row: 2;
 }
@@ -197,7 +197,7 @@
   grid-row: 2;
 }
 
-.wfb-composer > .composer[data-compact][data-has-attachments] > .composer-toolbar > .composer-button,
+.wfb-composer > .composer[data-compact][data-has-attachments] > .composer-toolbar > .composer-add-actions,
 .wfb-composer > .composer[data-compact][data-has-attachments] > .composer-toolbar > .composer-primary-actions {
   grid-row: 3;
 }

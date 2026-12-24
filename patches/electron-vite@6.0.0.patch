@@ -1,0 +1,42 @@
+diff --git a/dist/chunks/lib-CLhLGLN3.js b/dist/chunks/lib-CLhLGLN3.js
+index da0b28a57524b3c3dd8be7995ed5dce1ec535f8d..1e75644a384afa4209c82623334e1683d08354ca 100644
+--- a/dist/chunks/lib-CLhLGLN3.js
++++ b/dist/chunks/lib-CLhLGLN3.js
+@@ -25,11 +25,14 @@ async function createServer(inlineConfig = {}, options) {
+         if (mainViteConfig && !options.rendererOnly) {
+             const watchHook = () => {
+                 logger.info(colors.green(`\nelectron main process rebuilt successfully`));
+-                if (ps) {
+-                    ps.removeAllListeners();
+-                    ps.kill();
+-                    ps = startElectron(inlineConfig.root);
+-                    logger.info(colors.green(`\nrestarting electron app...\n`));
++                if (ps && !ps.killed) {
++                    const previous = ps;
++                    previous.removeAllListeners();
++                    previous.once('close', () => {
++                        ps = startElectron(inlineConfig.root);
++                        logger.info(colors.green(`\nrestarting electron app...\n`));
++                    });
++                    previous.kill();
+                 }
+             };
+             await doBuild(mainViteConfig, watchHook, errorHook);
+diff --git a/dist/chunks/lib-DoUt4oMD.js b/dist/chunks/lib-DoUt4oMD.js
+index b1b4d046c5ec7df1b955577a24a1b980674ea15f..13293b928ba1cd4b52270feb181df5a416f3bd6f 100644
+--- a/dist/chunks/lib-DoUt4oMD.js
++++ b/dist/chunks/lib-DoUt4oMD.js
+@@ -880,12 +880,8 @@ function esmShimPlugin() {
+                 if (code.includes(CJSShim) || !CJSyntaxRe.test(code)) {
+                     return null;
+                 }
+-                const lastESMImport = this.parse(code)
+-                    .body.filter(node => node.type === 'ImportDeclaration')
+-                    .pop();
+-                const indexToAppend = lastESMImport ? lastESMImport.end : 0;
+                 const s = new MagicString(code);
+-                s.appendRight(indexToAppend, CJSShim);
++                s.prepend(CJSShim);
+                 return {
+                     code: s.toString(),
+                     map: sourcemap ? s.generateMap({ hires: 'boundary' }) : null

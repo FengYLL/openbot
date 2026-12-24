@@ -143,7 +143,7 @@ export function ChatRunDock(props: {
   const text = useText();
   const subagents = createMemo(() => {
     const rows = props.dock.subagents()?.subagents;
-    return rows && subagentGroupModel(rows, text.t);
+    return rows && subagentGroupModel(rows, text);
   });
   const routines = createMemo(() => {
     const cards = props.dock.routines();

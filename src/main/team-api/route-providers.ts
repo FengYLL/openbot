@@ -10,6 +10,7 @@ import {
   type ManagedProviderId,
 } from "@openbot/contracts/agent-providers";
 import {
+  CUSTOM_PROVIDER_LIMITS,
   type CustomProviderModel,
   type CustomProviderResult,
   type CustomProviderSummary,
@@ -19,6 +20,10 @@ import {
   type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
+import {
+  CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY,
+  CUSTOM_PROVIDER_ALL_MODELS_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-all-models-v1";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
   CUSTOM_PROVIDER_EDIT_ROUTES,
@@ -37,6 +42,10 @@ import {
   CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
   type CustomProviderModelSettingKey,
 } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import {
+  CUSTOM_PROVIDER_UNREADABLE_CAPABILITY,
+  CUSTOM_PROVIDER_UNREADABLE_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
 import { PROVIDERS_ADMIN_CAPABILITY, PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import {
   PROVIDERS_RUNTIMES_V2_CAPABILITY,
@@ -70,6 +79,7 @@ import { parseProviderId } from "../ipc/app-inputs";
 import {
   checkModelOutputFitsWindow,
   parseDeleteCustomProvider,
+  parseRemoveUnreadableCustomProvider,
   parseSaveCustomProvider,
   parseUpdateCustomProvider,
 } from "../ipc/custom-provider-inputs";
@@ -263,19 +273,36 @@ export async function routeProviders(
         const result = await runCauseEffect(customProviders.peerHarnessUpdate(input, harness));
         return json(200, wireResult(url.pathname, result));
       }
+      case CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList:
+        return json(200, customProviders.listUnreadable());
+      case CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove:
+        return json(
+          200,
+          await runCauseEffect(customProviders.removeUnreadable(parsed(parseRemoveUnreadableCustomProvider, body).key)),
+        );
       case CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList:
         return json(200, customProviders.list().map(wireModelSettingsCustomProvider));
+      case CUSTOM_PROVIDER_ALL_MODELS_ROUTES.customList:
+        return json(200, customProviders.list().map(wireAllModelsCustomProvider));
+      case CUSTOM_PROVIDER_ALL_MODELS_ROUTES.customSave:
       case CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave: {
         const result = await runCauseEffect(
           customProviders.save(parsed(parseSaveCustomProvider, modelSettingsBody(body))),
         );
         return json(200, wireResult(url.pathname, result));
       }
+      case CUSTOM_PROVIDER_ALL_MODELS_ROUTES.customUpdate:
       case CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate: {
         const input = parsed(parseUpdateCustomProvider, modelSettingsBody(body));
         const kept = keptModelSettings(body);
         parsed(() => checkKeptModelOutputs(withKeptModelSettings(input, kept, customProviders.list()), kept), body);
-        const result = await runCauseEffect(customProviders.peerModelSettingsUpdate(input, kept));
+        const result = await runCauseEffect(
+          customProviders.peerModelSettingsUpdate(
+            input,
+            kept,
+            ALL_MODELS_ROUTES.has(url.pathname) ? CUSTOM_PROVIDER_LIMITS.listedModels : CUSTOM_PROVIDER_LIMITS.models,
+          ),
+        );
         return json(200, wireResult(url.pathname, result));
       }
       case CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customSave: {
@@ -317,6 +344,8 @@ const HARNESS_ROUTES = new Set<string>(Object.values(CUSTOM_PROVIDER_HARNESS_ROU
 const EDIT_ROUTES = new Set<string>(Object.values(CUSTOM_PROVIDER_EDIT_ROUTES));
 const CHOICE_ROUTES = new Set<string>(Object.values(CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES));
 const MODEL_SETTINGS_ROUTES = new Set<string>(Object.values(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES));
+const ALL_MODELS_ROUTES = new Set<string>(Object.values(CUSTOM_PROVIDER_ALL_MODELS_ROUTES));
+const UNREADABLE_ROUTES = new Set<string>(Object.values(CUSTOM_PROVIDER_UNREADABLE_ROUTES));
 const ROUTES = new Set<string>([
   ...Object.values(PROVIDERS_ADMIN_ROUTES),
   ...V2_ROUTES,
@@ -328,9 +357,13 @@ const ROUTES = new Set<string>([
   ...EDIT_ROUTES,
   ...CHOICE_ROUTES,
   ...MODEL_SETTINGS_ROUTES,
+  ...ALL_MODELS_ROUTES,
+  ...UNREADABLE_ROUTES,
 ]);
 
 function providersCapability(pathname: string) {
+  if (UNREADABLE_ROUTES.has(pathname)) return CUSTOM_PROVIDER_UNREADABLE_CAPABILITY;
+  if (ALL_MODELS_ROUTES.has(pathname)) return CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY;
   if (MODEL_SETTINGS_ROUTES.has(pathname)) return CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY;
   if (CHOICE_ROUTES.has(pathname)) return CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY;
   if (EDIT_ROUTES.has(pathname)) return CUSTOM_PROVIDER_EDIT_CAPABILITY;
@@ -347,12 +380,16 @@ function isProvidersRoute(pathname: string): boolean {
   return ROUTES.has(pathname);
 }
 
+function releasedModels({ models }: Pick<CustomProviderSummary, "models">): CustomProviderModel[] {
+  return models.slice(0, CUSTOM_PROVIDER_LIMITS.models);
+}
+
 function wireCustomProvider({
   headerNames: _headerNames,
   harness: _harness,
   ...provider
 }: CustomProviderSummary): CustomProviderSummary {
-  return { ...provider, models: provider.models.map(wireCustomModel) };
+  return { ...provider, models: releasedModels(provider).map(wireCustomModel) };
 }
 
 function releasedSaveBody({ harness: _harness, ...body }: DynamicRecord): DynamicRecord {
@@ -434,17 +471,26 @@ function wireModelSettings(model: CustomProviderModel): CustomProviderModel {
 }
 
 function wireModelSettingsCustomProvider(provider: CustomProviderSummary): CustomProviderSummary {
-  return { ...wireEditCustomProvider(provider), models: provider.models.map(wireModelSettings) };
+  return { ...wireEditCustomProvider(provider), models: releasedModels(provider).map(wireModelSettings) };
+}
+
+function wireAllModelsCustomProvider(provider: CustomProviderSummary): CustomProviderSummary {
+  return {
+    ...wireEditCustomProvider(provider),
+    models: provider.models.slice(0, CUSTOM_PROVIDER_LIMITS.listedModels).map(wireModelSettings),
+  };
 }
 
 function wireResult(route: string, result: CustomProviderResult): CustomProviderResult {
-  const wire = MODEL_SETTINGS_ROUTES.has(route)
-    ? wireModelSettingsCustomProvider
-    : EDIT_ROUTES.has(route) || CHOICE_ROUTES.has(route)
-      ? wireEditCustomProvider
-      : HARNESS_ROUTES.has(route)
-        ? wireHarnessCustomProvider
-        : wireCustomProvider;
+  const wire = ALL_MODELS_ROUTES.has(route)
+    ? wireAllModelsCustomProvider
+    : MODEL_SETTINGS_ROUTES.has(route)
+      ? wireModelSettingsCustomProvider
+      : EDIT_ROUTES.has(route) || CHOICE_ROUTES.has(route)
+        ? wireEditCustomProvider
+        : HARNESS_ROUTES.has(route)
+          ? wireHarnessCustomProvider
+          : wireCustomProvider;
   return { ...result, providers: result.providers.map(wire) };
 }
 

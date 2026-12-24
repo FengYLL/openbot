@@ -16,7 +16,9 @@ import {
   DYNAMIC_ISLAND_DEFAULT_COMPACT_HEIGHT,
   DYNAMIC_ISLAND_SIZE_LIMITS,
   dynamicIslandCompactHeight,
+  MCP_ELICITATION_DECISION_QUESTION_ID,
 } from "@openbot/contracts/ipc";
+import { markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
   ArrowUp,
@@ -59,6 +61,8 @@ import {
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
 import { ScrollEdges } from "../../components/ScrollEdges";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { agentTint } from "../agents/agent-tint";
+import { agentAccentStyle } from "../conversation/CardAgent";
 import { StopIcon } from "../conversation/ConversationIcons";
 import { playIdleGreetingMotion } from "./idle-greeting-motion";
 import {
@@ -1031,7 +1035,7 @@ function ExpandedContent(props: {
               <DynamicIslandIdentity
                 name={message().agent.name}
                 status={t("island.status.replied")}
-                description={message().text}
+                description={replyPreviewText(message().text)}
                 trailing={<time datetime={message().createdAt}>{t("chat.day.now")}</time>}
               />
             </IslandContentSwap>
@@ -1292,6 +1296,8 @@ export function ApprovalContent(props: {
   );
 }
 
+const ROWS_THAT_FILL_THE_QUESTION_CARD = 2;
+
 function QuestionContent(props: {
   item: DynamicIslandPromptItem;
   serverId: string;
@@ -1302,7 +1308,7 @@ function QuestionContent(props: {
   onHaptic?: (() => void) | undefined;
   onClose: () => void;
 }): JSX.Element {
-  const { t } = useText();
+  const { t, sourceText } = useText();
   const [questionIndex, setQuestionIndex] = createSignal(0);
   const [answers, setAnswers] = createSignal<Record<string, string[]>>({});
   const [picks, setPicks] = createSignal<Record<string, string[]>>({});
@@ -1339,6 +1345,8 @@ function QuestionContent(props: {
     () => Boolean(props.inlineReply) && questions().length > 0 && questions().every((question) => !question.isSecret),
   );
   const currentQuestion = () => questions()[questionIndex()];
+  const optionText = (text: string) =>
+    currentQuestion()?.id === MCP_ELICITATION_DECISION_QUESTION_ID ? sourceText(text) : text;
   const answerFieldKey = () => {
     const question = currentQuestion();
     return question
@@ -1346,6 +1354,11 @@ function QuestionContent(props: {
       : undefined;
   };
   const questionText = () => currentQuestion()?.question ?? props.item.detail ?? props.item.title;
+  const hasRoomForLongQuestion = () => {
+    const question = currentQuestion();
+    const optionRows = directAnswerAvailable() ? (question?.options?.length ?? 0) : 0;
+    return optionRows + (question?.detail ? 1 : 0) < ROWS_THAT_FILL_THE_QUESTION_CARD;
+  };
   const choosingSeveral = () => directAnswerAvailable() && currentQuestion()?.multiSelect === true;
   const pickedLabels = (question: DynamicIslandQuestionItem): string[] => {
     const picked = picks()[question.id] ?? [];
@@ -1453,12 +1466,29 @@ function QuestionContent(props: {
     questionAnimations = [];
   }
 
+  const accentStyle = () => agentAccentStyle(agentTint(props.item.agent));
   return (
-    <div class="dynamic-island-surface-panel dynamic-island-surface-question-panel">
+    <div
+      class={[
+        "dynamic-island-surface-panel dynamic-island-surface-question-panel",
+        { "agent-accent": accentStyle() !== undefined },
+      ]}
+      data-long-question={hasRoomForLongQuestion() ? "" : undefined}
+      data-typed-answer-only={directAnswerAvailable() ? undefined : ""}
+      style={accentStyle()}
+    >
       <DynamicIslandIdentity
         name={props.item.agent.name}
         status={t("island.status.asks")}
-        description={questionText()}
+        description={
+          <Show keyed when={answerFieldKey()} fallback={questionText()}>
+            {(_questionId) => (
+              <ScrollEdges axis="y" class="dynamic-island-surface-question-text">
+                <p>{questionText()}</p>
+              </ScrollEdges>
+            )}
+          </Show>
+        }
         descriptionRef={(element) => {
           questionPrompt = element;
         }}
@@ -1468,7 +1498,7 @@ function QuestionContent(props: {
           </Show>
         }
       />
-      <div data-island-motion-content>
+      <div class="dynamic-island-surface-question-body" data-island-motion-content>
         <div ref={questionStep} class="dynamic-island-surface-question-step">
           <Show when={currentQuestion()?.detail}>
             {(detail) => (
@@ -1477,45 +1507,57 @@ function QuestionContent(props: {
               </ScrollEdges>
             )}
           </Show>
-          <Show when={directAnswerAvailable()}>
-            <ul class="dynamic-island-surface-question-options" aria-label={t("island.question.suggestedAnswers")}>
-              <For each={currentQuestion()?.options ?? []}>
-                {(option, index) => (
-                  <li>
-                    <Button
-                      variant="ghost"
-                      aria-label={t("island.question.option", { label: option.label, description: option.description })}
-                      aria-pressed={
-                        currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
-                      }
-                      data-checked={isPicked(option.label) ? "" : undefined}
-                      onClick={() =>
-                        currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
-                      }
-                    >
-                      <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
-                        {index() + 1}
-                      </span>
-                      <span class="dynamic-island-surface-question-option-copy">
-                        <strong>{option.label}</strong>
-                        <small>{option.description}</small>
-                      </span>
-                    </Button>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
-          <Show keyed when={typedAnswerAvailable() ? answerFieldKey() : undefined}>
+          <Show keyed when={directAnswerAvailable() || typedAnswerAvailable() ? answerFieldKey() : undefined}>
             {(_questionId) => (
-              <IslandReplyField
-                label={t(
-                  directAnswerAvailable()
-                    ? "island.reply.answerPlaceholderWithOptions"
-                    : "island.reply.answerPlaceholder",
-                )}
-                onSend={answerWith}
-              />
+              <ScrollEdges axis="y" class="dynamic-island-surface-question-choices">
+                <div>
+                  <Show when={directAnswerAvailable()}>
+                    <ul
+                      class="dynamic-island-surface-question-options"
+                      aria-label={t("island.question.suggestedAnswers")}
+                    >
+                      <For each={currentQuestion()?.options ?? []}>
+                        {(option, index) => (
+                          <li>
+                            <Button
+                              variant="ghost"
+                              aria-label={t("island.question.option", {
+                                label: optionText(option.label),
+                                description: optionText(option.description),
+                              })}
+                              aria-pressed={
+                                currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
+                              }
+                              data-checked={isPicked(option.label) ? "" : undefined}
+                              onClick={() =>
+                                currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
+                              }
+                            >
+                              <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
+                                {index() + 1}
+                              </span>
+                              <span class="dynamic-island-surface-question-option-copy">
+                                <strong>{optionText(option.label)}</strong>
+                                <small>{optionText(option.description)}</small>
+                              </span>
+                            </Button>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                  <Show when={typedAnswerAvailable()}>
+                    <IslandReplyField
+                      label={t(
+                        directAnswerAvailable()
+                          ? "island.reply.answerPlaceholderWithOptions"
+                          : "island.reply.answerPlaceholder",
+                      )}
+                      onSend={answerWith}
+                    />
+                  </Show>
+                </div>
+              </ScrollEdges>
             )}
           </Show>
         </div>
@@ -1605,6 +1647,10 @@ function IslandReplyField(props: {
       </IconButton>
     </form>
   );
+}
+
+function replyPreviewText(reply: string): string {
+  return markdownPlainText(reply).replace(/\n\s*\n/gu, "\n") || reply;
 }
 
 function IslandActionError(props: { message: UserErrorDetails | undefined }): JSX.Element {

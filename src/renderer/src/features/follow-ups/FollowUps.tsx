@@ -1,5 +1,6 @@
 import { defaultFollowUpPreferences, type FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { ServerSummary } from "@openbot/contracts/ipc";
+import type { FollowUpControls, FollowUpControlsChange } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import type {
   FollowUpChange,
   FollowUpInclusion,
@@ -14,12 +15,17 @@ import { toast } from "@openbot/ui";
 import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
+import { reportErrorBanner } from "../../error-reports";
+import { createPrimaryAgent } from "./primary-agent";
 
 interface FollowUpsSource {
   servers: () => readonly ServerSummary[];
   supported: (server: ServerSummary) => boolean;
   hasAssistance: (server: ServerSummary) => boolean;
   assistance: (serverId: string, change?: AssistanceChange) => Promise<AssistanceSnapshot>;
+  hasControls: (server: ServerSummary) => boolean;
+  controls: (serverId: string, change?: FollowUpControlsChange) => Promise<FollowUpControls>;
+  activeServerId: () => string | undefined;
   account: () => { id: string; followUpPreferences?: FollowUpPreferences | null | undefined } | null;
   save: (preferences: FollowUpPreferences) => Promise<FollowUpPreferences>;
   syncPreferences: (serverId: string, preferences: FollowUpPreferences) => Promise<void>;
@@ -27,8 +33,11 @@ interface FollowUpsSource {
   request: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
   subscribe: (listener: (serverId: string, event?: FollowUpsEvent | "agents-changed") => void) => () => void;
   openMessage: (serverId: string, agentId: string, messageId: string) => Promise<void>;
+  openApps: (serverId: string) => Promise<void>;
   openSettings: () => void;
 }
+
+type SupportedServer = FollowUpServer & { hasAssistance: boolean; hasControls: boolean };
 
 interface Entry {
   group: FollowUpGroup;
@@ -107,7 +116,8 @@ export function createFollowUps(source: FollowUpsSource) {
       if (view === "list") openLists--;
       viewers--;
       if (viewers) return;
-      for (const entry of entries.values()) entry.group = { ...entry.group, snapshot: null, assistance: null };
+      for (const entry of entries.values())
+        entry.group = { ...entry.group, snapshot: null, assistance: null, controls: null };
       publish();
     };
   }
@@ -141,15 +151,26 @@ export function createFollowUps(source: FollowUpsSource) {
         } else result = await source.server(id, null);
         if (!valid()) return false;
         let assistance = entry.group.assistance ?? null;
-        if (viewers && details && entry.group.hasAssistance) {
-          assistance = await source.assistance(id).catch(() => null);
+        let controls = entry.group.controls ?? null;
+        if (viewers && details) {
+          [assistance, controls] = await Promise.all([
+            entry.group.hasAssistance ? source.assistance(id).catch(() => null) : null,
+            entry.group.hasControls ? source.controls(id).catch(() => null) : null,
+          ]);
           if (!valid()) return false;
         }
         if (entry.notice === notice || change) {
           const { included, revision, preferences } = result;
           const status = { included, revision, preferences: account ? null : preferences };
           const snapshot = viewers ? (details ?? entry.group.snapshot) : null;
-          entry.group = { ...entry.group, status, snapshot, assistance: viewers ? assistance : null, failed: false };
+          entry.group = {
+            ...entry.group,
+            status,
+            snapshot,
+            assistance: viewers ? assistance : null,
+            controls: viewers ? controls : null,
+            failed: false,
+          };
           if (viewers && !details) entry.refresh = true;
           if (!account && preferences && preferences.revision > (policy?.revision ?? 0)) {
             policy = preferences;
@@ -164,7 +185,17 @@ export function createFollowUps(source: FollowUpsSource) {
         if (change) {
           setProblem(errorMessage(error, t("error.agent.followUpsChange")));
           entry.refresh = true;
-        } else entry.group = { ...entry.group, status: null, snapshot: null, assistance: null, failed: true };
+        } else {
+          entry.group = {
+            ...entry.group,
+            status: null,
+            snapshot: null,
+            assistance: null,
+            controls: null,
+            failed: true,
+          };
+          if (viewers) reportErrorBanner(error, "agent");
+        }
       }
       return false;
     } finally {
@@ -192,16 +223,12 @@ export function createFollowUps(source: FollowUpsSource) {
       entry.loading = false;
       entry.refresh = false;
       entry.applied = -1;
-      entry.group = { ...entry.group, status: null, snapshot: null, assistance: null };
+      entry.group = { ...entry.group, status: null, snapshot: null, assistance: null, controls: null };
       publish();
     }
     void load(entry);
   }
-  function reconcile(
-    id: string | null,
-    latest: FollowUpPreferences | null,
-    servers: readonly (FollowUpServer & { hasAssistance: boolean })[],
-  ) {
+  function reconcile(id: string | null, latest: FollowUpPreferences | null, servers: readonly SupportedServer[]) {
     if (account !== id) {
       dismissNotices();
       generation++;
@@ -222,9 +249,14 @@ export function createFollowUps(source: FollowUpsSource) {
     for (const key of entries.keys()) if (!ids.has(key)) entries.delete(key);
     for (const server of servers) {
       let entry = entries.get(server.id);
-      if (!entry || server.online !== entry.group.online || server.hasAssistance !== entry.group.hasAssistance) {
+      if (
+        !entry ||
+        server.online !== entry.group.online ||
+        server.hasAssistance !== entry.group.hasAssistance ||
+        server.hasControls !== entry.group.hasControls
+      ) {
         entry = {
-          group: { ...server, snapshot: null, assistance: null, failed: false },
+          group: { ...server, snapshot: null, assistance: null, controls: null, failed: false },
           loading: false,
           refresh: false,
           version: 0,
@@ -239,7 +271,7 @@ export function createFollowUps(source: FollowUpsSource) {
     }
     publish();
   }
-  function followUpServer(server: ServerSummary): FollowUpServer & { hasAssistance: boolean } {
+  function followUpServer(server: ServerSummary): SupportedServer {
     const remote = server.kind === "remote";
     const unavailable = !remote
       ? undefined
@@ -262,6 +294,7 @@ export function createFollowUps(source: FollowUpsSource) {
       online: !unavailable,
       unavailable,
       hasAssistance: !unavailable && source.hasAssistance(server),
+      hasControls: !unavailable && source.hasControls(server),
     };
   }
   createEffect(
@@ -335,6 +368,12 @@ export function createFollowUps(source: FollowUpsSource) {
       return true;
     });
   }
+  function openApps(serverId: string) {
+    void write(async () => {
+      await source.openApps(serverId);
+      return true;
+    });
+  }
   function retry() {
     setProblem(null);
     for (const entry of entries.values()) refresh(entry.group.id);
@@ -349,6 +388,28 @@ export function createFollowUps(source: FollowUpsSource) {
       return entry ? load(entry, command) : false;
     });
   }
+  async function changeControls(entry: Entry, command: FollowUpControlsChange) {
+    const { id, online, hasControls } = entry.group;
+    if (!hasControls || !online || !viewers) return false;
+    try {
+      const saved = await source.controls(id, command);
+      if (entries.get(id) !== entry || !viewers) return false;
+      entry.group = { ...entry.group, controls: saved };
+      publish();
+      return true;
+    } finally {
+      if (entries.get(id) === entry) void load(entry);
+    }
+  }
+  const primary = createPrimaryAgent({
+    serverId: () => {
+      const id = source.activeServerId();
+      return groups().find((group) => group.id === id && group.online && group.hasAssistance)?.id;
+    },
+    assistance: source.assistance,
+    subscribe: source.subscribe,
+    review: () => open("followUps.primary"),
+  });
   const controls: FollowUpSettingsAction = {
     get groups() {
       return groups();
@@ -379,6 +440,19 @@ export function createFollowUps(source: FollowUpsSource) {
           if (entries.get(id) === entry) void load(entry);
         }
       }),
+    controls: (id, command) =>
+      write(async () => {
+        const entry = entries.get(id);
+        return entry ? changeControls(entry, command) : false;
+      }),
+    saveSettings: (id, command, sources) =>
+      write(async () => {
+        const entry = entries.get(id);
+        if (!entry || !(await load(entry, command))) return false;
+        const revision = entry.group.status?.revision;
+        if (!sources || revision === undefined) return true;
+        return changeControls(entry, { kind: "sources", revision, ...sources });
+      }),
     save,
     change,
     include: change,
@@ -387,10 +461,11 @@ export function createFollowUps(source: FollowUpsSource) {
     attach,
     viewDetails,
     openMessage,
+    openApps,
   };
   const settings = createMemo(() => (available() ? controls : undefined));
   const search = createMemo<FollowUpSearch | undefined>(() =>
     available() ? { open, hasAssistance: groups().some((group) => group.hasAssistance) } : undefined,
   );
-  return { settings, openAlert, notice, search };
+  return { settings, openAlert, notice, search, primary };
 }

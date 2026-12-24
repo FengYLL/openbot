@@ -50,6 +50,7 @@ interface CallSource {
   provider: AgentProviderRef | undefined;
   send: (text: string) => OutboxMessage | null;
   display: VoiceCallDisplay;
+  agentName: string;
 }
 
 export function VoiceCallSession({ request }: { request: VoiceCallRequest }) {
@@ -132,6 +133,7 @@ function AgentVoiceCall({ request }: { request: VoiceCallRequest }) {
         provider: agent?.provider,
         send,
         display,
+        agentName: name,
       }}
     />
   );
@@ -181,6 +183,7 @@ function ChannelVoiceCall({ request }: { request: VoiceCallRequest }) {
         provider: undefined,
         send,
         display,
+        agentName: agent?.name ?? "",
       }}
     />
   );
@@ -225,6 +228,7 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
   const foreground = useCallForeground();
   const shown = useShownHere(request.key);
   const voice = useVoiceSettings((state) => state.gptLiveVoice);
+  const model = useVoiceSettings((state) => state.gptLiveModel);
   const { serverId, id: agentId } = request.target;
   const live = useGptLiveConversation({
     active: true,
@@ -234,13 +238,17 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
     foreground,
     endsOnBack: shown,
     agentId,
+    agentName: source.agentName,
     voice,
+    model,
     serverId,
     startSession: (input) => workspace().startLiveVoice(input, serverId),
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, serverId),
     onPhoneVoice: () => {
       markGptLiveMissing(serverId);
-      if (replyVoiceReady()) beginVoiceCall(request.target, "phone");
+      const current = useVoiceCall.getState().request;
+      if (request.owner && (!request.owner.canResume() || (current && current.id !== request.id))) return;
+      if (replyVoiceReady()) beginVoiceCall(request.target, "phone", request.owner);
       else showReplyVoiceMissing();
     },
   });
@@ -269,6 +277,7 @@ function PhoneVoiceCall({ request, online, source }: RunnerProps) {
     background: voiceCallRunsInBackground || car,
     endsOnBack: shown,
     conversation: source.conversation,
+    agentName: source.agentName,
     provider: source.provider,
     channel: source.channel,
     deliveries: source.deliveries,

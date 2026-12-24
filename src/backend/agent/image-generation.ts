@@ -26,7 +26,10 @@ export function imageGenerationAspectRatio(item: ThreadItem) {
 
 export function imageGenerationFailure(item: ThreadItem): string | null {
   const failure = getRecord(item, "failure");
-  return getString(failure, "message") ?? getString(item, "error") ?? getString(item, "failure");
+  const reasons = [getString(failure, "message"), getString(item, "error"), getString(item, "failure")];
+  const reason = reasons.find((candidate) => candidate?.trim());
+  if (reason) return reason;
+  return imageGenerationUsageLimited(item) ? sourceText("error.provider.usageLimitReached") : null;
 }
 
 export function imageGenerationUsageLimited(item: ThreadItem): boolean {
@@ -81,7 +84,19 @@ export function generatedMediaInfo(
 export function generationInterruptedText(kind: GeneratedMediaKind): string {
   return kind === "video"
     ? sourceText("error.backend.videoGenerationInterrupted")
-    : "Image generation was interrupted.";
+    : sourceText("error.backend.imageGenerationInterrupted");
+}
+
+export function generationFailedText(kind: GeneratedMediaKind): string {
+  return kind === "video"
+    ? sourceText("error.backend.videoGenerationFailed")
+    : sourceText("error.backend.imageGenerationNoReason");
+}
+
+export function generationNoMediaText(kind: GeneratedMediaKind): string {
+  return kind === "video"
+    ? sourceText("error.backend.videoGenerationNoVideo")
+    : sourceText("error.backend.imageGenerationNoImage");
 }
 
 export function markIncompleteMediaGeneration(
@@ -95,10 +110,7 @@ export function markIncompleteMediaGeneration(
     return;
   }
   if (!message.attachments?.length) {
-    media.info.error ??=
-      media.kind === "video"
-        ? sourceText("error.backend.videoGenerationNoVideo")
-        : "Image generation did not return an image.";
+    media.info.error ??= generationNoMediaText(media.kind);
     if (status === "completed") message.status = "failed";
   }
 }

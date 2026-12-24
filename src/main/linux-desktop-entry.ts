@@ -1,13 +1,16 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, readdir, readFile, realpath, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Effect, Schema } from "effect";
+import { Message, sessionBus } from "@particle/dbus-next";
+import { Effect, Schema, Semaphore } from "effect";
 import { nativeImage } from "electron";
+import { writeFileAtomically } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
+import { isNixStoreInstall } from "./update-service";
 
 const logger = createOpenBotLogger("linux-desktop-entry");
 
@@ -15,10 +18,13 @@ export const LINUX_DESKTOP_APP_ID = "openbot";
 const DESKTOP_FILE_NAME = `${LINUX_DESKTOP_APP_ID}.desktop`;
 const ICON_NAME = "openbot";
 const THEME_ICON_PIXELS = 256;
+const STARTUP_NOTIFY_LINE = "StartupNotify=true";
 const WM_CLASS = "openbot";
 const LAUNCHER_READ_CONCURRENCY = 16;
 const GSETTINGS_TIMEOUT_MS = 2_000;
 const DESKTOP_TOOL_TIMEOUT_MS = 5_000;
+const ICON_CHANGE_SIGNAL_TIMEOUT = "2 seconds";
+const KDE_DESKTOP_ICON_GROUP = 0;
 const SCHEME_MIME_TYPE = "x-scheme-handler/openbot";
 const EXEC_CHARACTERS_THAT_NEED_QUOTES = /[\s"'\\><~|&;$*?#()`]/u;
 const execFileAsync = promisify(execFile);
@@ -32,10 +38,14 @@ function linuxDesktopEntry(executablePath: string, icon: string, ownsWindow: boo
     `Exec=${execTarget(executablePath)} %U`,
     `Icon=${icon}`,
     "Terminal=false",
-    "StartupNotify=true",
+    STARTUP_NOTIFY_LINE,
     ...(ownsWindow ? ["Categories=Development;", `StartupWMClass=${WM_CLASS}`] : ["NoDisplay=true"]),
     `MimeType=${SCHEME_MIME_TYPE};`,
   ].join("\n")}\n`;
+}
+
+function withoutStartupNotify(entry: string): string {
+  return entry.replace(`${STARTUP_NOTIFY_LINE}\n`, "");
 }
 
 function desktopEntryKeys(entry: string): Map<string, string> {
@@ -125,6 +135,10 @@ interface DesktopEntryOptions {
   homeDirectory?: string;
 }
 
+function userDataDirectory(options: Pick<DesktopEntryOptions, "environment" | "homeDirectory">): string {
+  return options.environment.XDG_DATA_HOME?.trim() || join(options.homeDirectory ?? homedir(), ".local", "share");
+}
+
 const anotherInstallOwnsEntry = Effect.fn("LinuxDesktopEntry.anotherInstallOwnsEntry")(function* (
   path: string,
   executablePath: string,
@@ -138,6 +152,35 @@ const anotherInstallOwnsEntry = Effect.fn("LinuxDesktopEntry.anotherInstallOwnsE
     Effect.catch(() => Effect.succeed(false)),
   );
 });
+
+const removeEntryThatStartsNixStoreProgram = Effect.fn("LinuxDesktopEntry.removeEntryThatStartsNixStoreProgram")(
+  function* (path: string) {
+    const isRegularFile = yield* desktopEntryIO(() => lstat(path)).pipe(
+      Effect.map((stats) => stats.isFile()),
+      Effect.catch(() => Effect.succeed(false)),
+    );
+    if (!isRegularFile) return;
+    const entry = yield* readEntry(path);
+    if (entry === null) return;
+    const keys = desktopEntryKeys(entry);
+    const program = execProgram(keys.get("Exec") ?? "");
+    if (!isNixStoreInstall(program)) return;
+    const icon = keys.get("Icon") ?? "";
+    const writtenByOpenBot = [true, false]
+      .map((ownsWindow) => linuxDesktopEntry(program, icon, ownsWindow))
+      .some((written) => entry === written || entry === withoutStartupNotify(written));
+    if (!writtenByOpenBot) return;
+    const result = yield* Effect.result(desktopEntryIO(() => unlink(path)));
+    if (result._tag === "Success") {
+      logger.info(`Removed the desktop entry at ${path}, because the Nix package entry starts OpenBot.`);
+      return;
+    }
+    logger.warn(
+      "Unable to remove the desktop entry that starts a Nix store program.",
+      toLogValue(result.failure.cause),
+    );
+  },
+);
 
 function runDesktopTool(program: string, args: readonly string[]) {
   return desktopEntryIO(() => execFileAsync(program, args, { timeout: DESKTOP_TOOL_TIMEOUT_MS }));
@@ -160,10 +203,13 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
   const appImagePath = options.environment.APPIMAGE?.trim();
   const executablePath = appImagePath || (options.isPackaged ? options.executablePath : null);
   if (!executablePath) return null;
-  const dataHome = options.environment.XDG_DATA_HOME?.trim();
-  const dataDirectory = dataHome || join(options.homeDirectory ?? homedir(), ".local", "share");
+  const dataDirectory = userDataDirectory(options);
   const directory = join(dataDirectory, "applications");
   const path = join(directory, DESKTOP_FILE_NAME);
+  if (!appImagePath && isNixStoreInstall(executablePath)) {
+    yield* removeEntryThatStartsNixStoreProgram(path);
+    return null;
+  }
   if (!appImagePath && (yield* anotherInstallOwnsEntry(path, executablePath))) {
     logger.info(`Kept the desktop entry at ${path}, because it starts another installed OpenBot.`);
     return null;
@@ -195,6 +241,16 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
   return null;
 });
 
+const launcherIconGate = Semaphore.makeUnsafe(1);
+
+export function updateLinuxLauncherIcon(
+  options: Pick<DesktopEntryOptions, "environment" | "homeDirectory" | "iconPath">,
+): Effect.Effect<void> {
+  return launcherIconGate.withPermit(
+    installThemeIcon(userDataDirectory(options), options.iconPath).pipe(Effect.asVoid),
+  );
+}
+
 const installThemeIcon = Effect.fn("LinuxDesktopEntry.installThemeIcon")(function* (
   dataDirectory: string,
   iconPath: string,
@@ -205,14 +261,17 @@ const installThemeIcon = Effect.fn("LinuxDesktopEntry.installThemeIcon")(functio
   const result = yield* Effect.result(
     Effect.gen(function* () {
       const icon = yield* desktopEntrySync(() => themeIconPng(iconPath));
-      if (icon.equals(yield* readIcon(path))) return;
+      if (icon.equals(yield* readIcon(path))) return false;
       yield* desktopEntryIO(() => mkdir(directory, { recursive: true }));
-      yield* desktopEntryIO(() => writeFile(path, icon, { mode: 0o644 }));
+      yield* rewrap(writeFileAtomically(path, icon));
       logger.info(`Installed the launcher icon at ${path}.`);
+      return true;
     }),
   );
   if (result._tag === "Success") {
+    if (result.success) yield* markThemeChanged(themeDirectory);
     yield* refreshStaleIconCache(themeDirectory, path);
+    if (result.success) yield* Effect.forkDetach(announceIconChangeToKde());
     return ICON_NAME;
   }
   logger.warn(
@@ -221,6 +280,36 @@ const installThemeIcon = Effect.fn("LinuxDesktopEntry.installThemeIcon")(functio
   );
   return iconPath;
 });
+
+function markThemeChanged(themeDirectory: string): Effect.Effect<void> {
+  const now = new Date();
+  return desktopEntryIO(() => utimes(themeDirectory, now, now)).pipe(Effect.ignore);
+}
+
+const announceIconChangeToKde = Effect.fn("LinuxDesktopEntry.announceIconChangeToKde")(
+  function* () {
+    const bus = yield* Effect.acquireRelease(
+      desktopEntrySync(() => sessionBus().on("error", () => undefined)),
+      (opened) => Effect.sync(() => opened.disconnect()),
+    );
+    yield* desktopEntrySync(() =>
+      bus.send(Message.newSignal("/KIconLoader", "org.kde.KIconLoader", "iconChanged", "i", [KDE_DESKTOP_ICON_GROUP])),
+    );
+    yield* desktopEntryIO(() =>
+      bus.call(
+        new Message({
+          destination: "org.freedesktop.DBus",
+          path: "/org/freedesktop/DBus",
+          interface: "org.freedesktop.DBus",
+          member: "GetId",
+        }),
+      ),
+    );
+  },
+  Effect.scoped,
+  Effect.timeout(ICON_CHANGE_SIGNAL_TIMEOUT),
+  Effect.ignore,
+);
 
 const refreshStaleIconCache = Effect.fn("LinuxDesktopEntry.refreshStaleIconCache")(
   function* (themeDirectory: string, iconPath: string) {
@@ -253,7 +342,7 @@ class DesktopEntryFailure extends Schema.TaggedError<DesktopEntryFailure>()("Des
   cause: Schema.Defect(),
 }) {}
 
-const { io: desktopEntryIO, sync: desktopEntrySync } = causeHelpers(DesktopEntryFailure);
+const { io: desktopEntryIO, sync: desktopEntrySync, rewrap } = causeHelpers(DesktopEntryFailure);
 
 function quoteExecutable(path: string): string {
   return `"${path.replace(/(["`$\\])/gu, "\\$1")}"`;

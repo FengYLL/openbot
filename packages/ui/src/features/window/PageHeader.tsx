@@ -14,6 +14,7 @@ export function PageHeader(props: {
   title: string;
   hostName?: string | undefined;
   headingId?: string | undefined;
+  hideTitle?: boolean | undefined;
   onBack?: (() => void) | undefined;
   path?: readonly PageHeaderParent[] | undefined;
   pathLabel?: string | undefined;
@@ -67,7 +68,7 @@ export function PageHeader(props: {
       </For>
       <h2
         id={props.headingId}
-        class="page-header-title"
+        class={props.hideTitle ? "page-header-title sr-only" : "page-header-title"}
         ref={(element) => {
           heading = element;
           props.headingRef?.(element);

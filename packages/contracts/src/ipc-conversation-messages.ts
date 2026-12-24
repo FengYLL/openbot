@@ -135,14 +135,15 @@ export function isAgentPromptQuestion(value: unknown): value is AgentPromptQuest
 export type AgentPromptQuestionResolution = { status: "answered"; answers?: string[] } | { status: "skipped" };
 
 export type AgentPromptResolution =
-  | { status: "answered"; responses: Record<string, AgentPromptQuestionResolution> }
-  | { status: "cancelled" }
+  | { status: "answered"; responses: Record<string, AgentPromptQuestionResolution>; answeredBy?: string }
+  | { status: "cancelled"; closedBy?: "message" }
   | { status: "expired" };
 
 function isAgentPromptResolution(value: unknown): value is AgentPromptResolution {
   if (!isDynamicRecord(value)) return false;
   if (value.status === "cancelled" || value.status === "expired") return true;
   if (value.status !== "answered" || !isDynamicRecord(value.responses)) return false;
+  if (value.answeredBy !== undefined && !isBoundedString(value.answeredBy, INPUT_LIMITS.identifier)) return false;
   return Object.values(value.responses).every(
     (response) =>
       isDynamicRecord(response) &&
@@ -209,6 +210,7 @@ export interface AgentExchangeSummary {
   deliveries: Array<Pick<QueueDelivery, "id" | "recipientAgentId" | "status" | "position" | "error">>;
   expectsReply?: boolean;
   senderTaskId?: string;
+  recipientThread?: { taskId: string; title: string };
 }
 
 export function openExchangesOutside(
@@ -249,7 +251,11 @@ function isAgentExchangeSummary(value: unknown): value is AgentExchangeSummary {
         (delivery.error === null || isBoundedString(delivery.error, INPUT_LIMITS.messageText)),
     ) &&
     (value.expectsReply === undefined || isBoolean(value.expectsReply)) &&
-    (value.senderTaskId === undefined || isIdentifier(value.senderTaskId))
+    (value.senderTaskId === undefined || isIdentifier(value.senderTaskId)) &&
+    (value.recipientThread === undefined ||
+      (isDynamicRecord(value.recipientThread) &&
+        isIdentifier(value.recipientThread.taskId) &&
+        isBoundedString(value.recipientThread.title, INPUT_LIMITS.agentTaskTitle)))
   );
 }
 

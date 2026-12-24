@@ -224,6 +224,10 @@ export function decodeRemovableRuntimes(value: unknown): RemovableRuntimes {
   return { bytes: byteCount(runtimes.bytes, "removable runtimes"), providers };
 }
 
+export function decodeGameEngineBytes(value: unknown): number {
+  return byteCount(value, "game engine size");
+}
+
 export function decodeProviderRuntimeDownload(value: unknown): ProviderRuntimeDownload {
   const download = record(value, "provider runtime download");
   return {

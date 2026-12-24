@@ -29,6 +29,7 @@ export interface ProviderConnectionApi extends ProviderConnection {
   chooseRegion: (region: ProviderRegion | null) => void;
   openAppDownload?: (() => void) | undefined;
   submit: (code: string) => void;
+  signInWithCodeInstead: () => void;
   cancel: () => void;
   openVerificationUrl: (url: string) => void;
   openRelayPage: () => Promise<void>;

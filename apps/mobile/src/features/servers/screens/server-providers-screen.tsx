@@ -1,5 +1,10 @@
 import { isInstallerProvider } from "@openbot/contracts/agent-providers";
-import { isAgentProvider, type ProviderRuntimeSnapshot, providerDisplayName } from "@openbot/contracts/ipc";
+import {
+  CUSTOM_PROVIDER_LIMITS,
+  isAgentProvider,
+  type ProviderRuntimeSnapshot,
+  providerDisplayName,
+} from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
@@ -22,7 +27,9 @@ import {
   useServerCustomAgents,
   useServerCustomProviders,
   useServerProviders,
+  useUnreadableCustomProviders,
 } from "@/features/servers/model/use-server-providers";
+import { showCustomProviderRemoveFailed } from "@/features/servers/screens/server-custom-provider-screen";
 import {
   SettingsContent,
   SettingsNote,
@@ -33,8 +40,9 @@ import { SettingsPicker } from "@/features/settings/components/settings-controls
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
-import { CircleArrowUp, Plus, RefreshCw, Server } from "@/shared/ui/icons";
+import { CircleArrowUp, Plus, RefreshCw, Server, Trash2 } from "@/shared/ui/icons";
 
 export function providerStatusLabel(row: ProviderRow, { t, format }: Pick<MobileText, "t" | "format">): string {
   const text = providerStatusText(row);
@@ -205,10 +213,19 @@ export function ServerProvidersScreen() {
   );
 }
 
+function showNewListFailed(cause: unknown) {
+  const text = currentText();
+  const failed = text.t("mobile.server.customProviders.newListFailed");
+  showFailureAlert(cause, "provider", failed, text.errorMessage(cause, failed));
+}
+
 function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: ProviderAdmin }) {
   const { t, errorMessage } = useText();
   const [muted, accent] = useCSSVariable(["--openbot-text-grouped-secondary", "--openbot-accent"]);
   const { list } = useServerCustomProviders(serverId, admin);
+  const { providers: unreadable, removal } = useUnreadableCustomProviders(serverId, admin, (cause, provider) =>
+    provider.wholeList ? showNewListFailed(cause) : showCustomProviderRemoveFailed(cause),
+  );
   const open = (customProviderId?: string) =>
     router.push({
       pathname: "/server-settings/custom-provider",
@@ -229,7 +246,11 @@ function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: 
       {list.data?.map((provider) => (
         <SettingsRow
           key={provider.id}
-          supportingText={provider.baseUrl}
+          supportingText={
+            provider.models.length > CUSTOM_PROVIDER_LIMITS.models
+              ? t("mobile.server.customProviders.tooManyModels", { max: CUSTOM_PROVIDER_LIMITS.models })
+              : provider.baseUrl
+          }
           leading={
             <View className="py-1.5 pr-1">
               <Server size={22} color={String(muted)} />
@@ -243,6 +264,66 @@ function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: 
           <Typography.Paragraph numberOfLines={1}>{provider.name}</Typography.Paragraph>
         </SettingsRow>
       ))}
+      {unreadable.map((provider) => {
+        if (provider.wholeList) {
+          return (
+            <SettingsRow
+              key={provider.key}
+              disclosure={false}
+              disabled={removal.isPending}
+              supportingText={t("mobile.server.customProviders.unreadableList")}
+              leading={
+                <View className="py-1.5 pr-1">
+                  <RefreshCw size={22} color={String(accent)} />
+                </View>
+              }
+              onPress={() =>
+                showConfirmSheet(
+                  t("mobile.server.customProviders.newListTitle"),
+                  t("mobile.server.customProviders.newListBody"),
+                  [
+                    { text: t("common.cancel"), style: "cancel" },
+                    {
+                      text: t("mobile.server.customProviders.newList"),
+                      onPress: () => removal.mutate(provider, { onSuccess: () => void list.refetch() }),
+                    },
+                  ],
+                )
+              }
+            >
+              <Typography.Paragraph className="text-accent">
+                {t("mobile.server.customProviders.newList")}
+              </Typography.Paragraph>
+            </SettingsRow>
+          );
+        }
+        const name = provider.name ?? t("mobile.server.customProviders.unreadableUnnamed");
+        return (
+          <SettingsRow
+            key={provider.key}
+            disclosure={false}
+            disabled={removal.isPending}
+            supportingText={t("mobile.server.customProviders.unreadable")}
+            leading={<RowIcon icon={Trash2} tone="danger" />}
+            onPress={() =>
+              showConfirmSheet(
+                t("mobile.server.customProviders.removeTitle", { name }),
+                t("mobile.server.customProviders.unreadableRemoveBody"),
+                [
+                  { text: t("common.cancel"), style: "cancel" },
+                  {
+                    text: t("mobile.server.customProviders.remove"),
+                    style: "destructive",
+                    onPress: () => removal.mutate(provider),
+                  },
+                ],
+              )
+            }
+          >
+            <Typography.Paragraph numberOfLines={1}>{name}</Typography.Paragraph>
+          </SettingsRow>
+        );
+      })}
       {list.isError ? (
         <SettingsRow disclosure={false}>
           <RetryLine

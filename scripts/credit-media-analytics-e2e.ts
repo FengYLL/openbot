@@ -193,6 +193,30 @@ async function run() {
       muted.reference_count === 0,
     muted,
   );
+
+  analytics.handleProactivity({ action: "alert", source: "calendar", itemCount: 2 });
+  await sentCount(4);
+  const alert = sent[3];
+  check(
+    "a Proactivity alert sends its action, source and item count",
+    alert?.name === "system_proactivity" &&
+      alert.properties.action === "alert" &&
+      alert.properties.source === "calendar" &&
+      alert.properties.item_count === 2,
+    alert,
+  );
+  const unsafe = { action: "done", source: "chat", topic: "waiting", title: PROMPT, itemCount: 900 } as const;
+  analytics.handleProactivity(unsafe);
+  await sentCount(5);
+  const done = sent[4];
+  check(
+    "a Proactivity event drops item text and an impossible count",
+    done?.properties.action === "done" &&
+      done.properties.topic === "waiting" &&
+      !("item_count" in done.properties) &&
+      !JSON.stringify(done).includes("secret"),
+    done,
+  );
 }
 
 let passed = false;

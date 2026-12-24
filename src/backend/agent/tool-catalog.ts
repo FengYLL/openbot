@@ -23,6 +23,7 @@ export const BUILTIN_TOOL_CATALOG = [OPENBOT_DYNAMIC_TOOLS, ...BROWSER_DYNAMIC_T
 
 const DIRECT_NAMES = new Set([
   "ask_user",
+  "acknowledge_request",
   "ask_ui",
   "attach_files_to_response",
   "list_agents",
@@ -121,10 +122,11 @@ const searchShape = {
   limit: z.number().int().min(1).max(10).optional(),
 };
 const describeShape = { names: z.array(qualifiedName).min(1).max(10).optional(), name: qualifiedName.optional() };
+const callArgumentsObject = z.object({}).catchall(z.unknown());
 const callShape = {
   name: qualifiedName.optional(),
   tool: z.string().optional(),
-  arguments: z.object({}).catchall(z.unknown()),
+  arguments: callArgumentsObject.optional(),
 };
 const searchSchema = z
   .strictObject(searchShape)
@@ -132,12 +134,14 @@ const searchSchema = z
 const describeSchema = z
   .strictObject(describeShape)
   .refine((input) => input.names !== undefined || input.name !== undefined);
-const callSchema = z.strictObject(callShape).refine((input) => input.name !== undefined || input.tool !== undefined);
+const callSchema = z
+  .strictObject({ ...callShape, arguments: callArgumentsObject })
+  .refine((input) => input.name !== undefined || input.tool !== undefined);
 
 const KIMI_ARGUMENT_VALUE = { anyOf: ["string", "number", "boolean", "object", "array"].map((type) => ({ type })) };
 const kimiCallShape = {
   ...callShape,
-  arguments: callShape.arguments.meta({ additionalProperties: KIMI_ARGUMENT_VALUE }),
+  arguments: callArgumentsObject.meta({ additionalProperties: KIMI_ARGUMENT_VALUE }).optional(),
 };
 
 const TOOL_SEARCH_DESCRIPTION =
@@ -326,7 +330,7 @@ const CALL_NOTE =
   "Run each with openbot.tool_call {name, arguments}, or directly when you also have it as a direct tool.";
 
 const BROWSER_SEARCH_NOTE =
-  "No browser tool is in these results. A website or web app with no dedicated tool, such as mail or a calendar, is reached through openbot_browser. Call openbot_browser.list_tabs first: your signed-in tabs stay open across sessions.";
+  "No browser tool is in these results. A website or web app with no dedicated tool, such as mail or a calendar, is reached through openbot_browser. Call openbot_browser.list_tabs first: your sign-ins stay across sessions.";
 
 export const DEFERRED_MCP_NOTE =
   "The tools of the MCP servers in <mcp_servers> are not in this catalog. Load them with the separate tool named exactly tool_search, then call them directly by their mcp__ names.";
@@ -607,7 +611,7 @@ export function deferredNullValueError(resolved: DynamicToolCallParams, provider
 
 export function deferredCall(
   params: DynamicToolCallParams,
-): { name: string; arguments: z.infer<typeof callShape.arguments> } | null {
+): { name: string; arguments: z.infer<typeof callArgumentsObject> } | null {
   const parsed = parseCall(params);
   const name = parsed.success ? (parsed.data.name ?? parsed.data.tool)?.trim() : undefined;
   return parsed.success && name ? { name, arguments: parsed.data.arguments } : null;

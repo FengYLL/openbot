@@ -1,5 +1,7 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
+import { BillingCountryPrompt, createBillingCountryGate } from "@openbot/ui/features/billing/BillingCountryPrompt";
+import type { BillingDetailsCalls } from "@openbot/ui/features/billing/BillingDetailsFields";
 import {
   type ServerPlanEnd,
   ServerPlanEndedDialog,
@@ -22,7 +24,21 @@ const reminderTimesSchema = z.record(z.string(), z.number());
 
 type ReminderTimes = z.infer<typeof reminderTimesSchema>;
 
-export async function openServerPlanCheckout(
+const planCountryGate = createBillingCountryGate();
+
+export function ServerPlanCountryPrompt() {
+  return <BillingCountryPrompt gate={planCountryGate} />;
+}
+
+export function openServerPlanCheckout(
+  openCheckout: (serverId: string) => Promise<unknown>,
+  serverId: string,
+  billingDetails: BillingDetailsCalls | undefined,
+): Promise<void> {
+  return planCountryGate.beforePayment(billingDetails, () => startServerPlanCheckout(openCheckout, serverId));
+}
+
+async function startServerPlanCheckout(
   openCheckout: (serverId: string) => Promise<unknown>,
   serverId: string,
 ): Promise<void> {
@@ -112,15 +128,21 @@ export function ServerPlanReminder(props: {
   planDeletesAt: (serverId: string) => number | null;
   onRenew: (serverId: string) => Promise<void>;
 }) {
-  const [state, setState] = createStore<{ open: boolean; end: ServerPlanEnd | null }>({ open: false, end: null });
+  const [state, setState] = createStore<{ open: boolean; renewing: boolean; end: ServerPlanEnd | null }>({
+    open: false,
+    renewing: false,
+    end: null,
+  });
 
   createEffect(
     () => ({
       ends: remindableEnds(props.servers, props.planDeletesAt),
       open: state.open,
       shownId: state.end?.server.id,
+      held: state.renewing || planCountryGate.request() !== null,
     }),
-    ({ ends, open, shownId }) => {
+    ({ ends, open, shownId, held }) => {
+      if (held) return;
       if (open) {
         if (!ends.some((end) => end.server.id === shownId))
           setState((draft) => {
@@ -146,15 +168,20 @@ export function ServerPlanReminder(props: {
     });
   }
 
-  return (
-    <ServerPlanEndedDialog
-      open={state.open}
-      end={state.end}
-      onLater={close}
-      onRenew={async (serverId) => {
-        await props.onRenew(serverId);
-        close();
-      }}
-    />
-  );
+  async function renew(serverId: string): Promise<void> {
+    setState((draft) => {
+      draft.renewing = true;
+    });
+    try {
+      await props.onRenew(serverId);
+      await planCountryGate.untilAnswered();
+    } finally {
+      setState((draft) => {
+        draft.open = false;
+        draft.renewing = false;
+      });
+    }
+  }
+
+  return <ServerPlanEndedDialog open={state.open} end={state.end} onLater={close} onRenew={renew} />;
 }

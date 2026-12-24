@@ -1,4 +1,5 @@
 import { WORKFLOW_REASONING_EFFORTS } from "./ipc-agent-identity";
+import { ROUTINE_RUN_PLACES } from "./ipc-routines";
 import { WORKFLOW_DISCORD_ACTIONS, WORKFLOW_DISCORD_EMOJI, WORKFLOW_DISCORD_EVENTS } from "./ipc-workflow-discord";
 import { WORKFLOW_EMAIL_ACTIONS, WORKFLOW_EMAIL_FILES, WORKFLOW_EMAIL_MODES } from "./ipc-workflow-email";
 import {
@@ -24,6 +25,8 @@ import {
   type WorkflowNodeKind,
 } from "./ipc-workflows";
 import { isDynamicRecord, isOneOf, isString } from "./runtime-values";
+
+export const WORKFLOW_STEP_THREAD_FORMAT = 6;
 
 export type WorkflowIdKind = "agent" | "channel" | "connection" | "place" | "file" | "account";
 
@@ -80,6 +83,7 @@ const WORKFLOW_NODE_REGISTRY: Readonly<Record<WorkflowNodeKind, WorkflowNodeSpec
     agentId: { runtime: true, id: "agent" },
     task: TEMPLATE,
     answer: RUNTIME,
+    runIn: { runtime: true, values: ROUTINE_RUN_PLACES },
   },
   llm: {
     provider: RUNTIME,
@@ -206,6 +210,10 @@ export function workflowFieldsWithoutIds(kind: WorkflowNodeKind, fields: Workflo
     if (typeof value === "string" && value !== "" && !workflowIdFollowsTrigger(field, value)) kept[field.name] = "";
   }
   return kept;
+}
+
+export function workflowStepRunsInThread(fields: WorkflowFields | null | undefined): boolean {
+  return fields?.runIn === "thread";
 }
 
 export function workflowStepFields(kind: WorkflowNodeKind): readonly string[] {

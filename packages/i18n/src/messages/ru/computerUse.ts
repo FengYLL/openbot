@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Если переключатель уже включён, удалите OpenBot из «Универсального доступа» кнопкой − и добавьте его снова.",
   "computerUse.permission.accessibility.pane": "Универсальный доступ",
+  "computerUse.permission.accessibility.newName":
+    "В macOS 27 раздел «Универсальный доступ» называется «Обход защиты системы и приложений».",
   "computerUse.error.check": "OpenBot не удалось проверить управление компьютером.",
   "computerUse.error.openSettings": "OpenBot не смог открыть системные настройки.",
   "computerUse.error.startDriver": "OpenBot не удалось запустить драйвер управления компьютером.",

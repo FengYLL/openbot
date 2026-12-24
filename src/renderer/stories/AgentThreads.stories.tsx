@@ -5,6 +5,7 @@ import type { MockOpenBotOptions } from "../src/preview/mock-openbot";
 import {
   AGENT_ID,
   ARCHIVED_MEETING_OPTIONS,
+  FINISHED_THREADS_OPTIONS,
   LIVE_MEETING_OPTIONS,
   NAMING_OPTIONS,
   OLDER_MEETING_OPTIONS,
@@ -55,6 +56,10 @@ export const UnreadThreads: Story = {
   render: () => (
     <AgentThreadsApp open={["pricing", "competitors", "release", "links"]} active={null} options={UNREAD_OPTIONS} />
   ),
+};
+
+export const FinishedThreads: Story = {
+  render: () => <AgentThreadsApp open={["scan"]} active={null} options={FINISHED_THREADS_OPTIONS} />,
 };
 
 export const NamingThread: Story = {

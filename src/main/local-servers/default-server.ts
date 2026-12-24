@@ -143,6 +143,7 @@ export class DefaultServer {
       "attachment-drafts",
       "agent-duplications",
       "agent-profile-creations",
+      "app-studio-history",
       "agent-api-keys",
       "provider-handoffs",
       "provider-toolsets",

@@ -26,7 +26,7 @@ const MEMORY_ACTION_LABEL = {
 export function AgentStepList(props: {
   steps: readonly AgentStep[];
   live: boolean;
-  id?: string;
+  id?: string | undefined;
   focus?: { id: string } | null | undefined;
 }) {
   const { t } = useText();
@@ -205,74 +205,109 @@ export interface AgentStepsTrace {
   onSelectSpan?: (id: string) => void;
 }
 
+export interface AgentStepsControl {
+  open: () => boolean;
+  setOpen: (open: boolean) => void;
+  traceUsed: () => boolean;
+  traceOpenedAt: () => number | null;
+  openTrace: () => void;
+  closeTrace: () => void;
+}
+
+export function createAgentStepsControl(defaultOpen: () => boolean): AgentStepsControl {
+  const [choice, setChoice] = createSignal<boolean>();
+  const [traceOpenedAt, setTraceOpenedAt] = createSignal<number | null>(null);
+  const [traceUsed, setTraceUsed] = createSignal(false);
+  return {
+    open: () => choice() ?? defaultOpen(),
+    setOpen: (open) => setChoice(open),
+    traceUsed,
+    traceOpenedAt,
+    openTrace: () => {
+      setTraceUsed(true);
+      setTraceOpenedAt(Date.now());
+    },
+    closeTrace: () => setTraceOpenedAt(null),
+  };
+}
+
+export function MessageAgentSteps(props: {
+  steps: readonly AgentStep[];
+  control: AgentStepsControl;
+  list: boolean;
+  trace?: AgentStepsTrace | undefined;
+  panelId?: string | undefined;
+}) {
+  const [focus, setFocus] = createSignal<{ id: string } | null>(null);
+  const isStep = (id: string) => props.steps.some((step) => step.id === id);
+  const canSelectSpan = (id: string) => (props.list && isStep(id)) || (props.trace?.canSelectSpan?.(id) ?? false);
+  const selectSpan = (id: string) => {
+    props.control.closeTrace();
+    if (!isStep(id)) {
+      props.trace?.onSelectSpan?.(id);
+      return;
+    }
+    props.control.setOpen(true);
+    setFocus({ id });
+  };
+  createEffect(
+    () => props.control.open(),
+    (open) => {
+      if (!open) setFocus(null);
+    },
+  );
+  return (
+    <>
+      <Show when={props.control.traceUsed() && props.trace}>
+        {(trace) => {
+          const spans = createMemo(() => trace().spans());
+          return (
+            <TraceWaterfallDialog
+              open={props.control.traceOpenedAt() !== null}
+              onOpenChange={(next) => {
+                if (!next) props.control.closeTrace();
+              }}
+              spans={spans()}
+              now={props.control.traceOpenedAt() ?? 0}
+              keyboard={trace().keyboard}
+              canSelectSpan={canSelectSpan}
+              onSelectSpan={selectSpan}
+            />
+          );
+        }}
+      </Show>
+      <Show when={props.list && props.control.open()}>
+        <div class="agent-steps-panel">
+          <AgentStepList id={props.panelId} steps={props.steps} live={false} focus={focus()} />
+        </div>
+      </Show>
+    </>
+  );
+}
+
 export function AgentStepsDisclosure(props: {
   steps: readonly AgentStep[];
   defaultOpen: boolean;
   trace?: AgentStepsTrace | undefined;
   facts?: AgentStepsFacts | undefined;
-  list?: boolean | undefined;
 }) {
   const text = useText();
   const duration = useDuration();
   const turnTime = (ms: number) => duration(Math.round(ms / 1_000) * 1_000);
   const panelId = createUniqueId();
-  const [choice, setChoice] = createSignal<boolean>();
-  const [traceOpenedAt, setTraceOpenedAt] = createSignal<number | null>(null);
-  const [traceUsed, setTraceUsed] = createSignal(false);
-  const open = () => props.list !== false && (choice() ?? props.defaultOpen);
-  const thinkingOnly = () => isThinkingOnly(props.steps);
-  const [focus, setFocus] = createSignal<{ id: string } | null>(null);
-  const isStep = (id: string) => props.steps.some((step) => step.id === id);
-  const canSelectSpan = (id: string) =>
-    (props.list !== false && isStep(id)) || (props.trace?.canSelectSpan?.(id) ?? false);
-  const selectSpan = (id: string) => {
-    setTraceOpenedAt(null);
-    if (!isStep(id)) {
-      props.trace?.onSelectSpan?.(id);
-      return;
-    }
-    setChoice(true);
-    setFocus({ id });
-  };
-  const openTrace = () => {
-    setTraceUsed(true);
-    setTraceOpenedAt(Date.now());
-  };
-  const headerOpensTrace = () => props.list === false && props.trace !== undefined;
-  const showsTraceButton = () => props.list !== false && props.trace !== undefined;
-  const expanded = () => {
-    if (headerOpensTrace()) return undefined;
-    return open() ? "true" : "false";
-  };
-  const controls = () => {
-    if (!open()) return undefined;
-    return panelId;
-  };
-  const popup = () => {
-    if (headerOpensTrace()) return "dialog";
-    return undefined;
-  };
-  const activate = () => {
-    if (headerOpensTrace()) {
-      openTrace();
-      return;
-    }
-    setFocus(null);
-    setChoice(!open());
-  };
+  const control = createAgentStepsControl(() => props.defaultOpen);
   return (
-    <div class="agent-steps" data-open={open() ? "" : undefined}>
+    <div class="agent-steps" data-open={control.open() ? "" : undefined}>
       <div class="agent-steps-bar">
         <Button
           type="button"
           variant="ghost"
           class="agent-steps-header"
-          aria-expanded={expanded()}
-          aria-controls={controls()}
-          aria-haspopup={popup()}
-          onClick={activate}
+          aria-expanded={control.open() ? "true" : "false"}
+          aria-controls={control.open() ? panelId : undefined}
+          onClick={() => control.setOpen(!control.open())}
         >
-          <Show when={thinkingOnly()}>
+          <Show when={isThinkingOnly(props.steps)}>
             <Sparkles class="agent-step-icon" aria-hidden="true" />
           </Show>
           <span class="agent-steps-summary">{stepsSummary(props.steps, text)}</span>
@@ -288,35 +323,19 @@ export function AgentStepsDisclosure(props: {
           </Show>
           <ChevronRight class="agent-steps-chevron" aria-hidden="true" />
         </Button>
-        <Show when={showsTraceButton()}>
-          <Button type="button" variant="ghost" class="agent-steps-trace" aria-haspopup="dialog" onClick={openTrace}>
+        <Show when={props.trace}>
+          <Button
+            type="button"
+            variant="ghost"
+            class="agent-steps-trace"
+            aria-haspopup="dialog"
+            onClick={control.openTrace}
+          >
             {text.t("chat.trace.title")}
           </Button>
         </Show>
       </div>
-      <Show when={traceUsed() && props.trace}>
-        {(trace) => {
-          const spans = createMemo(() => trace().spans());
-          return (
-            <TraceWaterfallDialog
-              open={traceOpenedAt() !== null}
-              onOpenChange={(next) => {
-                if (!next) setTraceOpenedAt(null);
-              }}
-              spans={spans()}
-              now={traceOpenedAt() ?? 0}
-              keyboard={trace().keyboard}
-              canSelectSpan={canSelectSpan}
-              onSelectSpan={selectSpan}
-            />
-          );
-        }}
-      </Show>
-      <Show when={open()}>
-        <div class="agent-steps-panel">
-          <AgentStepList id={panelId} steps={props.steps} live={false} focus={focus()} />
-        </div>
-      </Show>
+      <MessageAgentSteps steps={props.steps} control={control} list trace={props.trace} panelId={panelId} />
     </div>
   );
 }

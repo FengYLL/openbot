@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
@@ -59,7 +59,13 @@ const scriptSchema = z.object({
 
 const { cases, phase, recordCases, currentPhase } = fixtureProgress(runId);
 const measurements: Record<string, number | string | boolean> = {};
+const uploads: ServerResponse[] = [];
 const server = createServer((request, response) => {
+  if (request.url === "/upload") {
+    request.resume();
+    uploads.push(response);
+    return;
+  }
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   response.end(request.url === "/launch" ? LAUNCH_PAGE : TIMER_PAGE);
 });
@@ -77,7 +83,9 @@ async function main(): Promise<void> {
     const timerUrl = `http://127.0.0.1:${fixturePort}/timer`;
     await app.whenReady();
     phase("electron-ready");
-    window = hiddenFixtureWindow();
+    const fixtureWindow = hiddenFixtureWindow(1024, 768, 0);
+    window = fixtureWindow;
+    fixtureWindow.showInactive();
     const statePath = join(fixtureRoot, "tabs.json");
     let lowMemory = false;
     const hostOptions = {
@@ -149,6 +157,28 @@ async function main(): Promise<void> {
     await waitForTicks(contents, (value) => value > shownTicks, "The shown tab did not thaw.");
     await expectAwake(contents, "The shown selected tab was frozen.");
     recordCases("shown-selected-tab-stays-awake");
+
+    phase("upload-keeps-shown-tab-awake");
+    await contents.executeJavaScript(
+      `void fetch("/upload", { method: "POST", body: new Blob(["part"]) }).catch(() => undefined)`,
+    );
+    fixtureWindow.hide();
+    await expectAwake(contents, "The shown tab was frozen while its page sent a file.");
+    assert.equal(uploads.length, 1, "The fixture did not get the upload.");
+    recordCases("upload-keeps-shown-tab-awake");
+    for (const upload of uploads) upload.end();
+
+    phase("hidden-window-freezes-shown-tab");
+    measurements.hiddenWindowFreezeObservedMs = await waitForStill(
+      contents,
+      "The shown tab was not frozen while the window was hidden.",
+    );
+    recordCases("hidden-window-freezes-shown-tab");
+    const hiddenTicks = ticks(contents);
+    fixtureWindow.showInactive();
+    await waitForTicks(contents, (value) => value > hiddenTicks, "The shown tab did not thaw with its window.");
+    await expectAwake(contents, "The shown tab was frozen again in a visible window.");
+    recordCases("shown-window-thaws-shown-tab");
     await runCauseEffect(host.setVisible({ visible: false }));
 
     phase("restore-unwatched");
@@ -243,6 +273,35 @@ async function main(): Promise<void> {
     await runCauseEffect(restored.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
     await waitForContents(timerUrl, "The replacement tab did not load when shown.");
     recordCases("shown-replacement-loads");
+    await runCauseEffect(restored.setVisible({ visible: false }));
+
+    phase("turn-end-freezes-agent-tab");
+    await runCauseEffect(restored.destroy());
+    browser = undefined;
+    const running = new Set<string>();
+    const turnHost = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "turn-tabs.json"), {
+      runningThreadIds: () => running,
+      tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: 10 * 60_000, turnEndFreezeMs: 500 },
+    });
+    browser = turnHost;
+    const turnUrl = `${origin}/timer?turn`;
+    const turnTab = await runCauseEffect(turnHost.open(turnUrl, "fixture-thread", "fixture-agent"));
+    const turnContents = timerContents(turnUrl);
+    running.add("fixture-thread");
+    turnHost.endControl("fixture-thread", "fixture-turn");
+    await expectAwake(turnContents, "The tab was frozen while its thread ran the next turn.");
+    recordCases("running-thread-keeps-tab-awake");
+    running.clear();
+    turnHost.endControl("fixture-thread", "fixture-turn");
+    measurements.turnEndFreezeObservedMs = await waitForStill(turnContents, "The tab was not frozen after the turn.");
+    recordCases("turn-end-freezes-agent-tab");
+    const turnTicks = ticks(turnContents);
+    await runCauseEffect(turnHost.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
+    await waitForTicks(turnContents, (value) => value > turnTicks, "The tab did not thaw when shown.");
+    turnHost.endControl("fixture-thread", "fixture-turn");
+    await expectAwake(turnContents, "The shown tab was frozen after the turn.");
+    recordCases("turn-end-keeps-shown-tab-awake");
+    await runCauseEffect(turnHost.close(turnTab.id));
 
     const report = {
       status: "passed",

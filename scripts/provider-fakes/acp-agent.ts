@@ -12,6 +12,8 @@ export interface AcpParams {
   modelId?: string;
   text?: string;
   interjectionId?: string;
+  yolo_mode?: boolean;
+  auto_mode?: boolean;
   content?: { type: string; text?: string; mimeType?: string }[];
   clientCapabilities?: {
     _meta?: { "opencode/child-session-updates"?: boolean };
@@ -71,6 +73,7 @@ export function serveFakeAcpAgent(
     onNotification?: (method: string, params: AcpParams) => void;
   } = {},
 ): void {
+  if (process.argv.includes("sessions")) process.exit(0);
   const write = (message: OutgoingMessage) =>
     process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}${NL}`);
   const asked = new Map<string, (result: unknown) => void>();

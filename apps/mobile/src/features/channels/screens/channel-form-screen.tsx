@@ -1,11 +1,14 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  CHANNEL_ASSIGNMENT_LIMIT,
+  CHANNEL_ASSIGNMENT_LIMIT_CHOICES,
   CHANNEL_PARALLEL_LIMIT,
   CHANNEL_PARALLEL_LIMIT_MAX,
   type ChannelDraft,
   type ChannelRetryRule,
   type ChannelSummary,
   canAdministerServer,
+  channelAssignmentLimit,
   channelParallelLimit,
   isChannelDraft,
 } from "@openbot/contracts/ipc";
@@ -82,6 +85,7 @@ export function ChannelFormScreen({ create = false }: { create?: boolean }) {
       unavailableCause={unavailableCause}
       retrySupported={state.canRetryTasks}
       parallelLimitSupported={state.canSetParallelLimit}
+      assignmentLimitSupported={state.canSetAssignmentLimit}
       pictureSupported={state.canSetPicture}
       contextActionsSupported={state.canUseContextActions}
       store={state.store}
@@ -98,6 +102,7 @@ function ChannelForm({
   unavailableCause,
   retrySupported,
   parallelLimitSupported,
+  assignmentLimitSupported,
   pictureSupported,
   contextActionsSupported,
   store,
@@ -110,6 +115,7 @@ function ChannelForm({
   unavailableCause: UnavailableCause | null;
   retrySupported: boolean;
   parallelLimitSupported: boolean;
+  assignmentLimitSupported: boolean;
   pictureSupported: boolean;
   contextActionsSupported: boolean;
   store: MobileChannelStore;
@@ -149,7 +155,11 @@ function ChannelForm({
   const savedLimit = channel ? channelParallelLimit(channel) : CHANNEL_PARALLEL_LIMIT;
   const parallelLimit = limitEdit ?? savedLimit;
   const limitChanged = parallelLimitSupported && !create && parallelLimit !== savedLimit;
-  const dirty = draftChanged || ruleChanged || limitChanged;
+  const [assignmentEdit, setAssignmentEdit] = useState<number>();
+  const savedAssignmentLimit = channel ? channelAssignmentLimit(channel) : CHANNEL_ASSIGNMENT_LIMIT;
+  const assignmentLimit = assignmentEdit ?? savedAssignmentLimit;
+  const assignmentChanged = assignmentLimitSupported && !create && assignmentLimit !== savedAssignmentLimit;
+  const dirty = draftChanged || ruleChanged || limitChanged || assignmentChanged;
   const valid = isChannelDraft(draft);
   const choices = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
   const agentsById = useMemo(() => new Map(choices.map((agent) => [agent.id, agent])), [choices]);
@@ -217,8 +227,16 @@ function ChannelForm({
             operationId: Crypto.randomUUID(),
             limit: parallelLimit,
           });
+        if (assignmentChanged)
+          await store.command(serverId, {
+            type: "set-assignment-limit",
+            channelId,
+            operationId: Crypto.randomUUID(),
+            limit: assignmentLimit,
+          });
         setRetryEdit(undefined);
         setLimitEdit(undefined);
+        setAssignmentEdit(undefined);
       },
       create,
       (cause) => {
@@ -410,6 +428,28 @@ function ChannelForm({
                 };
               })}
               onChange={(value) => setLimitEdit(value)}
+            />
+          </View>
+        </SettingsSection>
+      ) : null}
+      {assignmentLimitSupported && !create && !channel?.archived ? (
+        <SettingsSection footer={t("mobile.channel.handoffs.hint")}>
+          <View className="gap-2 p-4">
+            <Typography.Paragraph>{t("mobile.channel.handoffs.label")}</Typography.Paragraph>
+            <SettingsPicker<number>
+              value={assignmentLimit}
+              enabled={!disabled}
+              dark={theme === "dark"}
+              fullWidth
+              label={t("mobile.channel.handoffs.label")}
+              options={CHANNEL_ASSIGNMENT_LIMIT_CHOICES.map((value) => ({
+                value,
+                label:
+                  value === CHANNEL_ASSIGNMENT_LIMIT
+                    ? t("mobile.channel.parallel.default", { count: format.number(value) })
+                    : format.number(value),
+              }))}
+              onChange={(value) => setAssignmentEdit(value)}
             />
           </View>
         </SettingsSection>

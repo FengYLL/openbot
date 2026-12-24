@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Fernsteuerungssitzung nicht gefunden.",
   "error.remote.controlNotAllowed": "Der Eigentümer dieses Computers erlaubt deiner Rolle keine Fernsteuerung.",
   "error.remote.controlDeclined": "Die Person an diesem Computer hat die Fernsteuerung nicht erlaubt.",
+  "error.remote.controlAskUnavailable":
+    "Dieser Server hat kein Fenster für die Frage und kann daher vor der Fernsteuerung nicht fragen.",
+  "error.remote.controlAskLocalOnly": "Nur die Person an diesem Computer kann diese Frage ausschalten.",
   "error.remote.testRuntimeUpdate": "Aktualisiere die macOS-Remote-Desktop-Laufzeit, um diesen Test auszuführen.",
   "error.remote.testOtherSessions": "Beende andere Remote-Desktop-Sitzungen, bevor du einen Test startest.",
   "error.remote.testPermissions":
@@ -74,6 +77,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "Der Kontodienst hat einen anderen Host akzeptiert.",
   "error.remote.inviteIdentityChanged": "Die Identität des Einladungshosts wurde während der Annahme geändert.",
   "error.remote.localServerRemove": "Der lokale Server kann nicht entfernt werden.",
+  "error.remote.localServerTrashFailed":
+    "OpenBot kann die Dateien dieses Servers nicht in den Papierkorb verschieben. Schließe die Programme, die diese Dateien verwenden, oder starte den Computer neu. Versuche es dann erneut.",
   "error.remote.desktopSetupHostUpdate":
     "Aktualisiere OpenBot auf dem Host, um die Remote-Desktop-Einrichtung zu prüfen.",
   "error.remote.desktopTestHostUpdate":
@@ -186,6 +191,8 @@ export const messages = {
   "error.remote.sessionNotActive": "Die entfernte Sitzung ist nicht aktiv.",
   "error.remote.accountSessionEnded": "Die Kontositzung wurde beendet.",
   "error.remote.hostOffline": "Der Host ist offline.",
+  "error.remote.ownerSignedOutHere":
+    "Dieser Server läuft auf diesem Computer. Er läuft nur, solange sein Inhaberkonto hier in OpenBot angemeldet ist. Melde dich mit dem Inhaberkonto an, um ihn zu öffnen.",
   "error.remote.sessionEnded": "Die entfernte Sitzung wurde beendet.",
   "error.remote.ticketInvalidOrExpired": "Das entfernte Ticket ist ungültig oder abgelaufen.",
   "error.remote.signalInvalidMessage": "Signal hat eine ungültige Nachricht zurückgegeben.",
@@ -233,6 +240,8 @@ export const messages = {
   "error.remote.hostRefused": "Der Host hat die Anfrage abgelehnt ({status}).",
   "error.remote.formUnavailable": "Dieses Formular ist nicht mehr verfügbar.",
   "error.remote.hostedServerRemoval": "Lösche einen gehosteten Server unter „Abrechnung“.",
+  "error.remote.hostInUseElsewhere":
+    "Eine andere Kopie von OpenBot verwendet diesen Server gerade. Beende OpenBot auf dem anderen Computer oder versuche es in 10 Minuten erneut.",
   "error.remote.hostRemoved": "Der Eigentümer hat diesen Server aus dem Konto entfernt.",
   "error.remote.ownerTransferSelf":
     "Dieser Server gehört bereits dir. Gib die E-Mail-Adresse des neuen Eigentümers ein.",
@@ -248,6 +257,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot konnte den Server nicht laden. Versuche es erneut.",
   "error.remote.localServerNotStarted":
     "Der Server auf diesem Computer wurde nicht gestartet. Versuche es erneut. Wenn er nicht startet, starte OpenBot auf diesem Computer neu.",
+  "error.remote.localServerDatabaseDamaged":
+    "Die Daten dieses Servers sind beschädigt, daher kann der Server nicht starten. OpenBot hat die Daten nicht geändert oder gelöscht. Deine anderen Server funktionieren weiter. Wähle Hilfe > Problem melden, um Hilfe zu bekommen.",
   "error.remote.restoreConflict":
     "Einige Serverdateien fehlen oder wurden geändert. OpenBot kann den Server nicht sicher wiederherstellen.",
   "error.remote.localServerShared":

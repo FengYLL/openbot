@@ -119,6 +119,14 @@
   gap: var(--openbot-space-1);
   margin-inline-start: auto;
 }
+.channel-task-bar[data-longer],
+.channel-task-bar[data-longer] .channel-task-side {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.channel-task-bar[data-longer] .channel-task-open {
+  margin-inline-end: auto;
+}
 .channel-task-panel {
   display: grid;
   grid-template-rows: 0fr;

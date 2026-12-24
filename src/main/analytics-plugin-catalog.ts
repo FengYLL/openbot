@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isReservedMcpServerName, type McpServerConfig } from "@openbot/contracts/ipc";
+import { isMcpAppAccount } from "@openbot/contracts/mcp-accounts";
 import type { CatalogPlugin } from "@openbot/contracts/plugin-catalog";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -16,6 +17,7 @@ export interface CatalogPluginServer {
   command: string;
   args: string[];
   setupSteps: string[];
+  needsMac: boolean;
 }
 
 export const loadCatalogPluginServers = Effect.fn("Analytics.loadPluginCatalog")(
@@ -49,6 +51,7 @@ export function catalogPluginServersOf(plugins: readonly CatalogPlugin[]): Catal
 function catalogServer(slug: string, app: unknown): CatalogPluginServer[] {
   if (!isDynamicRecord(app) || !isDynamicRecord(app.server)) return [];
   const { name, transport, url, command, args, auth } = app.server;
+  const { macAutomation } = app;
   if (!isString(name) || (transport !== "http" && transport !== "stdio")) return [];
   return [
     {
@@ -59,6 +62,7 @@ function catalogServer(slug: string, app: unknown): CatalogPluginServer[] {
       command: isString(command) ? command : "",
       args: Array.isArray(args) ? args.filter(isString) : [],
       setupSteps: Array.isArray(auth) ? auth.flatMap(localSetupSteps) : [],
+      needsMac: Array.isArray(macAutomation) && macAutomation.length > 0,
     },
   ];
 }
@@ -83,16 +87,19 @@ export function catalogPluginSlug(
   homeDirectory: string,
 ): string | null {
   for (const server of servers) {
-    if (config.name !== server.name || config.transport !== server.transport) continue;
+    if (config.transport !== server.transport) continue;
     if (
       server.transport === "http"
-        ? isListingAddress(config.url, server.url)
-        : isListingCommand(config, server, homeDirectory)
-    ) {
+        ? isListingAccount(config, server)
+        : config.name === server.name && isListingCommand(config, server, homeDirectory)
+    )
       return server.slug;
-    }
   }
   return null;
+}
+
+function isListingAccount(config: McpServerConfig, server: CatalogPluginServer): boolean {
+  return config.transport === "http" && isMcpAppAccount(config, server, (url) => isListingAddress(url, server.url));
 }
 
 function isListingAddress(configured: string, listed: string): boolean {

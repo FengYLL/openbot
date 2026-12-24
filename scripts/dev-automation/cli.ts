@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { readScriptArguments } from "../script-arguments";
@@ -14,6 +14,7 @@ import {
 } from "./cdp-client";
 import { compareProfiles, profileCpu } from "./cpu-profile";
 import { parseCpuReport } from "./cpu-sampling";
+import { devActivityFile, markDevActivity } from "./dev-activity-file";
 import {
   type DevInstanceRecord,
   type DevInstanceService,
@@ -341,6 +342,12 @@ async function recordVideo(flags: Flags, target: AutomationTarget): Promise<void
   process.stdout.write(`${JSON.stringify({ recording: reportable, durationMs: Date.now() - startedAt })}\n`);
 }
 
+function keepRunning(record: DevInstanceRecord | undefined): void {
+  if (!record) return;
+  const activityFile = devActivityFile(record.projectRoot, record.remoteDebuggingPort);
+  if (existsSync(activityFile)) markDevActivity(activityFile);
+}
+
 async function main(): Promise<void> {
   const parsed = readScriptArguments({ usage: USAGE, options: OPTIONS, maxPositionals: 1 });
   if (parsed === null) return;
@@ -367,7 +374,9 @@ async function main(): Promise<void> {
   ) {
     throw new Error(USAGE);
   }
-  const target = resolveTarget(flags, readDevInstanceRecords(), readService(flags));
+  const records = readDevInstanceRecords();
+  const target = resolveTarget(flags, records, readService(flags));
+  keepRunning(records.find((record) => record.remoteDebuggingPort === target.port));
   logger.info(`target ${target.description}`);
   if (command === "pages") {
     const browser = await openDevBrowser(target.port, logger, { ownerPid: target.pid });

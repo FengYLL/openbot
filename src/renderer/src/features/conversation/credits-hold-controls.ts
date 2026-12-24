@@ -1,10 +1,9 @@
 import type { AgentApproval, CreditsHold, CreditsHoldAction } from "@openbot/contracts/ipc";
-import type { CreditsHoldAgent, CreditsHoldControls } from "@openbot/ui/features/conversation/CreditsHoldCard";
+import type { CreditsHoldControls } from "@openbot/ui/features/conversation/CreditsHoldCard";
 import { type CreditsMenu, serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import { adoptCreditAsksMuted, adoptMediaApprovalCredits } from "../servers/media-approval-credits-store";
 
 interface CreditsHoldSource {
-  agents: () => readonly (CreditsHoldAgent & { id: string })[];
   credits: () => CreditsMenu;
   walletId: () => string | null;
   serverId: () => string | undefined;
@@ -15,7 +14,6 @@ interface CreditsHoldSource {
 export function creditsHoldControls(source: CreditsHoldSource): CreditsHoldControls {
   const payment = () => serverCreditPayment(source.credits().state, source.walletId());
   return {
-    agent: (agentId) => source.agents().find((agent) => agent.id === agentId),
     balance: () => payment().balance,
     buy: () => source.credits().onOpen(payment().serverId),
     respond: async (approval, action) => {

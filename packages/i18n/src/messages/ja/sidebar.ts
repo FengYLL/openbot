@@ -47,6 +47,7 @@ export const messages = {
   "sidebar.topbar.forward": "進む",
   "sidebar.topbar.forwardTo": "{name} に進む",
   "sidebar.empty.noAgents": "エージェントはまだありません",
+  "sidebar.empty.notConnected": "未接続",
   "sidebar.empty.firstAgent": "最初のエージェントを作成",
   "sidebar.section.layoutUnsupported": "このサーバーはサイドバーのレイアウト変更に対応していません。",
   "sidebar.section.actions": "フォルダーの操作",
@@ -149,6 +150,8 @@ export const messages = {
   "sidebar.delete.title": "{name} を削除しますか？",
   "sidebar.delete.agentDescription":
     "エージェントとその OpenBot の会話をアプリから削除します。キュー、メモリー、ルーティン、ワークスペースも削除されます。接続した CLI プロバイダーが別に保存している履歴は削除されません。",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "エージェントとその OpenBot の会話をアプリから削除します。キュー、メモリー、ルーティン、ワークスペースも削除されます。接続した CLI プロバイダーが保存しているチャット履歴も削除されます。Codex はチャットをアーカイブするだけで、プロバイダーの履歴が一部残ることがあります。",
   "sidebar.delete.channelDescription":
     "チャンネルを停止します。履歴は「削除済みのチャンネル」にプレビュー専用で残ります。そこから復元できます。メンバーのエージェントは残ります。",
   "sidebar.delete.sectionDescription":

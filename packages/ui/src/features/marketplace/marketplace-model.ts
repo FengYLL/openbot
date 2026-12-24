@@ -14,6 +14,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import type { McpConnectFlow } from "@openbot/contracts/mcp-connect-flows";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import type { JSX } from "@solidjs/web";
 import type { ConnectorDetail } from "../connectors/ConnectorDetailPanel";
 import type { ConnectorId } from "../connectors/connectors";
@@ -153,13 +154,18 @@ export interface MarketplaceMacAutomation {
 
 export interface MarketplaceMcpAccess {
   entry: (mcpServerId: string) => McpServerAccess;
+  covers: (mcpServerId: string) => boolean;
   roles: () => readonly { id: string; name: string }[];
   busy: () => boolean;
   set: (changes: readonly McpAccessChange[]) => Promise<boolean>;
 }
 
 export interface MarketplaceServerSlots {
-  form: (props: { id: string | null; onClose: (saved: McpServerConfig | null) => void }) => JSX.Element;
+  form: (props: {
+    id: string | null;
+    draft?: McpInstallServer | undefined;
+    onClose: (saved: McpServerConfig | null) => void;
+  }) => JSX.Element;
   controls: (props: { id: string }) => JSX.Element;
 }
 
@@ -182,6 +188,7 @@ export interface MarketplaceModel {
   skillRead: (agentId: string) => SkillRead;
   installedSkill: (agentId: string, skillId: string) => InstalledSkill | undefined;
   installedSkills?: ((agentId: string) => readonly InstalledSkill[]) | undefined;
+  skillLimit: () => number | null;
   skillBusy: (skillId: string) => boolean;
   changeSkill: (skill: MarketplaceSkillRef, change: MarketplaceSkillChange) => Promise<void>;
   setSkillEnabled: (agentId: string, skillId: string, on: boolean) => Promise<void>;
@@ -190,6 +197,8 @@ export interface MarketplaceModel {
   createSkill?: ((agentId: string) => void) | undefined;
   trySkill?: ((agentId: string, skill: MarketplaceSkillDetail) => void) | undefined;
   librarySkills?: (() => readonly LibrarySkill[] | undefined) | undefined;
+  newAgentSkills?: (() => readonly string[] | undefined) | undefined;
+  setNewAgentSkill?: ((skill: MarketplaceSkillRef, on: boolean) => Promise<void>) | undefined;
   deleteLibrarySkills?: ((skillIds: readonly string[]) => Promise<boolean>) | undefined;
 
   apps: () => readonly MarketplaceApp[];

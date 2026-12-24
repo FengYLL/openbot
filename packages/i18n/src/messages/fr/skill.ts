@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "Détails de {name}",
   "skill.assignedDescription": "Compétences attribuées à {name}",
   "skill.addFromMarketplace": "Ajouter depuis la Marketplace",
+  "skill.showLocal": "Voir les compétences locales",
   "skill.limitReached":
     "Cet agent a atteint la limite de {limit} compétences. Retirez une compétence avant d’en ajouter une autre.",
   "skill.managedOnHost": "Les compétences de cet agent sont gérées sur l’hôte.",
@@ -63,6 +64,9 @@ export const messages = {
   "skill.local.add": "Ajouter",
   "skill.local.loading": "Chargement des compétences locales…",
   "skill.local.empty": "Aucune compétence locale pour le moment.",
+  "skill.local.deleteDescription":
+    "La compétence est supprimée de la bibliothèque de compétences et de chaque agent qui l’a, avec ses modifications locales. Cette action est irréversible.",
+  "skill.local.deleteFailed": "Impossible de supprimer la compétence. Réessayez.",
 
   "skill.preview.label": "Aperçu de {name}",
   "skill.preview.creator": "Par {name}",

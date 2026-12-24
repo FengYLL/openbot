@@ -167,6 +167,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Этого шага больше нет в рабочем процессе.",
   "mobile.workflow.step.agent": "Агент",
   "mobile.workflow.step.agentHint": "Агент выполняет задачу с результатом предыдущего шага.",
+  "mobile.workflow.step.runInThread": "Запускать в отдельной ветке",
   "mobile.workflow.step.noAgents": "На этом сервере нет агентов, которых вы можете использовать.",
   "mobile.workflow.step.task": "Задача",
   "mobile.workflow.step.model": "Модель",
@@ -269,6 +270,10 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Скрыть вывод",
   "mobile.workflow.run.answerYes": "Ответ: да",
   "mobile.workflow.run.answerNo": "Ответ: нет",
+  "mobile.workflow.run.startWaitRetry": "{provider} не запустился. OpenBot попробует снова в {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} не готов. Этот шаг начнётся, когда {provider} будет готов. Чтобы проверить, откройте «Провайдеры» на компьютере, где работает OpenBot.",
+  "mobile.workflow.run.inputShortened": "Входные данные были слишком длинными. Этот шаг получил их не полностью.",
   "mobile.workflow.run.approve": "Одобрить",
   "mobile.workflow.run.decline": "Отклонить",
   "mobile.workflow.run.retry": "Повторить шаг",
@@ -331,7 +336,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Задача закрыта",
   "mobile.workflow.github.event.issue.labeled": "Задача помечена",
   "mobile.workflow.github.event.pr.opened": "Пул-реквест открыт",
-  "mobile.workflow.github.event.pr.updated": "Новые коммиты",
+  "mobile.workflow.github.event.pr.updated": "Коммиты в пул-реквесте",
   "mobile.workflow.github.event.pr.reviewRequested": "Запрошено ревью",
   "mobile.workflow.github.event.pr.reviewSubmitted": "Ревью отправлено",
   "mobile.workflow.github.event.pr.checksFailed": "Проверки не прошли",
@@ -355,6 +360,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot не видит {repository} на GitHub.",
   "mobile.workflow.github.alert.readOnly": "OpenBot не может изменять задачи и пул-реквесты в {repository}.",
   "mobile.workflow.github.alert.eventsOff": "GitHub пока не присылает события из {repository}.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot сейчас не получает события из {repository}. Новые события не запустят выполнение, пока соединение не восстановится.",
   "mobile.workflow.github.alert.noEvent":
     "Триггер не является событием GitHub. Выберите репозиторий и берите номер из входа.",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -456,6 +463,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "Упоминание OpenBot",
   "mobile.workflow.telegram.text": "Текст содержит",
   "mobile.workflow.telegram.anyText": "Любой текст",
+  "mobile.workflow.telegram.directChatText": "В личном чате с ботом сообщение с этим текстом запускает процесс.",
+  "mobile.workflow.telegram.directChatNoText": "Чтобы запускать процесс из личного чата с ботом, добавьте текст выше.",
   "mobile.workflow.telegram.on": "Где",
   "mobile.workflow.telegram.sameMessage": "То же сообщение",
   "mobile.workflow.telegram.action": "Действие",

@@ -4,7 +4,7 @@ import { For, Match, Show, Switch } from "solid-js";
 import { articleGradient, articleGradientCss } from "../../lib/article-gradient";
 import { formatArticleDate } from "../../lib/content-collection";
 import { EXTERNAL_LINK_REL } from "../../lib/landing-links";
-import { PLUGIN_DETAIL_ROUTE } from "../../lib/plugins";
+import { PLUGIN_DETAIL_ROUTE } from "../../lib/plugin-links";
 import type {
   ArticleNavigationSection,
   PluginNavigationSection,

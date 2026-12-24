@@ -12,6 +12,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "注册该服务器期间，已登录的账户发生了变化。",
   "error.auth.hostCredentialUnavailable": "远程主机的凭据不可用。请重新注册该主机。",
   "error.auth.codeNotVerified": "登录验证码验证未通过。",
+  "error.auth.earlierCodeExpired": "此验证码已过期。请使用最新邮件中的验证码。",
   "error.auth.serviceError": "账户服务返回了错误。",
   "error.auth.serviceUnreachable": "OpenBot 无法连接账户服务。请检查你的网络连接，然后重试。",
   "error.auth.serviceTimeout": "账户服务未能及时响应。请重试。",

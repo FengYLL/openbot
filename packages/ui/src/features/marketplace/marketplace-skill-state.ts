@@ -1,5 +1,6 @@
 import {
   type InstalledSkill,
+  isOtherGithubCommit,
   isRemovableSkill,
   type MarketplaceSkillSort,
   type MarketplaceSkillSummary,
@@ -21,6 +22,28 @@ export function canSwitch(skill: InstalledSkill): boolean {
 
 export function agentsWith(model: MarketplaceModel, skillId: string): MarketplaceAgent[] {
   return model.agents().filter((agent) => model.installedSkill(agent.id, skillId) !== undefined);
+}
+
+export function choosesNewAgents(model: MarketplaceModel): boolean {
+  return model.setNewAgentSkill !== undefined && model.newAgentSkills?.() !== undefined;
+}
+
+export function onNewAgents(model: MarketplaceModel, skillId: string): boolean {
+  const chosen = choosesNewAgents(model) ? (model.newAgentSkills?.() ?? []) : [];
+  return chosen.some((id) => id === skillId || isOtherGithubCommit(id, skillId));
+}
+
+export function newAgentOnlyIds(model: MarketplaceModel): readonly string[] {
+  if (!choosesNewAgents(model)) return [];
+  const held = model.agents().flatMap((agent) => model.installedSkills?.(agent.id) ?? []);
+  return (model.newAgentSkills?.() ?? []).filter(
+    (id) => !held.some((skill) => skill.skillId === id || isOtherGithubCommit(id, skill.skillId)),
+  );
+}
+
+export function skillIdName(skillId: string): string {
+  const github = parseGithubSkillId(skillId);
+  return github ? github.path.split("/").at(-1) || github.repo : skillId;
 }
 
 export function matches(query: string, text: string): boolean {
@@ -67,6 +90,9 @@ export function useSkillWords(model: () => MarketplaceModel) {
     return t("marketplace.skills.agentCount", { count: agents.length });
   };
 
+  const agentSummary = (agents: readonly MarketplaceAgent[]): string =>
+    agents.length === 1 && agents[0] ? agents[0].name : t("marketplace.skills.agentCount", { count: agents.length });
+
   const plainState = (skill: InstalledSkill, version?: number): string | undefined => {
     const parts: string[] = [];
     if (!isOn(skill)) parts.push(t("marketplace.skills.state.off"));
@@ -110,5 +136,5 @@ export function useSkillWords(model: () => MarketplaceModel) {
   const restingLine = (skill: InstalledSkill): string =>
     skill.origin === "local" ? sourceOf(skill) : (skill.description ?? sourceOf(skill));
 
-  return { agentNames, plainState, stateOn, sourceOf, restingLine };
+  return { agentNames, agentSummary, plainState, stateOn, sourceOf, restingLine };
 }

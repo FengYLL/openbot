@@ -149,6 +149,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Questo passo non è più nel flusso di lavoro.",
   "mobile.workflow.step.agent": "Agente",
   "mobile.workflow.step.agentHint": "L'agente esegue l'attività con l'output del passo precedente.",
+  "mobile.workflow.step.runInThread": "Esegui in un thread separato",
   "mobile.workflow.step.noAgents": "Questo server non ha agenti che puoi usare.",
   "mobile.workflow.step.task": "Attività",
   "mobile.workflow.step.model": "Modello",
@@ -247,6 +248,10 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Nascondi output",
   "mobile.workflow.run.answerYes": "Risposta: sì",
   "mobile.workflow.run.answerNo": "Risposta: no",
+  "mobile.workflow.run.startWaitRetry": "{provider} non si è avviato. OpenBot riproverà alle {time}.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} non è pronto. Questo passaggio inizia quando {provider} è pronto. Per controllare, apri Provider sul computer che esegue OpenBot.",
+  "mobile.workflow.run.inputShortened": "L’input era troppo lungo. Questo passaggio non l’ha ricevuto per intero.",
   "mobile.workflow.run.approve": "Approva",
   "mobile.workflow.run.decline": "Rifiuta",
   "mobile.workflow.run.retry": "Riprova passo",
@@ -309,7 +314,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Issue chiusa",
   "mobile.workflow.github.event.issue.labeled": "Issue etichettata",
   "mobile.workflow.github.event.pr.opened": "Pull request aperta",
-  "mobile.workflow.github.event.pr.updated": "Nuovi commit",
+  "mobile.workflow.github.event.pr.updated": "Commit in pull request",
   "mobile.workflow.github.event.pr.reviewRequested": "Revisione richiesta",
   "mobile.workflow.github.event.pr.reviewSubmitted": "Revisione inviata",
   "mobile.workflow.github.event.pr.checksFailed": "Check falliti",
@@ -333,6 +338,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot non vede {repository} su GitHub.",
   "mobile.workflow.github.alert.readOnly": "OpenBot non può modificare issue e pull request in {repository}.",
   "mobile.workflow.github.alert.eventsOff": "GitHub non invia ancora eventi da {repository}.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot non riceve eventi da {repository} in questo momento. I nuovi eventi non avviano esecuzioni finché non si riconnette.",
   "mobile.workflow.github.alert.noEvent":
     "Il trigger non è un evento GitHub. Scegli un repository e prendi il numero dall'input.",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -428,6 +435,10 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot menzionato",
   "mobile.workflow.telegram.text": "Il testo contiene",
   "mobile.workflow.telegram.anyText": "Qualsiasi testo",
+  "mobile.workflow.telegram.directChatText":
+    "In una chat diretta con il bot, un messaggio con questo testo avvia il workflow.",
+  "mobile.workflow.telegram.directChatNoText":
+    "Per avviare il workflow da una chat diretta con il bot, aggiungi testo sopra.",
   "mobile.workflow.telegram.on": "Su",
   "mobile.workflow.telegram.sameMessage": "Stesso messaggio",
   "mobile.workflow.telegram.action": "Azione",

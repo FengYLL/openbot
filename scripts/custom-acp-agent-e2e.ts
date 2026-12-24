@@ -3,11 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CUSTOM_AGENT_DEFAULT_MODEL, isAgentModel } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { checkAcpAgent } from "../src/backend/acp-agent-check";
 import { mcpToolCallFallback } from "../src/backend/agent/mcp-tools";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
+import { CUSTOM_AGENT_MODELS_LISTED } from "../src/backend/custom-acp-agents-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { decodeModelListResponse } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
@@ -16,6 +18,10 @@ import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCiph
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/custom-acp-agent-e2e");
 const SECRET = "sk-e2e-agent-secret";
+const SLOW_START_MS = 30_000;
+const STOP_LIMIT_MS = 10_000;
+const MODELS_BACK_LIMIT_MS = 45_000;
+const SIGN_IN_CHECK_LIMIT_MS = 60_000;
 const ROUTED_THREAD = (agent: string) => new RegExp(`^${agent}:[0-9a-f]{12}:s-\\d+$`);
 
 interface LogEntry {
@@ -41,6 +47,24 @@ interface Report {
   switch?: { missingSession: boolean };
   delete?: { refused: string };
   hiddenMcpTools?: { agy: boolean; other: boolean };
+  slowAgyWithoutModels?: { beforeStart: string[]; afterStart: string[] };
+  agyWithoutModels?: {
+    coldModels: string[];
+    message: string;
+    sessionOpens: number;
+    modelSets: number;
+    defaultThread: string;
+    modelsBackMs: number;
+    keptModels: string[];
+    refused: string;
+  };
+  signInAfterStart?: {
+    beforeSignIn: string[];
+    afterSignIn: string[];
+    bareUsage: string | null;
+    signedOutProbes: number;
+  };
+  stopWhileStarting?: { stopMs: number; starts: number; stopped: boolean };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-custom-agent-e2e-"));
@@ -317,6 +341,202 @@ try {
   assert.equal(agy, true, "A custom agent that runs agy runs hidden MCP tools through openbot.tool_call.");
   assert.equal(other, false, "Another custom agent keeps its MCP tool guidance.");
   report.hiddenMcpTools = { agy, other };
+
+  const signedInFile = join(root, "signed-in");
+  const signInAgent = (id: string, file: string, listsModels: string) => ({
+    id,
+    name: id,
+    command: executable,
+    args: ["--acp"],
+    env: [
+      { name: "FAKE_LOG", value: join(root, `${id}.jsonl`) },
+      { name: "FAKE_MODELS", value: listsModels },
+      { name: "FAKE_SIGNED_IN_FILE", value: file },
+    ],
+    usagePrompt: null,
+  });
+  const signInAgents = [
+    signInAgent("late", signedInFile, "1"),
+    signInAgent("bare", signedInFile, ""),
+    signInAgent("out", join(root, "never-signed-in"), "1"),
+  ];
+  const signInClient = driver.createClient(cli, 20_000, { ...context, customAgents: () => signInAgents });
+  clients.push(signInClient);
+  const signInDiagnostics: string[] = [];
+  signInClient.on("diagnostic", (message) => signInDiagnostics.push(message));
+  const signInListed = new Promise<void>((resolveListed, reject) => {
+    setTimeout(() => reject(new Error("The models did not come after the sign-in.")), SIGN_IN_CHECK_LIMIT_MS).unref();
+    let signedIn = 0;
+    signInClient.on("notification", ({ method }) => {
+      if (method === CUSTOM_AGENT_MODELS_LISTED) signedIn += 1;
+      if (signedIn === 2) resolveListed();
+    });
+  });
+  signInListed.catch(() => undefined);
+  signInClient.start();
+  const signInModels = async () =>
+    (await runCauseEffect(signInClient.request("model/list", {}, decodeModelListResponse))).data.map((entry) =>
+      String(entry.model),
+    );
+  const signedOutProbes = async () =>
+    (await readJsonl<LogEntry>(join(root, "out.jsonl"))).filter((entry) => entry.method === "session/new").length;
+  const beforeSignIn = await signInModels();
+  assert.deepEqual(
+    beforeSignIn,
+    ["late/default", "bare/default", "out/default"],
+    "A signed-out agent offers only its default.",
+  );
+  const signInUsage = (id: string) =>
+    runCauseEffect(
+      signInClient.readUsageText?.(`${id}/${CUSTOM_AGENT_DEFAULT_MODEL}`, "/usage") ?? Effect.succeed(null),
+    );
+  assert.equal(await signInUsage("bare"), null, "A signed-out agent gives no usage.");
+  await writeFile(signedInFile, "");
+
+  const noModelsFile = join(root, "agy-no-models");
+  const agyLog = join(root, "agy.jsonl");
+  await writeFile(noModelsFile, "");
+  const agyAgent = {
+    id: "agy",
+    name: "My agy",
+    command: agyExecutable,
+    args: ["acp"],
+    env: [
+      { name: "FAKE_LOG", value: agyLog },
+      { name: "FAKE_MODELS", value: "1" },
+      { name: "FAKE_NO_MODELS_FILE", value: noModelsFile },
+      { name: "FAKE_REFUSES_DEEP", value: "1" },
+    ],
+    usagePrompt: null,
+  };
+  const agyClient = driver.createClient(cli, 20_000, { ...context, customAgents: () => [agyAgent] });
+  clients.push(agyClient);
+  agyClient.start();
+  const agyModels = async () =>
+    (await runCauseEffect(agyClient.request("model/list", {}, decodeModelListResponse))).data.map(
+      (entry) => entry.model,
+    );
+  const agyRequests = async (method: string) =>
+    (await readJsonl<LogEntry>(agyLog)).filter((entry) => entry.method === method).length;
+  const startFailure = async (model: string) => {
+    const failure = await startThread(agyClient, { model, cwd: workspace }).catch((error: unknown) => error);
+    assert.ok(failure instanceof Error, `A chat on ${model} does not start.`);
+    return failure.message;
+  };
+  const modelsBack = new Promise<void>((resolveBack, reject) => {
+    setTimeout(() => reject(new Error("The model list did not come back.")), MODELS_BACK_LIMIT_MS).unref();
+    agyClient.on("notification", ({ method }) => {
+      if (method === CUSTOM_AGENT_MODELS_LISTED) resolveBack();
+    });
+  });
+  modelsBack.catch(() => undefined);
+  const coldModels = await agyModels();
+  assert.deepEqual(coldModels, ["agy/default"], "An agy that lists no models yet offers only its default.");
+  const opensBefore = await agyRequests("session/new");
+  const notLoaded = await startFailure("agy/fast");
+  assert.equal(notLoaded, sourceText("error.provider.acpModelsNotLoaded", { provider: "My agy" }));
+  const sessionOpens = (await agyRequests("session/new")) - opensBefore;
+  const modelSets = await agyRequests("session/set_model");
+  assert.ok(sessionOpens >= 2, "OpenBot opens a session with no models one more time.");
+  assert.equal(modelSets, 0, "OpenBot sends no model to a session with no models.");
+  const defaultThread = await startThread(agyClient, { model: "agy/default", cwd: workspace });
+  const flagRemovedAt = performance.now();
+  await rm(noModelsFile);
+  await modelsBack;
+  const modelsBackMs = Math.round(performance.now() - flagRemovedAt);
+  const listedAgain = await agyModels();
+  assert.deepEqual(listedAgain.slice(0, 2), ["agy/fast", "agy/deep"], "The models come back with no restart.");
+  await startThread(agyClient, { model: "agy/fast", cwd: workspace });
+  const refusedModel = await startFailure("agy/deep");
+  assert.equal(
+    refusedModel,
+    sourceText("error.provider.acpModelNotOffered", { provider: "My agy", model: "deep" }),
+    "A refused model gives the text that starts the backup model.",
+  );
+  await writeFile(noModelsFile, "");
+  const keptModels = await agyModels();
+  assert.deepEqual(keptModels, listedAgain, "A short gap does not remove the listed models.");
+  report.agyWithoutModels = {
+    coldModels: coldModels.map(String),
+    message: notLoaded,
+    sessionOpens,
+    modelSets,
+    defaultThread,
+    modelsBackMs,
+    keptModels: keptModels.map(String),
+    refused: refusedModel,
+  };
+
+  const slowAgyAgent = {
+    ...agyAgent,
+    env: [
+      { name: "FAKE_LOG", value: join(root, "slow-agy.jsonl") },
+      { name: "FAKE_SESSION_DELAY_MS", value: "2500" },
+    ],
+  };
+  const slowAgyClient = driver.createClient(cli, 20_000, { ...context, customAgents: () => [slowAgyAgent] });
+  clients.push(slowAgyClient);
+  const slowAgyListed = new Promise<void>((resolveListed, reject) => {
+    setTimeout(() => reject(new Error("The slow agy did not announce its models.")), STOP_LIMIT_MS).unref();
+    slowAgyClient.on("notification", ({ method }) => {
+      if (method === CUSTOM_AGENT_MODELS_LISTED) resolveListed();
+    });
+  });
+  slowAgyListed.catch(() => undefined);
+  slowAgyClient.start();
+  const slowAgyModels = async () =>
+    (await runCauseEffect(slowAgyClient.request("model/list", {}, decodeModelListResponse, 500))).data.map((entry) =>
+      String(entry.model),
+    );
+  const beforeStart = await slowAgyModels();
+  assert.deepEqual(beforeStart, [], "An agy that still starts has no models yet.");
+  await slowAgyListed;
+  const afterStart = await slowAgyModels();
+  assert.deepEqual(afterStart, ["agy/default"], "A slow agy that lists no models stays in the list with its default.");
+  report.slowAgyWithoutModels = { beforeStart, afterStart };
+
+  const slowLog = join(root, "slow.jsonl");
+  const slowAgent = {
+    id: "slow",
+    name: "Slow",
+    command: executable,
+    args: ["--acp"],
+    env: [
+      { name: "FAKE_LOG", value: slowLog },
+      { name: "FAKE_TITLE", value: "Slow" },
+      { name: "FAKE_MODELS", value: "1" },
+      { name: "FAKE_SESSION_DELAY_MS", value: String(SLOW_START_MS) },
+    ],
+    usagePrompt: null,
+  };
+  const slowClient = driver.createClient(cli, 20_000, { ...context, customAgents: () => [slowAgent] });
+  clients.push(slowClient);
+  slowClient.start();
+  await runCauseEffect(slowClient.request("model/list", {}, decodeModelListResponse, 3_000));
+  const opening = (await readJsonl<LogEntry>(slowLog)).find((entry) => entry.method === "session/new");
+  assert.ok(opening && isRunning(opening.pid), "The slow agent still starts when the model read ends.");
+  const stopStartedAt = performance.now();
+  await runCauseEffect(slowClient.stop());
+  const stopMs = Math.round(performance.now() - stopStartedAt);
+  assert.ok(stopMs < STOP_LIMIT_MS, `Stop does not wait for an agent that still starts (${stopMs} ms).`);
+  assert.equal(isRunning(opening.pid), false, "Stop ends the process of an agent that still starts.");
+  const starts = (await readJsonl<LogEntry>(slowLog)).filter((entry) => entry.event === "start").length;
+  assert.equal(starts, 1, "Stop starts no new agent process.");
+  report.stopWhileStarting = { stopMs, starts, stopped: true };
+
+  await signInListed;
+  const probesUntil = performance.now() + STOP_LIMIT_MS;
+  while ((await signedOutProbes()) < 2) {
+    assert.ok(performance.now() < probesUntil, "OpenBot checks an agent that stays signed out again.");
+    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+  }
+  const afterSignIn = await signInModels();
+  assert.deepEqual(afterSignIn.slice(0, 2), ["late/fast", "late/deep"], "The models come after the sign-in.");
+  assert.deepEqual(afterSignIn.slice(-2), ["bare/default", "out/default"], "The other agents keep their default.");
+  const bareUsage = await signInUsage("bare");
+  assert.match(String(bareUsage), /heard: \/usage$/, "An agent that lists no models also counts as signed in.");
+  assert.deepEqual(signInDiagnostics, [], "A refused sign-in check shows no error.");
+  report.signInAfterStart = { beforeSignIn, afterSignIn, bareUsage, signedOutProbes: await signedOutProbes() };
 
   report.passed = true;
 } finally {

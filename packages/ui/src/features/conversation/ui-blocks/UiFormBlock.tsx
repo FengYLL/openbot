@@ -8,13 +8,16 @@ import {
   type UiFormBlock as UiFormSpec,
 } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n";
-import { Button, Field, Input, KeyRound, Lock, NativeSelect, Textarea } from "@openbot/ui";
+import { Button, Field, Input, KeyRound, ListChecks, Lock, Textarea } from "@openbot/ui";
 import { createEffect, createSignal, createStore, createUniqueId, For, Show, untrack } from "solid-js";
 import { useText } from "../../../text";
 import { cx } from "../../../utils";
 import { bindSecretFieldFocus } from "./secret-field-focus";
 import { UiBlockCard } from "./UiBlockCard";
-import { createBlockInteraction, type UiBlockProps } from "./ui-block-support";
+import { UiBlockSelect } from "./UiBlockSelect";
+import { createBlockInteraction, textColumns, type UiBlockProps } from "./ui-block-support";
+
+const SEGMENT_ROW_COLUMNS = 44;
 
 const API_KEY_SCOPE_TEXTS: ReadonlySet<string> = new Set([
   sourceText("status.agent.apiKeyScope.label"),
@@ -49,29 +52,23 @@ function HiddenValue() {
 
 function FormAnswerRows(props: { rows: AnswerRow[] }) {
   return (
-    <dl class="ui-block-answer-rows">
+    <dl class="ui-block-fields">
       <For each={props.rows}>
         {(row) => (
-          <div class="ui-block-answer-row">
+          <>
             <dt>{row.label}</dt>
-            <dd>
-              <Show when={row.value} fallback={<HiddenValue />}>
-                {(value) => <span class="ui-block-answer-value">{value()}</span>}
-              </Show>
-            </dd>
-          </div>
+            <dd>{row.value ?? <HiddenValue />}</dd>
+          </>
         )}
       </For>
     </dl>
   );
 }
 
-function SecretFormIcon(props: { shown: boolean }) {
+function FormIcon(props: { secret: boolean }) {
   return (
-    <Show when={props.shown}>
-      <span class="ui-block-icon integration-logo-tile" aria-hidden="true">
-        <KeyRound />
-      </span>
+    <Show when={props.secret} fallback={<ListChecks />}>
+      <KeyRound />
     </Show>
   );
 }
@@ -117,7 +114,7 @@ function createFormDraft(props: FormProps) {
 }
 
 export function UiFormBlock(props: FormProps) {
-  const { t, sourceText: localize } = useText();
+  const { t, format, sourceText: localize } = useText();
   const formId = createUniqueId();
   const { card, frozen, locked, state, draft, currentValue, change: setValue, submit } = createFormDraft(props);
   const [cardElement, setCardElement] = createSignal<HTMLElement>();
@@ -133,11 +130,9 @@ export function UiFormBlock(props: FormProps) {
     },
   );
 
-  const summarized = () => state().status === "answered" && props.spec.fields.some(isSecretFormField);
+  const summarized = () => state().status === "answered";
   const shownFields = () =>
-    frozen() && state().status !== "answered"
-      ? props.spec.fields.filter((field) => !isSecretFormField(field))
-      : props.spec.fields;
+    frozen() ? props.spec.fields.filter((field) => !isSecretFormField(field)) : props.spec.fields;
   const shownText = (field: UiFormField, text: string): string =>
     API_KEY_SCOPE_TEXTS.has(text) && isApiKeyScopeField(props.spec, field) ? localize(text) : text;
   const shownLabel = (field: UiFormField): string => shownText(field, field.label ?? field.id);
@@ -149,7 +144,11 @@ export function UiFormBlock(props: FormProps) {
         ? [{ label: shownLabel(field), value: shownText(field, value) }]
         : [];
     });
-  const outcome = () => (summarized() ? undefined : state().outcome);
+  const summarizedRows = () => (summarized() ? answerRows() : []);
+  const outcome = () => {
+    if (!summarized() || !asksSecret()) return state().outcome;
+    return format.list(answerRows().flatMap(({ label, value }) => (value === undefined ? [] : [`${label}: ${value}`])));
+  };
   const errorOf = ({ id }: UiFormField) => (draft.missing.includes(id) ? t("uiBlock.form.required") : undefined);
   const cardError = () => (draft.invalid ? t("uiBlock.form.invalid") : props.error);
   const register = (element: HTMLElement) => {
@@ -159,6 +158,10 @@ export function UiFormBlock(props: FormProps) {
 
   function renderSegments(field: UiFormOptionsField) {
     const invalid = () => (errorOf(field) ? "" : undefined);
+    const stacked = () => {
+      const widest = Math.max(0, ...field.options.map((option) => textColumns(shownText(field, option))));
+      return widest * field.options.length > SEGMENT_ROW_COLUMNS ? "" : undefined;
+    };
     function segment(value: string) {
       const selected = () => currentValue(field) === value;
       const pressed = (): "true" | "false" => (selected() ? "true" : "false");
@@ -191,7 +194,7 @@ export function UiFormBlock(props: FormProps) {
             </span>
           </Show>
         </legend>
-        <div class="ui-block-segmented">
+        <div class="ui-block-segmented" data-stacked={stacked()}>
           <For each={field.options}>{segment}</For>
         </div>
         <Show when={errorOf(field)}>
@@ -240,14 +243,16 @@ export function UiFormBlock(props: FormProps) {
         return <Input {...input} type="date" />;
       case "select":
         return (
-          <NativeSelect
-            disabled={locked()}
+          <UiBlockSelect
+            label={shownLabel(field)}
+            options={field.options}
             value={currentValue(field)}
-            onChange={(event) => setValue(field, event.currentTarget.value)}
-          >
-            <option value="">{emptyOption()}</option>
-            <For each={field.options}>{(option) => <option value={option}>{shownText(field, option)}</option>}</For>
-          </NativeSelect>
+            emptyLabel={emptyOption()}
+            required={field.required}
+            disabled={locked()}
+            format={(option) => shownText(field, option)}
+            onChange={(value) => setValue(field, value)}
+          />
         );
       case "text":
         return (
@@ -267,7 +272,7 @@ export function UiFormBlock(props: FormProps) {
   return (
     <UiBlockCard
       {...card}
-      icon={<SecretFormIcon shown={asksSecret()} />}
+      icon={<FormIcon secret={asksSecret()} />}
       class={cx("ui-block-form", props.class)}
       error={cardError()}
       outcome={outcome()}
@@ -280,7 +285,7 @@ export function UiFormBlock(props: FormProps) {
     >
       <Show
         when={!summarized() && shownFields().length > 0}
-        fallback={summarized() ? <FormAnswerRows rows={answerRows()} /> : undefined}
+        fallback={summarizedRows().length > 0 ? <FormAnswerRows rows={summarizedRows()} /> : undefined}
       >
         <form onSubmit={submit} class="ui-block-form-fields" novalidate id={formId}>
           <For each={shownFields()}>{renderField}</For>

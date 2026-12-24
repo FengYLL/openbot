@@ -2,6 +2,7 @@ import type { RoutineFields } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import type { FirstTask } from "../src/features/onboarding/first-run-specialist-tasks";
 import { StoryConversation } from "./conversation-story-support";
 import { requireFixture, STORY_AGENT, STORY_AGENTS, STORY_MARKETPLACE_AGENT_DETAILS } from "./fixtures";
 
@@ -41,13 +42,24 @@ const ROUTINE: RoutineFields = {
   updatedAt: "2026-10-23T09:00:00.000Z",
 };
 
-function EmptyChat(props: { agent: AgentProfile; routines: RoutineFields[]; width?: string }) {
+const FIRST_TASKS: FirstTask[] = ["Compare three rivals", "Find the best deals", "Research a product"].map((label) => ({
+  label,
+  send: label,
+}));
+
+function EmptyChat(props: {
+  agent: AgentProfile;
+  routines: RoutineFields[];
+  firstTasks?: FirstTask[];
+  width?: string;
+}) {
   return (
     <div style={{ width: props.width ?? "100%", height: "100vh" }}>
       <StoryConversation
         agent={props.agent}
         agents={[props.agent, ...STORY_AGENTS]}
         routines={props.routines}
+        firstTasks={props.firstTasks}
         messages={[]}
       />
     </div>
@@ -68,6 +80,14 @@ export const TemplateAgent: Story = {
 
 export const TemplateAgentNarrow: Story = {
   render: () => <EmptyChat agent={AGENT} routines={[ROUTINE]} width="420px" />,
+};
+
+export const FirstTasks: Story = {
+  render: () => <EmptyChat agent={AGENT} routines={[]} firstTasks={FIRST_TASKS} />,
+};
+
+export const FirstTasksNarrow: Story = {
+  render: () => <EmptyChat agent={AGENT} routines={[]} firstTasks={FIRST_TASKS} width="380px" />,
 };
 
 export const AgentWithoutRoutine: Story = {

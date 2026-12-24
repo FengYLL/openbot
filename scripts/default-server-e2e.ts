@@ -58,6 +58,8 @@ const credentialsFile = "openbot-messaging-credentials-v1.json";
 const history = join(userData, "provider-handoffs", "conversation.txt");
 await mkdir(join(userData, "provider-handoffs"));
 await writeFile(history, "conversation");
+const studioHistory = join(userData, "app-studio-history", "project.git");
+await mkdir(studioHistory, { recursive: true });
 let now = Date.now();
 let failDatabaseTrash = true;
 let failures = 0;
@@ -178,6 +180,7 @@ assert.equal(moved.size, 0);
 assert.ok(!existsSync(databasePath));
 assert.ok(!existsSync(join(userData, TEAM_STORE_FILE)));
 assert.ok(!existsSync(history));
+assert.ok(!existsSync(studioHistory));
 assert.ok(!existsSync(join(userData, credentialsFile)));
 assert.equal(await readFile(replaced, "utf8"), "new");
 assert.ok(!existsSync(workspaceFile));
@@ -303,6 +306,7 @@ const restoredCredentials = new MessagingCredentialStore(join(userData, credenti
 await runCauseEffect(restoredCredentials.load());
 assert.equal(restoredCredentials.status("chat"), "saved");
 assert.equal(await readFile(history, "utf8"), "conversation");
+assert.ok(existsSync(studioHistory));
 const verification = spawnSync(process.execPath, [import.meta.filename, "verify", basename(root), agent.id], {
   encoding: "utf8",
 });

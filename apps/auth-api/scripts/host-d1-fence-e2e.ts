@@ -175,14 +175,15 @@ const missingMainFences = HOST_D1_TABLES.flatMap((table) =>
     .filter((name) => !mainTriggers.has(name)),
 );
 const missingHostTriggers = HOST_D1_TABLES.flatMap((table) =>
-  ["fence_insert", "fence_update", "fence_delete", "reverse_insert", "reverse_update", "reverse_delete"]
+  ["fence_insert", "fence_update", "fence_delete", "changed_insert", "changed_update", "changed_delete"]
     .map((op) => `host_d1_${table.name}_${op}`)
     .filter((name) => !hostTriggers.has(name)),
 );
+const oldHostTriggers = [...hostTriggers].filter((name) => /_reverse_(insert|update|delete)$/.test(name));
 check(
   "all 23 host tables have fence triggers on main and fence + reverse triggers on HOST_DB",
-  missingMainFences.length === 0 && missingHostTriggers.length === 0,
-  { missingMainFences, missingHostTriggers },
+  missingMainFences.length === 0 && missingHostTriggers.length === 0 && oldHostTriggers.length === 0,
+  { missingMainFences, missingHostTriggers, oldHostTriggers },
 );
 
 const IndexRows = Schema.Array(Schema.Struct({ name: Schema.String, partial: Schema.Number }));
@@ -459,6 +460,31 @@ check(
   { hostFencedError, hostBypassError },
 );
 
+const hostOneChange = () =>
+  Number(
+    scalar(
+      host,
+      `SELECT change_id FROM host_d1_reverse_changes WHERE table_name = 'remote_hosts' AND row_key = '["host-1"]'`,
+    ),
+  );
+const renameHostOne = () => {
+  const before = Number(scalar(host, "SELECT total_changes()"));
+  host.prepare("UPDATE remote_hosts SET name = 'After Cutover 2' WHERE host_id = 'host-1'").run();
+  return Number(scalar(host, "SELECT total_changes()")) - before;
+};
+const listedChange = hostOneChange();
+const freeWrites = renameHostOne();
+const freeChange = hostOneChange();
+host.prepare("UPDATE host_d1_state SET lease_owner = 'copy-back', lease_until = 0 WHERE id = 1").run();
+const leaseWrites = renameHostOne();
+const leaseChange = hostOneChange();
+host.prepare("UPDATE host_d1_state SET lease_owner = NULL WHERE id = 1").run();
+check(
+  "reverse log: a listed row adds no write without a copy lease, and gets a new change id under a copy lease",
+  freeWrites === 1 && freeChange === listedChange && leaseWrites === 3 && leaseChange > listedChange,
+  { listedChange, freeWrites, freeChange, leaseWrites, leaseChange },
+);
+
 host.prepare("UPDATE remote_sessions SET ended_at = ? WHERE session_id IN ('rs-clash-del', 'rs-clash-upd')").run(time);
 host
   .prepare(
@@ -481,6 +507,7 @@ host
   .run(time, time);
 const filler = host.prepare("INSERT INTO hosting_webhook_deliveries(delivery_id, received_at) VALUES (?, ?)");
 for (let index = 0; index < 250; index += 1) filler.run(`del-filler-${index}`, time);
+host.prepare("UPDATE host_d1_state SET lease_owner = 'copy-back', lease_until = 0 WHERE id = 1").run();
 host.prepare("DELETE FROM remote_sessions WHERE session_id = 'rs-clash-del'").run();
 host.prepare("UPDATE remote_sessions SET expires_at = ? WHERE session_id = 'rs-clash-upd'").run(time + 1);
 host.prepare("UPDATE remote_hosts SET name = 'Second Host 2' WHERE host_id = 'host-2'").run();

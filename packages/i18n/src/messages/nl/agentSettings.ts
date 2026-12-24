@@ -45,6 +45,7 @@ export const messages = {
   "agentSettings.folders.inFolder": "{folder} staat in {parent}, en die map is al toegevoegd",
   "agentSettings.folders.protected":
     "Je kunt {folder} niet toevoegen: de map bevat OpenBot-gegevens of bestanden van andere agents",
+  "agentSettings.folders.wholeDrive": "{folder} is een hele schijf. Voeg een map erin toe",
   "agentSettings.folders.missing": "{folder} is geen map op deze computer",
   "agentSettings.folders.limit": {
     one: "Je kunt maximaal {count} map toevoegen",
@@ -86,8 +87,13 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Als {model} de gebruikslimiet bereikt voordat {name} begint te schrijven, vraagt {name} je welk model het moet gebruiken.",
   "agentSettings.backupModels.introAutomatic":
-    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
+    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} kan ook overschakelen als {model} een fout van de aanbieder geeft.",
+  "agentSettings.backupModels.introLowUsage":
+    "Als {model} nog {percent} of minder van een gebruikslimiet over heeft, begint {name} het volgende bericht met het eerste beschikbare model in de volgorde. Na de reset gaat {name} terug naar {model}. {name} kan ook overschakelen als {model} een fout van de aanbieder geeft.",
   "agentSettings.backupModels.ask": "Vragen voor overschakelen",
+  "agentSettings.backupModels.switchAt": "Overschakelen bij",
+  "agentSettings.backupModels.switchAtLimit": "Bij de limiet",
+  "agentSettings.backupModels.switchAtPercent": "{percent} over",
   "agentSettings.backupModels.order": "Volgorde",
   "agentSettings.backupModels.listLabel": "Reservemodellen, op volgorde",
   "agentSettings.backupModels.position": "Reservemodel {position}",
@@ -191,11 +197,11 @@ export const messages = {
     "Deze keuze geldt alleen voor jou, op al je apparaten. Is de server gedempt of op ‘Niets’ gezet, dan blijft ook deze agent stil.",
   "agentSettings.newChat.title": "Nieuwe chat",
   "agentSettings.newChat.description":
-    "De agent begint opnieuw en kan deze chat nog doorzoeken als dat nodig is. De instellingen blijven.",
+    "De agent begint opnieuw in de hoofdchat en kan de oude berichten nog doorzoeken als dat nodig is. Zijthreads en de instellingen blijven.",
   "agentSettings.newChat.button": "Starten",
   "agentSettings.newChat.confirmTitle": "Nieuwe chat met {name} starten?",
   "agentSettings.newChat.confirmDescription":
-    "De agent begint opnieuw en kan deze chat nog doorzoeken als dat nodig is. De berichten blijven zichtbaar boven een scheidingslijn. De instructies, het model, de tools, het geheugen, de werkruimte en de browser veranderen niet.",
+    "De agent begint opnieuw in de hoofdchat en kan de oude berichten nog doorzoeken als dat nodig is. De berichten blijven zichtbaar boven een scheidingslijn. De zijthreads, de instructies, het model, de tools, het geheugen, de werkruimte en de browser veranderen niet.",
   "agentSettings.newChat.confirm": "Nieuwe chat starten",
   "agentSettings.newChat.failed": "Kan geen nieuwe chat starten.",
   "agentSettings.newChat.busy": "De agent is bezig. Wacht tot hij klaar is of stop hem om een nieuwe chat te starten.",
@@ -237,7 +243,10 @@ export const messages = {
   "agentSettings.checkIn.failed": "Kan de check-in niet wijzigen. Probeer het opnieuw.",
   "agentSettings.runtime.workspaceNote":
     "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen en netwerk blijven beschikbaar.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Een opdracht die buiten moet schrijven, vraagt het je eerst.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen blijft beschikbaar, maar opdrachten kunnen niet direct verbinden met andere computers, bijvoorbeeld met ssh of met een database. Kies voor deze verbindingen Volledige toegang.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Een opdracht die buiten moet schrijven, of op een Mac de GPU nodig heeft, vraagt het je eerst. Als je akkoord gaat, draait alleen die opdracht buiten de sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Een bestandswijziging buiten vraagt het je eerst. Een opdracht kan niet buiten schrijven.",
   "agentSettings.runtime.workspaceUnlimited":
@@ -249,7 +258,7 @@ export const messages = {
     "Laat scripts op de host berichten sturen, routines uitvoeren, vragen beantwoorden en goedkeuringen accepteren of weigeren",
   "agentSettings.agentNewChat.title": "Agent start nieuwe chats",
   "agentSettings.agentNewChat.description":
-    "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op.",
+    "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op. Andere agents kunnen er ook een voor hem starten.",
   "agentSettings.quickAcknowledgement.title": "Plan tonen vóór lange taken",
   "agentSettings.quickAcknowledgement.description": "Vóór een lange taak toont de agent zijn plan.",
   "agentSettings.emailSendWithoutAsking.title": "E-mail verzenden zonder te vragen",

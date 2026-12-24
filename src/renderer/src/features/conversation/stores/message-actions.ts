@@ -3,6 +3,7 @@ import {
   expandAttachmentReferences,
   removeAttachmentReferences,
 } from "@openbot/contracts/attachment-references";
+import { withChatPageTitles } from "@openbot/contracts/chat-page-links";
 import {
   chatTagReferences,
   expandChatTagReferences,
@@ -16,7 +17,7 @@ import { createEffect, createStore } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
 import { copiedFileRead, copyChatMessage } from "../composer-clipboard";
 import type { StoredQueueEdit } from "../composer-draft";
-import { conversationRuntime } from "../conversation-runtime";
+import { conversationRuntime, discardDraft } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget } from "../conversation-types";
 import { conversationOwnerId } from "./composer-store";
 
@@ -181,7 +182,7 @@ export function createMessageActions(deps: MessageActionsDeps) {
         .map((skill) => [skill.skillId, skill.name]),
     );
     return expandAttachmentReferences(
-      expandChatTagReferences(message.body, (reference) =>
+      expandChatTagReferences(withChatPageTitles(message.body), (reference) =>
         reference.kind === "agent" ? agentNames.get(reference.id) : skillNames.get(reference.id),
       ),
       (reference) => attachmentNames.get(reference.attachmentId),
@@ -220,7 +221,7 @@ export function createMessageActions(deps: MessageActionsDeps) {
       text: removeAttachmentReferences(deps.currentDraft().text, id),
     });
     const runtime = conversationRuntime(deps.props);
-    void copiedFileRead(id).then(() => runtime.agent.discardDraftAttachment(id, serverId));
+    void copiedFileRead(id).then(() => discardDraft(runtime.agent, id, serverId));
   }
 
   function draftAttachmentIds(): Set<string> {

@@ -8,6 +8,9 @@ import { rawDataText } from "./ws-raw-data";
 const logger = createOpenBotLogger("voice-cloud-stream");
 
 const SCRIBE_REALTIME_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
+const SCRIBE_BATCH_URL = "https://api.elevenlabs.io/v1/speech-to-text";
+const SCRIBE_BATCH_MODEL = "scribe_v2";
+const SCRIBE_BATCH_REFUSALS = ["quota_exceeded", "insufficient_credits", "unaccepted_terms"] as const;
 const SAMPLE_RATE = 16_000;
 const OPEN_TIMEOUT_MS = 15_000;
 const FINAL_SEGMENT_TIMEOUT_MS = 10_000;
@@ -39,13 +42,72 @@ export const openScribeSocket: OpenVoiceStreamSocket = (url, apiKey, events) => 
   return { send: (text) => socket.send(text), close: () => socket.terminate() };
 };
 
+function scribeLanguageCode(language: VoiceLanguage): string | null {
+  if (language === AUTOMATIC_VOICE_LANGUAGE) return null;
+  return language === "jw" ? "jv" : language;
+}
+
 export function scribeRealtimeUrl(language: VoiceLanguage): string {
   const url = new URL(SCRIBE_REALTIME_URL);
   url.searchParams.set("model_id", "scribe_v2_realtime");
   url.searchParams.set("audio_format", "pcm_16000");
   url.searchParams.set("commit_strategy", "vad");
-  if (language !== AUTOMATIC_VOICE_LANGUAGE) url.searchParams.set("language_code", language === "jw" ? "jv" : language);
+  const languageCode = scribeLanguageCode(language);
+  if (languageCode) url.searchParams.set("language_code", languageCode);
   return url.toString();
+}
+
+export async function transcribeScribeRecording(
+  fetcher: typeof fetch,
+  apiKey: string,
+  wav: Uint8Array,
+  language: VoiceLanguage,
+  signal: AbortSignal,
+): Promise<string> {
+  const form = new FormData();
+  form.set("model_id", SCRIBE_BATCH_MODEL);
+  form.set("tag_audio_events", "false");
+  const languageCode = scribeLanguageCode(language);
+  if (languageCode) form.set("language_code", languageCode);
+  form.set("file", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "audio.wav");
+  const response = await fetcher(SCRIBE_BATCH_URL, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey },
+    body: form,
+    redirect: "manual",
+    signal,
+  }).catch((error) => {
+    if (!signal.aborted) logger.warn("Could not reach ElevenLabs for a voice conversation turn.");
+    throw error;
+  });
+  const answer = await readScribeAnswer(response);
+  if (!response.ok) {
+    const category = answer.refusal ?? `http-${response.status}`;
+    logger.warn("ElevenLabs refused a voice conversation turn.", { category });
+    throw failureFor(category);
+  }
+  if (answer.text === null) throw new VoiceStreamFailure(sourceText("error.voice.transcriptionFailed"));
+  return answer.text.trim();
+}
+
+interface ScribeAnswer {
+  text: string | null;
+  refusal: string | null;
+}
+
+async function readScribeAnswer(response: Response): Promise<ScribeAnswer> {
+  try {
+    return scribeAnswer(JSON.parse(await response.text()));
+  } catch {
+    return { text: null, refusal: null };
+  }
+}
+
+function scribeAnswer(body: unknown): ScribeAnswer {
+  if (!isDynamicRecord(body)) return { text: null, refusal: null };
+  const reasons = isDynamicRecord(body.detail) ? [body.detail.code, body.detail.status] : [];
+  const refusal = SCRIBE_BATCH_REFUSALS.find((known) => reasons.includes(known)) ?? null;
+  return { text: typeof body.text === "string" ? body.text : null, refusal };
 }
 
 export class VoiceStreamFailure extends Error {}
@@ -55,7 +117,7 @@ function failureFor(category: string): VoiceStreamFailure {
     return new VoiceStreamFailure(
       sourceText("error.voice.cloud.keyRejected", { provider: VOICE_KEY_PROVIDER_NAMES.elevenlabs }),
     );
-  if (category === "quota_exceeded")
+  if (category === "quota_exceeded" || category === "insufficient_credits" || category === "http-402")
     return new VoiceStreamFailure(
       sourceText("error.voice.cloud.quotaExceeded", { provider: VOICE_KEY_PROVIDER_NAMES.elevenlabs }),
     );

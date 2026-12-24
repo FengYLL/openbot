@@ -3,6 +3,7 @@ import {
   type AdminDecoder,
   adminRoute,
   boolean,
+  count,
   fields,
   identifier,
   list,
@@ -14,6 +15,7 @@ import { OPEN_PROVIDER_ID } from "./provider-aware-codec";
 
 export const AGENT_BACKUP_MODELS_CAPABILITY = "agent-backup-models-v1";
 export const AGENT_BACKUP_MODEL_EFFORT_CAPABILITY = "agent-backup-model-effort-v1";
+export const AGENT_BACKUP_SWITCH_PERCENT_CAPABILITY = "agent-backup-switch-percent-v1";
 
 export const AGENT_BACKUP_MODELS_ROUTES = {
   settings: "/v1/admin/agents/backup-models",
@@ -29,11 +31,13 @@ const pattern =
     if (!isString(value) || !expression.test(value)) throw new Error("Invalid backup model.");
     return value;
   };
-const choice = fields(
+export const modelChoiceWire = fields(
   { provider: pattern(OPEN_PROVIDER_ID), model: pattern(MODEL) },
   { providerAccountId: pattern(ACCOUNT_ID), reasoningEffort: string(32) },
 );
-const backupModels = nullable(fields({ automatic: boolean, order: list(choice, 8) }));
+const backupModels = nullable(
+  fields({ automatic: boolean, order: list(modelChoiceWire, 8) }, { switchAtPercentLeft: count }),
+);
 const usageLimitReturn = nullable(
   fields(
     { provider: pattern(OPEN_PROVIDER_ID), model: pattern(MODEL), reasoningEffort: string(32) },

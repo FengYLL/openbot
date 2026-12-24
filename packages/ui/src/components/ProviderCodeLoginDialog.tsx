@@ -54,7 +54,7 @@ export type ProviderCodeLoginState =
       hostName: string;
       page: McpSignInRelaySource | null;
     }
-  | { phase: "address" }
+  | { phase: "address"; codeSignIn?: boolean }
   | { phase: "verifying" };
 
 export interface ProviderCodeLoginDialogProps {
@@ -67,6 +67,7 @@ export interface ProviderCodeLoginDialogProps {
   onSubmitCode?: (code: string) => void;
   onOpenRelayPage?: () => Promise<void>;
   onPasteRelayAddress?: (address: string) => Promise<void>;
+  onSignInWithCode?: () => void;
 }
 
 export function ProviderCodeLoginDialog(props: ProviderCodeLoginDialogProps) {
@@ -79,6 +80,7 @@ export function ProviderCodeLoginDialog(props: ProviderCodeLoginDialogProps) {
   const hostPage = () => (props.state.phase === "page" ? props.state : null);
   const relay = () => (props.state.phase === "relay" ? props.state : null);
   const addressPaste = () => props.state.phase === "address";
+  const codeInstead = () => props.state.phase === "address" && props.state.codeSignIn === true;
   const [pastedCode, setPastedCode] = createSignal("");
   createEffect(
     () => pasting()?.verificationUrl,
@@ -364,6 +366,16 @@ export function ProviderCodeLoginDialog(props: ProviderCodeLoginDialogProps) {
                   page={BROWSER_ADDRESS_PAGE}
                   onPaste={(address) => props.onPasteRelayAddress?.(address) ?? Promise.resolve()}
                 />
+                <Show when={codeInstead()}>
+                  <Button
+                    class="provider-code-login-instead"
+                    type="button"
+                    variant="link"
+                    onClick={() => props.onSignInWithCode?.()}
+                  >
+                    {t("provider.action.signInWithCode")}
+                  </Button>
+                </Show>
               </Show>
 
               <Show when={props.state.phase === "verifying"}>

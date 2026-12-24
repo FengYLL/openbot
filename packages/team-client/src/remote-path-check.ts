@@ -1,4 +1,5 @@
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
+import { BUSY_HOST_WAIT_MS } from "./remote-path-watch";
 
 interface PathCounters {
   bytesSent: number;
@@ -20,8 +21,7 @@ export function pathCounters(pair: DynamicRecord | undefined): PathCounters | nu
   };
 }
 
-function replyBudget(fresh: boolean, latency: number | null) {
-  if (fresh) return 10_000;
+function replyBudget(latency: number | null) {
   if (latency === null) return 4_000;
   const estimate = 500 + latency * 3;
   return estimate < 1500 ? 1500 : Math.min(estimate, 4000);
@@ -31,24 +31,33 @@ export const PROBE_TICK_MS = 1000;
 
 export function createPathProbe(
   initial: PathCounters | null,
-  options: { started: number; buffered: number; payload: string; timeout: number; fresh: boolean },
+  options: { started: number; buffered: number; timeout: number; fresh: boolean },
 ) {
   const { started, timeout, fresh } = options;
-  const allowance = replyBudget(fresh, initial?.rttMs ?? null);
-  if (!initial) return { firstDelay: Math.min(timeout, allowance), observe: null };
+  const recentReplyMs = Math.min(timeout, replyBudget(initial?.rttMs ?? null));
+  const allowance = fresh ? 10_000 : recentReplyMs;
+  if (!initial) return { firstDelay: Math.min(timeout, allowance), recentReplyMs, observe: null, measure: undefined };
 
-  const length = new TextEncoder().encode(options.payload).length;
-  const threshold = initial.bytesSent + options.buffered + length;
+  const queued = initial.bytesSent + options.buffered;
+  let length = 0;
   const hardStop = started + Math.min(timeout, 12_000);
-  const busyStop = started + Math.min(timeout, 60_000);
+  const busyStop = started + Math.min(timeout, BUSY_HOST_WAIT_MS);
   let beforeLast: number | undefined;
   const initialReceived = initial.bytesReceived;
   let last = initial.bytesSent;
   let replyBy: number | undefined;
 
+  function measure(frames: readonly (string | ArrayBuffer)[]) {
+    length = frames.reduce(
+      (sum, frame) => sum + (typeof frame === "string" ? new TextEncoder().encode(frame).length : frame.byteLength),
+      0,
+    );
+  }
+
   function observe(reading: PathCounters, time: number): ProbeResult {
     const { bytesSent, bytesReceived } = reading;
-    if (replyBy === undefined && bytesSent >= threshold) replyBy = Math.min(hardStop, time + allowance);
+    if (replyBy === undefined && length > 0 && bytesSent >= queued + length)
+      replyBy = Math.min(hardStop, time + allowance);
     let remaining: number;
     if (replyBy !== undefined) {
       remaining = (bytesReceived > initialReceived ? busyStop : replyBy) - time;
@@ -63,5 +72,5 @@ export function createPathProbe(
     return { delay: Math.min(PROBE_TICK_MS, remaining) };
   }
 
-  return { firstDelay: Math.min(timeout, PROBE_TICK_MS), observe };
+  return { firstDelay: Math.min(timeout, PROBE_TICK_MS), recentReplyMs, observe, measure };
 }

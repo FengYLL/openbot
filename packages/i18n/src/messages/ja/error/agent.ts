@@ -12,6 +12,8 @@ export const messages = {
     "履歴の引数が正しくありません: {detail} 引数を修正して再試行してください。スキーマは openbot.tool_describe で取得できます。",
   "error.agent.toolRequestInvalid":
     "ツール検出の引数が無効です。宣言されたスキーマと、元の修飾されたツール名を使用してください。",
+  "error.agent.mcpTaskToolsOff":
+    "ツールは実行されませんでした。別のサーバーまたはアプリが送ったタスクでは、OpenBot のツールはオフです。送信者のアクセスが許可する場合の委任だけが実行されます。このタスクでは他の OpenBot のツールを試さないでください。回答はテキストで返してください。タスクを送ったサーバーのツールがファイルを受け付ける場合は、そのツールでファイルを送れます。",
   "error.agent.toolCallArgumentsNotObject":
     "ツールは実行されませんでした。tool_call の arguments はテキストではなく JSON オブジェクトにする必要があります。arguments をオブジェクトにして、もう一度呼び出してください。",
   "error.agent.toolCallDiscoveryTool":
@@ -84,6 +86,14 @@ export const messages = {
     "選択したエージェントのモデル「{model}」を使用できません: {provider} のモデル一覧にありません。{provider} がこのモデルに用意している値を使ってください: {models}",
   "error.agent.modelProviderMismatch": "選択したモデルはそのプロバイダーのものではありません。",
   "error.agent.modelNotListed": "モデル「{model}」は使用できません。使用できるモデル: {models}。",
+  "error.agent.modelEndpointLoading":
+    "モデル「{model}」はまだ使用できません。{reason} その後でもう一度試してください。",
+  "error.agent.endpointLoading":
+    "{runner} は現在のタスクが終わったときに、このエンドポイントの最新の変更を読み込みます。",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} には {agents} のチャットでまだバックグラウンドの作業（バックグラウンドのコマンドまたはサブエージェント）があります。{runner} はその作業が終わったとき、作業が止まってから最大 30 分以内に、このエンドポイントの最新の変更を読み込みます。{settings} で {runner} を再起動すると、すぐに読み込み、その作業を止めます。",
+  "error.agent.endpointWaitsForWork":
+    "{runner} には自分のチャットでまだバックグラウンドの作業（バックグラウンドのコマンドまたはサブエージェント）があります。{runner} はその作業が終わったとき、作業が止まってから最大 30 分以内に、このエンドポイントの最新の変更を読み込みます。{settings} で {runner} を再起動すると、すぐに読み込み、その作業を止めます。",
   "error.agent.providerNotListed":
     "現在 {provider} のモデルを使用できません。list_models を呼び出して、使用できるモデルを確認してください。",
   "error.agent.providerNotReady": "{provider} は現在実行できません: {reason} ユーザーが {settings} で解決します。",
@@ -94,6 +104,8 @@ export const messages = {
     "モデル「{model}」は推論レベル「{effort}」に対応していません。対応している推論レベル: {efforts}。",
   "error.agent.reasoningEffortNotConfigurable":
     "モデル「{model}」には推論レベルの設定がないため、推論レベルを変更できません。",
+  "error.agent.providerNotConnected":
+    "{provider} が接続されていません。サーバー設定 → プロバイダーで接続してください。",
   "error.agent.noStartingModelInSettings":
     "{provider} に使用できるモデルがなく、サインイン済みのほかのプロバイダーにもありません。プロバイダーにサインインするか、サーバー設定 → プロバイダーでデフォルトのプロバイダーを変更してください。",
   "error.agent.noStartingModel":
@@ -104,6 +116,8 @@ export const messages = {
     "このエージェントのタスクが実行中です。プロバイダーを変更する前に、タスクの完了を待つか、タスクを停止してください。",
   "error.agent.waitBeforeClearContext":
     "新しいチャットを始める前に、実行中のターンとキューが終わるまでお待ちください。",
+  "error.agent.stopBeforeClearContext":
+    "エージェントが作業中か、キューにメッセージが待機しています。エージェントを停止して待機中のメッセージを削除するか、終わるまで待ってください。その後、新しいチャットを始めてください。",
   "error.agent.waitBeforeCompactContext":
     "コンテキストを圧縮する前に、実行中のターンとキューが終わるのを待ってください。",
   "error.agent.waitBeforeDeleteHistory": "履歴を削除する前に、実行中のターンとキューが終わるまでお待ちください。",
@@ -126,6 +140,8 @@ export const messages = {
     "このエージェントが使用していたエンドポイントは削除されました。別のモデルを選択してください。",
   "error.agent.turnStalled":
     "{provider} が応答しなくなったため、OpenBot はこのターンを終了しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
+  "error.agent.endpointUnreachable":
+    "このエージェントを実行しているコンピューターが {provider} に接続できないため、OpenBot はこのターンを終了しました。{provider} が動作していて、このコンピューターから接続できることを確認するか、別のモデルを選択してください。",
   "error.agent.stepStalled":
     "ステップ「{detail}」が長い間進まなかったため、OpenBot はこのターンを終了しました。メッセージをもう一度送信してください。",
   "error.agent.promptCancelled":
@@ -134,8 +150,14 @@ export const messages = {
     "{provider} が失敗した手順を何度も繰り返したため、OpenBot はこのターンを停止しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
   "error.agent.repeatedStepStopped":
     "{provider} が同じ手順を何度も繰り返したため、OpenBot はこのターンを停止しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
+  "error.agent.repetitionStopped":
+    "{provider} が同じテキストを何度も書き続けたため、OpenBot はこのターンを停止しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
   "error.agent.answerCutOff":
     "エージェントが回答を終える前に停止したため、回答は完全ではありません。メッセージをもう一度送信してください。",
+  "error.agent.routineProviderStopped":
+    "{provider} が予期せず停止したため、このルーティンは停止しました。作業が完了していない可能性があります。エージェントに完了を依頼するか、ルーティンをもう一度実行してください。",
+  "error.agent.routineRestarted":
+    "OpenBot が再起動したため、このルーティンは停止しました。作業が完了していない可能性があります。エージェントに完了を依頼するか、ルーティンをもう一度実行してください。",
   "error.agent.compactionConnectionLost":
     "エージェントがコンテキストを圧縮している間に接続が切れたため、タスクが停止しました。インターネット接続を確認してから、メッセージを送って続けてください。",
   "error.agent.compactionConnectionLostAddress":
@@ -159,8 +181,13 @@ export const messages = {
   "error.agent.profileNotStarted": "プロバイダーはプロフィールの生成を開始できませんでした。",
   "error.agent.deletionBusy": "エージェントの削除はすでに実行中です。",
   "error.agent.stopBeforeDelete": "削除する前に、エージェントを停止し、キュー内のメッセージをキャンセルしてください。",
+  "error.agent.setupGuideProtected": "OpenBot エージェントは非表示にしたり移動したりできます。削除はできません。",
   "error.agent.deleteIncomplete":
     "エージェントのデータを完全には削除できませんでした。エージェントの削除を再試行してください。",
+  "error.agent.deleteDataDamaged":
+    "このエージェントが動いているコンピューターの OpenBot のデータが破損しているため、エージェントを削除できませんでした。もう一度試しても解決しません。このエージェントの一部のファイルはすでに削除されている可能性があります。そのコンピューターの OpenBot のデータフォルダーのコピーを保管してください。",
+  "error.agent.deleteRepairLater":
+    "このエージェントが動いているコンピューターの OpenBot のデータが破損しており、OpenBot は今それを修復できませんでした。エージェントは削除されていませんが、一部のファイルはすでに削除されている可能性があります。そのコンピューターのディスクに空き容量があり、負荷が高くないことを確認してから、後でもう一度エージェントを削除してください。",
   "error.agent.deleteFolderInUse":
     "別のエージェントの作業がまだこのエージェントのフォルダを使っています。その作業が終わったとき、または OpenBot を再起動したあとに、もう一度削除してください。",
   "error.agent.deleteFolderLocked":
@@ -168,7 +195,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot には、このエージェントのフォルダにある一部のファイルを削除する権限がありません。このエージェントが動いているコンピューターの管理者にそれらのファイルを削除してもらってから、もう一度エージェントを削除してください。",
   "error.agent.deleteWhenFolderFree":
-    "別のエージェントの作業がまだこのエージェントのフォルダを使っています。その作業が終わると、OpenBot がこのエージェントを削除します。",
+    "OpenBot の別の作業がまだこのエージェントのフォルダを使っています。その作業が終わると、OpenBot がこのエージェントを削除します。その前に OpenBot が終了または再起動した場合は、このエージェントをもう一度削除してください。",
   "error.agent.duplicationBusy": "このエージェントはすでに複製中です。",
   "error.agent.waitBeforeDuplicate": "複製する前に、エージェントが終わるまで待ち、キューを空にしてください。",
   "error.agent.saveOtherAgent": "この保存は別のエージェントのものです。",
@@ -190,6 +217,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "Web 検索には ChatGPT アカウントでの Codex へのサインインが必要です。",
   "error.agent.webSearchBusy": "実行中の検索とサイド質問が多すぎます。少し待ってからもう一度お試しください。",
   "error.agent.webSearchFailed": "Web 検索が完了しませんでした。もう一度お試しください。",
+  "error.agent.webSearchAccount":
+    "この {provider} アカウントでは Web 検索を使えません。プランを確認するか、別のアカウントで {provider} にサインインしてください。",
+  "error.agent.webSearchRefused":
+    "{provider} が Web 検索を拒否しました。このネットワークがブロックされている可能性があります。一部のサービスは VPN、プロキシ、または一部の国をブロックします。アカウントに検索が許可されていない可能性もあります。VPN をオフにするか別のネットワークを使ってから、もう一度検索してください。それでも失敗する場合は、{provider} アカウントを確認してください。",
+  "error.agent.webSearchProviderBusy": "{provider} が混み合っています。数分待ってから、もう一度検索してください。",
+  "error.agent.webSearchOffline":
+    "Web 検索のために OpenBot が {provider} に接続できませんでした。インターネット接続を確認してから、もう一度検索してください。",
+  "error.agent.webSearchUnavailable": "{provider} が Web 検索を実行できませんでした。",
   "error.agent.busyMessageModeLocalOnly":
     "エージェントの作業中のメッセージの扱いは、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.backupModelsLocalOnly":
@@ -198,6 +233,8 @@ export const messages = {
     "今は引き継げる予備モデルがありません。どの予備モデルも利用上限に達したか、少し前に失敗しました。同じアカウントのモデルは上限を共有することがあります。今すぐ続けるには、別のプロバイダーまたは別のアカウントの予備モデルを追加するか、上限のリセットを待ってください。",
   "error.agent.backupModelsWorkspaceOnly":
     "今は引き継げる予備モデルがありません。Windows と Linux では、このエージェントの予備モデルは「ワークスペースのみ」では動作しません。今すぐ続けるには、エージェント設定で権限を「フルアクセス」に変更するか、Claude または ChatGPT の予備モデルを追加するか、上限のリセットを待ってください。",
+  "error.agent.backupModelsProviderPaused":
+    "今は引き継げる予備モデルがありません。予備モデルのプロバイダーの起動に続けて何度も失敗しました。OpenBot がもう一度起動を試みます。起動したら、メッセージをもう一度送信してください。起動しない場合は、プロバイダーを更新するか、リセットを待ってください。",
   "error.agent.taskLimitLocalOnly": "タスクの上限は、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.localScriptsOff": "このエージェントはローカルスクリプトを許可していません。",
   "error.agent.localScriptsRateLimited":
@@ -212,10 +249,16 @@ export const messages = {
     "このサーバーはメモリーが不足しています。メッセージはキューで待機し、メモリーが空くと開始します。より大きいプランにすると、サーバーのメモリーが増えます。",
   "error.agent.lowMemoryServer":
     "このサーバーはメモリーが不足しています。メッセージはキューで待機し、メモリーが空くと開始します。",
+  "error.agent.lowMemoryComputer":
+    "このコンピューターはメモリーが不足しています。メッセージはキューで待機し、メモリーが空くと開始します。使っていないアプリを閉じてメモリーを空けてください。",
   "error.agent.workspaceOnlyToolMissing":
     "「ワークスペースのみ」には {tool} が必要ですが、OpenBot は見つけられませんでした。インストールするか、エージェントの設定で「フルアクセス」を選んでください。",
   "error.agent.codexSandboxUnavailable":
     "「ワークスペースのみ」には Codex のサンドボックスが必要ですが、このコンピューターでは Codex がサンドボックスを開始できないため、エージェントのコマンドが失敗します。エージェントの設定で「事前に確認」か「フルアクセス」を選んでください。",
+  "error.agent.codexSandboxFolderRefused":
+    "「ワークスペースのみ」ではフォルダー「{folder}」を使えません。Windows が Codex による保護を許可しませんでした。OpenBot が除外したので、メッセージをもう一度送ってください。エージェントがそこでファイルを変更できるようにするには、エージェントの設定で「事前に確認」か「フルアクセス」を選んでください。",
+  "error.agent.codexSandboxFoldersFailed":
+    "「ワークスペースのみ」でこのエージェントのフォルダーを準備できなかったため、コマンドが失敗します。エージェントの設定で、このコンピューターのディスクにないフォルダーを削除するか、「事前に確認」か「フルアクセス」を選んでください。",
   "error.agent.codexSandboxLinkRefused":
     "このエージェントのフォルダーの1つは、「ワークスペースのみ」のエージェントが変更できるリンクを経由しているため、「ワークスペースのみ」では使えません。そのリンクを削除するか、エージェント設定で「事前に確認」または「フルアクセス」を選んでください。",
   "error.agent.claudeSandboxUnavailable":
@@ -224,6 +267,12 @@ export const messages = {
     "このコンピューターでは Claude がサンドボックスを使えないため、「ワークスペースのみ」は使えません。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
   "error.agent.claudeSandboxBlocked":
     "「ワークスペースのみ」には Claude のサンドボックスが必要ですが、このコンピューターでは Claude がサンドボックスを開始できないため、エージェントのコマンドが失敗します。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "コマンドが別のコンピューターに接続できませんでした。「ワークスペースのみ」では、Claude のサンドボックスにより、コマンドは ssh やデータベースなどで他のコンピューターに直接接続できません。これらの接続を許可するには、エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
+  "error.agent.claudeModelRestricted":
+    "組織で {requested} が許可されていないため、Claude は {effective} を使用します。",
+  "error.agent.claudeSkillsBlocked":
+    "組織の Claude 設定により、このコンピューターではこのエージェントのスキルを使えません。エージェントはチャットとほかのツールを引き続き使えます。",
   "error.agent.screenCaptureOff":
     "このエージェントでは画面キャプチャがオフです。ユーザーはエージェントの設定で Computer Use をオンにできます。",
   "error.agent.screenCaptureUnavailable": "このコンピューターでは画面キャプチャを利用できません。",
@@ -250,6 +299,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
   "error.agent.screenCaptureDenied":
     "デスクトップが OpenBot のスクリーンショットを許可しませんでした。デスクトップのプライバシー設定で OpenBot のスクリーンショットを許可してから、もう一度お試しください。",
+  "error.agent.screenCaptureMonitorUnknown":
+    "システムがどのモニターをキャプチャしたか、OpenBot では判別できません。代わりにスクリーンショットをチャットに添付してください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
   "error.agent.retryUnavailable": "このターンは今は再試行できません。",

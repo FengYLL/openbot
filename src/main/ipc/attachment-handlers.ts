@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, type FileHandle, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import {
   ARCHIVE_ATTACHMENT_EXTENSIONS,
@@ -16,6 +16,7 @@ import {
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type DownloadAttachmentsInput,
+  decodeFoundWorkspacePath,
   decodeSpreadsheetCellValue,
   decodeWorkspaceDirectory,
   type FileAction,
@@ -42,15 +43,21 @@ import {
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_DIRECTORY_ROUTES,
 } from "@openbot/contracts/team-protocol/workspace-directory-v1";
+import {
+  WORKSPACE_PATH_FIND_CAPABILITY,
+  WORKSPACE_PATH_FIND_ROUTE,
+} from "@openbot/contracts/team-protocol/workspace-path-find-v1";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
+import { app, BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
 import { type Zippable, zip } from "fflate";
 import type { AgentService } from "../../backend/agent-service";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
+import { decodePath, withoutLocationSuffix } from "../../backend/workspace-paths";
+import { downloadsFolderForSave, downloadsSaveDialogPath } from "../downloads-folder";
 import { openWithXdg } from "../external-link-opener";
 import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file-preview";
 import { filePreviewPages } from "../file-preview-pages";
@@ -89,7 +96,7 @@ import {
   parseSpreadsheetPreviewHandle,
   parseSpreadsheetViewportInput,
 } from "./agent-inputs";
-import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { eventPayloadHandler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
 import { scopedHandler } from "./scoped-handler";
 
@@ -101,6 +108,7 @@ export interface AttachmentIpcDependencies {
     | "prepareAttachments"
     | "prepareImportedAttachments"
     | "discardDraftAttachment"
+    | "findWorkspacePath"
     | "resolveSharedFile"
     | "resolveLocalWorkspaceFile"
     | "listLocalWorkspaceDirectory"
@@ -170,15 +178,17 @@ export function attachmentIpcHandlers({
   async function deliverRemoteFile(
     directory: string,
     cacheKey: string,
-    downloaded: { name: string; bytes: Uint8Array },
+    hostPath: string,
+    download: () => Promise<{ name: string; bytes: Uint8Array }>,
     action: FileAction | undefined,
   ) {
     if (action === "download") {
-      const filePath = await chooseSavePath(getMainWindow(), translate, basename(downloaded.name) || "file");
-      if (filePath) await writeFile(filePath, downloaded.bytes, { mode: 0o600 });
+      const suggestedName = safeFileName(withoutLocationSuffix(hostPath)) || "file";
+      const filePath = await chooseSavePath(getMainWindow(), translate, suggestedName);
+      if (filePath) await saveDownloadTo(filePath, async () => (await download()).bytes);
       return;
     }
-    const cached = await cacheRemoteFile(directory, cacheKey, downloaded);
+    const cached = await cacheRemoteFile(directory, cacheKey, await download());
     if (action === "reveal") shell.showItemInFolder(cached);
     else await openOrRevealPath(cached);
   }
@@ -293,8 +303,17 @@ export function attachmentIpcHandlers({
           ),
         );
       }),
-      openAttachment: payloadHandler(agentRequest(parseOpenAttachment), (scoped) =>
-        openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, scoped.payload),
+      openAttachment: eventPayloadHandler(agentRequest(parseOpenAttachment), (event, scoped) =>
+        openAttachmentForServer(
+          {
+            mailbox,
+            remoteServers,
+            getMainWindow: () => BrowserWindow.fromWebContents(event.sender) ?? getMainWindow(),
+            translate,
+          },
+          scoped.serverId,
+          scoped.payload,
+        ),
       ),
       stopAttachmentDownload: scopedHandler(parseAttachmentId, {
         local: async () => undefined,
@@ -310,8 +329,13 @@ export function attachmentIpcHandlers({
           );
         },
         remote: async (parsed, serverId) => {
-          const downloaded = await runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId));
-          await deliverRemoteFile("remote-shared-files", `${serverId}:${parsed.path}`, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-shared-files",
+            `${serverId}:${parsed.path}`,
+            parsed.path,
+            () => runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId)),
+            parsed.action,
+          );
         },
       }),
       openWorkspaceFile: scopedHandler(parseOpenWorkspaceFile, {
@@ -323,11 +347,14 @@ export function attachmentIpcHandlers({
           });
         },
         remote: async (parsed, serverId) => {
-          const downloaded = await runCauseEffect(
-            remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId),
-          );
           const key = `${serverId}:${parsed.agentId}:${parsed.path}`;
-          await deliverRemoteFile("remote-workspace-files", key, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-workspace-files",
+            key,
+            decodePath(parsed.path.trim()),
+            () => runCauseEffect(remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId)),
+            parsed.action,
+          );
         },
       }),
       listWorkspaceDirectory: scopedHandler(parseOpenWorkspaceFile, {
@@ -337,6 +364,20 @@ export function attachmentIpcHandlers({
             throw new Error(sourceText("error.team.workspaceDirectoryUnsupported"));
           return runCauseEffect(
             remoteServers.request(serverId, WORKSPACE_DIRECTORY_ROUTES.list, decodeWorkspaceDirectory, {
+              method: "POST",
+              body: { agentId: parsed.agentId, path: parsed.path },
+            }),
+          );
+        },
+      }),
+      findWorkspacePath: scopedHandler(parseOpenWorkspaceFile, {
+        local: async (parsed) => ({
+          path: await runCauseEffect(service.findWorkspacePath(parsed.agentId, parsed.path)),
+        }),
+        remote: async (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, WORKSPACE_PATH_FIND_CAPABILITY)) return { path: null };
+          return runCauseEffect(
+            remoteServers.request(serverId, WORKSPACE_PATH_FIND_ROUTE, decodeFoundWorkspacePath, {
               method: "POST",
               body: { agentId: parsed.agentId, path: parsed.path },
             }),
@@ -452,12 +493,23 @@ export function openAttachmentForServer(
       await openOrRevealPath(attachment.path);
     },
     remote: async (target) => {
-      const downloaded = await runCauseEffect(
-        remoteServers.downloadAttachment(input.attachmentId, target, false, input.size),
-      ).catch((error: unknown) => {
-        if (error instanceof AttachmentDownloadStopped && input.action !== "save") return null;
-        throw error;
-      });
+      const chosenPath =
+        input.action === "download" && input.name !== undefined
+          ? await chooseSavePath(getMainWindow(), translate, safeFileName(input.name) || "attachment")
+          : null;
+      if (chosenPath === undefined) return;
+      const downloadRemote = () =>
+        runCauseEffect(remoteServers.downloadAttachment(input.attachmentId, target, false, input.size)).catch(
+          (error: unknown) => {
+            if (error instanceof AttachmentDownloadStopped && input.action !== "save") return null;
+            throw error;
+          },
+        );
+      if (chosenPath) {
+        await saveDownloadTo(chosenPath, async () => (await downloadRemote())?.bytes ?? null);
+        return;
+      }
+      const downloaded = await downloadRemote();
       if (!downloaded) return;
       const suggestedName = basename(downloaded.name) || `attachment-${input.attachmentId}`;
       if (input.action === "save") {
@@ -522,13 +574,72 @@ function safeFileName(name: string): string {
   );
 }
 
+interface PendingSave {
+  runningChoices: number[];
+  choices: number;
+  reservedEmptyFile: boolean;
+  written: boolean;
+  newestFinished: { choice: number; bytes: Uint8Array } | null;
+}
+
+const pendingSaves = new Map<string, PendingSave>();
+
+const isEmptyFile = (filePath: string) =>
+  stat(filePath).then(
+    (stats) => stats.isFile() && stats.size === 0,
+    () => false,
+  );
+
+async function saveDownloadTo(filePath: string, download: () => Promise<Uint8Array | null>): Promise<void> {
+  const pending = pendingSaves.get(filePath) ?? {
+    runningChoices: [],
+    choices: 0,
+    reservedEmptyFile: false,
+    written: false,
+    newestFinished: null,
+  };
+  pendingSaves.set(filePath, pending);
+  const choice = ++pending.choices;
+  pending.runningChoices.push(choice);
+  if (pending.runningChoices.length === 1) {
+    pending.reservedEmptyFile = await writeFile(filePath, new Uint8Array(), { mode: 0o600, flag: "wx" }).then(
+      () => true,
+      () => false,
+    );
+  }
+  const finish = () => {
+    pending.runningChoices = [];
+    if (pendingSaves.get(filePath) === pending) pendingSaves.delete(filePath);
+  };
+  const settle = async (bytes: Uint8Array | null) => {
+    if (pending.written) return;
+    pending.runningChoices = pending.runningChoices.filter((other) => other !== choice);
+    if (bytes && (pending.newestFinished?.choice ?? 0) < choice) pending.newestFinished = { choice, bytes };
+    const newest = pending.newestFinished;
+    if (newest && pending.runningChoices.every((other) => other < newest.choice)) {
+      pending.written = true;
+      finish();
+      await writeFile(filePath, newest.bytes, { mode: 0o600 });
+      return;
+    }
+    if (pending.runningChoices.length > 0) return;
+    finish();
+    if (pending.reservedEmptyFile && (await isEmptyFile(filePath))) await rm(filePath, { force: true });
+  };
+  const bytes = await download().catch(async (error: unknown) => {
+    await settle(null);
+    throw error;
+  });
+  await settle(bytes);
+}
+
 const SAVE_NAME_ATTEMPTS = 1000;
 
 async function saveInDownloads(name: string, write: (path: string) => Promise<void>): Promise<void> {
   const safeName = safeFileName(name) || "attachment";
   const extension = extname(safeName);
   const stem = safeName.slice(0, safeName.length - extension.length);
-  const folder = app.getPath("downloads");
+  const folder = await downloadsFolderForSave();
   for (let attempt = 1; ; attempt++) {
     const path = join(folder, attempt === 1 ? safeName : `${stem} (${attempt})${extension}`);
     try {
@@ -548,7 +659,7 @@ export async function chooseSavePath(
 ): Promise<string | undefined> {
   const extension = extname(suggestedName).slice(1).toLowerCase();
   const options: Electron.SaveDialogOptions = {
-    defaultPath: join(app.getPath("downloads"), suggestedName),
+    defaultPath: await downloadsSaveDialogPath(suggestedName),
     filters: [{ name: translate("dialog.filter.attachment"), extensions: extension ? [extension] : ["*"] }],
     showsTagField: false,
   };
@@ -557,6 +668,66 @@ export async function chooseSavePath(
       ? await dialog.showSaveDialog(mainWindow, options)
       : await dialog.showSaveDialog(options);
   return result.canceled ? undefined : result.filePath || undefined;
+}
+
+async function openUploadFile(path: string): Promise<FileHandle> {
+  const found = await stat(path).catch(() => null);
+  if (found?.isDirectory()) await readFile(path);
+  else if (found && !found.isFile())
+    throw new Error(sourceText("error.backend.attachmentNotRegularFile", { name: basename(path) }));
+  return open(path);
+}
+
+async function readUploadFile(file: FileHandle, size: number): Promise<Uint8Array> {
+  if (size === 0) {
+    const stream = file.createReadStream({ end: ATTACHMENT_LIMITS.fileBytes, autoClose: false });
+    return Buffer.concat(await stream.toArray());
+  }
+  const bytes = Buffer.alloc(size);
+  let length = 0;
+  while (length < size) {
+    const { bytesRead } = await file.read(bytes, length, size - length, null);
+    if (bytesRead === 0) break;
+    length += bytesRead;
+  }
+  return bytes.subarray(0, length);
+}
+
+const readUploadFiles = Effect.fn("AttachmentIpc.readUploadFiles")(function* (
+  paths: readonly string[],
+  otherSizes: readonly number[] = [],
+) {
+  const opened = yield* Effect.forEach(
+    paths,
+    (path) =>
+      Effect.gen(function* () {
+        const file = yield* Effect.acquireRelease(
+          remoteCall(() => openUploadFile(path)),
+          (handle) => remoteCall(() => handle.close()).pipe(Effect.ignore),
+        );
+        const { size } = yield* remoteCall(() => file.stat());
+        return { path, file, size };
+      }),
+    { concurrency: "unbounded" },
+  );
+  yield* remoteDecode(() => assertUploadSizes([...opened.map(({ size }) => size), ...otherSizes]));
+  return yield* Effect.forEach(
+    opened,
+    ({ path, file, size }) =>
+      remoteCall(() => readUploadFile(file, size)).pipe(
+        Effect.map((bytes) => ({ name: basename(path), mimeType: mimeTypeForName(path), bytes })),
+      ),
+    { concurrency: "unbounded" },
+  );
+}, Effect.scoped);
+
+function assertUploadSizes(sizes: readonly number[]): void {
+  if (sizes.some((size) => size > ATTACHMENT_LIMITS.fileBytes)) {
+    throw new Error(sourceText("error.attachment.fileTooLarge"));
+  }
+  if (sizes.reduce((sum, size) => sum + size, 0) > ATTACHMENT_LIMITS.totalBytes) {
+    throw new Error(sourceText("error.attachment.totalTooLarge"));
+  }
 }
 
 const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function* (
@@ -574,22 +745,11 @@ const uploadRemotePaths = Effect.fn("AttachmentIpc.uploadRemotePaths")(function*
       paths.map((path) => basename(path)),
     );
   });
-  const files = yield* Effect.forEach(
-    paths,
-    (path) =>
-      remoteCall(() => readFile(path)).pipe(
-        Effect.map((bytes) => ({
-          name: basename(path),
-          mimeType: mimeTypeForName(path),
-          bytes,
-        })),
-      ),
-    { concurrency: "unbounded" },
-  );
+  const files = yield* readUploadFiles(paths);
   return yield* uploadRemoteFiles(remoteServers, serverId, files);
 });
 
-const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports")(function* (
+export const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports")(function* (
   remoteServers: AttachmentIpcDependencies["remoteServers"],
   serverId: string,
   input: ImportAttachmentsInput,
@@ -603,17 +763,9 @@ const uploadRemoteImports = Effect.fn("AttachmentIpc.uploadRemoteImports")(funct
       ...input.data.map((item) => basename(item.name)),
     ]);
   });
-  const pathFiles = yield* Effect.forEach(
+  const pathFiles = yield* readUploadFiles(
     input.paths,
-    (path) =>
-      remoteCall(() => readFile(path)).pipe(
-        Effect.map((bytes) => ({
-          name: basename(path),
-          mimeType: mimeTypeForName(path),
-          bytes,
-        })),
-      ),
-    { concurrency: "unbounded" },
+    input.data.map((item) => item.bytes.byteLength),
   );
   const files = [
     ...pathFiles,
@@ -633,14 +785,7 @@ function uploadRemoteFiles(
   requestId?: string,
 ) {
   const progressId = files.length === 1 ? requestId : undefined;
-  return remoteDecode(() => {
-    if (files.some((file) => file.bytes.byteLength > ATTACHMENT_LIMITS.fileBytes)) {
-      throw new Error(sourceText("error.attachment.fileTooLarge"));
-    }
-    if (files.reduce((sum, file) => sum + file.bytes.byteLength, 0) > ATTACHMENT_LIMITS.totalBytes) {
-      throw new Error(sourceText("error.attachment.totalTooLarge"));
-    }
-  }).pipe(
+  return remoteDecode(() => assertUploadSizes(files.map((file) => file.bytes.byteLength))).pipe(
     Effect.andThen(
       Effect.forEach(
         files,

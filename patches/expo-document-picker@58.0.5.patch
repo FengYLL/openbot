@@ -1,16 +1,48 @@
 diff --git a/android/src/main/java/expo/modules/documentpicker/DocumentPickerModule.kt b/android/src/main/java/expo/modules/documentpicker/DocumentPickerModule.kt
-index 6ee5e2ddbbb46e501f90b8f376e464b5d74b705c..5cfd3df4f8f869ceba480237270d511691b57082 100644
+index 6ee5e2ddbbb46e501f90b8f376e464b5d74b705c..0da51743a7e85b40a7b0795a4e8bc8cb0761aa4a 100644
 --- a/android/src/main/java/expo/modules/documentpicker/DocumentPickerModule.kt
 +++ b/android/src/main/java/expo/modules/documentpicker/DocumentPickerModule.kt
-@@ -12,6 +12,7 @@ import expo.modules.kotlin.exception.Exceptions
+@@ -10,8 +10,10 @@ import expo.modules.core.utilities.FileUtilities
+ import expo.modules.kotlin.Promise
+ import expo.modules.kotlin.exception.Exceptions
  import expo.modules.kotlin.exception.toCodedException
++import expo.modules.kotlin.functions.Queues
  import expo.modules.kotlin.modules.Module
  import expo.modules.kotlin.modules.ModuleDefinition
 +import kotlinx.coroutines.launch
  import org.apache.commons.io.FilenameUtils
  import java.io.File
  import java.io.FileNotFoundException
-@@ -58,24 +59,28 @@ class DocumentPickerModule : Module() {
+@@ -23,6 +25,7 @@ class DocumentPickerModule : Module() {
+   private val context: Context
+     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+   private var pendingPromise: Promise? = null
++  private var leftForegroundWhilePicking = false
+   private var copyToCacheDirectory = true
+ 
+   override fun definition() = ModuleDefinition {
+@@ -37,8 +40,6 @@ class DocumentPickerModule : Module() {
+         throw DocumentPickerOptionsEmptyListException()
+       }
+ 
+-      pendingPromise = promise
+-      copyToCacheDirectory = options.copyToCacheDirectory
+       val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+         addCategory(Intent.CATEGORY_OPENABLE)
+         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, options.multiple)
+@@ -50,7 +51,10 @@ class DocumentPickerModule : Module() {
+         }
+       }
+       appContext.throwingActivity.startActivityForResult(intent, OPEN_DOCUMENT_CODE)
+-    }
++      pendingPromise = promise
++      copyToCacheDirectory = options.copyToCacheDirectory
++      leftForegroundWhilePicking = false
++    }.runOnQueue(Queues.MAIN)
+ 
+     OnActivityResult { _, (requestCode, resultCode, intent) ->
+       if (requestCode != OPEN_DOCUMENT_CODE || pendingPromise == null) {
+@@ -58,25 +62,45 @@ class DocumentPickerModule : Module() {
        }
  
        val promise = pendingPromise!!
@@ -44,12 +76,28 @@ index 6ee5e2ddbbb46e501f90b8f376e464b5d74b705c..5cfd3df4f8f869ceba480237270d5116
 -          DocumentPickerResult(canceled = true)
 -        )
        }
--
++    }
+ 
 -      pendingPromise = null
++    OnActivityEntersBackground {
++      leftForegroundWhilePicking = pendingPromise != null
      }
++
++    OnActivityEntersForeground {
++      if (leftForegroundWhilePicking) {
++        cancelUnfinishedPick()
++      }
++    }
++  }
++
++  private fun cancelUnfinishedPick() {
++    val promise = pendingPromise ?: return
++    pendingPromise = null
++    promise.resolve(DocumentPickerResult(canceled = true))
    }
  
-@@ -99,34 +104,28 @@ class DocumentPickerModule : Module() {
+   private fun copyDocumentToCacheDirectory(documentUri: Uri, name: String): Uri {
+@@ -99,34 +123,28 @@ class DocumentPickerModule : Module() {
      return Uri.fromFile(outputFile)
    }
  

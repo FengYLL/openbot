@@ -3,15 +3,20 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   bugReportPlatform,
   type Feedback,
   type FeedbackPhone,
+  type FeedbackStatus,
   feedbackIssue,
+  feedbackIssueUrl,
+  feedbackSentIssue,
   parseFeedback,
 } from "@openbot/contracts/feedback";
 import { AGENT_PROVIDERS, settingLinkEvent } from "@openbot/contracts/ipc";
 import { TRANSLATED_LOCALES, translateFor } from "@openbot/i18n";
+import { readFeedbackCardText } from "@openbot/i18n/feedback-card";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -23,6 +28,19 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+
+const SENT_CHECK_MS = 75_000;
+const realSetTimeout = globalThis.setTimeout;
+const sentChecks: (() => void)[] = [];
+Object.defineProperty(globalThis, "setTimeout", {
+  configurable: true,
+  writable: true,
+  value: (handler: (...args: unknown[]) => void, timeout?: number, ...args: unknown[]) => {
+    if (timeout !== SENT_CHECK_MS) return realSetTimeout(handler, timeout, ...args);
+    sentChecks.push(() => handler(...args));
+    return realSetTimeout(() => {}, 0).unref();
+  },
+});
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -39,6 +57,7 @@ const { projectChatMessages } = await import("../apps/mobile/src/features/chat/m
 
 const CALL_MARK = "FEEDBACK-CALL";
 const PERSON = { id: "local", name: "Alex" };
+const MEMBER = { id: "member", name: "Sam" };
 const REFUSAL = "Only a person's message";
 const TURN_MS = 20_000;
 
@@ -53,14 +72,41 @@ const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", f
 let buffer = "";
 let threads = 0;
 let turns = 0;
+let toolCalls = 0;
+let activeTurn = null;
 const waiting = new Map();
+const steered = [];
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
 });
 const log = (entry) => appendFileSync(LOG, JSON.stringify(entry) + "\\n");
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+const callsIn = (text) =>
+  text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
+const inputText = (params) => (params.input || []).map((item) => item.text || "").join("\\n");
+const runCalls = (threadId, turnId, calls, index = 0) => {
+  if (index >= calls.length) return finish(threadId, turnId);
+  const id = "tool-" + ++toolCalls;
+  const { __tool, ...args } = JSON.parse(calls[index][1].replace(/\\\\"/g, '"'));
+  waiting.set(id, { turnId, next: () => runCalls(threadId, turnId, calls, index + 1) });
+  return write({
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId,
+      turnId,
+      callId: "call-" + id,
+      namespace: "openbot",
+      tool: "tool_call",
+      arguments: { name: "openbot." + __tool, arguments: args },
+    },
+  });
+};
 const finish = (threadId, turnId) => {
+  const more = steered.splice(0).flatMap(callsIn);
+  if (more.length > 0) return runCalls(threadId, turnId, more);
+  activeTurn = null;
   const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
   write({ method: "item/completed", params: { threadId, turnId, item } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
@@ -83,31 +129,19 @@ const answer = (message) => {
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
-      const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      const text = inputText(params);
+      activeTurn = turnId;
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
+      const calls = callsIn(text);
       if (!calls.length) return setTimeout(() => finish(params.threadId, turnId), 20);
-      const call = (index) => {
-        if (index >= calls.length) return finish(params.threadId, turnId);
-        const match = calls[index];
-        const id = "tool-" + turnId + "-" + index;
-        const { __tool, ...args } = JSON.parse(match[1].replace(/\\\\"/g, '"'));
-        waiting.set(id, { turnId, next: () => call(index + 1) });
-        return write({
-          id,
-          method: "item/tool/call",
-          params: {
-            threadId: params.threadId,
-            turnId,
-            callId: "call-" + id,
-            namespace: "openbot",
-            tool: "tool_call",
-            arguments: { name: "openbot." + __tool, arguments: args },
-          },
-        });
-      };
-      return call(0);
+      return runCalls(params.threadId, turnId, calls);
+    }
+    case "turn/steer": {
+      if (activeTurn !== params.expectedTurnId)
+        return write({ id: message.id, error: { code: -32600, message: "no active turn to steer" } });
+      steered.push(inputText(params));
+      return write({ id: message.id, result: { turnId: params.expectedTurnId } });
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -205,6 +239,8 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const sent: Feedback[] = [];
 const questionReady = Promise.withResolvers<void>();
 const checkedIssues: number[] = [];
+const statuses = new Map<number, FeedbackStatus>();
+let nextIssue = 9001;
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -215,23 +251,26 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
+  channelRemotePerson: (personId) => personId === MEMBER.id,
   feedbackFacts: { platform: bugReportPlatform(process.platform), version: "0.0.0-e2e", os: "e2e (arm64)" },
   feedback: {
     signedIn: () => true,
-    similar: (title) => Effect.succeed(title === "Search unavailable" ? null : []),
     followUp: (number) =>
       Effect.promise(async () => {
         checkedIssues.push(number);
         await questionReady.promise;
-        return number === 9001 ? { id: 901, question: "frequency" as const } : null;
+        return {
+          followUp: number === 9001 ? { id: 901, question: "frequency" as const } : null,
+          status: statuses.get(number) ?? null,
+        };
       }),
     send: (feedback) =>
       Effect.sync(() => {
         sent.push(feedback);
         return {
           status: "sent" as const,
-          url: "https://github.com/openbot-hub/openbot/issues/9001",
-          number: 9001,
+          url: feedbackIssueUrl(nextIssue),
+          number: nextIssue,
           comment: feedback.sameAs !== null,
         };
       }),
@@ -382,6 +421,7 @@ try {
       feedbackIssue(decoded).body.includes("### Frequency\n\n2 occurrences") &&
       !feedbackIssue(decoded).body.includes("Every time"),
   );
+  pass("A new report does not go to an existing issue", report0?.sameAs === null);
   const sentPhone = report0?.kind === "bug" ? report0.phone : null;
   pass(
     "The phone's accept sends the report with the phone's system, version, device, network and log",
@@ -470,13 +510,6 @@ try {
       reply.frequency === "Every time" &&
       reply.regression === "Yes" &&
       reply.foundBy === "agent",
-  );
-  const searchIndex = toolLogs().length;
-  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: callText("Search unavailable") }, PERSON));
-  const unavailable = await logged("search unavailable", searchIndex);
-  pass(
-    "A failed search does not create an issue or ask for approval",
-    unavailable.text.includes("search_unavailable") && approvals.length === 3 && sent.length === 2,
   );
   for (const [title, verification] of [
     ["Provider returned HTTP 503", "external"],
@@ -568,6 +601,56 @@ try {
   const shown = await logged("show Proactivity", searchStart + settings.length);
   assert.ok(shown.success);
   assert.equal(JSON.parse(shown.text).status, "shown");
+  const placeStart = toolLogs().length;
+  const serverUpdateQueries = [
+    "update server",
+    "update this server now",
+    "server version",
+    "outdated server",
+    "upgrade hosted server",
+    "install server update",
+    "update the VPS",
+    "new version of the server",
+    "update OpenBot version",
+    "update OpenBot app version",
+    "update OpenBot version new models",
+  ];
+  const appUpdateQuery = "install updates automatically";
+  const providerUpdateQuery = "update Claude on the server";
+  await runCauseEffect(
+    agents.sendMessage(
+      {
+        agentId: agent.id,
+        text: `${CALL_MARK} ${[...serverUpdateQueries, appUpdateQuery, providerUpdateQuery]
+          .map((setting) => `<<ARGS${JSON.stringify({ __tool: "show_setting", setting })}ARGS>>`)
+          .join(" ")}`,
+      },
+      PERSON,
+    ),
+  );
+  for (const [index, query] of serverUpdateQueries.entries()) {
+    const match = await logged(query, placeStart + index);
+    assert.ok(match.success, query);
+    const result = JSON.parse(match.text);
+    assert.ok(
+      result.serverPlaces?.some((place: { title: string }) => place.title === "Updates"),
+      query,
+    );
+    assert.equal(result.appNames.computer.Updates.pl, translateFor("pl")("server.settings.updatesTitle"), query);
+  }
+  pass("Questions about the version of a server find Server settings > Updates and its translated names", true);
+  const appUpdate = JSON.parse((await logged(appUpdateQuery, placeStart + serverUpdateQueries.length)).text);
+  pass(
+    "A question about app updates still finds the app setting and no server place",
+    appUpdate.matches[0]?.id === "updates.auto-install" && appUpdate.serverPlaces === undefined,
+  );
+  const providerUpdate = JSON.parse(
+    (await logged(providerUpdateQuery, placeStart + serverUpdateQueries.length + 1)).text,
+  );
+  pass(
+    "A question about a provider on a server still finds Providers",
+    providerUpdate.serverPlaces.some((place: { title: string }) => place.title === "Providers"),
+  );
   const updated = await runCauseEffect(agents.readConversationFor(agent.id, PERSON.id));
   const cards = updated.messages.filter((message) => settingLinkEvent(message)?.settingId === "proactivity.enabled");
   pass("The localized names of Proactivity and Follow-ups find one setting and show one card", cards.length === 1);
@@ -576,6 +659,234 @@ try {
     "The phone offers the same settings link",
     mobile.some((row) => row.id === cards[0]?.id && row.kind === "proactivity-setting"),
   );
+  const idle = () =>
+    waitFor("the turn to end", () =>
+      agents
+        .listQueue(agent.id)
+        .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
+    );
+  const say = (text: string, person = PERSON) =>
+    runCauseEffect(agents.sendMessage({ agentId: agent.id, text }, person));
+  const nextCard = async (label: string, send: () => Promise<unknown>) => {
+    const shownBefore = approvals.length;
+    await send();
+    return waitFor(label, () => approvals[shownBefore]);
+  };
+  const steerDelivered = (text: string) =>
+    waitFor(`${text} to reach the running turn`, () =>
+      agents.listQueue(agent.id).deliveries.some((item) => item.text === text && item.status === "running"),
+    );
+  await idle();
+  const sentBefore = sent.length;
+  for (const [name, surface] of [
+    ["feedback card", "Desktop app"],
+    ["phone feedback card", "Phone app"],
+  ] as const) {
+    const bug = (title: string) =>
+      `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: "send_feedback", kind: "bug", title, text: "It fails.", surface })}ARGS>>`;
+    const index = toolLogs().length;
+    const old = await nextCard(`the ${name}`, () => say(bug(`Old ${name}`)));
+    const memberText = `A member asks about the ${name}.`;
+    await say(memberText, MEMBER);
+    await steerDelivered(memberText);
+    pass(
+      `A message from another member keeps the owner's ${name}`,
+      agents.pendingApproval(old.requestId) !== undefined && toolLogs().length === index,
+    );
+    const answered = database
+      .readConversation(agent.id, original.threadId)
+      .messages.findLast((row) => row.author === "assistant" && row.status === "completed");
+    assert.ok(answered, "The chat has an earlier answer.");
+    await runCauseEffect(
+      agents.setMessageReaction(
+        { agentId: agent.id, messageId: answered.id, emoji: surface === "Phone app" ? "👍" : "❤️" },
+        PERSON,
+      ),
+    );
+    pass(
+      `A reaction from the owner keeps the ${name}`,
+      agents.pendingApproval(old.requestId) !== undefined && toolLogs().length === index,
+    );
+    await runCauseEffect(agents.respondToApproval({ requestId: old.requestId, decision: "decline" }));
+    await logged(`declined ${name}`, index);
+    await idle();
+
+    const again = await nextCard(`the second ${name}`, () => say(bug(`Old ${name}`)));
+    const changed = await nextCard(`the changed ${name}`, () => say(bug(`New ${name}`)));
+    const closed = await logged(`${name} closed by a message`, index + 1);
+    pass(
+      `A message closes the ${name}, sends nothing and tells the agent to follow it`,
+      closed.success &&
+        closed.text.includes('"not_sent"') &&
+        agents.pendingApproval(again.requestId) === undefined &&
+        sent.length === sentBefore,
+      closed.text,
+    );
+    pass(
+      `The agent shows a new ${name} with the changes in the same turn`,
+      changed.command?.includes(`New ${name}`) === true,
+    );
+    await runCauseEffect(agents.respondToApproval({ requestId: changed.requestId, decision: "decline" }));
+    const declined = await logged(`declined changed ${name}`, index + 2);
+    pass(
+      `After Not now on the ${name}, the user can ask for it again`,
+      declined.text.includes("When the user later asks to send it, call send_feedback again"),
+      declined.text,
+    );
+    await idle();
+  }
+
+  const otherIndex = toolLogs().length;
+  const removal = `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: "withdraw_feedback", issue: 9001 })}ARGS>>`;
+  const other = await nextCard("the card of another action", () => say(removal));
+  const unrelatedText = "What does this card do?";
+  await say(unrelatedText);
+  await steerDelivered(unrelatedText);
+  pass(
+    "A message does not close the card of another action",
+    agents.pendingApproval(other.requestId) !== undefined && toolLogs().length === otherIndex,
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: other.requestId, decision: "decline" }));
+  await logged("declined removal", otherIndex);
+  pass("The messages sent no report", sent.length === sentBefore);
+  await idle();
+  nextIssue = 9002;
+  const statusTitle = "Search: no results";
+  const statusIndex = toolLogs().length;
+  const statusCard = await nextCard("the report with a status", () => say(callText(statusTitle)));
+  await runCauseEffect(agents.respondToApproval({ requestId: statusCard.requestId, decision: "accept" }));
+  await logged("report with a status", statusIndex);
+  await idle();
+  const realNow = Date.now;
+  let laterHours = 0;
+  const cardRow = () =>
+    database
+      .readConversation(agent.id, original.threadId)
+      .messages.find((message) => feedbackSentIssue(message)?.number === 9002);
+  const visitWithStatus = async (status: FeedbackStatus, expected: string) => {
+    statuses.set(9002, status);
+    laterHours += 7;
+    Date.now = () => realNow() + laterHours * 3600000;
+    try {
+      await runCauseEffect(
+        agents.readConversationPageFor(agent.id, PERSON.id, { type: "latest" }, 20, undefined, "chat"),
+      );
+      await waitFor(expected, () => cardRow()?.text === expected);
+    } finally {
+      Date.now = realNow;
+    }
+    const card = cardRow();
+    assert.ok(card);
+    return card;
+  };
+  const known = await visitWithStatus(
+    { kind: "known", original: 77 },
+    `Sent to the OpenBot team: ${statusTitle}\nAlready tracked in issue #77`,
+  );
+  const knownRow = projectChatMessages([known])[0];
+  pass(
+    "A duplicate shows its original on the card, and the phone opens the original",
+    isDeepStrictEqual(readFeedbackCardText(known.text), {
+      title: statusTitle,
+      outcome: { kind: "known", original: 77 },
+    }) &&
+      known.itemType === "feedback-sent:9002" &&
+      knownRow?.kind === "notice" &&
+      knownRow.url === feedbackIssueUrl(77),
+  );
+  const reopened = await visitWithStatus({ kind: "open" }, `Sent to the OpenBot team: ${statusTitle}`);
+  pass("A reopened report goes back to Sent", readFeedbackCardText(reopened.text).outcome === null);
+  const done = await visitWithStatus(
+    { kind: "done", version: "0.94.0" },
+    `Sent to the OpenBot team: ${statusTitle}\nDone in OpenBot 0.94.0`,
+  );
+  pass(
+    "A fixed report shows the version and keeps its title",
+    isDeepStrictEqual(readFeedbackCardText(done.text), {
+      title: statusTitle,
+      outcome: { kind: "done", version: "0.94.0" },
+    }),
+  );
+  await idle();
+  const addIndex = toolLogs().length;
+  const added = { __tool: "send_feedback", kind: "bug", title: statusTitle, text: "It is back.", same_as: 9002 };
+  const addCard = await nextCard("the comment on the reopened report", () =>
+    say(`${CALL_MARK} <<ARGS${JSON.stringify(added)}ARGS>>`),
+  );
+  await runCauseEffect(agents.respondToApproval({ requestId: addCard.requestId, decision: "accept" }));
+  await logged("comment on the reopened report", addIndex);
+  await idle();
+  await visitWithStatus({ kind: "open" }, `Sent to the OpenBot team: ${statusTitle}`);
+  const cards9002 = database
+    .readConversation(agent.id, original.threadId)
+    .messages.filter((message) => feedbackSentIssue(message)?.number === 9002);
+  pass(
+    "After a reopen, the older card of the same issue also goes back to Sent",
+    cards9002.length === 2 && cards9002.every((card) => readFeedbackCardText(card.text).outcome === null),
+  );
+  await idle();
+
+  const sendReport = async (issue: number, title: string) => {
+    nextIssue = issue;
+    const index = toolLogs().length;
+    const card = await nextCard(`the report ${issue}`, () => say(callText(title)));
+    sentChecks.length = 0;
+    await runCauseEffect(agents.respondToApproval({ requestId: card.requestId, decision: "accept" }));
+    await logged(`report ${issue}`, index);
+    await idle();
+    return waitFor(`the check of report ${issue}`, () => sentChecks[0]);
+  };
+  const checksOf = (issue: number) => checkedIssues.filter((number) => number === issue).length;
+  const visit = async (afterMs = 0) => {
+    Date.now = () => realNow() + afterMs;
+    try {
+      await runCauseEffect(
+        agents.readConversationPageFor(agent.id, PERSON.id, { type: "latest" }, 20, undefined, "chat"),
+      );
+      await new Promise((done) => setImmediate(done));
+    } finally {
+      Date.now = realNow;
+    }
+  };
+  const outcomeOf = (issue: number) => {
+    const card = database
+      .readConversation(agent.id, original.threadId)
+      .messages.find((message) => feedbackSentIssue(message)?.number === issue);
+    return card ? readFeedbackCardText(card.text).outcome : null;
+  };
+  const original77 = { kind: "known", original: 77 } as const;
+
+  statuses.set(9003, { kind: "open" });
+  const checkSent = await sendReport(9003, "A duplicate that closes at once");
+  await visit();
+  await waitFor("the first visit to check the new report", () => checksOf(9003) === 1);
+  statuses.set(9003, original77);
+  checkSent();
+  await waitFor("the card to change with no visit", () => isDeepStrictEqual(outcomeOf(9003), original77));
+  pass("The card of a new report changes with no visit, also after a visit saw it open", checksOf(9003) === 2);
+
+  statuses.set(9004, { kind: "open" });
+  await sendReport(9004, "A duplicate that closes later");
+  await visit();
+  await waitFor("the first visit to check report 9004", () => checksOf(9004) === 1);
+  statuses.set(9004, original77);
+  await visit(60_000);
+  pass("Visits in the next two minutes share one check", checksOf(9004) === 1);
+  await visit(3 * 60_000);
+  await waitFor("a later visit to change the card", () => isDeepStrictEqual(outcomeOf(9004), original77));
+  pass("A visit after two minutes checks a new open report again", checksOf(9004) === 2);
+
+  statuses.set(9005, { kind: "open" });
+  const checkDeleted = await sendReport(9005, "A report in a chat that the user deletes");
+  await visit(2 * 3600_000);
+  await waitFor("the visit to check report 9005", () => checksOf(9005) === 1);
+  await visit(3 * 3600_000);
+  pass("An open report older than one hour keeps the six-hour limit", checksOf(9005) === 1);
+  await runCauseEffect(agents.deleteAgentHistory(agent.id));
+  checkDeleted();
+  await say("Hello after the deletion.");
+  await idle();
+  pass("The check of a deleted card does nothing", outcomeOf(9005) === null && checksOf(9005) === 1);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
@@ -589,3 +900,4 @@ try {
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }
+process.exit(report.passed ? 0 : 1);

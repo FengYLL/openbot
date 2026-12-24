@@ -14,7 +14,7 @@ import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 import { formatRunDuration } from "@/features/workflows/model/workflow-duration";
 import { stepStatusLabel } from "@/features/workflows/model/workflow-steps";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { CircleCheck, CircleX, LoaderCircle, UserRoundCheck } from "@/shared/ui/icons";
@@ -34,7 +34,7 @@ const RUN_CONNECTOR_WIDTH = 28;
 const CONNECTOR_HEIGHT = 6;
 
 export function RunningRing({ width, height, radius }: { width: number; height: number; radius: number }) {
-  const reduced = useReducedMotion();
+  const reduced = !useLoopingMotion();
   const text = String(useCSSVariable("--openbot-text-primary"));
   const w = width - STROKE;
   const h = height - STROKE;
@@ -83,7 +83,7 @@ export function RunningRing({ width, height, radius }: { width: number; height: 
 export type RunTone = "idle" | "run" | "done";
 
 export function RunConnector({ tone }: { tone: RunTone }) {
-  const reduced = useReducedMotion();
+  const reduced = !useLoopingMotion();
   const text = String(useCSSVariable("--openbot-text-primary"));
   const moving = tone === "run" && !reduced;
   const march = useSharedValue(0);
@@ -124,7 +124,7 @@ export function RunConnector({ tone }: { tone: RunTone }) {
 const SPIN = { from: { transform: [{ rotate: "0deg" }] }, to: { transform: [{ rotate: "360deg" }] } };
 
 function Spinner({ color }: { color: string }) {
-  const reduced = useReducedMotion();
+  const reduced = !useLoopingMotion();
   return (
     <Animated.View
       style={

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { AGENT_PROVIDERS, LIBRARY_FOLDER_LIMITS, libraryFolderPath, STORAGE_LIMITS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -312,6 +312,7 @@ async function startHost(directory: string, withFolders: boolean) {
 
   return {
     agents,
+    sharedRoot: store.sharedRoot,
     mailbox,
     storage,
     libraryFolders,
@@ -1148,6 +1149,45 @@ try {
       !bare.hasFoldersFile(),
     unavailable?.text,
   );
+  const linkedTarget = join(root, "cloud-drive");
+  await mkdir(linkedTarget);
+  await writeFile(join(linkedTarget, "clip.txt"), "clip\n");
+  await symlink(linkedTarget, join(bare.sharedRoot, "Cloud"), "junction");
+  await symlink(join(linkedTarget, "clip.txt"), join(bare.sharedRoot, "clip-link.txt"), "file");
+  await writeFile(join(root, "private.txt"), "private\n");
+  const attachPath = async (name: string, path: string) => {
+    const [result] = await bare.call(name, solo.id, "attach_files_to_response", { paths: [path] }, { direct: true });
+    return result ?? { success: false, text: "" };
+  };
+  const linkedPath = join(bare.sharedRoot, "Cloud", "clip.txt");
+  await symlink(linkedTarget, join(solo.workspacePath, "assets"), "junction");
+  for (const path of [linkedPath, "Shared/Cloud/clip.txt", "assets/clip.txt"]) {
+    const linked = await attachPath("attach through a linked folder with Full access", path);
+    pass(
+      `A Full access agent attaches ${basename(dirname(path))}/clip.txt through the link`,
+      linked.success,
+      linked.text,
+    );
+  }
+  for (const [form, path] of [
+    ["a file that is a link", join(bare.sharedRoot, "clip-link.txt")],
+    ["a path that leaves the linked folder", `${bare.sharedRoot}/Cloud/../private.txt`],
+    ["the real location of the file", join(linkedTarget, "clip.txt")],
+  ] as const) {
+    const refused = await attachPath(`attach ${form}`, path);
+    pass(`A Full access agent does not attach ${form}`, !refused.success, refused.text);
+  }
+  await runCauseEffect(bare.agents.updateAgent({ agentId: solo.id, access: "workspace" }));
+  const confined = await attachPath("attach through a linked folder with Workspace only", linkedPath);
+  pass(
+    "A Workspace only agent does not attach through a linked folder and gets the way to allow it",
+    !confined.success && confined.text.includes("behind a linked folder") && confined.text.includes("under Folders"),
+    confined.text,
+  );
+  await runCauseEffect(bare.agents.updateAgent({ agentId: solo.id, additionalFolders: [linkedTarget] }));
+  const added = await attachPath("attach after the user added the real folder", linkedPath);
+  pass("A Workspace only agent attaches the file after the user adds the real folder", added.success, added.text);
+
   const [unavailableList] = await bare.call("list on a host with no folders", solo.id, "list_library_folders", {});
   pass(
     "With no store list_library_folders is a failed result",

@@ -93,10 +93,6 @@ export function providerIpcHandlers({
         signInPages.forget(provider);
         return runCauseEffect(service.cancelProviderSignIn(provider));
       }),
-      updateProviderCli: payloadHandler(parseManagedProviderId, async (provider) => {
-        await runCauseEffect(providerRuntimes.downloadAndWait(provider));
-        return service.getStatus();
-      }),
       refreshAgentProviders: payloadHandler(optionalPayload(parseRefreshProvidersInput), (input) =>
         runCauseEffect(service.refreshProviders({ automatic: input?.automatic === true })),
       ),
@@ -212,7 +208,7 @@ export function parseProviderApiKeyInput(value: unknown): SetProviderApiKeyInput
   return { provider, key: value.key.trim() };
 }
 
-function parseManagedProviderId(value: unknown): ManagedProviderId {
+export function parseManagedProviderId(value: unknown): ManagedProviderId {
   const provider = parseProviderId(value);
   if (!isManagedRuntimeProvider(provider)) throw new Error("OpenBot does not manage this provider's CLI.");
   return provider;

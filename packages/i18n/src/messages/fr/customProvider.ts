@@ -31,7 +31,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Saisissez un ID de modèle.",
   "customProvider.error.modelIdDuplicate": "Ce fournisseur liste déjà {id}.",
   "customProvider.error.modelIdInvalid":
-    "Cet ID de modèle n’est pas utilisable. Supprimez les espaces, les guillemets et les autres signes de ponctuation.",
+    "Cet ID de modèle n’est pas utilisable. Supprimez les guillemets et les autres signes de ponctuation.",
   "customProvider.error.contextWindowInvalid": "Saisissez un nombre entier de jetons entre {min} et {max}.",
   "customProvider.error.maxOutputInvalid": "Saisissez un nombre entier de jetons entre {min} et {max}.",
   "customProvider.error.maxOutputNeedsWindow": "La sortie maximale nécessite une fenêtre de contexte.",
@@ -269,9 +269,25 @@ export const messages = {
   "customProvider.list.label": "Points de terminaison personnalisés",
   "customProvider.list.apiKeySaved": "Clé API enregistrée",
   "customProvider.list.runsOn": "S’exécute avec {name}",
+  "customProvider.list.tooManyModels":
+    "Un point de terminaison ne peut pas avoir plus de {max} modèles. Modifiez celui-ci et retirez les modèles dont vous n’avez pas besoin.",
   "customProvider.list.editLabel": "Modifier {name}",
   "customProvider.list.deleteLabel": "Supprimer {name}",
   "customProvider.list.confirmTitle": "Supprimer {name} ?",
   "customProvider.list.confirmDescription":
     "Sa clé API est effacée, ses modèles disparaissent du sélecteur, et tout agent qui en utilise un revient à un modèle par défaut.",
+  "customProvider.unreadable.unnamed": "Point de terminaison sans nom",
+  "customProvider.unreadable.summary": "Lecture impossible : {names}",
+  "customProvider.unreadable.description":
+    "OpenBot ne peut pas lire ce point de terminaison enregistré, donc les agents ne peuvent pas utiliser ses modèles. Supprimez-le, puis ajoutez-le de nouveau.",
+  "customProvider.unreadable.confirmDescription":
+    "Son adresse, ses modèles et sa clé API enregistrés sont supprimés. Vous ne pouvez pas annuler cette action.",
+  "customProvider.unreadableList.title": "Points de terminaison enregistrés illisibles",
+  "customProvider.unreadableList.description":
+    "OpenBot ne peut pas lire le fichier de vos points de terminaison enregistrés, donc les agents ne peuvent pas utiliser leurs modèles. Commencez une nouvelle liste, puis ajoutez de nouveau vos points de terminaison. OpenBot conserve l’ancien fichier.",
+  "customProvider.unreadableList.start": "Commencer une nouvelle liste",
+  "customProvider.unreadableList.confirmTitle": "Commencer une nouvelle liste ?",
+  "customProvider.unreadableList.confirmDescription":
+    "La nouvelle liste est vide : vous devez ajouter de nouveau vos points de terminaison et leurs clés API. OpenBot conserve l’ancien fichier.",
+  "customProvider.unreadableList.failed": "Impossible de commencer une nouvelle liste.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -20,7 +20,7 @@ import {
 } from "@openbot/contracts/extension-sign-in";
 import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
-import { parseHostedServerClaim } from "@openbot/contracts/hosted-servers";
+import { parseHostedServerClaim, type RedeemHostedServerClaimInput } from "@openbot/contracts/hosted-servers";
 import type {
   AvatarColor,
   AvatarImageInput,
@@ -85,6 +85,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { AccountAccessTokens, isAccountAccessTokenExpired } from "@openbot/team-client/account-access-token";
 import { ListedOwnerTransfers } from "@openbot/team-client/listed-owner-transfers";
+import { inviteEmailRateLimitedText, parseRetryAfterSeconds } from "@openbot/team-client/remote-directory";
 import { referenceFrom, safeReference } from "@openbot/user-errors";
 import { Deferred, Duration, Effect, Exit, type Layer, Result, Schema, Semaphore } from "effect";
 import { createLocalJWKSet, type JWTPayload, jwtVerify } from "jose";
@@ -1974,7 +1975,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           body: JSON.stringify(input),
         },
         decodeVoid,
-      );
+      ).pipe(Effect.mapError(inviteEmailFailure));
     },
     (operation) => this.#owned(operation),
   ).bind(this);
@@ -2518,9 +2519,10 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       CentralAuthOperationError,
       CentralAuthTransport
     > {
+      const input: RedeemHostedServerClaimInput = { claim, acceptsAnyServerName: true };
       const redeemed = yield* this.#requestEffect(
         "/v2/hosting/claims/redeem",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ claim }) },
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) },
         (value) => {
           const parsed = parseHostedServerClaim(value);
           if (!parsed) throw new Error("Invalid hosted server claim.");
@@ -3263,7 +3265,7 @@ function isMissingRoute(error: unknown): boolean {
   );
 }
 
-class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
+export class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   status: Schema.Number,
   code: Schema.String,
   message: Schema.String,
@@ -3456,17 +3458,18 @@ function isDefinitiveEmailCodeRequestFailure(error: unknown): boolean {
   return DEFINITIVE_EMAIL_CODE_REQUEST_FAILURES.has(error.code);
 }
 
-function parseRetryAfterSeconds(value: string | null): number | undefined {
-  if (value === null) return undefined;
-  const trimmed = value.trim();
-  if (/^\d+$/u.test(trimmed)) {
-    const seconds = Number.parseInt(trimmed, 10);
-    return seconds > 0 ? seconds : undefined;
-  }
-  const retryAt = Date.parse(trimmed);
-  if (!Number.isFinite(retryAt)) return undefined;
-  const seconds = Math.ceil((retryAt - Date.now()) / 1_000);
-  return seconds > 0 ? seconds : undefined;
+function inviteEmailFailure(error: CentralAuthOperationError): CentralAuthOperationError {
+  const cause = error.cause;
+  if (!(cause instanceof AuthApiError) || cause.code !== "email_delivery_rate_limited") return error;
+  return new CentralAuthOperationError({
+    cause: new AuthApiError(
+      cause.status,
+      cause.code,
+      inviteEmailRateLimitedText(cause.retryAfterSeconds),
+      cause.retryAfterSeconds,
+      cause.reference,
+    ),
+  });
 }
 
 function errorMessage(error: unknown, fallback: string): string {

@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "אפשר ל-Chrome לעבור דרך חומת האש.",
   "extension.signIn.connected": "מחובר ל-OpenBot",
   "extension.home.settings": "הגדרות",
+  "extension.chat.queued": "בתור",
+  "extension.chat.sendNowFailed": "לא ניתן לשלוח את ההודעה עכשיו. הסוכן יקבל אותה כשיסיים.",
   "extension.browser.shareTabs": "שיתוף לשוניות דפדפן",
   "extension.browser.shareTabsDescription":
     "אפשר לסוכנים לראות כותרות וכתובות של לשוניות פתוחות ללא פרמטרים של שאילתה, ולבקש אישור לפני שימוש בלשונית.",
+  "extension.browser.action.select": "בחירת אפשרות ב-{detail}",
   "extension.signIn.withApp": "שליחה לאפליקציות OpenBot שלי",
   "extension.signIn.appDescription": "נשלח בקשת התחברות ל-OpenBot במחשב ובטלפון שלך.",
   "extension.signIn.email": "אימייל",
@@ -29,6 +32,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "תוקף הבקשה פג",
   "extension.signIn.expiredBody": "אף אחד לא השיב תוך 5 דקות. אף אחד לא התחבר.",
   "extension.signIn.rateLimited": "יותר מדי בקשות התחברות. יש לנסות שוב בעוד {minutes} דק׳.",
+  "extension.signIn.appHint":
+    "רק אפליקציות OpenBot שמשתמשות באימייל שהקלדת מקבלות את הבקשה. ב-OpenBot יש לבדוק את האימייל בהגדרות ← פרופיל. אם בקשות ההתחברות מושהות שם, יש ללחוץ על הפעלה מחדש.",
   "extension.obsidian.open": "פתיחת צ׳אט",
   "extension.obsidian.ask": "שאלה על הטקסט שנבחר",
   "extension.obsidian.service": "כתובת URL של שירות החשבונות",

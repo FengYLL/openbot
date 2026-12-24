@@ -3,10 +3,11 @@ import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { Stack, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
-import { Typography } from "heroui-native";
+import { Button, Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
 import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { requestComposerFocus, requestComposerText } from "@/features/chat/model/composer-requests";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
@@ -19,8 +20,10 @@ import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { Plus } from "@/shared/ui/icons";
+import { chatSkillsQuery } from "../model/agent-skills-query";
 
 const CHAT_ROUTE = "chat/[agentId]";
+const READ_ONLY_ROW_STEP = 200;
 
 export function CreateSkillAction({ agent }: { agent: MobileAgent }) {
   const { t } = useText();
@@ -82,6 +85,7 @@ export function AgentSkills({
   const { t } = useText();
   const workspace = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
+  const chatSkillsKey = chatSkillsQuery(useQueryScope(), agent.serverId, agent.id, workspace.loadAgentSkills).queryKey;
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
@@ -99,7 +103,10 @@ export function AgentSkills({
         const text = currentText();
         showFailureAlert(cause, "agent", failure, text.errorMessage(cause, text.t("mobile.agent.menu.actionFailed")));
       })
-      .finally(() => setBusy((current) => withoutItem(current, skill.skillId)));
+      .finally(() => {
+        setBusy((current) => withoutItem(current, skill.skillId));
+        void queryClient.invalidateQueries({ queryKey: chatSkillsKey, exact: true });
+      });
   }
 
   function setEnabled(skill: InstalledSkill, enabled: boolean) {
@@ -195,7 +202,8 @@ export function AgentSkills({
   }
 
   const managed = skills.filter((skill) => manage && skill.origin !== "workspace");
-  const readOnly = skills.filter((skill) => !managed.includes(skill));
+  const readOnly = skills.filter((skill) => !manage || skill.origin === "workspace");
+  const [readOnlyRows, setReadOnlyRows] = useState(READ_ONLY_ROW_STEP);
   return (
     <>
       {managed.map((skill) => (
@@ -212,7 +220,7 @@ export function AgentSkills({
       ))}
       {readOnly.length || !skills.length ? (
         <SettingsSection>
-          {readOnly.map((skill) => (
+          {readOnly.slice(0, readOnlyRows).map((skill) => (
             <SettingsRow key={skill.skillId} supportingText={skillMeta(skill, t, true)}>
               <Typography.Paragraph numberOfLines={1}>{skill.name}</Typography.Paragraph>
               <SkillDescription skill={skill} />
@@ -226,6 +234,15 @@ export function AgentSkills({
             </SettingsRow>
           ) : null}
         </SettingsSection>
+      ) : null}
+      {readOnly.length > readOnlyRows ? (
+        <Button
+          variant="secondary"
+          className="self-center"
+          onPress={() => setReadOnlyRows((rows) => rows + READ_ONLY_ROW_STEP)}
+        >
+          <Button.Label>{t("mobile.marketplace.loadMore")}</Button.Label>
+        </Button>
       ) : null}
     </>
   );

@@ -26,8 +26,8 @@ export async function routeProviderDefault(
     throw new HttpError(400, sourceText("error.team.providerDefaultUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
-  const visible = (current: ProviderDefaultSetting): ProviderDefaultSetting =>
-    isPeerHiddenProvider(current.provider, context.protocol) ? { provider: null, model: null } : current;
+  const visible = ({ provider, model }: ProviderDefaultSetting) =>
+    isPeerHiddenProvider(provider, context.protocol) ? { provider: null, model: null } : { provider, model };
   if (url.pathname === PROVIDER_DEFAULT_ROUTES.settings) return json(200, visible(await runCauseEffect(setting.get())));
   if (!isAgentProvider(body.provider) || isPeerHiddenProvider(body.provider, context.protocol))
     throw new HttpError(400, "Unknown provider.");

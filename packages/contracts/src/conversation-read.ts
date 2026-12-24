@@ -22,6 +22,7 @@ import { DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX } from "./ipc-dashboard-pages";
 import { MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX } from "./marketplace-suggestion-events";
 import { SETTING_LINK_ITEM_TYPE_PREFIX } from "./setting-links";
 import { SKILL_EVENT_ITEM_TYPE_PREFIX } from "./skill-conversation-events";
+import { USAGE_READING_ITEM_TYPE } from "./usage-reading-events";
 
 export const READ_EXCLUDED_ITEM_TYPES = [
   "commentary",
@@ -38,6 +39,7 @@ export const READ_EXCLUDED_ITEM_TYPES = [
   "agent_attachment",
   AGENT_EXCHANGE_ITEM_TYPE,
   CONTEXT_RESET_ITEM_TYPE,
+  USAGE_READING_ITEM_TYPE,
 ] as const;
 
 export const READ_EXCLUDED_ITEM_TYPE_PREFIXES = [

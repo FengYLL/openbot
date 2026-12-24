@@ -12,6 +12,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "החשבון המחובר השתנה בזמן רישום השרת הזה.",
   "error.auth.hostCredentialUnavailable": "פרטי הגישה של המארח המרוחק אינם זמינים. יש לרשום את המארח שוב.",
   "error.auth.codeNotVerified": "לא ניתן היה לאמת את קוד ההתחברות.",
+  "error.auth.earlierCodeExpired": "תוקף הקוד הזה פג. יש להשתמש בקוד מהודעת הדוא״ל החדשה ביותר.",
   "error.auth.serviceError": "שירות החשבון החזיר שגיאה.",
   "error.auth.serviceUnreachable": "OpenBot לא הצליח להגיע לשירות החשבון. יש לבדוק את החיבור ולנסות שוב.",
   "error.auth.serviceTimeout": "שירות החשבון לא הגיב בזמן. יש לנסות שוב.",

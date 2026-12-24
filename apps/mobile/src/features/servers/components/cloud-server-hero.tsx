@@ -15,7 +15,7 @@ import { useCSSVariable } from "uniwind";
 import { useServerPlush } from "@/features/servers/model/server-plush";
 import { hexColor, withAlpha } from "@/features/settings/model/credit-pack-look";
 import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
 
 const CONTENT_SPACE = 104;
@@ -81,7 +81,7 @@ export function CloudServerBackdrop({
   space?: number;
   layer?: CloudBackdropLayer;
 }) {
-  const still = useReducedMotion();
+  const still = !useLoopingMotion();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const blue = String(useCSSVariable("--openbot-credit-basic"));
   const white = String(useCSSVariable("--openbot-credit-card-light"));

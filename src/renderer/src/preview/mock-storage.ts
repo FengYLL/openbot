@@ -11,6 +11,7 @@ import {
   FILES_BREAKDOWN,
   FILES_CHIEF_BREAKDOWN,
   FILES_CONVERSATIONS,
+  FILES_GAME_ENGINE_BYTES,
   FILES_REMOVABLE_RUNTIMES,
   FILES_ROWS,
   FILES_WORKFLOW_ROWS,
@@ -37,6 +38,7 @@ export function createMockStorage(
   let files = structuredClone([...FILES_ROWS, ...FILES_WORKFLOW_ROWS]);
   let breakdown = structuredClone(FILES_BREAKDOWN);
   let removableRuntimes = structuredClone(FILES_REMOVABLE_RUNTIMES);
+  let gameEngineBytes = FILES_GAME_ENGINE_BYTES;
   let libraryFolders = structuredClone(EMPTY_LIBRARY_FOLDERS);
 
   const usage = (input: GetStorageUsageInput): StorageUsage => {
@@ -100,6 +102,13 @@ export function createMockStorage(
       breakdown = breakdown.map((row) => (row.category === "runtimes" ? { ...row, bytes: row.bytes - bytes } : row));
       removableRuntimes = { bytes: 0, providers: [] };
       return structuredClone(removableRuntimes);
+    },
+    getGameEngineBytes: async () => gameEngineBytes,
+    removeGameEngine: async () => {
+      const removed = gameEngineBytes;
+      gameEngineBytes = 0;
+      breakdown = breakdown.map((row) => (row.category === "runtimes" ? { ...row, bytes: row.bytes - removed } : row));
+      return gameEngineBytes;
     },
   };
 }

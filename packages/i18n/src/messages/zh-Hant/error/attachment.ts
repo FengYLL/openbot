@@ -10,6 +10,7 @@ export const messages = {
   "error.attachment.totalTooLarge": "附件總大小超過 250 MB 的上限。",
   "error.attachment.unavailable": "此檔案已不可用。",
   "error.attachment.noApp": "這台電腦上沒有應用開啟此檔案。請先下載，然後在檔案管理器中開啟。",
+  "error.attachment.downloadsUnavailable": "OpenBot 找不到或無法建立你的「下載」資料夾。請檢查該資料夾，然後重試。",
   "error.attachment.tooMany": "最多選擇 {limit} 個檔案。",
   "error.attachment.mediaUnsupported": "該伺服器不支援 MP3 或 MOV 附件。請在主機上更新 OpenBot 後重試。",
   "error.attachment.emlUnsupported": "該伺服器不支援 EML 附件。請在主機上更新 OpenBot 後重試。",

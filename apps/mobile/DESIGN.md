@@ -133,6 +133,14 @@ threads of that agent.
   A completed, read thread shows “Done” in muted text. The “more” link also uses muted text.
 - A title that the model still names shows the thinking shine. The new title fades in.
 - The threads of one agent show its picture beside the big title. Neither screen shows the server name.
+- The order of the agents and threads stays the same while the screen is open, so a row cannot move
+  under the finger just before a tap (`features/workspace/components/use-held-order.ts`). The status,
+  time and unread marks stay live. The list takes the order when its threads, unread replies and
+  requests are loaded. It sorts again when the user comes back to the screen or the app, and after a
+  reconnect. A new thread goes below the threads of its agent. A thread that arrives or leaves waits
+  while a finger is on the list or the list scrolls.
+- The thread menu in the chat header keeps its order in the same way while the chat is open. It sorts
+  again when the user comes back to the chat or opens a different thread.
 - The rows move with `LinearTransition` on the UI thread.
 - The + of all threads opens the agent search sheet (`new-task`); an agent opens its draft thread, the
   same page as "New thread" in the agent chat. The + of one agent opens that draft thread directly.
@@ -152,7 +160,10 @@ into the menu. Android shows the categories as one more group of the menu, not a
 Android menu draws a sub-menu as a layer under its row, which runs off the screen above a bottom field.
 The Android menu opens above a button in the lower half of the screen and fits its height to the room
 there. Each filter that is set shows as a token in the field, and a tap on a token removes it. A filter or a query turns the overview into one grouped list in place;
-there is no results overlay. A close button comes in beside the field while it has focus or text.
+there is no results overlay. The skills that the server keeps in its own library, and that the catalog
+does not have, are a group above that list ("Skills on this server") with six rows and See all. They have no
+category, so a category filter hides them. A tap opens
+the agent choice at once, because the host sends no page for them. A close button comes in beside the field while it has focus or text.
 
 A listing opens as one sheet with a nested stack. The first page shows the listing as the desktop
 page does: one header card on the listing's gradient (`ListingGradient`, the still colours of the
@@ -162,6 +173,19 @@ installs. A skill opens the agent choice as the next page, and an app that asks 
 sign-in opens its connect page; each page has its own `SheetSaveAction`. The arrow on an example request is the desktop Try: it puts the request
 (a skill keeps its `@[name](skill:id)` marker) in an agent's message field and the chat replaces the
 sheet, as Agent info > Skills does for a new skill. Several agents that can use it are a native menu.
+
+## Files in a chat message
+
+Two or more images in a message show as one card stack (`ChatImageGallery`), and two or more videos
+and documents as another (`ChatFileStack`). Both use `ChatCardStack`, so the size, the swipe and the
+motion are the same. One file keeps its own card. An audio file always keeps its player.
+
+- A video cover shows its first frame, a play button, the name, the length and the size. A document
+  cover shows a page in the color of its type (`FILE_TONE_COLORS`), the name and the size.
+- A cover has one control: download, a progress ring with a stop button, or retry. A file over
+  10 MB waits for a tap, unless automatic download is on. Its cover has no picture until then.
+- The count under the stack opens the gallery page (`image-gallery-screen.tsx`). It has the
+  same covers in a grid, and a native menu with Download all, Save all to Files and Share all.
 
 ## Wide windows and foldables
 
@@ -235,10 +259,16 @@ layout as an iPad.
   stack reports. The bars start at `useBarTop()` (at least 20 pt from the top edge), and the
   large-title screens pad their content themselves (`scroll.ownsInset`, as on Android), so the
   caption stays below the scroll edge effect. Without the vertical bar nothing changes.
-- Phones stay in portrait. A display with a smallest width of 600 dp or more rotates: the iPad by its
-  Info.plist, an Android tablet or an open foldable by `plugins/with-android-large-screen-rotation.js`.
-  The plugin removes the portrait lock of `MainActivity` and locks portrait again while the display
-  (not the window) is narrower than 600 dp, also after a fold or unfold.
+- Phones use portrait except in the agent browser, its tabs, and its help. Those routes follow the
+  system orientation. A landscape phone keeps the browser at full width without the chat pane.
+  Tabs and Help use native form sheets in both orientations. In landscape they open from the
+  bottom at 70% height. Keep a visible way to dismiss Help in landscape. The iPhone can hide
+  the grabber in compact height. On Android, the native stack showed no grabber in the Pixel 9
+  Release test. Close replaces Back in the same header position. Back returns in portrait.
+  Tabs keeps the address field on the same screen when the phone rotates.
+- The iPad and Android displays with a smallest width of 600 dp or more can rotate across the app.
+  The Android activity maps portrait requests to the display policy in
+  `plugins/with-android-large-screen-rotation.js` and applies it again after a fold or unfold.
 - Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad, an Android
   foldable and an Android tablet in both orientations, and a standard iPhone and Android phone,
   which must not change.
@@ -384,7 +414,10 @@ PIN page, keeps the opaque native header. A page that puts a `Stack.SearchBar` i
 audit log) sets `androidNativeHeader`, because the custom header cannot draw it. Before Android 12, and at the top of a sheet with no header, the
 content fades into a 32 dp masked `bg-sheet` layer below the opaque header.
 The fade follows the same rule as the iOS blur. A sticky custom header, such as search, uses the opaque `bg-sheet` color. Chat and drawer
-edges keep their canvas effect.
+edges keep their canvas effect. On Android the chat header sets `androidBarCover`: the chat background
+color covers the status bar fully and the header buttons at 88%, then fades out, so old messages
+almost do not show between the buttons. The status lines above the message box ("Checking for new messages",
+"Reconnecting") are a `bg-control` capsule, because messages and the backdrop pass behind them.
 
 The values belong to `packages/brand/src/tokens.css` and `tokens-native.css`; `global.css` only
 maps them to utilities. Do not copy these hex values into components.
@@ -475,6 +508,67 @@ preview follows every setting, the text size too, so add a new appearance settin
 the preview when it changes how a chat looks. The preview and the tabs scroll with the page: a
 sticky header would stick under the native bar.
 
+### Language scene
+
+Settings › Language shows a scene of the selected language (`LanguageScene`) on the bottom edge of the
+sheet. It moves while the sheet is open. On a language change, the scene goes down and the next one
+comes up.
+
+Each scene shows a place of today where people speak the language, such as Dubai with the Burj Khalifa
+and the metro, or Seoul with its bridge fountain. Do not show the past: no historical ships, costumes
+or machines. An old building is fine when it stands in the city today.
+
+Keep a scene calm. It has one main movement and at most one quiet second one, next to slow water. Give
+each scene its own composition. Do not make a new scene from the layout of another one.
+
+A scene is a list of layers from back to front in `features/settings/model/language-scene-art.ts`. A
+layer has its pictures (`assets/language-scenes`, WebP with a transparent background; two or more
+pictures make a walk or a wing beat), a box in shares of the stage width, a delay, one motion and the
+places where it shows. `features/settings/model/language-scene-motion.ts` has all motions as one pure
+function of the time. A new app language needs its own list.
+
+The scene takes no touches and has no text, and screen readers skip it. The page content has free
+space of the same height at its end, so large text scrolls clear of the scene. With reduced motion,
+the scene stands still, fades in and out, and nothing falls. Turn a picture only in 2D (`rotate`,
+`scaleX`): a 3D turn can change the order of the layers on iOS.
+
+### Low power mode
+
+Settings › Low power mode (`features/low-power`) reduces the parts of the app that use the battery. It
+starts at 15% or less when the phone does not charge, or while the battery saver of the phone is on. It
+stops on the charger, 5% above the start level, or when the battery saver goes off. The 5% keep it from
+switching on and off around the start level. iOS gives the battery level in steps of 5%.
+
+- Each part has a switch: animations, loading chats ahead, large files, background refresh and reply
+  haptics. New code that uses the battery without a tap from the user reads `useLowPowerReduces` or
+  `lowPowerReduces`. The mode never changes a
+  setting that the user saved, and it does not touch notifications, messages, calls or agents.
+- Animations means only motion that repeats by itself: agent faces, working dots, the thinking shine,
+  reply typing, spinners, backdrops, the voice aurora and glows. A new loop reads `useLoopingMotion` or
+  `useLoopingMotionPreference`. Motion that the user starts stays: swipes, the drawer, sheets, screen
+  changes, layout changes and presses. So the mode does not change `useReducedMotion`, HeroUI or
+  `ReducedMotionConfig`, and it must not look like Reduce Motion.
+- With animations reduced, a page of an agent in the backdrop is not shown, because the app cannot
+  stop its motion. Its base color shows.
+- The block at the top of Home tells that the mode is on (`LowPowerBlock`). It has the look and the
+  place of the update block, and the update block waits for it. It stays until the user taps OK or Keep
+  full power, and it does not come back at the next start of the app. Keep full power lasts until the
+  battery is charged or the battery saver is off, and 12 hours at most. "Back to full power" closes after 4 seconds, and shows
+  only when the user saw the first block. A change that the user makes in Settings shows no block.
+- This is an exception to the rule for the state Done ("No toast or badge"): the phone makes this
+  change, not the user.
+- A build without the `ExpoBattery` native module does not show the setting.
+
+### Proactivity
+
+Settings › Proactivity has the tabs, the pictures and the order of the desktop page: the main switch,
+then Topics, Follow-ups, Alerts and Sources (`ProactivityTabs`). A tab that is not selected shows only
+its icon. The selected tab shows its icon and its name, as the desktop tabs do in a narrow window. The
+names of all four tabs do not fit on a phone in every language. The selected tab is wider through
+`flexGrow` only: React Native keeps the first `flexBasis` of a view and ignores a later change, so a
+tab that changes its basis collapses. A private alert opens the Follow-ups tab for its server. A follow-up opens in its row. All open, History, Servers and
+Primary agent are inner pages of the sheet.
+
 ### Backdrop
 
 The backdrop of Settings › Appearance (`features/settings/model/chat-backdrop.ts`) is the desktop
@@ -502,6 +596,11 @@ window backdrop in the Ambient look: a quiet layer, not a wallpaper.
 - An agent page (`set_backdrop`) shows in a web view with no touches. A build without the web view
   module does not offer it. The phone keeps the newest page of the open chat's agent, and deletes it
   at sign-out and when its server goes.
+- An agent page can bring two bubble colors. The color of the reader's messages follows the Bubble
+  style. The color of agent replies is always a tint on the surface color, 30% in the dark theme and
+  22% in the light theme, as on the desktop, so the text of a reply keeps its colors
+  (`useBackdropReplyFill`). With See-through bubbles, the tint is translucent. Tables and cards out of
+  a bubble keep the control fill.
 - Bubbles are solid by default: the see-through fill of a bubble with no color (the control fill at
   60%) and of another member (their color at 22%) is mixed onto the chat background or the backdrop
   base, so nothing shows through it and a chat with no backdrop looks as before. The card of a table

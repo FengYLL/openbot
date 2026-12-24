@@ -109,6 +109,23 @@ const SWEDISH_OWN_WORDS: ReadonlySet<string> = new Set([
   "hur",
 ]);
 
+const WORDS_ALSO_ENGLISH: ReadonlySet<string> = new Set([
+  "a",
+  "at",
+  "come",
+  "do",
+  "for",
+  "i",
+  "in",
+  "is",
+  "no",
+  "on",
+  "see",
+  "so",
+  "to",
+  "v",
+]);
+
 const LATIN_LANGUAGES: readonly {
   language: SpeechLanguage;
   words: ReadonlySet<string>;
@@ -564,18 +581,42 @@ function writtenInPersian(text: string, letters: number): boolean {
   return persianOnly > arabicOnly && persianOnly / letters > 0.02;
 }
 
+interface LanguageGuess {
+  language: SpeechLanguage;
+  score: number;
+  isClear: boolean;
+}
+
 function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage | null {
   const lower = text.toLowerCase();
   const words = lower.match(/\p{L}+/gu) ?? [];
+  const otherFallbackWords = LATIN_LANGUAGES.find(({ language }) => language === fallback && language !== "en")?.words;
+  const guesses = LATIN_LANGUAGES.map(
+    ({ language, words: known, letters, sharedWords, ownWords, ownLetters }): LanguageGuess => {
+      const knownWords = words.filter((word) => known.has(word));
+      const letterCount = letters ? count(lower, letters) : 0;
+      let score = knownWords.length + 2 * letterCount;
+      const anchored = ownWords
+        ? Boolean(ownLetters?.test(lower)) || words.some((word) => ownWords.has(word))
+        : score > 0;
+      if (anchored && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
+      const unclearWords = language === "en" ? otherFallbackWords : WORDS_ALSO_ENGLISH;
+      const isClear = letterCount > 0 || knownWords.some((word) => !unclearWords?.has(word));
+      return { language, score, isClear };
+    },
+  );
+  const clearLanguage = highestGuess(
+    guesses.filter(({ isClear }) => isClear),
+    fallback,
+  );
+  if (clearLanguage === null || clearLanguage === "en" || clearLanguage === fallback) return clearLanguage;
+  return highestGuess(guesses, fallback);
+}
+
+function highestGuess(guesses: readonly LanguageGuess[], fallback: SpeechLanguage): SpeechLanguage | null {
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters, sharedWords, ownWords, ownLetters } of LATIN_LANGUAGES) {
-    let score = words.filter((word) => known.has(word)).length;
-    if (letters) score += 2 * count(lower, letters);
-    const anchored = ownWords
-      ? Boolean(ownLetters?.test(lower)) || words.some((word) => ownWords.has(word))
-      : score > 0;
-    if (anchored && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
+  for (const { language, score } of guesses) {
     if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
       best = language;
       bestScore = score;

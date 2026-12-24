@@ -1,5 +1,6 @@
 import type {
   ChannelPreview,
+  ChannelSideThread,
   ChannelSummary,
   ClientAgentSummary,
   ServerNotificationLevel,
@@ -11,6 +12,7 @@ export interface ChannelNotificationContent {
   title: string;
   body: string;
   channelId: string;
+  sideThreadId?: string;
   agentId: string;
 }
 
@@ -64,7 +66,12 @@ export function channelReplyNotifications(
         : (options.redact && plainPreview(options.redact(reply.text))) ||
           options.translate("notification.channelMessage");
     const title = options.translate("notification.channelTitle", { agent: agent.name, channel: channel.name });
-    return [{ title, body, channelId: channel.id, agentId }];
+    const parentId = channel.parentChannelId;
+    return [
+      parentId
+        ? { title, body, channelId: parentId, sideThreadId: channel.id, agentId }
+        : { title, body, channelId: channel.id, agentId },
+    ];
   });
 }
 
@@ -75,4 +82,46 @@ export function channelForThread(
   if (threadId === null) return null;
   const channel = channels.find((candidate) => candidate.threads?.some((thread) => thread.threadId === threadId));
   return channel ? { id: channel.id, name: channel.name } : null;
+}
+
+export function eventChannelIn(
+  channels: readonly ChannelSummary[],
+  threadId: string | null,
+): AgentNotificationChannel | null {
+  const found = channelForThread(channels, threadId);
+  const parentId = channels.find((channel) => channel.id === found?.id)?.parentChannelId;
+  const parent = channels.find((channel) => channel.id === parentId);
+  return found && parent ? { id: parent.id, name: parent.name, sideThreadId: found.id } : found;
+}
+
+export function withSideThreadSummaries(
+  channels: readonly ChannelSummary[],
+  sideThreads: readonly ChannelSideThread[],
+): ChannelSummary[] {
+  const parents = new Map(channels.map((channel) => [channel.id, channel] as const));
+  return [
+    ...channels,
+    ...sideThreads.flatMap((thread) => {
+      const parent = parents.get(thread.parentChannelId);
+      return parent ? [sideThreadSummary(parent, thread)] : [];
+    }),
+  ];
+}
+
+export function sideThreadSummary(parent: ChannelSummary, thread: ChannelSideThread): ChannelSummary {
+  const { id, parentChannelId, title, archived, createdAt } = thread;
+  const { unreadCount, activeTasks, openTasks, lastMessage, threads } = thread;
+  return {
+    ...parent,
+    id,
+    name: title,
+    archived,
+    createdAt,
+    parentChannelId,
+    unreadCount,
+    activeTasks,
+    openTasks,
+    lastMessage,
+    threads,
+  };
 }

@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { ProbeOptions, ProbeRequest, ProbeSession } from "./wallet-token-reads-worker";
 
 const run = promisify(execFile);
@@ -121,11 +122,11 @@ async function startProbe(): Promise<Unstable_DevWorker> {
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
-  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql());
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
-  await wrangler(["d1", "migrations", "apply", "openbot-hosts", "--local", "--persist-to", state, "-c", config]);
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-hosts" });
   const active = join(work, "host.sql");
   await writeFile(
     active,
@@ -236,8 +237,12 @@ async function walletOnCachesAndPurges(probe: Probe) {
   for (const reads of ["replica", "request"] as const) {
     const live = await probe({ ...wallet("on"), hostPrimary: true }, { op: "credits-state", userId, reads });
     check(
-      `the ${reads} wallet read uses the host primary when a cached membership is stale`,
-      live.ok && sessionsOf(walletReads(live)).join() === "primary" && servers(live).join() === "h-current:owner",
+      reads === "replica"
+        ? "the replica wallet read skips a stale cached membership, and reads the host primary when the host replica lags"
+        : "the request wallet read uses the host primary when a cached membership is stale",
+      live.ok &&
+        sessionsOf(walletReads(live)).join() === (reads === "replica" ? "replica,primary" : "primary") &&
+        servers(live).join() === "h-current:owner",
       { servers: live.value, reads: walletReads(live) },
     );
   }

@@ -294,7 +294,7 @@ export class HermesImportService {
             return revision;
           }).pipe(Effect.uninterruptible);
           yield* this.skills
-            .installLocal({ agentId: agent.id, skillId: revision.id, revision: revision.version })
+            .installLocal({ agentId: agent.id, skillId: revision.id, revision: revision.version, pastLimit: true })
             .pipe(Effect.mapError((error) => archiveFailure(error.cause)))
             .pipe(Effect.uninterruptible);
         }),

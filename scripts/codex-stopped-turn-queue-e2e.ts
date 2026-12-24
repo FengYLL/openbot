@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentTask } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getRecord, getString, isRecord } from "../src/backend/protocol";
@@ -44,6 +44,7 @@ let threads = 0;
 let turns = 0;
 let items = 0;
 const held = new Map();
+const toolTurns = new Map();
 let lateSent = 0;
 process.stdout.on("error", (error) => { if (error.code === "EPIPE") process.exit(0); throw error; });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
@@ -99,6 +100,14 @@ const answer = (message) => {
       const item = { type: "userMessage", id: "user-" + (++items), content: params.input };
       write({ method: "item/started", params: { threadId, turnId, item } });
       write({ method: "item/completed", params: { threadId, turnId, item } });
+      const call = text.match(/<<CALL (.*?)>>/);
+      if (call) {
+        const { tool, arguments: args } = JSON.parse(call[1]);
+        const id = "tool-" + turnId;
+        toolTurns.set(id, { threadId, turnId });
+        write({ id, method: "item/tool/call", params: { threadId, turnId, callId: id, namespace: "openbot", tool, arguments: args } });
+        return;
+      }
       const mode = text.includes("Check the mix levels.") ? "answers" : text.includes("Render the video.") ? "busy" : text.includes("Make the audio.") ? "ignoresStop" : "answers";
       if (mode === "answers") {
         setTimeout(() => finishTurn(threadId, turnId, "Answered: " + text.split("\\n").pop(), "completed"), 30);
@@ -138,6 +147,11 @@ process.stdin.on("data", (chunk) => {
       const message = JSON.parse(line);
       log({ method: message.method ?? null, id: message.id ?? null, params: message.params ?? null });
       if (message.method && message.id !== undefined) answer(message);
+      const toolTurn = message.method ? undefined : toolTurns.get(message.id);
+      if (toolTurn) {
+        log({ toolResult: message.result });
+        finishTurn(toolTurn.threadId, toolTurn.turnId, "Looked it up.", "completed");
+      }
     }
     newline = buffer.indexOf("\\n");
   }
@@ -166,7 +180,23 @@ interface RoutineReport {
   passed: boolean;
 }
 
+interface HistoryArguments {
+  taskId?: string;
+  query?: string;
+  messageId?: unknown;
+  offset?: unknown;
+}
+
+interface UnstartedThreadsReport {
+  waiting: unknown;
+  stopped: string[];
+  restored: string[];
+  followUp: string[];
+  passed: boolean;
+}
+
 const report: {
+  unstartedThreads?: UnstartedThreadsReport;
   stopDuringSteerMs?: number;
   cases: CaseReport[];
   routineRun?: RoutineReport;
@@ -247,6 +277,136 @@ const agents = new AgentService({
 });
 
 const STOPPED_TURN_SLACK_MS = 4_000;
+const NOTICE = "The agent stopped.";
+
+async function checkUnstartedThreads(): Promise<void> {
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name: "Threads",
+      description: "Runs many threads.",
+      avatarSeed: "threads",
+      avatarHue: null,
+      initialMessage: "Check the mix levels.",
+    }),
+  );
+  const agentId = agent.id;
+  await waitFor("threads: the main chat is idle", async () => {
+    const chat = await runCauseEffect(agents.readConversation(agentId));
+    return !chat.activeTurnId && chat.messages.some((message) => message.author === "assistant");
+  });
+  const sender = { id: "member-1", name: "Robin" };
+  const start = (text: string) => runCauseEffect(agents.startTask({ agentId, text }, sender));
+  const state = (taskId: string) => agents.listTasks(agentId).tasks.find((task) => task.id === taskId);
+  const userRows = (taskId: string) =>
+    agents.readTask(agentId, taskId).messages.filter((message) => message.author === "user");
+  const texts = (taskId: string) => agents.readTask(agentId, taskId).messages.map((message) => message.text);
+  const storedTexts = (threadId: string) =>
+    database.readLatestConversation(agentId, threadId).messages.map((message) => message.text);
+  const callTool = async (tool: "history_read" | "history_search", args: HistoryArguments) => {
+    const results = () =>
+      completeLines(readFileSync(logPath, "utf8"))
+        .filter(Boolean)
+        .map((line): unknown => JSON.parse(line))
+        .flatMap((entry) => (isRecord(entry) && isRecord(entry.toolResult) ? [entry.toolResult] : []));
+    const before = results().length;
+    await runCauseEffect(
+      agents.sendMessage({ agentId, text: `<<CALL ${JSON.stringify({ tool, arguments: args })}>>` }),
+    );
+    const result = await waitFor(`threads: ${tool}`, () => results()[before]);
+    const [item] = Array.isArray(result.contentItems) ? result.contentItems : [];
+    const parsed = JSON.parse(getString(item, "text") ?? "null");
+    assert.ok(isRecord(parsed), `${tool} gave no result`);
+    return parsed;
+  };
+  const list = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
+
+  const running: AgentTask[] = [];
+  for (let index = 0; index < 4; index += 1) running.push(await start(`Render the video. Job ${index}.`));
+  await waitFor("threads: four threads run", () => running.every((task) => state(task.id)?.activeTurnId));
+  const long = `Zirconium plan. ${"A long message that the user wrote. ".repeat(90)}End.`;
+  const stopped = await start(long);
+  const archived = await start("First archived request.");
+  await runCauseEffect(agents.sendMessage({ agentId, taskId: archived.id, text: "Second archived request." }, sender));
+  const trashed = await start("Request that the user deletes.");
+  assert.equal(state(stopped.id)?.state, "queued");
+
+  const read = await callTool("history_read", { taskId: stopped.id });
+  const [waiting] = list(read.waiting);
+  assert.equal(list(read.messages).length, 0);
+  assert.ok(waiting && getString(waiting, "text")?.startsWith("Zirconium plan."), "The waiting message is not shown.");
+  assert.equal(waiting.totalCharacters, long.length);
+  const rest = await callTool("history_read", {
+    taskId: stopped.id,
+    messageId: waiting.messageId,
+    offset: waiting.nextOffset,
+  });
+  assert.ok(getString(list(rest.waiting)[0], "text")?.endsWith("End."), "The rest of a long message is not shown.");
+  const found = await callTool("history_search", { query: "zirconium", taskId: stopped.id });
+  assert.equal(list(found.waiting).length, 1, "A search of the thread does not find the waiting message.");
+  const foundInAll = await callTool("history_search", { query: "second archived" });
+  assert.equal(list(foundInAll.waiting)[0]?.taskId, archived.id, "A search of all chats misses the waiting message.");
+  const threads = list((await callTool("history_search", {})).threads);
+  assert.equal(threads.find((thread) => thread.taskId === archived.id)?.waitingMessages, 2);
+
+  await runCauseEffect(agents.stopTask({ agentId, taskId: stopped.id }));
+  assert.deepEqual(texts(stopped.id), [long, NOTICE], "Stop lost the waiting message.");
+  assert.deepEqual(storedTexts(stopped.threadId), [long, NOTICE], "The stopped message is not saved.");
+  assert.equal(userRows(stopped.id)[0]?.delivery?.status, "interrupted");
+  assert.equal(userRows(stopped.id)[0]?.senderMember?.id, sender.id, "The stopped message lost its sender.");
+  assert.equal(state(stopped.id)?.state, "idle");
+
+  await runCauseEffect(agents.closeTask({ agentId, taskId: archived.id }));
+  assert.equal(state(archived.id)?.state, "closed");
+  agents.reopenTask({ agentId, taskId: archived.id });
+  const kept = ["First archived request.", "Second archived request.", NOTICE];
+  assert.deepEqual(texts(archived.id), kept, "Archive lost a waiting message.");
+
+  const deleted = await start("Request in a thread that the user deletes.");
+  await runCauseEffect(agents.deleteTask({ agentId, taskId: deleted.id }));
+  assert.equal(state(deleted.id), undefined);
+  assert.deepEqual(storedTexts(deleted.threadId), [], "A deleted thread kept its waiting message.");
+
+  const queuedId = state(trashed.id)?.queuedMessages[0]?.deliveryId;
+  assert.ok(queuedId);
+  await runCauseEffect(agents.cancelQueuedMessage(agentId, queuedId));
+  assert.deepEqual(texts(trashed.id), [], "A deleted queued message shows in the thread.");
+
+  const [first] = running;
+  assert.ok(first);
+  await runCauseEffect(agents.sendMessage({ agentId, taskId: first.id, text: "Follow-up request." }, sender));
+  for (const task of running) await runCauseEffect(agents.stopTask({ agentId, taskId: task.id }));
+  await waitFor("threads: the running threads stop", () => running.every((task) => state(task.id)?.state === "idle"));
+  const followUp = texts(first.id);
+  assert.equal(followUp.filter((text) => text === "Follow-up request.").length, 1, "Stop lost the follow-up.");
+  assert.ok(followUp.indexOf("Follow-up request.") > followUp.indexOf("Render the video. Job 0."));
+
+  const startsBefore = loggedRequests("turn/start").length;
+  const after = await callTool("history_read", { taskId: archived.id });
+  assert.deepEqual(
+    list(after.messages).map((message) => [message.text, message.status]),
+    [
+      [NOTICE, undefined],
+      ["Second archived request.", "notStarted"],
+      ["First archived request.", "notStarted"],
+    ],
+  );
+  assert.equal(loggedRequests("turn/start").length, startsBefore + 1, "A stopped message ran after Restore.");
+  assert.deepEqual(texts(archived.id), kept);
+
+  await runCauseEffect(agents.sendMessage({ agentId, taskId: archived.id, text: "Check the mix levels." }, sender));
+  await waitFor("threads: the restored thread answers", () => state(archived.id)?.outcome === "completed");
+  const prompt = JSON.stringify(loggedRequests("turn/start").at(-1));
+  assert.ok(prompt.includes("First archived request."), "The agent does not know the stopped message.");
+  assert.equal(prompt.split("This message was stopped before you got it.").length - 1, 2);
+
+  report.unstartedThreads = {
+    waiting: { totalCharacters: waiting.totalCharacters, nextOffset: waiting.nextOffset },
+    stopped: texts(stopped.id).map((text) => text.slice(0, 40)),
+    restored: texts(archived.id),
+    followUp,
+    passed: true,
+  };
+}
 const activeTurn = async (agentId: string) => (await runCauseEffect(agents.readConversation(agentId))).activeTurnId;
 
 try {
@@ -381,6 +541,7 @@ try {
   assert.ok(routineRun.renderStillWorking, "routine: the render job stopped");
   await runCauseEffect(agents.interrupt(renderer.id, renderTurn));
   routineRun.passed = true;
+  await checkUnstartedThreads();
   const waiting = await runCauseEffect(
     agents.createAgent({
       name: "Command",

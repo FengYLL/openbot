@@ -91,9 +91,9 @@ Use a subagent per area when the range is large. Check the evidence in each repo
    `## [<version>.<n>]` section in `apps/mobile/CHANGELOG.md`.
 3. Commit `apps/mobile/CHANGELOG.md` and `apps/mobile/changelog.d`. Do not use `--no-verify`.
 4. Open the PR from `.github/PULL_REQUEST_TEMPLATE.md`. Name the base tag and the store builds.
-5. Take the PR through the NorbiAI review and CI as the `ship` skill says (gates 3 to 5). Merge
-   only when every check is green, with
-   `gh pr merge <pr> --squash --match-head-commit <head sha>`.
+5. Turn on auto-merge as the `ship` skill says (Gate 2), after `Release notes` passes: it checks the
+   OTA section, and GitHub does not wait for it. Then take the PR through the NorbiAI review and CI
+   (Gates 3 to 5). GitHub merges it when every required check is green.
 6. Wait for the `Deploy Cloudflare production` job of the `CI` run of the merge commit on `main`.
    It must succeed.
 7. Confirm that the notes are live, for each platform:

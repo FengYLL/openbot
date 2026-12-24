@@ -1,6 +1,7 @@
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { createEffect, onCleanup, untrack } from "solid-js";
 import { createShortcut, useShortcutOverrides } from "../../keyboard-shortcut-preference";
+import { cancelChatLinkRequest } from "../chat-links/chat-link-requests";
 
 export type WebChatHistoryEntry = { hostId: string; kind: "agent" | "channel"; id: string };
 
@@ -87,6 +88,7 @@ export function createWebChatHistory(options: {
   );
 
   const onPopState = (event: PopStateEvent) => {
+    cancelChatLinkRequest();
     const entry = entryFromState(event.state);
     pushNext = null;
     restored = null;
@@ -101,6 +103,7 @@ export function createWebChatHistory(options: {
 
   return {
     userOpens(entry: WebChatHistoryEntry): void {
+      cancelChatLinkRequest();
       if (sameEntry(entry, untrack(options.current))) return;
       pushNext = (next) => sameEntry(next, entry);
       popped = null;
@@ -110,6 +113,7 @@ export function createWebChatHistory(options: {
       if (popped && match(popped)) openEntry(popped);
     },
     userOpensServer(hostId: string): void {
+      cancelChatLinkRequest();
       pushNext = (next) => next.hostId === hostId;
       popped = null;
       restored = null;

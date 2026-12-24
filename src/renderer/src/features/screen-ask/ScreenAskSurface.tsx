@@ -7,13 +7,13 @@ import {
   screenAskPanel,
 } from "@openbot/contracts/ipc";
 import { IconButton, Maximize2, Pencil, Scan, X } from "@openbot/ui";
-import { type AgentDockChatVoice, AgentDockComposer } from "@openbot/ui/features/agent-dock/AgentDockChat";
+import { AgentDockComposer } from "@openbot/ui/features/agent-dock/AgentDockChat";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { AgentSearchSelect } from "@openbot/ui/features/agents/AgentSearchSelect";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, flush, onCleanup, onSettled, Show } from "solid-js";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
-import { createAgentDockVoice } from "../agent-dock/agent-dock-voice";
+import { composerVoice, createAgentDockVoice } from "../agent-dock/agent-dock-voice";
 import { ScreenAskConversation } from "./ScreenAskConversation";
 import { createScreenMarkup, ScreenEditor } from "./ScreenEditor";
 import { ScreenSelection } from "./ScreenSelection";
@@ -79,6 +79,14 @@ export function ScreenAskSurface() {
   const showError = (message: string) =>
     setState((s) => {
       s.error = message;
+    });
+  const clearError = () =>
+    setState((s) => {
+      s.error = null;
+    });
+  const replaceError = (shown: string | null, next: string | null) =>
+    setState((s) => {
+      if (s.error === shown) s.error = next;
     });
 
   const area = createMemo(() => {
@@ -241,38 +249,20 @@ export function ScreenAskSurface() {
     }
   }
 
-  const microphone: AgentDockChatVoice = {
-    get phase() {
-      return voice.phase;
-    },
-    get levels() {
-      return voice.levels;
-    },
-    get elapsedSeconds() {
-      return voice.elapsedSeconds;
-    },
-    get liveText() {
-      return voice.liveText;
-    },
-    get modelProgress() {
-      return voice.modelProgress;
-    },
-    get blocked() {
-      return state.sending;
-    },
-    onStart: () =>
-      voice.onStart({
-        seatKey: state.agentId,
-        draft: () => state.draft,
-        setDraft,
-        send: (text) => void submit(text),
-        showError,
-        focus,
-      }),
-    onCancel: voice.onCancel,
-    onFinish: voice.onFinish,
-    onSend: voice.onSend,
-  };
+  const microphone = composerVoice(
+    voice,
+    () => ({
+      seatKey: state.agentId,
+      draft: () => state.draft,
+      setDraft,
+      send: (text) => void submit(text),
+      showError,
+      clearError,
+      replaceError,
+      focus,
+    }),
+    () => state.sending,
+  );
   const measure = new ResizeObserver(([entry]) => {
     if (!entry || !preview() || editing()) return;
     const height = Math.ceil(entry.borderBoxSize[0]?.blockSize ?? entry.target.getBoundingClientRect().height);

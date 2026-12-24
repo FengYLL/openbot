@@ -11,6 +11,8 @@ export const messages = {
   "error.team.notConfigured": "Cet OpenBot n’a pas été configuré.",
   "error.team.keyRotationMissing": "Aucun changement de clé du serveur n’est en attente.",
   "error.team.serverNotActive": "Ce serveur n’est plus le serveur actif du compte connecté.",
+  "error.team.newServerHasWallet":
+    "Seul l’ancien serveur peut utiliser le portefeuille crypto connecté ici. Transférez les fonds nécessaires, sélectionnez Déconnecter le portefeuille dans Vault, puis réessayez.",
   "error.team.logoInvalid": "Choisissez une image PNG, JPEG ou WebP valide de 512 Ko au maximum.",
   "error.team.ownerMembershipConflict":
     "L’adhésion du propriétaire dans le plan de contrôle est en conflit avec cet hôte.",
@@ -21,6 +23,11 @@ export const messages = {
   "error.team.activeInviteLimit": "Un hôte peut avoir au maximum {limit} invitations actives.",
   "error.team.inviteInvalid": "L’invitation n’est pas valide ou a expiré.",
   "error.team.inviteEmailMismatch": "Cette invitation appartient à une autre adresse e-mail.",
+  "error.team.inviteEmailRateLimited": {
+    one: "OpenBot ne peut pas envoyer d’autres e-mails pour le moment. Patientez {count} minute, puis renvoyez l’invitation.",
+    other:
+      "OpenBot ne peut pas envoyer d’autres e-mails pour le moment. Patientez {count} minutes, puis renvoyez l’invitation.",
+  },
   "error.team.memberDisabled": "Ce membre de l’équipe est désactivé.",
   "error.team.memberLimit": "Un hôte peut avoir au maximum {limit} membres.",
   "error.team.accountNotMember": "Ce compte OpenBot n’est pas membre de l’équipe.",
@@ -43,6 +50,8 @@ export const messages = {
   "error.team.avatarUrlInvalid": "L’URL de l’avatar du compte n’est pas valide.",
   "error.team.serverNameLength": "Le nom du serveur doit contenir entre {min} et {max} caractères.",
   "error.team.serverNameHostname": "Le nom du serveur doit produire un nom d’hôte public valide.",
+  "error.team.serverNameControlCharacters":
+    "Retirez les sauts de ligne et les caractères de contrôle du nom du serveur.",
   "error.team.usernameInvalid":
     "Le nom d’utilisateur doit contenir de 3 à 32 lettres, chiffres, points, tirets ou traits de soulignement.",
   "error.team.passwordLength": "Le mot de passe doit contenir entre 12 et 256 caractères.",
@@ -52,6 +61,10 @@ export const messages = {
   "error.team.agentNotFound": "Agent introuvable.",
   "error.team.routeNotFound": "Route introuvable.",
   "error.team.requestFailed": "La requête a échoué.",
+  "error.team.browserPageNotOpened":
+    "Le navigateur du serveur n’a pas pu ouvrir cette page. Vérifiez que l’adresse fonctionne sur le serveur.",
+  "error.team.browserProfileProxyFailed":
+    "La page ne s’est pas ouverte, car le proxy de ce profil de navigateur ne répond pas ou a refusé l’identification. Un propriétaire ou un administrateur peut vérifier le proxy.",
   "error.team.tooManySignInAttempts": "Trop de tentatives de connexion. Réessayez plus tard.",
   "error.team.newAddressSignInLimit":
     "Cette adresse e-mail n’a pas encore de compte OpenBot, elle ne reçoit donc que quelques codes de connexion. Réessayez plus tard.",
@@ -73,6 +86,7 @@ export const messages = {
   "error.team.routineCheckScriptsUnsupported":
     "Cette connexion ne prend pas en charge les scripts de vérification des routines.",
   "error.team.routineEndTimesUnsupported": "Cette connexion ne prend pas en charge l’heure de fin des routines.",
+  "error.team.routineModelsUnsupported": "Cette connexion ne prend pas en charge les modèles des routines.",
   "error.team.historyDeleteUnsupported":
     "La suppression de l’historique n’est pas prise en charge par cette connexion.",
   "error.team.channelTaskCancelUnsupported":
@@ -174,7 +188,12 @@ export const messages = {
   "error.team.hostKeyRotationUnsupported": "Cette connexion ne prend pas en charge le changement de clé du serveur.",
   "error.team.localServersUnsupported": "Cette connexion ne prend pas en charge les serveurs sur cet ordinateur.",
   "error.team.routineResultsUnsupported": "Cette connexion ne prend pas en charge les destinations des routines.",
+  "error.team.agentSkillLimitUnsupported":
+    "Cette connexion ne prend pas en charge la limite de compétences des agents.",
+  "error.team.newAgentSkillsUnsupported":
+    "Cette connexion ne prend pas en charge les compétences pour les nouveaux agents.",
   "error.team.agentMemoryLimitUnsupported": "Cette connexion ne prend pas en charge la limite de souvenirs des agents.",
+  "error.team.retentionUnsupported": "Cette connexion ne prend pas en charge les réglages de conservation des données.",
   "error.team.agentMemoryArchiveUnsupported":
     "Ce serveur ne peut pas archiver les souvenirs. Mettez à jour le serveur.",
   "error.team.agentFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers des agents.",
@@ -194,6 +213,7 @@ export const messages = {
     "Cette connexion ne prend pas en charge la taille de compactage de ce fournisseur.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Cette connexion ne prend pas en charge le compactage avant l’expiration du cache.",
+  "error.team.appStudioUnsupported": "Cette connexion ne prend pas en charge le réglage App Studio.",
   "error.team.backgroundCompactionUnsupported": "Cette connexion ne prend pas en charge le compactage en arrière-plan.",
   "error.team.promptSuggestionsUnsupported":
     "Cette connexion ne prend pas en charge les suggestions de message suivant.",

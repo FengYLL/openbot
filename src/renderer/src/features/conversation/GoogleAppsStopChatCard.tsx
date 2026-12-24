@@ -99,7 +99,6 @@ export function GoogleAppsStopChatCard(props: GoogleAppsStopChatCardProps) {
       <GoogleAppsStopCard
         stop={props.marker.stop}
         app={props.marker.app}
-        agent={view.agent}
         admin={admin()}
         phase={phase() === "thanks" ? "thanks" : "stopped"}
         freeCalls={usage()?.freeCalls ?? GOOGLE_APPS_FREE_CALLS}

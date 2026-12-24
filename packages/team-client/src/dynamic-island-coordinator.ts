@@ -2,6 +2,7 @@ import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
 import type {
   AgentEvent,
   AgentRuntimePlanStep,
+  AgentRuntimeSnapshot,
   AgentRuntimeWorkItem,
   DynamicIslandAction,
   DynamicIslandPresentation,
@@ -220,7 +221,8 @@ export class DynamicIslandCoordinator {
           const key = dynamicIslandMessageKey(event.agentId, event.messageId);
           const rawBody = (runtime.rawMessageBodies.get(key) ?? existing.body) + event.delta;
           runtime.rawMessageBodies.set(key, rawBody);
-          existing.body = cleanAgentMessageText(rawBody);
+          const updated = { ...existing, body: cleanAgentMessageText(rawBody) };
+          runtime.liveMessages[event.agentId] = messages.map((message) => (message === existing ? updated : message));
         }
         return;
       }
@@ -605,6 +607,44 @@ function queueSnapshotsFromRuntimeWork(work: readonly AgentRuntimeWorkItem[]): R
     });
   }
   return queues;
+}
+
+type RuntimeWork = Pick<AgentRuntimeSnapshot, "work" | "workingAgents">;
+
+export function mainChatWork(
+  { work, workingAgents }: RuntimeWork,
+  queues: Record<string, QueueSnapshot>,
+  activeTurns: ReadonlyMap<string, string>,
+): AgentRuntimeWorkItem[] {
+  if (!workingAgents) return work;
+  return work.filter(
+    (item) =>
+      item.status === "failed" ||
+      activeTurns.get(item.agentId) === item.turnId ||
+      queues[item.agentId]?.deliveries.some((delivery) => delivery.id === item.id && delivery.createdAt !== ""),
+  );
+}
+
+export function workOutsideMainChat(
+  { work, workingAgents }: RuntimeWork,
+  activeTurns: ReadonlyMap<string, string>,
+): AgentRuntimeWorkItem[] {
+  if (!workingAgents) return [];
+  return work.filter((item) => item.status !== "failed" && activeTurns.get(item.agentId) !== item.turnId);
+}
+
+export function queuesWithRuntimeWork(
+  queues: Record<string, QueueSnapshot>,
+  work: readonly AgentRuntimeWorkItem[],
+): Record<string, QueueSnapshot> {
+  const merged = { ...queues };
+  for (const [agentId, extra] of Object.entries(queueSnapshotsFromRuntimeWork(work))) {
+    const queue = queues[agentId] ?? { agentId, deliveries: [] };
+    const known = new Set(queue.deliveries.map((delivery) => delivery.id));
+    const added = extra.deliveries.filter((delivery) => !known.has(delivery.id));
+    merged[agentId] = { ...queue, deliveries: [...queue.deliveries, ...added] };
+  }
+  return merged;
 }
 
 export function reconcileQueuesWithRuntimeWork(

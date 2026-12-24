@@ -1,10 +1,10 @@
 {
-  "version": "0.92.0",
+  "version": "0.96.1",
   "highlights": [
-    "Update your joined server to 0.92.0 to use the new server features.",
-    "OpenBot can check in before a deadline that you mention in a main chat, and you choose the topics in Settings > Proactivity.",
-    "Connect more than one GitHub account, and read the mail of every mailbox in All Inboxes.",
-    "Allow an app tool for a whole request, and set the text weight, spacing and chat text size in Settings > Appearance.",
-    "Long chats and large channels open faster, and Stop ends a turn that stays stuck."
+    "Update your joined server to 0.96.1 to use the new server features and fixes.",
+    "On a Mac with Mistral agents, sign in to Mistral one more time after the update.",
+    "Make your own app or game in the new App Studio: say what you want, play it, and share it with a link.",
+    "Start a thread in a channel, talk with your voice in a thread, and choose a model for each routine.",
+    "The OpenBot window no longer stops and reloads again and again on some computers."
   ]
 }

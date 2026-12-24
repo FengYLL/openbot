@@ -39,6 +39,43 @@ type Story = StoryObj<typeof meta>;
 
 export const Waiting: Story = {};
 
+export const TeammateThreads: Story = {
+  args: {
+    onOpenThread: fn(),
+    onStop: fn(),
+    stopDisplay: "icon",
+    onShowThread: fn(),
+    shownThreadId: "pricing",
+    items: [
+      {
+        id: "thread-pricing",
+        agent: research,
+        name: research.name,
+        state: "replied",
+        thread: { taskId: "pricing", title: "Competitor pricing" },
+        preview: "All three charge per seat. Only Northwind has a free plan.",
+        stoppable: false,
+      },
+      {
+        id: "thread-sources",
+        agent: research,
+        name: research.name,
+        state: "working",
+        thread: { taskId: "sources", title: "Launch post sources" },
+        preview: "Opening source 6 of 9",
+      },
+      {
+        id: "thread-quotes",
+        agent: research,
+        name: research.name,
+        state: "working",
+        thread: { taskId: "quotes", title: "Customer quotes" },
+        wait: { kind: "waiting", reason: "question", detail: "Can I use the interview with Maya?" },
+      },
+    ],
+  },
+};
+
 export const Collapsed: Story = { args: { defaultOpen: false } };
 
 export const OneFailed: Story = {

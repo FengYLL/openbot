@@ -7,6 +7,8 @@ export const messages = {
   "error.email.auth": "Serwer poczty nie akceptuje tej nazwy użytkownika i hasła.",
   "error.email.appPassword":
     "Ten dostawca wymaga hasła aplikacji, a nie zwykłego hasła. Utwórz hasło aplikacji w ustawieniach konta i użyj go tutaj.",
+  "error.email.appPasswordRefused":
+    "Dostawca nie przyjął nazwy użytkownika lub hasła aplikacji. Sprawdź jedno i drugie: zwykłe hasło nie działa, a nazwa użytkownika w sekcji „Ustawienia serwera” może się różnić od adresu e-mail.",
   "error.email.oauthOnly":
     "Ten dostawca akceptuje tylko własne logowanie, a nie hasło. OpenBot nie może się z nim jeszcze połączyć.",
   "error.email.network":

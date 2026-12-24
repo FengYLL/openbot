@@ -7,6 +7,7 @@ import { ServerBrowsingMemorySetting } from "./ServerBrowsingMemorySetting";
 import { ServerMemoryLimitSetting } from "./ServerMemoryLimitSetting";
 import { ServerMemoryReviewSetting } from "./ServerMemoryReviewSetting";
 import { ServerSkillLearningSetting } from "./ServerSkillLearningSetting";
+import { ServerSkillLimitSetting } from "./ServerSkillLimitSetting";
 import { serverCanAdminister } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
@@ -22,9 +23,11 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
     serverCanAdminister(props.server, capability) && actionsAvailable();
   const memoryLimit = () => (canSet("agent-memory-limit-v1") ? props.hostMemoryLimit : undefined);
   const memoryReview = () => (canSet("memory-review-v1") ? props.memoryReview : undefined);
+  const skillLimit = () => (canSet("agent-skill-limit-v1") ? props.hostSkillLimit : undefined);
   const skillLearning = () => (canSet("skill-learning-v1") ? props.skillLearning : undefined);
   const browsingMemory = () => (canSet("browsing-memory-v1") ? props.browsingMemory : undefined);
-  const available = () => Boolean(memoryLimit() || memoryReview() || skillLearning() || browsingMemory());
+  const available = () =>
+    Boolean(memoryLimit() || memoryReview() || skillLimit() || skillLearning() || browsingMemory());
 
   function Panel() {
     return (
@@ -57,9 +60,20 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
             </ItemGroup>
           </SettingsSection>
         </Show>
-        <Show when={skillLearning() || browsingMemory()}>
+        <Show when={skillLimit() || skillLearning() || browsingMemory()}>
           <SettingsSection title={t("server.settings.learningCard")}>
             <ItemGroup class="settings-modal-card">
+              <Show when={skillLimit()}>
+                {(options) => (
+                  <ServerSkillLimitSetting
+                    {...options()}
+                    serverId={props.server.id}
+                    disabled={Boolean(busy())}
+                    menuMount={host.menuMount()}
+                    run={run}
+                  />
+                )}
+              </Show>
               <Show when={skillLearning()}>
                 {(options) => (
                   <ServerSkillLearningSetting

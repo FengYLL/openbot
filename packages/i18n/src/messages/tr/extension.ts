@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "Güvenlik duvarınızda Chrome'a izin verin.",
   "extension.signIn.connected": "OpenBot'a bağlanıldı",
   "extension.home.settings": "Ayarlar",
+  "extension.chat.queued": "Kuyrukta",
+  "extension.chat.sendNowFailed": "Mesaj şu anda gönderilemedi. Ajan işini bitirince alacak.",
   "extension.browser.shareTabs": "Tarayıcı sekmelerini paylaş",
   "extension.browser.shareTabsDescription":
     "Ajanların açık sekme başlıklarını ve sorgu parametreleri olmadan sayfa adreslerini görmesine ve sekme kullanmadan önce sormasına izin verir.",
+  "extension.browser.action.select": "{detail} içinde bir seçenek seç",
   "extension.signIn.withApp": "OpenBot uygulamalarıma gönder",
   "extension.signIn.appDescription":
     "Bilgisayarınızdaki ve telefonunuzdaki OpenBot'a bir oturum açma isteği göndeririz.",
@@ -30,6 +33,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "İsteğin süresi doldu",
   "extension.signIn.expiredBody": "5 dakika içinde kimse yanıt vermedi. Kimse oturum açmadı.",
   "extension.signIn.rateLimited": "Çok fazla oturum açma isteği. {minutes} dk sonra tekrar deneyin.",
+  "extension.signIn.appHint":
+    "İsteği yalnızca yazdığın e-postayı kullanan OpenBot uygulamaları alır. OpenBot'ta e-postayı Ayarlar → Profil bölümünde kontrol et. Oturum açma istekleri orada ertelendiyse Tekrar aç'a tıkla.",
   "extension.obsidian.open": "Sohbeti aç",
   "extension.obsidian.ask": "Seçili metin hakkında soru sor",
   "extension.obsidian.service": "Hesap hizmeti URL’si",

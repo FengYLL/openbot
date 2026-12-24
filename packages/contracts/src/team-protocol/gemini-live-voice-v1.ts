@@ -45,6 +45,11 @@ export interface GeminiLiveVoiceStatus {
   available: boolean;
 }
 
+export interface GeminiLiveVoiceStartRequest {
+  agentId: string;
+  taskId?: string;
+}
+
 export interface GeminiLiveVoiceSessionResponse {
   sessionId: string;
   token: string;
@@ -69,7 +74,7 @@ export const GEMINI_LIVE_VOICE_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
   [
     GEMINI_LIVE_VOICE_ROUTES.start,
     adminRoute(
-      fields({ agentId: identifier }),
+      fields({ agentId: identifier }, { taskId: identifier }),
       fields({
         sessionId: identifier,
         token: string(GEMINI_LIVE_VOICE_LIMITS.token),
@@ -98,9 +103,14 @@ export function decodeGeminiLiveVoiceStatus(value: unknown): GeminiLiveVoiceStat
   return { available: value.available };
 }
 
-export function decodeGeminiLiveVoiceStart(value: unknown): string {
-  if (!isDynamicRecord(value) || !isIdentifier(value.agentId)) throw new Error("Invalid Gemini live voice start.");
-  return value.agentId;
+export function decodeGeminiLiveVoiceStart(value: unknown): GeminiLiveVoiceStartRequest {
+  if (
+    !isDynamicRecord(value) ||
+    !isIdentifier(value.agentId) ||
+    (value.taskId !== undefined && !isIdentifier(value.taskId))
+  )
+    throw new Error("Invalid Gemini live voice start.");
+  return { agentId: value.agentId, ...(value.taskId ? { taskId: value.taskId } : {}) };
 }
 
 export function decodeGeminiLiveVoiceSession(value: unknown): GeminiLiveVoiceSessionResponse {

@@ -9,6 +9,7 @@ import {
   BROWSER_VIEW_PAGE_COPY_AFTER_INPUT_MS,
   type BrowserViewContextMenu,
   type BrowserViewDialog,
+  type BrowserViewFileChooser,
   type BrowserViewHostMessage,
   type BrowserViewSessionResponse,
   type BrowserViewViewport,
@@ -18,6 +19,7 @@ import {
   browserViewClientWantsContextMenu,
   browserViewClientWantsCursor,
   browserViewClientWantsDialog,
+  browserViewClientWantsFileChooser,
   browserViewClientWantsPageCopy,
   browserViewFrameBytes,
   browserViewStreamPath,
@@ -30,10 +32,11 @@ import {
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { REMOTE_DESKTOP_MAX_SIGNAL_BYTES } from "@openbot/contracts/team-protocol/remote-stream-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { redactText } from "@openbot/logging";
+import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { Context, Deferred, Effect, Layer, Result, Semaphore } from "effect";
 import type * as Ws from "ws";
 import type { BrowserScreencastFrame } from "../backend/browser-cdp";
+import type { BrowserOperationError } from "../backend/browser-effects";
 import type { BrowserHost } from "../backend/browser-host";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
@@ -42,6 +45,8 @@ import { rawDataSize, rawDataText } from "./ws-raw-data";
 
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
+
+const logger = createOpenBotLogger("browser-view-gateway");
 
 const MAX_BUFFERED_FRAME_BYTES = 4 * 1024 * 1024;
 const MAX_FRAMES_IN_FLIGHT = 4;
@@ -98,8 +103,17 @@ const UNCONNECTED_SESSION_TTL_MS = 60_000;
 const MAX_INPUT_MESSAGE_BYTES = 6 * BROWSER_VIEW_MAX_CLIPBOARD_TEXT + 4 * 1024;
 
 export interface BrowserViewGatewayOptions {
-  browser: Pick<BrowserHost, "startView" | "dispatchViewInput" | "copyViewSelection" | "answerViewDialog">;
+  browser: Pick<
+    BrowserHost,
+    "startView" | "dispatchViewInput" | "copyViewSelection" | "answerViewDialog" | "answerViewFileChooser"
+  >;
   authenticate: (token: string) => { id: string } | null;
+  uploadFiles: (
+    tabId: string,
+    attachmentIds: readonly string[],
+    assign: (paths: string[]) => Effect.Effect<void, BrowserOperationError>,
+  ) => Effect.Effect<void, { readonly cause: unknown }>;
+  discardFiles: (attachmentIds: readonly string[]) => Effect.Effect<void>;
   onInput?: () => void;
   maxSessions?: number;
   connectTimeoutMs?: number;
@@ -163,6 +177,8 @@ interface ManagedViewSession {
   frameSize: BrowserViewViewport | null;
   reportPageCopy: boolean;
   reportDialog: boolean;
+  reportFileChooser: boolean;
+  fileChooser: BrowserViewFileChooser | null;
   dialog: BrowserViewDialog | null;
   lastActionAt: number;
   connectTimer: ReturnType<typeof setTimeout> | null;
@@ -209,6 +225,8 @@ export class BrowserViewGateway {
       frameSize: null,
       reportPageCopy: false,
       reportDialog: false,
+      reportFileChooser: false,
+      fileChooser: null,
       dialog: null,
       lastActionAt: 0,
       connectTimer: null,
@@ -310,6 +328,7 @@ export class BrowserViewGateway {
     session.reportContextMenu = browserViewClientWantsContextMenu(url);
     session.reportPageCopy = browserViewClientWantsPageCopy(url);
     session.reportDialog = browserViewClientWantsDialog(url);
+    session.reportFileChooser = browserViewClientWantsFileChooser(url);
     session.viewport = browserViewClientViewport(url);
     session.frameSize = browserViewClientFrameSize(url);
     this.#webSockets.handleUpgrade(request, socket, head, (client) => this.#dispatch(this.#connect(session, client)));
@@ -341,6 +360,7 @@ export class BrowserViewGateway {
     session.drawnSequence = 0;
     this.#forgetHeldFrame(session);
     session.dialog = null;
+    this.#cancelFileChooser(session);
     recordRestartActivity();
     client.on("message", (data, binary) => {
       if (binary || session.socket !== client) return;
@@ -435,6 +455,10 @@ export class BrowserViewGateway {
       return;
     }
     if (input.type === "dialog") return;
+    if (input.type === "files") {
+      this.#answerFileChooser(session, input.id, input.attachmentIds);
+      return;
+    }
     if (session.dialog) {
       if (input.type === "copy" && session.socket.readyState === webSockets.WebSocket.OPEN)
         session.socket.send(encodeBrowserViewCopied({ type: "copied", text: "" }));
@@ -477,8 +501,12 @@ export class BrowserViewGateway {
       session.reportContextMenu && client
         ? (menu: BrowserViewContextMenu) => this.#send(session, client, { type: "context-menu", ...menu })
         : undefined;
+    const onFileChooser =
+      session.reportFileChooser && client
+        ? (chooser: BrowserViewFileChooser | null) => this.#reportFileChooser(session, client, chooser)
+        : undefined;
     yield* browser
-      .input(session.tabId, dispatched, onContextMenu, session.reportDialog)
+      .input(session.tabId, dispatched, onContextMenu, session.reportDialog, onFileChooser)
       .pipe(Effect.catch(() => Effect.void));
   });
 
@@ -577,6 +605,64 @@ export class BrowserViewGateway {
     return true;
   }
 
+  #reportFileChooser(session: ManagedViewSession, client: Ws.WebSocket, chooser: BrowserViewFileChooser | null): void {
+    if (session.socket !== client) {
+      if (chooser) this.#assignFiles(session.tabId, chooser.id, []);
+      return;
+    }
+    session.fileChooser = chooser;
+    this.#send(session, client, { type: "fileChooser", chooser, failed: false });
+  }
+
+  #assignFiles(tabId: string, id: string, paths: readonly string[]): void {
+    Effect.runFork(this.#options.browser.answerViewFileChooser(tabId, id, paths).pipe(Effect.ignore));
+  }
+
+  #cancelFileChooser(session: ManagedViewSession): void {
+    const chooser = session.fileChooser;
+    session.fileChooser = null;
+    if (chooser) this.#assignFiles(session.tabId, chooser.id, []);
+  }
+
+  #answerFileChooser(session: ManagedViewSession, id: string, attachmentIds: readonly string[]): void {
+    const client = session.socket;
+    if (!client) return;
+    const waits = session.fileChooser?.id === id;
+    this.#options.onInput?.();
+    if (attachmentIds.length === 0) {
+      if (!waits) return;
+      this.#cancelFileChooser(session);
+      this.#send(session, client, { type: "fileChooser", chooser: null, failed: false });
+      return;
+    }
+    if (!waits) {
+      this.#dispatch(this.#options.discardFiles(attachmentIds));
+      return;
+    }
+    session.fileChooser = null;
+    const { tabId } = session;
+    this.#dispatch(
+      this.#options
+        .uploadFiles(tabId, attachmentIds, (paths) => this.#options.browser.answerViewFileChooser(tabId, id, paths))
+        .pipe(
+          Effect.as(false),
+          Effect.catch(({ cause }) =>
+            Effect.sync(() => {
+              logger.warn("The files for a browser page were not set.", { error: toLogValue(cause) });
+              this.#assignFiles(tabId, id, []);
+              return true;
+            }),
+          ),
+          Effect.flatMap((failed) =>
+            Effect.sync(() => {
+              if (session.fileChooser === null)
+                this.#send(session, client, { type: "fileChooser", chooser: null, failed });
+            }),
+          ),
+        ),
+    );
+  }
+
   #send(session: ManagedViewSession, client: Ws.WebSocket, message: BrowserViewHostMessage): void {
     if (session.socket !== client || client.readyState !== webSockets.WebSocket.OPEN) return;
     client.send(encodeBrowserViewHostMessage(message));
@@ -591,6 +677,7 @@ export class BrowserViewGateway {
     this.#sessions.delete(session.id);
     session.socket = null;
     session.lastFrame = null;
+    this.#cancelFileChooser(session);
     this.#forgetHeldFrame(session);
     const stopView = session.stopView;
     session.stopView = null;
@@ -610,6 +697,7 @@ export class BrowserViewGateway {
     const client = session.socket;
     session.socket = null;
     session.lastFrame = null;
+    this.#cancelFileChooser(session);
     this.#forgetHeldFrame(session);
     const stopView = session.stopView;
     session.stopView = null;

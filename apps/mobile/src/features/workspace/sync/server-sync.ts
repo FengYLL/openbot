@@ -218,6 +218,14 @@ export class MobileServerSync {
     server.logSeeds.set(name, checkpoint);
   }
 
+  retainLogs(serverId: string, spec: { readonly name: string }, params: ReadonlySet<string>): void {
+    const server = this.#servers.get(serverId);
+    if (!server) return;
+    const prefix = `${spec.name}:`;
+    for (const name of server.logSeeds.keys())
+      if (name.startsWith(prefix) && !params.has(name.slice(prefix.length))) server.logSeeds.delete(name);
+  }
+
   collectionVersions(
     serverId: string,
     names: ReadonlySet<string> | null = null,

@@ -47,6 +47,7 @@ export const messages = {
   "sidebar.topbar.forward": "Adelante",
   "sidebar.topbar.forwardTo": "Ir a {name}",
   "sidebar.empty.noAgents": "Aún no hay agentes",
+  "sidebar.empty.notConnected": "Sin conexión",
   "sidebar.empty.firstAgent": "Crea tu primer agente",
   "sidebar.section.layoutUnsupported": "Este servidor no admite cambios en la distribución de la barra lateral.",
   "sidebar.section.actions": "Acciones de la carpeta",
@@ -173,6 +174,8 @@ export const messages = {
   "sidebar.delete.title": "¿Eliminar {name}?",
   "sidebar.delete.agentDescription":
     "Esto elimina de la aplicación el agente y su conversación de OpenBot. Se eliminan su cola, recuerdos, rutinas y espacio de trabajo. El historial guardado por separado por el proveedor CLI conectado no se elimina.",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "Esto elimina de la aplicación el agente y su conversación de OpenBot. Se eliminan su cola, recuerdos, rutinas y espacio de trabajo. El historial de sus chats que guarda el proveedor CLI conectado también se elimina. Codex solo archiva sus chats y parte del historial del proveedor puede quedar.",
   "sidebar.delete.channelDescription":
     "Esto detiene el canal. Su historial permanece en Canales eliminados solo para consulta. Puedes restaurarlo desde allí. Los agentes miembros se conservan.",
   "sidebar.delete.sectionDescription":

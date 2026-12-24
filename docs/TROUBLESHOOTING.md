@@ -76,25 +76,34 @@ voice prompts show an error. Use a newer distribution. The arm64 AppImage needs 
 
 On Linux, OpenBot uses the GPU until the GPU fails on your computer. If the GPU process crashes, or a
 start stops in its first 30 seconds, OpenBot writes `gpu-crash.json` or `gpu-start.json` in
-`~/.config/OpenBot`. While one of these files is there, OpenBot renders on the CPU. A start that
-stops with no crash, for example a kill or a power loss, gets one more try with the GPU; a second
-stop in a row turns it off. An update with a new Chromium version tries the GPU again. OpenBot
-ignores these files when OpenBot 0.75.0 or earlier wrote them: those versions could write them by
+`~/.config/OpenBot`. While one of these files is there, OpenBot renders on the CPU, except after a crash
+on Wayland (see below). A start that stops with no crash, for example a kill or a power loss, gets one
+more try with the GPU; a second stop in a row turns it off. An update with a new Chromium version tries
+the GPU again. OpenBot ignores these files when OpenBot 0.75.0 or earlier wrote them: those versions could write them by
 mistake after a reboot or a GPU reset. A GPU process restart after a lost GPU context, for example
 after suspend, does not count. A GPU process that stops while OpenBot quits or the computer shuts down
 or restarts does not count either. A server (`OPENBOT_SERVER=1` or a hosted server) always renders on the
 CPU, and its browser runs WebGL on the CPU (SwiftShader) for sites such as the Figma editor. Its GPU
 process starts on SwiftShader at once and does not try a GPU first: a virtual display has none. If the
-GPU process stops 10 times in a minute, not counting lost GPU contexts, a server quits, and its
-service starts it again. A GPU
-process crash on a server writes `gpu-crash.json` and turns off WebGL at the next start. Chromium
-also renders on the CPU when it blocks the GPU driver, for example in a remote desktop.
+GPU process stops 10 times in a minute, not counting lost GPU contexts, a server writes
+`gpu-restart-loop.json` and quits, and its service starts it again. While this file is there, the
+server renders on the CPU with no WebGL. Remove the file to try WebGL again; an update with a new
+Chromium version also tries it again. A server does not write or read `gpu-crash.json`, so one GPU
+process crash does not turn off WebGL. Chromium also renders on the CPU when it blocks the GPU driver,
+for example in a remote desktop.
 
 When OpenBot renders on the CPU, dialogs and panels do not blur what is behind them, agent
 avatars do not move, a theme change does not show its sweep, and the chat does not fade its top and
 bottom edges. These effects used the most CPU time.
 The agents' browser keeps WebGL on the CPU (SwiftShader), so sites such as CapCut and the Figma editor
 still open.
+
+On a Wayland session, a GPU process crash first moves OpenBot to XWayland with the GPU on. Some GPU
+drivers fail only on Wayland, for example AMD Polaris cards with Mesa 26.3. `gpu-crash.json` names the
+platform of the crash. While it names `wayland`, each start uses XWayland and the GPU, and the log shows
+"The GPU failed on Wayland, so OpenBot uses XWayland with the GPU". If the GPU also fails on XWayland,
+OpenBot renders on the CPU. A file from an earlier version names no platform: OpenBot then tries the GPU
+on XWayland once.
 
 On a Wayland session, a start that renders on the CPU opens OpenBot again on XWayland: on Wayland,
 Chromium can leave the window empty, and KDE then shows only a 1x1 taskbar entry. The log then shows
@@ -106,6 +115,16 @@ agent dock above other apps can still move OpenBot to XWayland (see below).
 - To always use the GPU, start OpenBot with `OPENBOT_DISABLE_GPU=0`. A server ignores this value.
 - If OpenBot stops at each start, start it with `OPENBOT_DISABLE_GPU=1` to always render on the CPU.
   This value also turns off WebGL.
+
+## 3D stops working on a Mac
+
+When the GPU process stops on a Mac, OpenBot starts it again. After some stops in a short time, Chromium
+blocks 3D (WebGL) in all pages for about 2 minutes. 3D then returns by itself: load the page or start
+the game again. Earlier versions showed no 3D until you opened OpenBot again.
+
+When the GPU process stops 6 times in 10 minutes, the next stop makes Chromium draw on the CPU, with no
+3D, until you quit and open OpenBot. OpenBot saves no file for this. The log names each stop
+(`mac-gpu`).
 
 ## OpenBot stops after a GPU driver reset on Windows
 
@@ -179,7 +198,8 @@ through XWayland. Window rectangles under GNOME also need the driver's own `winr
 extension, which its installer refreshes but does not enable for you.
 
 If the panel reports that permissions are needed, open **System Settings → Privacy & Security** and
-grant both **Screen & System Audio Recording** and **Accessibility**, then press **Check again**. A
+grant both **Screen & System Audio Recording** and **Accessibility**, then press **Check again**. On
+macOS 27, **Accessibility** is named **System & App Protection Override**. A
 development build asks for the grants as **Electron**, not as OpenBot, because the development binary
 is the responsible process. For the same reason a development grant does not carry over to an
 installed release, and each build must be granted once.

@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "请在防火墙中允许 Chrome。",
   "extension.signIn.connected": "已连接到 OpenBot",
   "extension.home.settings": "设置",
+  "extension.chat.queued": "排队中",
+  "extension.chat.sendNowFailed": "现在无法发送这条消息。助手完成后会收到它。",
   "extension.browser.shareTabs": "共享浏览器标签页",
   "extension.browser.shareTabsDescription":
     "允许助手查看已打开标签页的标题及不含查询参数的页面地址，并在使用标签页前先征得同意。",
+  "extension.browser.action.select": "在 {detail} 中选择选项",
   "extension.signIn.withApp": "发送到我的 OpenBot 应用",
   "extension.signIn.appDescription": "我们会向你电脑和手机上的 OpenBot 发送登录请求。",
   "extension.signIn.email": "邮箱",
@@ -29,6 +32,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "请求已过期",
   "extension.signIn.expiredBody": "5 分钟内无人回应。没有人登录。",
   "extension.signIn.rateLimited": "登录请求过多。请在 {minutes} 分钟后重试。",
+  "extension.signIn.appHint":
+    "只有使用你输入的邮箱的 OpenBot 应用会收到请求。请在 OpenBot 的“设置 → 个人资料”中检查邮箱。如果那里的登录请求已暂停，请点击“重新开启”。",
   "extension.obsidian.open": "打开聊天",
   "extension.obsidian.ask": "询问所选文本",
   "extension.obsidian.service": "账户服务网址",

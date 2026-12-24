@@ -39,6 +39,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "{provider} plan sınırınızın tamamını kullandınız. Ajanlarınız sınır sıfırlanana kadar ({reset}) kredilerinizi kullanır.",
   "composer.usageLimit.creditsTitle": "Krediler kullanılıyor",
+  "composer.usageLimit.groupResets":
+    "{group} için {provider} sınırınızın tamamını kullandınız. Sınır şu zamanda sıfırlanır: {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "{group} için {provider} sınırınızın tamamını kullandınız. Devam etmek için farklı bir model seçin.",
   "composer.usageLimit.resets": "{provider} sınırınızın tamamını kullandınız. Sınır şu zamanda sıfırlanır: {reset}.",
   "composer.usageLimit.selectModel":
     "{provider} sınırınızın tamamını kullandınız. Devam etmek için başka bir model seçin.",
@@ -72,6 +76,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Ulaşılamayan MCP sunucusu: {name}",
   "composer.voice.stop": "Ses kaydını bitir",
   "composer.voice.cancel": "Ses kaydını iptal et",
+  "composer.voice.cancelStart": "Sesli girişi iptal et",
   "composer.voice.preparing": "Ses modeli indirilmekte",
   "composer.voice.starting": "Ses kaydı başlatılıyor",
   "composer.voice.requesting": "Mikrofon erişimi talep ediliyor",
@@ -90,6 +95,8 @@ export const messages = {
   "composer.reply.cancel": "Yanıttan vazgeç",
   "composer.attachment.remove": "{name} öğesini kaldır",
   "composer.attachment.adding": "{name} ekleniyor",
+  "composer.attachment.missing": "Artık kullanılamıyor. Yeniden ekleyin.",
+  "composer.attachment.attachAgain": "{name} dosyasını yeniden ekle",
   "composer.placeholder.hostSetup": "Başlamak için ana makinenizde sağlayıcı kurulumunu bitirin",
   "composer.placeholder.connectHost": "Başlayabilmek için ana makinenize bağlanın",
   "composer.placeholder.hostSleeping": "Bu sunucu uyku modunda. Uyandırmak için bir tuşa basın ya da tıklayın",
@@ -138,6 +145,7 @@ export const messages = {
   "composer.error.editEnded": "Sıra düzenlemesi sona erdi.",
   "composer.error.keepAttachments": "Bu ekler düzenlemeyle birlikte saklanamadı.",
   "composer.error.attachmentLimit": "En fazla {limit} dosya ekleyebilirsiniz.",
+  "composer.error.folderNotAttached": "Klasörler eklenemez: {name}. Klasördeki dosyaları ekleyin.",
   "composer.error.queuedUnavailable": "Sıradaki bu mesaj artık kullanılamıyor.",
   "composer.error.holdQueued": "Sıradaki mesaj düzenleme için bekletilemedi.",
   "composer.error.cancelEdit": "Sıra düzenlemesi iptal edilemedi. Tekrar deneyin.",
@@ -151,6 +159,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Ses modeli hazır hale getirilemedi. Yeniden deneyin.",
   "composer.voice.noSpeechRecorded": "Konuşma kaydedilmedi.",
   "composer.voice.noSpeechDetected": "Konuşma algılanmadı.",
+  "composer.voice.transcriptTooShort": "Bu kaydın yalnızca küçük bir kısmı metne döküldü.",
   "composer.voice.silentMicrophone": "“{microphone}” mikrofonu ses göndermedi.",
   "composer.voice.silentMicrophoneUnnamed": "Mikrofon ses göndermedi.",
   "composer.voice.silentMicrophoneHelp.mac":

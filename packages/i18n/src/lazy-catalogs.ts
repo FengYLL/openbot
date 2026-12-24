@@ -1,8 +1,7 @@
 import type { appTranslation as AppTranslation } from "./app-catalogs";
-import type { formatTranslation as FormatTranslation } from "./format-catalogs";
+import { addFormatCatalog, type FormatCatalog } from "./lazy-format-catalogs";
 import type { TranslatedLocale } from "./locale";
 import type { loadLocale as LoadLocale, localeLoaded as LocaleLoaded } from "./locale-loading";
-import { messages as enFormat } from "./messages/en/format";
 import { en } from "./messages/en/index";
 import { source as enSource } from "./messages/en/source";
 import type { sourceTranslation as SourceTranslation } from "./source-catalogs";
@@ -10,7 +9,10 @@ import type { sourceTranslation as SourceTranslation } from "./source-catalogs";
 interface LocaleCatalogs {
   app: NonNullable<ReturnType<typeof AppTranslation>>;
   source: NonNullable<ReturnType<typeof SourceTranslation>>;
-  format: NonNullable<ReturnType<typeof FormatTranslation>>;
+}
+
+interface LoadedCatalogs extends LocaleCatalogs {
+  format: FormatCatalog;
 }
 
 type LoadableLocale = Exclude<TranslatedLocale, "en">;
@@ -18,13 +20,13 @@ type LoadableLocale = Exclude<TranslatedLocale, "en">;
 async function loadCatalogs(
   app: Promise<LocaleCatalogs["app"]>,
   source: Promise<{ source: LocaleCatalogs["source"] }>,
-  format: Promise<{ messages: LocaleCatalogs["format"] }>,
-): Promise<LocaleCatalogs> {
+  format: Promise<{ messages: FormatCatalog }>,
+): Promise<LoadedCatalogs> {
   const [messages, strings, numbers] = await Promise.all([app, source, format]);
   return { app: messages, source: strings.source, format: numbers.messages };
 }
 
-const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
+const loaders: Record<LoadableLocale, () => Promise<LoadedCatalogs>> = {
   ar: () =>
     loadCatalogs(
       import("./messages/ar/index").then((m) => m.ar),
@@ -54,6 +56,12 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
       import("./messages/he/index").then((m) => m.he),
       import("./messages/he/source"),
       import("./messages/he/format"),
+    ),
+  id: () =>
+    loadCatalogs(
+      import("./messages/id/index").then((m) => m.id),
+      import("./messages/id/source"),
+      import("./messages/id/format"),
     ),
   it: () =>
     loadCatalogs(
@@ -123,12 +131,11 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
     ),
 };
 
-const loaded = new Map<TranslatedLocale, LocaleCatalogs>([["en", { app: en, source: enSource, format: enFormat }]]);
+const loaded = new Map<TranslatedLocale, LocaleCatalogs>([["en", { app: en, source: enSource }]]);
 const loading = new Map<LoadableLocale, Promise<void>>();
 
 export const appTranslation: typeof AppTranslation = (locale) => loaded.get(locale)?.app;
 export const sourceTranslation: typeof SourceTranslation = (locale) => loaded.get(locale)?.source;
-export const formatTranslation: typeof FormatTranslation = (locale) => loaded.get(locale)?.format;
 export const localeLoaded: typeof LocaleLoaded = (locale) => loaded.has(locale);
 
 export const loadLocale: typeof LoadLocale = (locale) => {
@@ -136,7 +143,8 @@ export const loadLocale: typeof LoadLocale = (locale) => {
   const pending = loading.get(locale);
   if (pending) return pending;
   const next = loaders[locale]().then(
-    (catalogs) => {
+    ({ format, ...catalogs }) => {
+      addFormatCatalog(locale, format);
       loaded.set(locale, catalogs);
       loading.delete(locale);
     },

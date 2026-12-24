@@ -5,7 +5,7 @@
 }
 
 .result-wave-stack:has(.approval-card) {
-  margin: var(--openbot-space-3) 0 var(--openbot-space-6);
+  margin: var(--chat-card-gap, var(--openbot-space-3)) 0 var(--openbot-space-6);
 }
 
 :is(.agent-dock-card, .browser-dock-island-card) .result-wave-stack {

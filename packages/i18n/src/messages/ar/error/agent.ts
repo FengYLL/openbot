@@ -10,6 +10,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "وسائط السجل غير صحيحة: {detail} صحّح الوسائط وحاول مرة أخرى. يعطي openbot.tool_describe المخطط.",
   "error.agent.toolRequestInvalid": "وسائط اكتشاف الأدوات غير صالحة. استخدم المخطط المُعلَن واسم الأداة المؤهَّل الأصلي.",
+  "error.agent.mcpTaskToolsOff":
+    "لم تعمل الأداة. أدوات OpenBot متوقفة في مهمة أرسلها خادم آخر أو تطبيق. يعمل التفويض فقط، عندما يسمح به وصول المرسل. لا تجرّب أدوات OpenBot أخرى في هذه المهمة. قدّم إجابتك نصًا. إذا كانت أداة من الخادم الذي أرسل المهمة تقبل الملفات، فيمكنك إرسال الملفات بها.",
   "error.agent.toolCallArgumentsNotObject":
     "لم تعمل الأداة. في tool_call يجب أن تكون arguments كائن JSON وليست نصًا. أرسل الاستدعاء مرة أخرى مع arguments ككائن.",
   "error.agent.toolCallDiscoveryTool":
@@ -70,6 +72,12 @@ export const messages = {
     "نموذج الوكيل المحدد «{model}» غير متاح: لا يُدرجه {provider}. استخدم إحدى هذه القيم التي يُدرجها {provider} لهذا النموذج: {models}.",
   "error.agent.modelProviderMismatch": "النموذج المحدد لا ينتمي إلى هذا المزوّد.",
   "error.agent.modelNotListed": "النموذج «{model}» غير متاح. النماذج المتاحة: {models}.",
+  "error.agent.modelEndpointLoading": "النموذج «{model}» غير متاح بعد. {reason} ثم حاول مرة أخرى.",
+  "error.agent.endpointLoading": "يقرأ {runner} آخر تغيير لنقطة النهاية هذه عندما تنتهي مهمته الحالية.",
+  "error.agent.endpointWaitsForAgents":
+    "لا يزال لدى {runner} عمل في الخلفية (أمر في الخلفية أو وكيل فرعي) في دردشات {agents}. يقرأ {runner} آخر تغيير لنقطة النهاية هذه عندما ينتهي ذلك العمل، خلال 30 دقيقة على الأكثر بعد أن يهدأ. إعادة تشغيل {runner} في {settings} تقرأ التغيير الآن وتوقف ذلك العمل.",
+  "error.agent.endpointWaitsForWork":
+    "لا يزال لدى {runner} عمل في الخلفية (أمر في الخلفية أو وكيل فرعي) في دردشاته. يقرأ {runner} آخر تغيير لنقطة النهاية هذه عندما ينتهي ذلك العمل، خلال 30 دقيقة على الأكثر بعد أن يهدأ. إعادة تشغيل {runner} في {settings} تقرأ التغيير الآن وتوقف ذلك العمل.",
   "error.agent.providerNotListed": "لا يتوفر أي نموذج من {provider} الآن. استدعِ list_models لعرض النماذج المتاحة.",
   "error.agent.providerNotReady": "لا يمكن تشغيل {provider} الآن: {reason} يصلح المستخدم ذلك في {settings}.",
   "error.agent.providerOff": "{provider} متوقف. يشغّله المستخدم في {settings}.",
@@ -79,6 +87,7 @@ export const messages = {
     "النموذج «{model}» لا يدعم مستوى الاستدلال «{effort}». المستويات المدعومة: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "النموذج «{model}» ليس له إعداد لمستوى الاستدلال، لذلك لا يمكنك تغيير مستواه.",
+  "error.agent.providerNotConnected": "{provider} غير متصل. اربطه في إعدادات الخادم ← المزوّدون.",
   "error.agent.noStartingModelInSettings":
     "لا يتوفر نموذج لدى {provider}، ولا لدى أي مزوّد آخر مسجّل الدخول. سجّل الدخول إلى مزوّد، أو غيّر المزوّد الافتراضي في إعدادات الخادم ← المزوّدون.",
   "error.agent.noStartingModel":
@@ -86,6 +95,8 @@ export const messages = {
   "error.agent.waitBeforeProviderChange": "انتظر انتهاء الدور النشط وقائمة الانتظار قبل تغيير المزوّد.",
   "error.agent.waitForTasksBeforeProviderChange": "تعمل مهام لهذا الوكيل. انتظر انتهاءها، أو أوقفها، قبل تغيير المزوّد.",
   "error.agent.waitBeforeClearContext": "انتظر انتهاء الدور النشط وقائمة الانتظار قبل بدء دردشة جديدة.",
+  "error.agent.stopBeforeClearContext":
+    "الوكيل يعمل الآن، أو توجد رسائل تنتظر في قائمة الانتظار. أوقف الوكيل واحذف الرسائل المنتظرة، أو انتظر حتى ينتهي. ثم ابدأ دردشة جديدة.",
   "error.agent.waitBeforeCompactContext": "انتظر انتهاء الدور النشط وقائمة الانتظار قبل ضغط السياق.",
   "error.agent.waitBeforeDeleteHistory": "انتظر انتهاء الدور النشط وقائمة الانتظار قبل حذف السجل.",
   "error.agent.compactContextUnavailable": "لا يستطيع هذا الوكيل ضغط سياقه الآن.",
@@ -105,6 +116,8 @@ export const messages = {
   "error.agent.endpointRemoved": "أُزيلت نقطة النهاية التي استخدمها هذا الوكيل. اختر نموذجًا آخر له.",
   "error.agent.turnStalled":
     "توقّف {provider} عن الاستجابة، لذا أنهى OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
+  "error.agent.endpointUnreachable":
+    "لا يستطيع الكمبيوتر الذي يشغّل هذا الوكيل الاتصال بـ {provider}، لذا أنهى OpenBot هذا الدور. تأكّد من أن {provider} يعمل وأن هذا الكمبيوتر يستطيع الوصول إليه، أو اختر نموذجًا آخر.",
   "error.agent.stepStalled":
     "لم تُظهر الخطوة «{detail}» أي تقدّم لمدة طويلة، لذا أنهى OpenBot هذا الدور. أرسل الرسالة مرة أخرى.",
   "error.agent.promptCancelled": "ألغى {provider} هذه الرسالة قبل أن تبدأ. أرسل الرسالة مرة أخرى.",
@@ -112,7 +125,13 @@ export const messages = {
     "كرر {provider} خطوة فاشلة مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.agent.repeatedStepStopped":
     "كرر {provider} الخطوة نفسها مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
+  "error.agent.repetitionStopped":
+    "كتب {provider} النص نفسه مرارًا وتكرارًا، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.agent.answerCutOff": "توقف الوكيل قبل أن ينهي إجابته، لذلك الإجابة غير كاملة. أرسل الرسالة مرة أخرى.",
+  "error.agent.routineProviderStopped":
+    "توقفت هذه المهمة الدورية لأن {provider} توقف بشكل غير متوقع. قد لا يكون عملها مكتملًا. اطلب من الوكيل إكماله، أو شغّل المهمة الدورية مرة أخرى.",
+  "error.agent.routineRestarted":
+    "توقفت هذه المهمة الدورية لأن OpenBot أُعيد تشغيله. قد لا يكون عملها مكتملًا. اطلب من الوكيل إكماله، أو شغّل المهمة الدورية مرة أخرى.",
   "error.agent.compactionConnectionLost":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت، ثم أرسل رسالة للمتابعة.",
   "error.agent.compactionConnectionLostAddress":
@@ -135,7 +154,12 @@ export const messages = {
   "error.agent.profileNotStarted": "تعذّر على المزوّد بدء إنشاء الملف التعريفي.",
   "error.agent.deletionBusy": "حذف الوكيل قيد التنفيذ بالفعل.",
   "error.agent.stopBeforeDelete": "أوقف الوكيل وألغِ رسائله في قائمة الانتظار قبل حذفه.",
+  "error.agent.setupGuideProtected": "يمكنك إخفاء وكيل OpenBot أو نقله. لا يمكنك حذفه.",
   "error.agent.deleteIncomplete": "تعذّرت إزالة بيانات الوكيل بالكامل. أعد محاولة حذف الوكيل.",
+  "error.agent.deleteDataDamaged":
+    "بيانات OpenBot على الكمبيوتر الذي يعمل عليه هذا الوكيل تالفة، لذلك تعذّر حذف الوكيل. لن تفيد إعادة المحاولة. قد تكون بعض ملفات هذا الوكيل قد حُذفت بالفعل. احتفظ بنسخة من مجلد بيانات OpenBot على ذلك الكمبيوتر.",
+  "error.agent.deleteRepairLater":
+    "بيانات OpenBot على الكمبيوتر الذي يعمل عليه هذا الوكيل تالفة، وتعذّر على OpenBot إصلاحها الآن. لم يُحذف الوكيل، لكن قد تكون بعض ملفاته قد حُذفت بالفعل. تأكد من وجود مساحة خالية على قرص ذلك الكمبيوتر ومن أنه غير مشغول، ثم احذف الوكيل مرة أخرى لاحقًا.",
   "error.agent.deleteFolderInUse":
     "لا يزال عمل وكيل آخر يستخدم مجلد هذا الوكيل. احذف هذا الوكيل مرة أخرى عند انتهاء ذلك العمل، أو بعد إعادة تشغيل OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -143,7 +167,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "لا يملك OpenBot إذنًا لإزالة بعض الملفات في مجلد هذا الوكيل. اطلب من مسؤول الكمبيوتر الذي يعمل عليه هذا الوكيل إزالتها، ثم احذف الوكيل مرة أخرى.",
   "error.agent.deleteWhenFolderFree":
-    "لا يزال عمل وكيل آخر يستخدم مجلد هذا الوكيل. يحذف OpenBot هذا الوكيل عند انتهاء ذلك العمل.",
+    "لا يزال عمل آخر في OpenBot يستخدم مجلد هذا الوكيل. يحذف OpenBot هذا الوكيل عند انتهاء ذلك العمل. إذا أُغلق OpenBot أو أُعيد تشغيله قبل ذلك، فاحذف هذا الوكيل مرة أخرى.",
   "error.agent.duplicationBusy": "يجري تكرار هذا الوكيل بالفعل.",
   "error.agent.waitBeforeDuplicate": "انتظر انتهاء الوكيل وإفراغ قائمة انتظاره قبل تكراره.",
   "error.agent.saveOtherAgent": "عملية الحفظ هذه تخص وكيلًا آخر.",
@@ -162,6 +186,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "يحتاج البحث في الويب إلى تسجيل الدخول إلى Codex بحساب ChatGPT.",
   "error.agent.webSearchBusy": "تعمل عمليات بحث وأسئلة جانبية كثيرة جدًا. حاول مرة أخرى بعد قليل.",
   "error.agent.webSearchFailed": "لم يكتمل البحث في الويب. حاول مرة أخرى.",
+  "error.agent.webSearchAccount":
+    "لا يمكن لحساب {provider} هذا استخدام البحث في الويب. تحقق من خطته، أو سجّل الدخول إلى {provider} بحساب آخر.",
+  "error.agent.webSearchRefused":
+    "رفض {provider} البحث في الويب. قد يحظر هذه الشبكة: بعض الخدمات تحظر شبكات VPN أو الخوادم الوكيلة أو بعض البلدان. وقد لا يُسمح للحساب بالبحث أيضًا. أوقف VPN أو استخدم شبكة أخرى، ثم ابحث مرة أخرى. إذا فشل البحث مجددًا، فتحقق من حساب {provider}.",
+  "error.agent.webSearchProviderBusy": "{provider} مشغول. انتظر بضع دقائق، ثم ابحث مرة أخرى.",
+  "error.agent.webSearchOffline":
+    "تعذّر على OpenBot الاتصال بـ {provider} للبحث في الويب. تحقق من الاتصال بالإنترنت، ثم ابحث مرة أخرى.",
+  "error.agent.webSearchUnavailable": "تعذّر على {provider} إجراء البحث في الويب.",
   "error.agent.busyMessageModeLocalOnly":
     "لا يمكن تحديد ما تفعله الرسائل أثناء عمل الوكيل إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.backupModelsLocalOnly": "لا يمكن تعيين النماذج الاحتياطية إلا على الحاسوب الذي يشغّل الوكيل.",
@@ -169,6 +201,8 @@ export const messages = {
     "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: كل نموذج بلغ حد الاستخدام أو فشل قبل قليل. قد تتشارك نماذج الحساب الواحد حدًا واحدًا. للمتابعة الآن، أضف نموذجًا احتياطيًا من مزوّد آخر أو حساب آخر، أو انتظر إعادة تعيين الحد.",
   "error.agent.backupModelsWorkspaceOnly":
     "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: على Windows وLinux، لا تعمل النماذج الاحتياطية لهذا الوكيل مع «مساحة العمل فقط». للمتابعة الآن، غيّر الأذونات إلى «وصول كامل» في إعدادات الوكيل، أو أضف نموذجًا احتياطيًا من Claude أو ChatGPT، أو انتظر إعادة تعيين الحد.",
+  "error.agent.backupModelsProviderPaused":
+    "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: فشل تشغيل مزوّد نموذج احتياطي عدة مرات متتالية. يحاول OpenBot تشغيله مرة أخرى. عندما يعمل، أرسل رسالتك مرة أخرى. إذا لم يعمل، حدّث المزوّدين أو انتظر إعادة التعيين.",
   "error.agent.taskLimitLocalOnly": "لا يمكن تعيين حد المهام إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.localScriptsOff": "لا يسمح هذا الوكيل بالسكربتات المحلية.",
   "error.agent.localScriptsRateLimited":
@@ -182,10 +216,16 @@ export const messages = {
   "error.agent.lowMemory":
     "ذاكرة هذا الخادم منخفضة. تنتظر رسالتك في قائمة الانتظار وتبدأ عند توفر الذاكرة. تمنح الخطة الأكبر الخادمَ ذاكرة أكثر.",
   "error.agent.lowMemoryServer": "ذاكرة هذا الخادم منخفضة. تنتظر رسالتك في قائمة الانتظار وتبدأ عند توفر الذاكرة.",
+  "error.agent.lowMemoryComputer":
+    "ذاكرة هذا الحاسوب منخفضة. تنتظر رسالتك في قائمة الانتظار وتبدأ عند توفر الذاكرة. أغلق التطبيقات التي لا تستخدمها لتحرير الذاكرة.",
   "error.agent.workspaceOnlyToolMissing":
     "يحتاج خيار «مساحة العمل فقط» إلى {tool}، ولم يجده OpenBot. ثبّته، أو اختر الوصول الكامل في إعدادات الوكيل.",
   "error.agent.codexSandboxUnavailable":
     "يحتاج خيار «مساحة العمل فقط» إلى بيئة Codex المعزولة، ولا يستطيع Codex تشغيلها على هذا الحاسوب، لذلك تفشل أوامر الوكيل. اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
+  "error.agent.codexSandboxFolderRefused":
+    "لا يمكن لوضع «مساحة العمل فقط» استخدام المجلد «{folder}»: لم يسمح Windows لـ Codex بحمايته. استبعده OpenBot، لذا أرسل رسالتك مرة أخرى. للسماح للوكيل بتغيير الملفات فيه، اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
+  "error.agent.codexSandboxFoldersFailed":
+    "تعذّر على وضع «مساحة العمل فقط» تجهيز مجلدات هذا الوكيل، لذلك تفشل أوامره. أزل من إعدادات الوكيل المجلدات غير الموجودة على قرص هذا الحاسوب، أو اختر «السؤال أولًا» أو «وصول كامل».",
   "error.agent.codexSandboxLinkRefused":
     "لا يمكن لوضع «مساحة العمل فقط» استخدام أحد مجلدات هذا الوكيل، لأن مساره يمر عبر رابط يستطيع وكيل بوضع «مساحة العمل فقط» تغييره. احذف هذا الرابط، أو اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
   "error.agent.claudeSandboxUnavailable":
@@ -194,6 +234,11 @@ export const messages = {
     "لا يستطيع Claude استخدام بيئة معزولة على هذا الحاسوب، لذا لا يعمل معه خيار «مساحة العمل فقط». اختر الوصول الكامل أو مزوّدًا آخر في إعدادات الوكيل.",
   "error.agent.claudeSandboxBlocked":
     "يحتاج خيار «مساحة العمل فقط» إلى بيئة Claude المعزولة، ولا يستطيع Claude تشغيلها على هذا الحاسوب، لذلك تفشل أوامر الوكيل. اختر الوصول الكامل أو مزوّدًا آخر في إعدادات الوكيل.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "تعذّر على أمر الاتصال بحاسوب آخر. في خيار «مساحة العمل فقط»، لا تسمح بيئة Claude المعزولة للأوامر بالاتصال مباشرة بحواسيب أخرى، مثل الاتصال عبر ssh أو بقاعدة بيانات. للسماح بهذه الاتصالات، اختر الوصول الكامل أو مزوّدًا آخر في إعدادات الوكيل.",
+  "error.agent.claudeModelRestricted": "لا تسمح مؤسستك بـ {requested}، لذلك يستخدم Claude النموذج {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "لا تسمح إعدادات Claude الخاصة بمؤسستك لهذا الوكيل باستخدام مهاراته على هذا الكمبيوتر. لا يزال بإمكان الوكيل الدردشة واستخدام أدواته الأخرى.",
   "error.agent.screenCaptureOff":
     "التقاط الشاشة متوقف لهذا الوكيل. يمكن للمستخدم تشغيل التحكم في الحاسوب في إعدادات الوكيل.",
   "error.agent.screenCaptureUnavailable": "التقاط الشاشة غير متاح على هذا الحاسوب.",
@@ -229,6 +274,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.screenCaptureDenied":
     "لم يسمح سطح المكتب لـ OpenBot بالتقاط لقطة شاشة. اسمح بلقطات الشاشة لـ OpenBot في إعدادات الخصوصية لسطح المكتب، ثم أعد المحاولة.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "لا يستطيع OpenBot معرفة الشاشة التي التقطها النظام. أرفق لقطة شاشة بالدردشة بدلًا من ذلك.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
   "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",

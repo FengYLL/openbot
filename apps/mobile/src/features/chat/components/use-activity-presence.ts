@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LayoutChangeEvent } from "react-native";
 
 const ACTIVITY_HOLD_MS = 260;
-const NO_ROWS: readonly never[] = [];
 
 export function useActivityPresence<T>(
   rows: readonly T[],
   enterLater = false,
   holdMs: number = ACTIVITY_HOLD_MS,
-): readonly T[] {
+): { rows: readonly T[]; concealed: boolean } {
   const held = useRef(rows);
   const drawn = useRef(false);
   const live = rows.length > 0;
@@ -25,11 +24,11 @@ export function useActivityPresence<T>(
     return () => clearTimeout(timer);
   }, [live, holdMs]);
   const presented = live || released ? rows : held.current;
-  const shown = enterLater && !drawn.current ? NO_ROWS : presented;
+  const concealed = enterLater && !drawn.current;
   useEffect(() => {
-    drawn.current = shown.length > 0;
+    drawn.current = presented.length > 0 && !concealed;
   });
-  return shown;
+  return { rows: presented, concealed };
 }
 
 export function useHeldActivitySpace(active: boolean, holdUntilChanged: string | null) {

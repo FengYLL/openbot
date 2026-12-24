@@ -853,6 +853,10 @@ export const Empty: Story = {
   },
 };
 
+export const EmptyNotConnected: Story = {
+  args: { ...Empty.args, agentsDisconnected: true },
+};
+
 export const FirstAgent: Story = {
   args: {
     ...Empty.args,

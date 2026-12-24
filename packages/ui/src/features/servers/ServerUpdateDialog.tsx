@@ -1,10 +1,10 @@
 import type { UpdateRestartMode } from "@openbot/contracts/ipc";
-import { Button, ConfirmDialog, Progress, Spinner, SwitchField } from "@openbot/ui";
-import type { JSX } from "@solidjs/web";
+import { Button, ConfirmDialog, Progress, SwitchField } from "@openbot/ui";
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { CircleCheck, CircleDot, RotateCcw, TriangleAlert } from "../../icons";
+import { RotateCcw, TriangleAlert } from "../../icons";
 import { useText } from "../../text";
-import { restartReasonKey } from "../updates/restart-reasons";
+import { restartReasonKeys } from "../updates/restart-reasons";
+import { formatElapsed, StepIcon, type StepStatus } from "./server-steps";
 
 export type ServerUpdateStage = "offer" | "downloading" | "waiting" | "restarting" | "online" | "failed";
 export type ServerUpdateFailure = "download" | "install" | "restart" | "version";
@@ -23,8 +23,6 @@ export interface ServerUpdateView {
   failure: ServerUpdateFailure | null;
   elapsedSeconds: number;
 }
-
-type StepStatus = "done" | "active" | "failed" | "pending";
 
 export function ServerUpdateDialog(props: {
   update: ServerUpdateView | null;
@@ -138,7 +136,7 @@ export function ServerUpdateDialog(props: {
     if (current?.stage === "waiting")
       return current.waitingFor.length > 0
         ? t("server.update.dialog.restartWaiting", {
-            reasons: format.list(current.waitingFor.map((reason) => t(restartReasonKey(reason)))),
+            reasons: format.list(restartReasonKeys(current.waitingFor).map((key) => t(key))),
           })
         : t("server.update.dialog.restartSoon");
     return t("server.update.dialog.restartPending");
@@ -153,6 +151,8 @@ export function ServerUpdateDialog(props: {
       }
       case "done":
         return t("server.update.dialog.downloadDone");
+      case "failed":
+        return t("server.update.dialog.downloadFailed");
       default:
         return t("server.update.dialog.downloadPending");
     }
@@ -264,20 +264,4 @@ export function ServerUpdateDialog(props: {
       </div>
     </ConfirmDialog>
   );
-}
-
-function StepIcon(props: { status: StepStatus }): JSX.Element {
-  return (
-    <Show when={props.status !== "active"} fallback={<Spinner />}>
-      <Show when={props.status !== "done"} fallback={<CircleCheck />}>
-        <Show when={props.status === "failed"} fallback={<CircleDot />}>
-          <TriangleAlert />
-        </Show>
-      </Show>
-    </Show>
-  );
-}
-
-function formatElapsed(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

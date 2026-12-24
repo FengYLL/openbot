@@ -175,6 +175,7 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     mediaSizeSupported: () => true,
     agentFilesSupported: () => true,
     answersSupported: () => true,
+    telegramDirectSupported: () => true,
     stepSettingsSupported: () => true,
     pauseSupported: () => true,
     concurrencySupported: () => true,
@@ -195,7 +196,6 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     mediaUrl: () => null,
     mediaPreviewUrl: () => null,
     githubConnector: createMockGitHubConnector(),
-    hostName: () => undefined,
     remote: () => false,
     openUrl: async () => undefined,
   };

@@ -6,7 +6,6 @@ import {
   isChatVisualMimeType,
 } from "@openbot/contracts/chat-visual";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
-import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -22,19 +21,20 @@ import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { ChevronRight, Download, ExternalLink, ImageOff } from "@/shared/ui/icons";
 import { attachmentFrame, FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
+import { showsAsImage } from "../model/attachment-groups";
 import { storeCodePreview } from "../model/code-preview-store";
 import { type ImageDimensions, sameShape } from "../model/image-dimensions";
 import { fileLimitText, MOBILE_LARGE_FILE_BYTES, useAttachmentDownload } from "../model/large-files";
 import {
   attachmentTypeLabel,
   rememberImageDimensions,
-  showsAsImage,
   thumbhashPlaceholder,
   useAttachmentFile,
 } from "./attachment-preview";
 import { ChatCodePreview } from "./chat-code-preview";
 import { useChatImageSource } from "./chat-image-viewer";
 import { HtmlPage } from "./html-page";
+import { chatVideo } from "./optional-chat-video";
 import { UPLOAD_BLUR_RADIUS, UploadProgressCircle, useUploadReveal } from "./upload-progress";
 import { useAttachmentPreview } from "./use-attachment-preview";
 import { useHistoryShown } from "./use-history-shown";
@@ -46,9 +46,6 @@ const reportedVisualHeights = new Map<string, number>();
 const UNKNOWN_RATIO = 3 / 4;
 const WARM_HOLD_MS = 120;
 
-const chatVideo: typeof import("./chat-video.native") | null = requireOptionalNativeModule("ExpoVideo")
-  ? require("./chat-video.native")
-  : null;
 const chatAudio: typeof import("./chat-audio.native") | null = chatVideo ? require("./chat-audio.native") : null;
 
 interface ChatAttachmentProps {

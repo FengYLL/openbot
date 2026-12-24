@@ -28,7 +28,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build", outName);
 const SHOTS = resolve(OUT, "screenshots");
 
 const storybook = option("storybook")?.replace(/\/$/, "");
-assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook` reports.");
+assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook:static` reports.");
 const browserExecutable = option("browser-executable");
 const storyFilters = option("stories")?.split(",") ?? [];
 const workers = Number(option("workers") ?? "1");

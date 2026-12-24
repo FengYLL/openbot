@@ -26,6 +26,10 @@ function usable(candidate: PoolCandidate, nowSeconds: number): boolean {
   return windowsOf(candidate).every((window) => usedNow(window, nowSeconds) < 100 - bufferPercent(window));
 }
 
+export function hasRoom(candidate: PoolCandidate, nowSeconds: number): boolean {
+  return windowsOf(candidate).every((window) => usedNow(window, nowSeconds) < 100);
+}
+
 function longestReset(candidate: PoolCandidate, nowSeconds: number): number | null {
   let longest: AccountUsageWindow | null = null;
   for (const window of windowsOf(candidate)) {

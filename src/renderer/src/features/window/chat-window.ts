@@ -8,6 +8,14 @@ export function readChatWindowTarget(search: string): ChatWindowTarget | null {
   return { serverId, agentId };
 }
 
+export function readGameWindowTarget(search: string): ChatWindowTarget | null {
+  const query = new URLSearchParams(search);
+  const serverId = query.get("server");
+  const agentId = query.get("agent");
+  if (query.get("window") !== "game" || !serverId || !agentId) return null;
+  return { serverId, agentId };
+}
+
 export function readEmailWindowTarget(search: string): EmailWindowTarget | null {
   const query = new URLSearchParams(search);
   const serverId = query.get("server");

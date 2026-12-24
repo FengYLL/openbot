@@ -8,6 +8,8 @@ export const messages = {
   "error.email.auth": "Posta sunucusu bu kullanıcı adını ve şifreyi kabul etmiyor.",
   "error.email.appPassword":
     "Bu sağlayıcı normal şifrenizi değil, bir uygulama şifresi istiyor. Hesap ayarlarınızda bir uygulama şifresi oluşturun ve burada kullanın.",
+  "error.email.appPasswordRefused":
+    "Sağlayıcı kullanıcı adını veya uygulama şifresini kabul etmedi. İkisini de kontrol edin: normal şifre çalışmaz ve Sunucu ayarları altındaki kullanıcı adı e-posta adresinizden farklı olabilir.",
   "error.email.oauthOnly":
     "Bu sağlayıcı şifre değil, yalnızca kendi oturum açma yöntemini kabul ediyor. OpenBot henüz ona bağlanamıyor.",
   "error.email.network":

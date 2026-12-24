@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
-import { BrowserWindow, session as electronSession, type Session, shell, type WebContents } from "electron";
+import { BrowserWindow, shell, type WebContents } from "electron";
+import { PrivateSessionPool } from "../backend/private-session-pool";
 
 const WINDOW_WIDTH = 460;
 const WINDOW_HEIGHT = 600;
@@ -31,6 +31,7 @@ function openOutside(value: string): void {
 
 export class HumanCheckWindow {
   readonly #options: HumanCheckWindowOptions;
+  readonly #sessions = new PrivateSessionPool("openbot-human-check");
   #open: OpenCheck | null = null;
 
   constructor(options: HumanCheckWindowOptions) {
@@ -46,7 +47,7 @@ export class HumanCheckWindow {
   }
 
   #start(page: URL, resolve: (passed: boolean) => void): OpenCheck {
-    const session = electronSession.fromPartition(`openbot-human-check-${randomUUID()}`, { cache: false });
+    const session = this.#sessions.take();
     session.setUserAgent(session.getUserAgent(), this.#options.locale());
     session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.setPermissionCheckHandler(() => false);
@@ -63,6 +64,7 @@ export class HumanCheckWindow {
       fullscreenable: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, session },
     });
+    const contents = window.webContents;
     let finished = false;
     const check: OpenCheck = {
       window,
@@ -72,7 +74,7 @@ export class HumanCheckWindow {
         if (this.#open === check) this.#open = null;
         resolve(passed);
         if (!window.isDestroyed()) window.destroy();
-        void clearSession(session);
+        Effect.runFork(this.#sessions.release(session, [contents]));
       },
     };
     this.#open = check;
@@ -86,7 +88,6 @@ export class HumanCheckWindow {
     });
     window.once("ready-to-show", () => window.show());
     window.on("closed", () => check.finish(false));
-    const contents = window.webContents;
     contents.on("did-fail-load", (_event, code, _description, _url, isMainFrame) => {
       if (isMainFrame && code !== ERR_ABORTED) check.finish(false);
     });
@@ -110,8 +111,4 @@ function guard(contents: WebContents, origin: string): void {
     openOutside(url);
     return { action: "deny" };
   });
-}
-
-async function clearSession(session: Session): Promise<void> {
-  await session.clearStorageData().catch(() => undefined);
 }

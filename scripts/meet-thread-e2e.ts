@@ -5,7 +5,7 @@ import { chromium, type Page } from "playwright-core";
 
 const output = resolve(import.meta.dirname, "../.openbot-build/meet-thread-e2e");
 const storybook = process.argv.find((arg) => arg.startsWith("--storybook="))?.slice("--storybook=".length);
-assert.ok(storybook, "Pass --storybook=<url> with the URL that bun run storybook reports.");
+assert.ok(storybook, "Pass --storybook=<url> with the URL that bun run storybook:static reports.");
 const story = (name: string) => new URL(`iframe.html?id=conversation-${name}&viewMode=story`, `${storybook}/`).href;
 const cases: string[] = [];
 const agentId = "chief";

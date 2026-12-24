@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "הבקשות והתשובות עוברות דרך OpenBot. OpenBot לא שומר אותן.",
   "server.connection.planEnded": "התוכנית של {name} הסתיימה",
   "server.connection.wakeFailed": "לא ניתן להפעיל את {name}",
   "server.connection.startTimeout": "{name} לא עלה בזמן",
@@ -28,6 +29,7 @@ export const messages = {
   "server.connection.panelsFailed": "חלק מהחלוניות של סביבת העבודה לא נטענו. אפשר לנסות שוב.",
   "server.connection.retry": "ניסיון חוזר",
   "server.connection.manage": "פתיחת ההגדרות",
+  "server.connection.switchAccount": "החלף חשבון",
   "server.connection.restored": "החיבור אל {name} שוחזר",
   "server.connection.details": "פרטים",
   "server.status.steps": "שלבי החיבור",
@@ -381,6 +383,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "הצג את דף ה-CRM לבעלים ולמנהלים, אפשר לסוכנים לקרוא את ה-CRM וסנכרן את Stripe. כשמכבים אותו, הנתונים נשארים.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "הצג את App Studio לכל החברים בשרת הזה. הם יכולים ליצור אפליקציות בצ'אט. כשמכבים אותו, האפליקציות נשארות. חברים במחשבים אחרים רואים את השינוי כשהם מתחברים שוב.",
+  "server.settings.appStudioLoadFailed": "לא ניתן לטעון את הגדרת App Studio של השרת הזה.",
   "server.settings.backgroundCompaction": "כיווץ ברקע",
   "server.settings.backgroundCompactionDescription":
     "סוכני Claude ו-Pi מכינים כיווץ בזמן שהם עובדים, כך שצ׳אט ארוך לא מחכה לו. כל כיווץ מוכן הוא קריאה נוספת למודל.",
@@ -530,6 +536,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "כבוי",
   "server.settings.memoryReviewTurns": { one: "כל תור", two: "כל 2 תורות", other: "כל {count} תורות" },
   "server.settings.memoryReviewLoadFailed": "לא ניתן לטעון את הגדרת סקירת הזיכרון.",
+  "server.settings.skillLimit": "מיומנויות לכל סוכן",
+  "server.settings.skillLimitDescription": "כמה מיומנויות יכולות להיות לכל סוכן בשרת הזה.",
+  "server.settings.skillLimitLoadFailed": "לא ניתן לטעון את מגבלת המיומנויות של השרת הזה.",
   "server.settings.skillLearning": "למידת מיומנויות",
   "server.settings.skillLearningDescription": "האם הסוכנים בשרת הזה שומרים את מה שהם לומדים כמיומנויות.",
   "server.settings.skillLearningAutomatic": "אוטומטי",
@@ -564,13 +573,23 @@ export const messages = {
   "server.settings.hostKeyChanged": "השינוי האחרון",
   "server.settings.hostKeyChangedDescription": "{date}. המפתח הקודם והמפתח החדש חתמו שניהם על השינוי הזה.",
   "server.settings.hostKeyOwnerOnly": "רק הבעלים יכול להחליף את מפתח השרת.",
+  "server.settings.newServerTitle": "הפיכה לשרת חדש",
+  "server.settings.newServerDescription":
+    "יש להשתמש בזה כשהמחשב הזה הועתק ממחשב אחר, למשל עם מסייע ההעברה, ושני המחשבים לא רואים את השרת זה של זה.",
+  "server.settings.newServerAction": "שרת חדש",
+  "server.settings.newServerConfirmTitle": "להפוך את המחשב הזה לשרת חדש?",
+  "server.settings.newServerConfirmDescription":
+    "המחשב הזה יקבל זהות שרת חדשה. הסוכנים, הצ'אטים והקבצים שלו נשארים כאן. השרת הישן נשאר במחשב האחר עם החברים, ההזמנות, הקרדיטים, האתרים שפורסמו, קישורי ה-webhook, הקישורים לשרתים אחרים והחיבורים ל-Slack, ל-Discord ול-Telegram שלו. בשרת החדש יש להזמין אנשים, לפרסם אתרים ולחבר שרתים ואפליקציות צ'אט מחדש.",
+  "server.settings.newServerDone": "המחשב הזה הוא עכשיו שרת חדש",
   "server.settings.removeTitle": "הסרת השרת",
   "server.settings.removeDescription": "הסרת השרת הזה משירות החשבונות עבור כל החברים. מתאים כשהמחשב שלו כבר אינו זמין.",
   "server.settings.removeConfirmTitle": "להסיר את {name}?",
   "server.settings.removeConfirmDescription":
-    "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש לרשום אותו מהמחשב הזה.",
+    "הפעולה מסירה את השרת מהחשבון שלך בכל המכשירים שלך ועבור כל החברים, ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים באפליקציית OpenBot באותו מחשב. אם באותו מחשב אין חלון של OpenBot, יש להריץ בו openbot mobile-connect. חברים אחרים יצטרכו הזמנה חדשה.",
   "server.settings.removing": "מסיר…",
   "server.settings.removedTitle": "{name} הוסר",
+  "server.settings.removedDescription":
+    "כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים באפליקציית OpenBot במחשב שלו. אם באותו מחשב אין חלון של OpenBot, יש להריץ בו openbot mobile-connect.",
   "server.settings.leaveTitle": "עזיבת השרת",
   "server.settings.leaveDescription": "הסרת השרת הזה מרשימת השרתים שלך. השרת והחברים האחרים בו נשארים.",
   "server.settings.leaveConfirmTitle": "לעזוב את {name}?",
@@ -847,6 +866,7 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "מכין את ההורדה…",
   "server.update.dialog.downloadRunning": "{progress} · הסוכנים ממשיכים לעבוד.",
   "server.update.dialog.downloadDone": "הורד.",
+  "server.update.dialog.downloadFailed": "ההורדה האחרונה נכשלה. אם היא תיכשל שוב, יש ליצור קשר עם מנהל המארח.",
   "server.update.dialog.restartStep": "הפעלה מחדש של {name}",
   "server.update.dialog.restartPending": "חברים מאבדים את החיבור לכדקה.",
   "server.update.dialog.restartWaiting": "ממתין לסיום: {reasons}.",

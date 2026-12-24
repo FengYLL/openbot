@@ -158,7 +158,7 @@ export function markdownListIndent(
   return { start: shift(start), end: shift(end), replacements };
 }
 
-function insideCodeFence(lines: string): boolean {
+export function insideCodeFence(lines: string): boolean {
   let open: { marks: string; itemIndent: number } | null = null;
   let itemIndent: number | null = null;
   for (const line of lines.split("\n")) {

@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "คำขอและคำตอบจะผ่าน OpenBot โดย OpenBot ไม่จัดเก็บข้อมูลเหล่านี้",
   "server.connection.planEnded": "แพ็กเกจของ {name} สิ้นสุดแล้ว",
   "server.connection.wakeFailed": "เริ่ม {name} ไม่สำเร็จ",
   "server.connection.startTimeout": "{name} เริ่มไม่ทันเวลา",
@@ -28,6 +29,7 @@ export const messages = {
   "server.connection.panelsFailed": "โหลดแผงบางส่วนของเวิร์กสเปซไม่สำเร็จ ลองอีกครั้ง",
   "server.connection.retry": "ลองอีกครั้ง",
   "server.connection.manage": "เปิดการตั้งค่า",
+  "server.connection.switchAccount": "สลับบัญชี",
   "server.connection.restored": "กู้คืนการเชื่อมต่อกับ {name} แล้ว",
   "server.connection.details": "รายละเอียด",
   "server.status.steps": "ขั้นตอนการเชื่อมต่อ",
@@ -356,6 +358,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "แสดงหน้า CRM ให้เจ้าของและผู้ดูแล ให้เอเจนต์อ่าน CRM และซิงค์ Stripe เมื่อปิด ข้อมูลจะยังคงอยู่",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "แสดง App Studio ให้สมาชิกทุกคนของเซิร์ฟเวอร์นี้ สมาชิกสร้างแอปผ่านแชทได้ เมื่อปิด แอปจะยังคงอยู่ สมาชิกบนคอมพิวเตอร์เครื่องอื่นจะเห็นการเปลี่ยนแปลงเมื่อเชื่อมต่ออีกครั้ง",
+  "server.settings.appStudioLoadFailed": "โหลดการตั้งค่า App Studio ของเซิร์ฟเวอร์นี้ไม่ได้",
   "server.settings.backgroundCompaction": "บีบอัดเบื้องหลัง",
   "server.settings.backgroundCompactionDescription":
     "เอเจนต์ Claude และ Pi จะเตรียมการบีบอัดระหว่างทำงาน แชทที่ยาวจึงไม่ต้องรอ การบีบอัดที่เตรียมไว้แต่ละครั้งคือการเรียกโมเดลเพิ่มอีกหนึ่งครั้ง",
@@ -497,6 +503,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "ปิด",
   "server.settings.memoryReviewTurns": { other: "ทุก {count} รอบ" },
   "server.settings.memoryReviewLoadFailed": "โหลดการตั้งค่าการทบทวนความจำไม่สำเร็จ",
+  "server.settings.skillLimit": "สกิลต่อเอเจนต์",
+  "server.settings.skillLimitDescription": "จำนวนสกิลที่แต่ละเอเจนต์บนเซิร์ฟเวอร์นี้มีได้",
+  "server.settings.skillLimitLoadFailed": "โหลดขีดจำกัดสกิลของเซิร์ฟเวอร์นี้ไม่สำเร็จ",
   "server.settings.skillLearning": "การเรียนรู้สกิล",
   "server.settings.skillLearningDescription": "ให้เอเจนต์บนเซิร์ฟเวอร์นี้บันทึกสิ่งที่เรียนรู้เป็นสกิลหรือไม่",
   "server.settings.skillLearningAutomatic": "อัตโนมัติ",
@@ -531,14 +540,24 @@ export const messages = {
   "server.settings.hostKeyChanged": "การเปลี่ยนครั้งล่าสุด",
   "server.settings.hostKeyChangedDescription": "{date} ทั้งคีย์ก่อนหน้าและคีย์ใหม่ได้ลงนามการเปลี่ยนแปลงนี้",
   "server.settings.hostKeyOwnerOnly": "เฉพาะเจ้าของเท่านั้นที่เปลี่ยนคีย์เซิร์ฟเวอร์ได้",
+  "server.settings.newServerTitle": "ทำให้เป็นเซิร์ฟเวอร์ใหม่",
+  "server.settings.newServerDescription":
+    "ใช้ตัวเลือกนี้เมื่อคอมพิวเตอร์เครื่องนี้ถูกคัดลอกมาจากคอมพิวเตอร์อีกเครื่อง เช่น ด้วยผู้ช่วยการย้ายข้อมูล และคอมพิวเตอร์ทั้งสองเครื่องมองไม่เห็นเซิร์ฟเวอร์ของกันและกัน",
+  "server.settings.newServerAction": "เซิร์ฟเวอร์ใหม่",
+  "server.settings.newServerConfirmTitle": "ทำให้คอมพิวเตอร์เครื่องนี้เป็นเซิร์ฟเวอร์ใหม่ไหม",
+  "server.settings.newServerConfirmDescription":
+    "คอมพิวเตอร์เครื่องนี้จะได้รับข้อมูลประจำตัวเซิร์ฟเวอร์ใหม่ เอเจนต์ แชท และไฟล์ยังอยู่ที่นี่ เซิร์ฟเวอร์เดิมยังอยู่บนคอมพิวเตอร์อีกเครื่องพร้อมสมาชิก คำเชิญ เครดิต เว็บไซต์ที่เผยแพร่ ลิงก์ webhook ลิงก์กับเซิร์ฟเวอร์อื่น และการเชื่อมต่อ Slack, Discord และ Telegram บนเซิร์ฟเวอร์ใหม่ ให้เชิญผู้คน เผยแพร่เว็บไซต์ และเชื่อมต่อเซิร์ฟเวอร์กับแอปแชทอีกครั้ง",
+  "server.settings.newServerDone": "คอมพิวเตอร์เครื่องนี้เป็นเซิร์ฟเวอร์ใหม่แล้ว",
   "server.settings.removeTitle": "นำเซิร์ฟเวอร์ออก",
   "server.settings.removeDescription":
     "นำเซิร์ฟเวอร์นี้ออกจากบริการบัญชีสำหรับสมาชิกทุกคน ใช้เมื่อคอมพิวเตอร์ของเซิร์ฟเวอร์ไม่พร้อมใช้งานแล้ว",
   "server.settings.removeConfirmTitle": "นำ {name} ออกไหม",
   "server.settings.removeConfirmDescription":
-    "การดำเนินการนี้จะนำเซิร์ฟเวอร์ออกจากบริการบัญชีสำหรับสมาชิกทุกคนและยุติการเข้าถึงระยะไกล ไฟล์และแชทบนคอมพิวเตอร์ของเซิร์ฟเวอร์จะยังอยู่ครบ หากต้องการใช้อีกครั้ง ให้ลงทะเบียนจากคอมพิวเตอร์เครื่องนั้น",
+    "การดำเนินการนี้จะนำเซิร์ฟเวอร์ออกจากบัญชีของคุณบนอุปกรณ์ทุกเครื่องและสำหรับสมาชิกทุกคน และยุติการเข้าถึงระยะไกล ไฟล์และแชทบนคอมพิวเตอร์ของเซิร์ฟเวอร์จะยังอยู่ครบ หากต้องการใช้อีกครั้ง ให้เปิด “เผยแพร่เซิร์ฟเวอร์นี้” ใน การตั้งค่าเซิร์ฟเวอร์ > สมาชิก ในแอป OpenBot บนคอมพิวเตอร์เครื่องนั้น หากคอมพิวเตอร์เครื่องนั้นไม่มีหน้าต่าง OpenBot ให้เรียกใช้ openbot mobile-connect บนเครื่องนั้น สมาชิกคนอื่นต้องได้รับคำเชิญใหม่",
   "server.settings.removing": "กำลังนำออก…",
   "server.settings.removedTitle": "นำ {name} ออกแล้ว",
+  "server.settings.removedDescription":
+    "หากต้องการใช้อีกครั้ง ให้เปิด “เผยแพร่เซิร์ฟเวอร์นี้” ใน การตั้งค่าเซิร์ฟเวอร์ > สมาชิก ในแอป OpenBot บนคอมพิวเตอร์ของเซิร์ฟเวอร์ หากคอมพิวเตอร์เครื่องนั้นไม่มีหน้าต่าง OpenBot ให้เรียกใช้ openbot mobile-connect บนเครื่องนั้น",
   "server.settings.leaveTitle": "ออกจากเซิร์ฟเวอร์",
   "server.settings.leaveDescription": "นำเซิร์ฟเวอร์นี้ออกจากรายการเซิร์ฟเวอร์ของคุณ เซิร์ฟเวอร์และสมาชิกคนอื่นจะยังคงอยู่",
   "server.settings.leaveConfirmTitle": "ออกจาก {name} ไหม",
@@ -793,6 +812,7 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "กำลังเตรียมการดาวน์โหลด…",
   "server.update.dialog.downloadRunning": "{progress} · เอเจนต์ยังทำงานต่อ",
   "server.update.dialog.downloadDone": "ดาวน์โหลดแล้ว",
+  "server.update.dialog.downloadFailed": "การดาวน์โหลดครั้งล่าสุดไม่สำเร็จ หากไม่สำเร็จอีก ให้ติดต่อผู้ดูแลโฮสต์",
   "server.update.dialog.restartStep": "รีสตาร์ต {name}",
   "server.update.dialog.restartPending": "สมาชิกจะขาดการเชื่อมต่อประมาณหนึ่งนาที",
   "server.update.dialog.restartWaiting": "กำลังรอให้{reasons}เสร็จ",

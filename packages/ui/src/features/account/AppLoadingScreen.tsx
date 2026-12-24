@@ -6,6 +6,8 @@ import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { type CrewHop, CrewPileStage } from "./CrewPileStage";
 import { CrewPile, randomCrewSeed } from "./crew-pile";
+import { LayersLoadingScreen } from "./LayersLoadingScreen";
+import type { AppWindowView } from "./window-drawing";
 
 const STATUS_EVERY_S = 2.4;
 const QUICK_EXIT_S = 0.6;
@@ -107,20 +109,28 @@ function takeSeat(seed: number | undefined, reduced: boolean): PileSeat {
 
 type Phase = "loading" | "fade" | "exit";
 
+export type LoadingScene = "layers" | "pile" | "thinking" | "quiet";
+
 export interface AppLoadingScreenProps {
   ready?: boolean | undefined;
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
-  scene?: "pile" | "thinking" | "quiet";
+  scene?: LoadingScene | undefined;
+  appWindow?: AppWindowView | undefined;
   seed?: number;
   label?: string;
   title?: string;
   detail?: string | undefined;
-  exit?: "playToEnd" | "holdThenFade" | "fade" | undefined;
+  exit?: "playToEnd" | "holdThenFade" | undefined;
   immediate?: boolean;
 }
 
 export function AppLoadingScreen(props: AppLoadingScreenProps) {
+  const layers = untrack(() => props.scene === "layers");
+  return layers ? <LayersLoadingScreen {...props} /> : <PlushLoadingScreen {...props} />;
+}
+
+function PlushLoadingScreen(props: AppLoadingScreenProps) {
   const { t } = useText();
   const reducedMotion = prefersReducedMotion() || stillFacesEnabled();
   const scene = untrack(() => props.scene ?? "pile");
@@ -177,7 +187,7 @@ export function AppLoadingScreen(props: AppLoadingScreenProps) {
       if (!ready || untrack(phase) !== "loading" || exitWanted) return;
       clearTimeout(statusTimer);
       if (exit === "playToEnd") seat?.playToEnd();
-      const quick = exit === "fade" || exit === "holdThenFade" || (!seat?.playThrough() && age() < QUICK_EXIT_S);
+      const quick = exit === "holdThenFade" || (!seat?.playThrough() && age() < QUICK_EXIT_S);
       const hopOut = seat && !reducedMotion && seat.owns() && seat.alone() && !quick;
       const holdS = hopOut ? MIN_RAIN_S - age() : exit === "holdThenFade" ? MIN_SHOWN_S - shownFor() : 0;
       const holdLeft = Math.max(0, holdS) * 1000;

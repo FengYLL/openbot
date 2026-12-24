@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { Option, Schema } from "effect";
 import { build, type Plugin } from "esbuild";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -241,11 +242,7 @@ async function startStack(variant: Variant, label: string): Promise<Stack> {
   );
   await writeFile(second, JSON.stringify(workerConfig(variant, secondName, null, main)));
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_D1_WARNING: "true" };
-  await run(WRANGLER, ["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", first], {
-    cwd: work,
-    env,
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  await applyLocalD1Migrations({ config: first, persistTo: state, database: "openbot-auth" });
   const port = await freePort();
   const inspector = await freePort();
   const child = spawn(

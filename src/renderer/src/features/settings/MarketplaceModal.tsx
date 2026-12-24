@@ -1,5 +1,7 @@
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import { ConfirmDialog } from "@openbot/ui";
+import { connectorNeedsAgent } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import { AgentUpdateDialog } from "@openbot/ui/features/marketplace/AgentUpdateDialog";
 import { Marketplace } from "@openbot/ui/features/marketplace/Marketplace";
 import type { MarketplaceApp } from "@openbot/ui/features/marketplace/marketplace-model";
@@ -34,6 +36,8 @@ export interface MarketplaceModalProps extends MarketplaceControllerProps {
   onInitialPluginSlugConsumed?: (() => void) | undefined;
   initialListing?: MarketplaceListingLink | undefined;
   onInitialListingConsumed?: (() => void) | undefined;
+  initialMcpInstall?: McpInstallServer | undefined;
+  onInitialMcpInstallConsumed?: (() => void) | undefined;
   onBack?: ((back: SettingsPageBack | null) => void) | undefined;
 }
 
@@ -41,7 +45,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
   const { t } = useText();
   const nav = createMarketplaceNavigation();
   const controller = createMarketplaceController(props, (tools) => ({
-    form: (form) => <McpServerForm tools={tools} id={form.id} onClose={form.onClose} />,
+    form: (form) => <McpServerForm tools={tools} id={form.id} draft={form.draft} onClose={form.onClose} />,
     controls: (controls) => <McpServerControls tools={tools} id={controls.id} />,
   }));
   const skillConfirmTitle = (confirm: PendingSkillConfirm) =>
@@ -60,9 +64,10 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
     const app = model.apps().find((candidate) => candidate.id === slug);
     if (!app || app.status === "connected") return;
     if (app.kind === "connector") {
-      if (app.status !== "idle") return;
-      if (connectorOpensSetup(app)) openAppSetup(nav, app.id);
-      else model.connector(app.connector)?.connect?.();
+      const connector = model.connector(app.connector);
+      const needsAgent = connector !== undefined && connectorNeedsAgent(connector.detail);
+      if (needsAgent || (app.status === "idle" && connectorOpensSetup(app))) openAppSetup(nav, app.id);
+      else if (app.status === "idle") connector?.connect?.();
     } else if (app.kind === "x") nav.go({ kind: "app", id: app.id, setup: true });
     else if (app.kind === "plugin" && model.canConnectApps()) void model.connectApp(app);
   };
@@ -81,6 +86,16 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
         });
       }
       untrack(() => props.onInitialPluginSlugConsumed)?.();
+    },
+  );
+
+  createEffect(
+    () => (props.open ? props.initialMcpInstall : undefined),
+    (draft) => {
+      if (!draft) return;
+      nav.reset();
+      nav.show("apps", { kind: "server", id: null, draft });
+      untrack(() => props.onInitialMcpInstallConsumed)?.();
     },
   );
 

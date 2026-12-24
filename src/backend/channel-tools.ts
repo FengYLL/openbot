@@ -18,7 +18,7 @@ const handoff = {
   resources: z
     .array(z.string())
     .describe(
-      "Use browser when the task uses the shared browser, and workspace:<absolute path> for each folder it changes. Tasks that declare the same resource run one after the other. Omit it, or use none, when the task needs neither.",
+      "Use browser for the shared browser, workspace:<absolute path> for each folder it changes. Tasks with the same resource run in turn. Omit it when not needed.",
     )
     .optional(),
   dependencies: z.array(z.string()).optional(),
@@ -44,18 +44,17 @@ export const CHANNEL_TOOL_DEFINITIONS: readonly { name: string; description: str
     name: "channel_assign",
     description:
       "Give a subtask to another member only when the person asks for that member or for help, or a part needs their role. You stay the owner: integrate the result and report. End your turn to wait for needed results. In a channel task only; else use openbot.send_message.",
-    shape: handoff,
+    shape: { ...handoff, replacesTaskIds: z.array(z.string()).optional() },
   },
   {
     name: "channel_transfer",
-    description:
-      "Transfer this whole task to another channel member. You stop working on it. End your turn after the transfer.",
+    description: "Transfer this whole task to another member. You stop working on it. End your turn after it.",
     shape: handoff,
   },
   {
     name: "channel_result",
     description:
-      "Publish the requested task result once in the shared chat when answering an assigned or transferred task. End your turn without repeating it.",
+      "Publish the task result once in the shared chat when answering an assigned or transferred task. End your turn without repeating it.",
     shape: { text: z.string().min(1).max(INPUT_LIMITS.messageText) },
   },
   {
@@ -74,7 +73,13 @@ export const CHANNEL_TOOL_DEFINITIONS: readonly { name: string; description: str
   {
     name: "channel_remember",
     description: `Save one durable fact for every channel member to keep, up to ${INPUT_LIMITS.agentMemoryText} characters. Save the same text again to correct it. This writes immediately.`,
-    shape: { text: z.string().min(1).max(INPUT_LIMITS.agentMemoryText) },
+    shape: {
+      text: z.string().min(1).max(INPUT_LIMITS.agentMemoryText),
+      forgetMemoryIds: z
+        .array(z.string().min(1).max(INPUT_LIMITS.identifier))
+        .max(INPUT_LIMITS.channelMemories)
+        .optional(),
+    },
   },
   {
     name: "channel_forget_memory",

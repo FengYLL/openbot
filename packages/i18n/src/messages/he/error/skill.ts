@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "חבילות מיומנות אינן יכולות להכיל קישורים סמליים.",
-  "error.skill.expandedTooLarge": "המיומנות המורחבת חייבת להיות קטנה מ-10 MB.",
+  "error.skill.expandedTooLarge": "המיומנות המורחבת חייבת להיות קטנה מ-{limit} MB.",
   "error.skill.irregularEntry": "חבילות מיומנות יכולות להכיל רק קבצים ותיקיות רגילים.",
-  "error.skill.packageTooLarge": "חבילת המיומנות חייבת להיות קטנה מ-10 MB.",
+  "error.skill.packageTooLarge": "חבילת המיומנות חייבת להיות קטנה מ-{limit} MB.",
   "error.skill.missingSkillFile": "חבילת המיומנות חייבת להכיל SKILL.md בשורש שלה.",
   "error.skill.frontmatterMissing": "SKILL.md חייב להתחיל ב-YAML frontmatter.",
   "error.skill.metadataInvalid": "המטא-נתונים של SKILL.md אינם תקינים.",
@@ -30,6 +30,8 @@ export const messages = {
   "error.skill.removeModified": "במיומנות הזו יש שינויים מקומיים. יש לאשר את ההסרה כדי למחוק אותם.",
   "error.skill.notFound": "המיומנות לא נמצאה.",
   "error.skill.disableModified": "במיומנות הזו יש שינויים מקומיים. יש לשמור או ליישב את שני עותקי הספק לפני ההשבתה.",
+  "error.skill.disableDifferentChanges":
+    "המיומנות הזו שונתה בשתי דרכים שונות. יש לבקש מהסוכן לשמור רק גרסה אחת, ואז להשבית שוב את המיומנות.",
   "error.skill.disableNeedsRepair": "המיומנות הזו דורשת תיקון לפני שאפשר להשבית אותה.",
   "error.skill.enableNeedsRepair": "המיומנות הזו דורשת תיקון לפני שאפשר להפעיל אותה.",
   "error.skill.providerFolderOccupied":
@@ -37,6 +39,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "יש לבחור קודם סוכן מקומי.",
   "error.skill.localLibraryUnavailable": "ספריית המיומנויות המקומית אינה זמינה.",
   "error.skill.lockInvalid": "רשומת המיומנות המותקנת אינה תקינה. היא נשארה ללא שינוי.",
+  "error.skill.recordDamaged": "רשומת ההתקנה של המיומנות הזו פגומה. תקנו את המיומנות או הסירו אותה.",
   "error.skill.installPathSymlink": "נתיבי התקנה של מיומנות אינם יכולים להכיל קישורים סמליים.",
   "error.skill.duplicateSlug": 'לשתי מיומנויות יש את השם "{slug}". יש לשנות שם של אחת מהן לפני הפרסום.',
   "error.skill.publishNeedsRepair": "ב-{name} יש שינויים מקומיים או שהוא דורש תיקון לפני הפרסום.",

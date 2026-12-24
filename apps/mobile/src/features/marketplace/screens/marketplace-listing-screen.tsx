@@ -317,7 +317,9 @@ function SkillPage({
   const installed = useMarketplaceInstalled(serverId);
   const holders = installed.skillAgentIds(detail.id);
   const holderNames = installed.agents.filter((agent) => holders.includes(agent.id)).map((agent) => agent.name);
+  const choosesNewAgents = useMobileWorkspaceSelector((workspace) => workspace.canChooseNewAgentSkills(serverId));
   const everyAgentHasIt = installed.agents.length > 0 && holders.length === installed.agents.length;
+  const nothingToChoose = everyAgentHasIt && !choosesNewAgents;
   const facts = useCatalogFacts(listing, detail.version, detail.updatedAt, detail.installs);
   const chooseAgents = () =>
     router.push({ pathname: "/marketplace-listing/agents", params: { serverId, skillId: detail.id } });
@@ -356,8 +358,8 @@ function SkillPage({
         <SettingsSection>
           <SettingsRow
             supportingText={holderNames.length > 0 ? holderNames.join(", ") : t("mobile.marketplace.skill.noAgents")}
-            disabled={everyAgentHasIt}
-            onPress={everyAgentHasIt ? undefined : chooseAgents}
+            disabled={nothingToChoose}
+            onPress={nothingToChoose ? undefined : chooseAgents}
           >
             <Typography.Paragraph>{t("mobile.marketplace.skill.installedOn")}</Typography.Paragraph>
           </SettingsRow>

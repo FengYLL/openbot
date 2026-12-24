@@ -92,7 +92,7 @@ export function parseHostedSiteUploadRequest(value: unknown): HostedSiteUploadRe
   if (!seen.has("index.html")) throw invalid("The site root must contain index.html.");
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
   if (totalBytes > HOSTED_SITE_LIMITS.totalBytes) {
-    throw new HostedSiteInputError(413, "site_too_large", "The site exceeds the 2 MB limit.");
+    throw new HostedSiteInputError(413, "site_too_large", "The site exceeds the 10 MB limit.");
   }
   return {
     title,
@@ -118,7 +118,7 @@ function parseFile(value: unknown, seen: Set<string>): HostedSiteFileManifest {
   if (seen.has(path)) throw invalid("The file manifest contains a duplicate path.");
   seen.add(path);
   if (!Number.isSafeInteger(value.size) || value.size < 0 || value.size > HOSTED_SITE_LIMITS.fileBytes) {
-    throw new HostedSiteInputError(413, "file_too_large", "A file exceeds the 1 MB limit.");
+    throw new HostedSiteInputError(413, "file_too_large", "A file exceeds the 10 MB limit.");
   }
   const extension = path.split(".").pop()?.toLowerCase() ?? "";
   const allowed = HOSTED_SITE_MIME_TYPES[extension];

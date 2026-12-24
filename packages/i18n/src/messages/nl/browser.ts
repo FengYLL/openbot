@@ -75,6 +75,10 @@ export const messages = {
   "browser.liveView.dialog.page": "Deze pagina meldt",
   "browser.liveView.dialog.waiting": "De pagina wacht op je antwoord.",
   "browser.liveView.dialog.ok": "OK",
+  "browser.liveView.files.site": "Uploaden naar {site}",
+  "browser.liveView.files.page": "Uploaden naar deze pagina",
+  "browser.liveView.files.choose": "Kies van deze computer…",
+  "browser.liveView.files.failed": "De bestanden konden niet aan deze pagina worden toegevoegd. Probeer het opnieuw.",
   "browser.previews.label": "Browservoorbeelden",
   "browser.previews.resize": "Grootte van rechterpaneel wijzigen",
   "browser.previews.empty": "Geen browsertabbladen",
@@ -166,6 +170,12 @@ export const messages = {
   "browser.dock.held.sending": "Wacht tot het laatste bericht is verstuurd. Stuur daarna opnieuw.",
   "browser.tab.newRight": "Nieuw tabblad rechts",
   "browser.tab.duplicate": "Dupliceren",
+  "browser.siteData.action": "Sitegegevens wissen",
+  "browser.siteData.title": "Gegevens van {site} wissen?",
+  "browser.siteData.description":
+    "Hiermee meld je je af bij {site} en worden de cookies en opgeslagen gegevens van die site in dit browserprofiel verwijderd. Andere sites blijven aangemeld. De geopende pagina's van {site} worden opnieuw geladen.",
+  "browser.siteData.confirm": "Gegevens wissen",
+  "browser.siteData.failed": "OpenBot kon de sitegegevens niet wissen.",
   "browser.tab.moveLeft": "Tabblad naar links",
   "browser.tab.moveRight": "Tabblad naar rechts",
   "browser.tab.close": "Tabblad sluiten",
@@ -195,6 +205,7 @@ export const messages = {
   "browser.signIn.windowClosed":
     "Het inlogvenster is gesloten. Kies Klaar om de login te sturen, of open het venster opnieuw.",
   "browser.signIn.reopen": "Inlogvenster openen",
+  "browser.signIn.restart": "Opnieuw beginnen",
   "browser.signIn.sending": "Versturen naar {server}…",
   "browser.signIn.sent": "Login voor {site} verstuurd naar {server}",
   "browser.signIn.notFound":
@@ -278,7 +289,12 @@ export const messages = {
   "browser.location.block": "Blokkeren",
   "browser.location.allow": "Toestaan",
   "browser.location.allowAlways": "Altijd toestaan",
-  "browser.location.unavailable": "Kan de locatie van dit apparaat niet ophalen.",
+  "browser.location.retry":
+    "Kan de locatie van dit apparaat niet ophalen. Klik op Toestaan om het opnieuw te proberen, of op Blokkeren.",
+  "browser.location.denied":
+    "Dit apparaat heeft zijn locatie niet gedeeld. Zet locatie voor OpenBot aan in de instellingen van dit apparaat of de browser en klik dan opnieuw op Toestaan. Klik op Blokkeren om het verzoek te stoppen.",
+  "browser.location.deniedMac":
+    "Deze Mac heeft zijn locatie niet gedeeld. Open Systeeminstellingen > Privacy en beveiliging > Locatievoorzieningen, zet Locatievoorzieningen en OpenBot aan en klik dan opnieuw op Toestaan. Klik op Blokkeren om het verzoek te stoppen.",
   "browser.location.answerFailed": "Kan het locatieverzoek niet beantwoorden.",
   "browser.elementNotes.pick": "Elementen becommentariëren",
   "browser.elementNotes.list": "Notities bij pagina-elementen",

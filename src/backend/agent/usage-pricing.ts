@@ -108,11 +108,13 @@ const PRICES: Readonly<Record<string, Price>> = {
   "claude:claude-fable-5-2": { ...claude(8, 0.2, 40), verified: "2026-12-04" },
   "claude:claude-fable-5-1": claude(10, 0.25, 50),
   "claude:claude-fable-5": claude(10, 1, 50),
+  "claude:claude-opus-5-6": { ...claude(4, 0.2, 20), verified: "2026-12-22" },
   "claude:claude-opus-5-5": claude(4, 0.2, 20),
   "claude:claude-opus-5": claude(5, 0.5, 25),
   "claude:claude-opus-4-8": claude(5, 0.5, 25),
   "claude:claude-opus-4-7": claude(5, 0.5, 25),
   "claude:claude-opus-4-6": claude(5, 0.5, 25),
+  "claude:claude-sonnet-5-6": { ...claude(2, 0.1, 10), verified: "2026-12-22" },
   "claude:claude-sonnet-5-5": claude(2, 0.1, 10),
   "claude:claude-sonnet-5": claude(2, 0.2, 10),
   "claude:claude-sonnet-4-6": claude(3, 0.3, 15),
@@ -164,6 +166,24 @@ function priceOf(provider: string, model: string): Price | undefined {
   const effort = /-(minimal|low|medium|high)$/.exec(model);
   const base = effort ? model.slice(0, effort.index) : model;
   return PRICES[`${provider}:${ANTIGRAVITY_PRICED_AS[base] ?? base}`];
+}
+
+const DEEPSEEK_PEAK_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
+const DEEPSEEK_PEAK_UTC_HOURS = [
+  { from: 1, to: 4 },
+  { from: 6, to: 10 },
+];
+const DEEPSEEK_OFF_PEAK_SHARE = 0.5;
+
+export function billedShareOfReportedCost(provider: string, occurredAt: string) {
+  if (provider !== "deepseek") return 1;
+  const at = new Date(occurredAt);
+  if (Number.isNaN(at.getTime())) return 1;
+  const hour = at.getUTCHours();
+  const peak =
+    DEEPSEEK_PEAK_WEEKDAYS.includes(at.getUTCDay()) &&
+    DEEPSEEK_PEAK_UTC_HOURS.some(({ from, to }) => hour >= from && hour < to);
+  return peak ? 1 : DEEPSEEK_OFF_PEAK_SHARE;
 }
 
 export function inputPrice(provider: string, model: string): number | null {

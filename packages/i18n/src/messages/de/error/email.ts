@@ -8,6 +8,8 @@ export const messages = {
   "error.email.auth": "Der Mailserver akzeptiert diesen Benutzernamen und dieses Passwort nicht.",
   "error.email.appPassword":
     "Dieser Anbieter braucht ein App-Passwort, nicht dein normales Passwort. Erstelle ein App-Passwort in deinen Kontoeinstellungen und verwende es hier.",
+  "error.email.appPasswordRefused":
+    "Der Anbieter hat den Benutzernamen oder das App-Passwort nicht akzeptiert. Prüfe beides: Ein normales Passwort funktioniert nicht, und der Benutzername unter „Servereinstellungen“ kann sich von deiner E-Mail-Adresse unterscheiden.",
   "error.email.oauthOnly":
     "Dieser Anbieter akzeptiert nur seine eigene Anmeldung, kein Passwort. OpenBot kann sich noch nicht damit verbinden.",
   "error.email.network":

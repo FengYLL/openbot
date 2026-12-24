@@ -1,5 +1,12 @@
 import { sameCustomProviderOrigin, type VoiceServerModels, type VoiceServerRoutes } from "@openbot/contracts/ipc";
-import { fitVoiceServerRoutes, shortVoiceServerModel } from "@openbot/contracts/voice-server";
+import {
+  fitVoiceServerRoutes,
+  shortVoiceServerModel,
+  type VoiceServerRoute,
+  voiceServerModelChoices,
+  voiceServerSpeechChoice,
+  voiceServerVoiceChoices,
+} from "@openbot/contracts/voice-server";
 import { router } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
@@ -167,6 +174,15 @@ export function VoiceServerScreen() {
     ]);
 
   const setRoute = (change: Partial<VoiceServerRoutes>) => setRoutes((before) => ({ ...before, ...change }));
+  const choices = (route: VoiceServerRoute) =>
+    models ? voiceServerModelChoices(models, route) : { options: [], other: false };
+  const speechChoice = (speechModel: string | null) =>
+    models ? voiceServerSpeechChoice(models, speechModel, routes.voice) : {};
+  const routeFooter = (route: VoiceServerRoute) => {
+    const { options, other } = choices(route);
+    if (options.length === 0) return t("mobile.settings.voice.server.missing");
+    return other ? t("mobile.settings.voice.server.other") : undefined;
+  };
   const dark = theme === "dark";
   const disabled = saving || !models;
   const complete =
@@ -228,22 +244,24 @@ export function VoiceServerScreen() {
       </SettingsSection>
       {models ? (
         <>
-          <SettingsSection
-            title={t("mobile.settings.voice.server.dictation")}
-            footer={models.transcription.length === 0 ? t("mobile.settings.voice.server.missing") : undefined}
-          >
+          <SettingsSection title={t("mobile.settings.voice.server.dictation")} footer={routeFooter("transcription")}>
             <SettingsRow>
               <SettingsSwitch
                 value={routes.dictation}
-                disabled={disabled || models.transcription.length === 0}
+                disabled={disabled || choices("transcription").options.length === 0}
                 label={t("mobile.settings.voice.server.dictation")}
                 dark={dark}
-                onValueChange={(dictation) => setRoute({ dictation })}
+                onValueChange={(dictation) =>
+                  setRoute({
+                    dictation,
+                    transcriptionModel: routes.transcriptionModel ?? choices("transcription").options[0] ?? null,
+                  })
+                }
               />
             </SettingsRow>
             {routes.dictation ? (
               <ChoiceRows
-                options={models.transcription}
+                options={choices("transcription").options}
                 value={routes.transcriptionModel}
                 disabled={disabled}
                 format={shortVoiceServerModel}
@@ -251,33 +269,32 @@ export function VoiceServerScreen() {
               />
             ) : null}
           </SettingsSection>
-          <SettingsSection
-            title={t("mobile.settings.voice.server.speech")}
-            footer={models.speech.length === 0 ? t("mobile.settings.voice.server.missing") : undefined}
-          >
+          <SettingsSection title={t("mobile.settings.voice.server.speech")} footer={routeFooter("speech")}>
             <SettingsRow>
               <SettingsSwitch
                 value={routes.speech}
-                disabled={disabled || models.speech.length === 0 || models.voices.length === 0}
+                disabled={disabled || choices("speech").options.length === 0}
                 label={t("mobile.settings.voice.server.speech")}
                 dark={dark}
-                onValueChange={(speech) => setRoute({ speech })}
+                onValueChange={(speech) =>
+                  setRoute({ speech, ...speechChoice(routes.speechModel ?? choices("speech").options[0] ?? null) })
+                }
               />
             </SettingsRow>
             {routes.speech ? (
               <ChoiceRows
-                options={models.speech}
+                options={choices("speech").options}
                 value={routes.speechModel}
                 disabled={disabled}
                 format={shortVoiceServerModel}
-                onChoose={(speechModel) => setRoute({ speechModel })}
+                onChoose={(speechModel) => setRoute(speechChoice(speechModel))}
               />
             ) : null}
           </SettingsSection>
           {routes.speech ? (
             <SettingsSection title={t("mobile.settings.voice.voice")}>
               <ChoiceRows
-                options={models.voices}
+                options={voiceServerVoiceChoices(models, routes.speechModel)}
                 value={routes.voice}
                 disabled={disabled}
                 format={(voice) => voice}

@@ -144,6 +144,7 @@ export {
   CircleQuestionMark,
   Ellipsis,
   Folders,
+  Gamepad,
   LayoutDashboard,
   Mail,
   MessageCircle,

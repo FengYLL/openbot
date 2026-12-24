@@ -6,6 +6,8 @@ export const messages = defineMessages("error.email", {
   "error.email.auth": "The mail server does not accept this user name and password.",
   "error.email.appPassword":
     "This provider needs an app password, not your normal password. Make an app password in your account settings and use it here.",
+  "error.email.appPasswordRefused":
+    "The provider did not accept the user name or the app password. Check both: a normal password does not work, and the user name under Server settings can be different from your email address.",
   "error.email.oauthOnly":
     "This provider accepts only its own sign-in, not a password. OpenBot cannot connect to it yet.",
   "error.email.network":

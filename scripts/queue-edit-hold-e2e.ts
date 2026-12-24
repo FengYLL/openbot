@@ -197,7 +197,7 @@ const memory: HostMemory = {
   turnLimit: () => 8,
   reserveTurn: () => () => {},
   subscribe: () => () => {},
-  hostedPlan: false,
+  host: "server",
 };
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -377,6 +377,64 @@ try {
   await waitFor("the lost edit's message to complete", () => status("Restart lost.") === "completed");
   assert.equal(byText("Restart lost.")?.editing, false, "The lost edit ended.");
   step("time ends the hold after a restart", brief());
+
+  const worker = await runCauseEffect(
+    host.agents.createAgent({
+      name: "Channel worker",
+      description: "Works on the channel request.",
+      avatarSeed: "queue-edit-channel",
+      avatarHue: null,
+      initialMessage: "Hello.",
+      provider: "claude",
+      model: CLAUDE_MODEL,
+    }),
+  );
+  const channel = await runCauseEffect(
+    host.agents.channels.command(
+      {
+        type: "save",
+        operationId: "queue-edit-channel",
+        channelId: "queue-edit-channel",
+        draft: {
+          name: "Repair room",
+          title: "",
+          instructions: "",
+          members: [{ agentId: worker.id }],
+          leadAgentId: worker.id,
+        },
+      },
+      { id: "local", name: "You" },
+    ),
+  );
+  await runCauseEffect(
+    host.agents.channels.handoff({
+      operationId: "queue-edit-handoff",
+      channelId: channel.id,
+      senderAgentId: agent.id,
+      text: "SLOW-3 repair.",
+      recipientAgentIds: [worker.id],
+      sourcePaths: [],
+    }),
+  );
+  const requests = () => host.agents.listQueue(agent.id).channelRequests ?? [];
+  await waitFor("the channel request to run", () => requests().some((request) => request.state === "working"));
+  assert.deepEqual(
+    requests().map(({ channelName, agentIds, taskId }) => ({ channelName, agentIds, taskId })),
+    [{ channelName: "Repair room", agentIds: [worker.id], taskId: null }],
+    "The sender's queue shows the open channel request.",
+  );
+  await send("SLOW-4 turn.");
+  await waitFor("the fourth slow turn", () => status("SLOW-4 turn.") === "running");
+  await send("Edit with a request.");
+  const pending = await waitFor("the message to edit", () => byText("Edit with a request."));
+  const began = await edit({ action: "begin", deliveryId: pending.id, editId: "edit-4" });
+  const ended = await edit({ action: "cancel", deliveryId: pending.id, editId: "edit-4" });
+  assert.deepEqual(began.channelRequests, requests(), "The answer to a started edit keeps the channel request.");
+  assert.deepEqual(ended.channelRequests, requests(), "The answer to an ended edit keeps the channel request.");
+  writeFileSync(join(root, "release-4"), "");
+  writeFileSync(join(root, "release-3"), "");
+  await waitFor("the channel request to end", () => requests().length === 0);
+  step("a queue edit keeps the open channel request", { began: began.channelRequests, ended: ended.channelRequests });
 
   report.passed = true;
 } catch (error) {

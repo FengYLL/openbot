@@ -10,6 +10,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "找不到遠端控制會話。",
   "error.remote.controlNotAllowed": "此電腦的所有者不允許你的角色控制它。",
   "error.remote.controlDeclined": "此電腦前的人沒有允許遠端控制。",
+  "error.remote.controlAskUnavailable": "此伺服器沒有可用於詢問的視窗，因此無法在遠端控制前詢問。",
+  "error.remote.controlAskLocalOnly": "只有此電腦前的人可以關閉此詢問。",
   "error.remote.testRuntimeUpdate": "請更新 macOS 遠端桌面執行環境後再執行此測試。",
   "error.remote.testOtherSessions": "開始測試之前，請先結束其他遠端桌面會話。",
   "error.remote.testPermissions": "開始測試之前，請先檢查主機上的權限和圖形介面會話。",
@@ -66,6 +68,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "帳戶服務接受了另一台主機。",
   "error.remote.inviteIdentityChanged": "接受邀請期間，邀請中的主機身份發生了變化。",
   "error.remote.localServerRemove": "無法移除本機伺服器。",
+  "error.remote.localServerTrashFailed":
+    "OpenBot 無法將此伺服器的檔案移到回收站。請關閉使用這些檔案的程式，或重新啟動電腦，然後重試。",
   "error.remote.desktopSetupHostUpdate": "請在主機上更新 OpenBot，以檢查遠端桌面設定。",
   "error.remote.desktopTestHostUpdate": "請在主機上更新 OpenBot，以測試遠端桌面設定。",
   "error.remote.viewerProxyUnavailable": "本機的遠端檢視器代理無法使用。",
@@ -168,6 +172,8 @@ export const messages = {
   "error.remote.sessionNotActive": "遠端會話未處於活動狀態。",
   "error.remote.accountSessionEnded": "帳戶會話已結束。",
   "error.remote.hostOffline": "該主機已離線。",
+  "error.remote.ownerSignedOutHere":
+    "此伺服器在這台電腦上。只有當其所有者帳戶在此處登入 OpenBot 時它才會執行。請使用所有者帳戶登入以開啟它。",
   "error.remote.sessionEnded": "遠端會話結束了。",
   "error.remote.ticketInvalidOrExpired": "遠端憑證無效或已過期。",
   "error.remote.signalInvalidMessage": "Signal 返回了無效的訊息。",
@@ -207,6 +213,8 @@ export const messages = {
   "error.remote.hostRefused": "該主機拒絕了請求（{status}）。",
   "error.remote.formUnavailable": "此表單已不可用。",
   "error.remote.hostedServerRemoval": "請在「帳單」中刪除託管伺服器。",
+  "error.remote.hostInUseElsewhere":
+    "另一個 OpenBot 正在使用該伺服器。請在另一台電腦上退出 OpenBot，或在 10 分鐘後重試。",
   "error.remote.hostRemoved": "所有者已將該伺服器從帳戶中移除。",
   "error.remote.ownerTransferSelf": "你已經是該伺服器的所有者。請輸入新所有者的電子郵件。",
   "error.remote.ownerTransferHosted": "由 OpenBot 託管的伺服器無法更換所有者。",
@@ -218,6 +226,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot 無法載入該伺服器。請重試。",
   "error.remote.localServerNotStarted":
     "這台電腦上的伺服器沒有啟動。請重試。如果仍未啟動，請在這台電腦上重新啟動 OpenBot。",
+  "error.remote.localServerDatabaseDamaged":
+    "此伺服器的資料已損壞，因此伺服器無法啟動。OpenBot 沒有更改或刪除這些資料。你的其他伺服器仍可正常使用。請選擇 幫助 > 回饋問題 取得幫助。",
   "error.remote.restoreConflict": "部分伺服器檔案已丟失或更改。OpenBot 無法安全地恢復此伺服器。",
   "error.remote.localServerShared": "另一個帳號正在使用這個本機工作區。OpenBot 無法透過目前帳號刪除它。",
   "error.remote.localServerCleanupPending": "OpenBot 未能移動所有伺服器檔案。下次啟動時將重試。",

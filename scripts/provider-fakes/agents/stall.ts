@@ -1,12 +1,31 @@
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { type AcpParams, type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
 interface HeldPrompt {
   request: AcpRequest;
   peer: AcpPeer;
-  onCancel: "answer" | "confirm" | "tool";
+  onCancel: HeldOnCancel;
 }
 
-const MODELS = [{ modelId: "fake-alpha", name: "Fake Alpha" }];
+type HeldOnCancel = "answer" | "confirm" | "tool" | "notice" | "translated-notice" | "retry-notice";
+
+const HELD_PROMPTS: Readonly<Record<string, HeldOnCancel>> = {
+  "answer-after-cancel": "answer",
+  "confirm-cancel": "confirm",
+  "tool-after-cancel": "tool",
+  "notice-after-cancel": "notice",
+  "translated-notice-after-cancel": "translated-notice",
+  "retry-notice-after-cancel": "retry-notice",
+};
+
+const INTERRUPTED_NOTICE =
+  "⚠️ Your message was interrupted before processing started (likely by a recent /stop). Please send it again.";
+const TRANSLATED_INTERRUPTED_NOTICE =
+  "⚠️ Ihre Nachricht wurde unterbrochen, bevor die Verarbeitung begonnen hat (wahrscheinlich durch ein kürzliches /stop). Bitte senden Sie sie erneut.";
+const RETRY_INTERRUPTED_NOTICE = "Operation interrupted: retrying API call after error (retry 1/3).";
+
+const MODEL_ID = process.env.FAKE_MODEL_ID ?? "fake-alpha";
+const MODELS = [{ modelId: MODEL_ID, name: "Fake Alpha" }];
 const toolMs = Number(process.env.FAKE_TOOL_MS ?? 0);
 const chunkGapMs = Number(process.env.FAKE_CHUNK_GAP_MS ?? 0);
 const quietMs = Number(process.env.FAKE_QUIET_MS ?? 0);
@@ -21,6 +40,27 @@ const listAnswer = process.env.FAKE_LIST ?? "answer";
 const resumed = new Set<string>();
 const held = new Map<string, HeldPrompt>();
 let count = 0;
+
+const CODE_COMMAND = 'return await tools.shell({ command: "backup.sh" })';
+
+function openStep(
+  toolCallId: string,
+  title: string,
+  kind: "execute" | "other",
+  status: "pending" | "in_progress" = "in_progress",
+  rawInput: Readonly<Record<string, string>> = {},
+): SessionUpdate {
+  return { sessionUpdate: "tool_call", toolCallId, title, kind, status, rawInput };
+}
+
+const OPEN_STEPS: Readonly<Record<string, SessionUpdate>> = {
+  command: openStep("open-command", "backup.sh", "execute"),
+  "unstarted-command": openStep("open-unstarted", "shell", "execute", "pending", { command: "backup.sh" }),
+  "code-app": openStep("open-code-app", "execute", "other", "in_progress", {
+    code: 'return await tools.figma.get_file({ key: "design" })',
+  }),
+  app: openStep("open-app", "Read design file", "other"),
+};
 
 function retryNotice(
   peer: AcpPeer,
@@ -46,11 +86,11 @@ function setup(sessionId: string) {
         name: "Model",
         category: "model",
         type: "select",
-        currentValue: "fake-alpha",
+        currentValue: MODEL_ID,
         options: MODELS.map((model) => ({ value: model.modelId, name: model.name })),
       },
     ],
-    models: { availableModels: MODELS, currentModelId: "fake-alpha" },
+    models: { availableModels: MODELS, currentModelId: MODEL_ID },
   };
 }
 
@@ -102,8 +142,12 @@ serveFakeAcpAgent(
       const text = promptText(request.params).trim();
       logEntry({ event: "prompt", sessionId, text });
       if (text === "hang") return;
-      if (text === "answer-after-cancel" || text === "confirm-cancel" || text === "tool-after-cancel") {
-        const onCancel = text === "confirm-cancel" ? "confirm" : text === "tool-after-cancel" ? "tool" : "answer";
+      if (text === "answer-then-hang") {
+        peer.say(sessionId, "partial");
+        return;
+      }
+      const onCancel = HELD_PROMPTS[text];
+      if (onCancel) {
         held.set(sessionId, { request, peer, onCancel });
         return;
       }
@@ -161,6 +205,24 @@ serveFakeAcpAgent(
         }, rateRetryMs * 3.5);
         return;
       }
+      if (text === "retry-rate-limit-wait") {
+        const waitMs = rateRetryMs * 4;
+        peer.update(sessionId, {
+          sessionUpdate: "session_info_update",
+          _meta: {
+            "opencode/retry": {
+              attempt: 2,
+              nextRetryAt: new Date(Date.now() + waitMs).toISOString(),
+              error: { type: "provider.rate-limit", message: "Rate limit exceeded" },
+            },
+          },
+        });
+        setTimeout(() => {
+          peer.say(sessionId, "ok");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, waitMs);
+        return;
+      }
       if (text === "vibe-retry") {
         for (let attempt = 1; attempt <= 3; attempt += 1)
           setTimeout(
@@ -189,6 +251,25 @@ serveFakeAcpAgent(
           kind: "other",
           status: "in_progress",
         });
+        return;
+      }
+      if (text.startsWith("open-steps:")) {
+        for (const step of text.slice("open-steps:".length).split("+")) {
+          const opened = OPEN_STEPS[step];
+          if (opened) peer.update(sessionId, opened);
+        }
+        return;
+      }
+      if (text === "code-command") {
+        const toolCallId = "code-command-1";
+        peer.update(sessionId, openStep(toolCallId, "execute", "other", "in_progress", { code: CODE_COMMAND }));
+        peer.update(sessionId, openStep("refused-call", "shell", "execute", "pending"));
+        peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "refused-call", status: "failed" });
+        setTimeout(() => {
+          peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
+          peer.say(sessionId, "code done");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, toolMs);
         return;
       }
       if (text === "tool") {
@@ -228,6 +309,16 @@ serveFakeAcpAgent(
       held.delete(sessionId);
       if (prompt.onCancel === "confirm") {
         prompt.peer.reply(prompt.request, { stopReason: "cancelled" });
+        return;
+      }
+      if (prompt.onCancel === "notice" || prompt.onCancel === "retry-notice") {
+        prompt.peer.say(sessionId, prompt.onCancel === "notice" ? INTERRUPTED_NOTICE : RETRY_INTERRUPTED_NOTICE);
+        prompt.peer.reply(prompt.request, { stopReason: "cancelled" });
+        return;
+      }
+      if (prompt.onCancel === "translated-notice") {
+        prompt.peer.say(sessionId, TRANSLATED_INTERRUPTED_NOTICE);
+        prompt.peer.reply(prompt.request, { stopReason: "end_turn" });
         return;
       }
       if (prompt.onCancel === "tool")

@@ -16,6 +16,8 @@ export const messages = defineMessages("error.import", {
   "error.import.memoriesSkipped":
     "{name}: {skipped} memories are skipped because they are empty or longer than {limit} characters.",
   "error.import.memoryLimit": "{name}: only the first {limit} memories are imported.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot could not restore which memories are used in every chat, so it chose them again.",
   "error.import.manifestMissing": "The export must contain {manifest}.",
   "error.import.skillFolderMissing": "{name}: the skill folder {skill} has no SKILL.md.",
   "error.import.avatarSkipped": "{name}: the avatar is skipped because it is not a PNG, JPEG, or WebP under 512 KB.",
@@ -40,6 +42,19 @@ export const messages = defineMessages("error.import", {
   "error.import.entryDamaged": "The file is damaged in the export.",
   "error.import.foldersSkipped":
     "{number} files in .git and node_modules folders are left out. A tool can make them again.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} file is left out because its name is a full computer path.",
+    other: "{count} files are left out because their names are full computer paths.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} skill is left out because its folder name is a full computer path.",
+    other: "{name}: {count} skills are left out because their folder names are full computer paths.",
+  },
+  "error.import.onlyFullPaths":
+    "All file names in the export are full computer paths, so nothing can be imported. Make the export again with the OpenBot export agent.",
+  "error.import.transferChannelThreadsLeftOut": "The threads of {name} are not moved. Its main chat is.",
+  "error.import.transferFoldersLeftOut":
+    "Folders such as node_modules, .venv and .git are left out of the workspace files.",
   "error.import.empty": "The export is empty.",
   "error.import.remoteZipTooLarge": "To import into a joined server, the export must be a .zip under 100 MB.",
   "error.import.hostBusy": "The server is reading other exports. Try again in a few minutes.",
@@ -81,6 +96,8 @@ export const messages = defineMessages("error.import", {
   "error.import.transferChannelInstructionsCut":
     "{name}: only the first {limit} characters of the channel instructions are in the file, because a new channel can have {limit}.",
   "error.import.transferSettingSkipped": "{name} is not imported. {reason}",
+  "error.import.transferRoutineModelMissing":
+    '{name}: the model "{model}" of routine "{routine}" is not available here yet, so the routine uses the agent\'s model.',
   "error.import.transferRunsSkipped": "{name}: the run history of the routine “{routine}” is not imported.",
   "error.import.transferSharedSkillsSkipped": "The shared skills could not be read, so they are not in the file.",
   "error.import.transferSharedSkillsNotAdded": "The shared skills in the file could not be added to this server.",
@@ -96,9 +113,19 @@ export const messages = defineMessages("error.import", {
   "error.import.transferRoutineFlowSkipped": "The import left out a routine flow. {reason}",
   "error.import.transferCustomAgentCommand":
     '{name}: custom agents are not imported, because they run a command. Check the command "{command}" and add the agent again in Settings.',
+  "error.import.transferOlderSkillLimit":
+    "An older OpenBot version imports only the first {limit} skills of each agent.",
   "error.import.transferSkillLimit":
     "{name}: only the first {limit} of its {total} skills are in the file, because an agent can have {limit} skills.",
   "error.import.transferFilesGone": "{number} files were deleted while the export ran, so they are not in the file.",
+  "error.import.transferFileBusy":
+    "Another program uses “{item}”, so the export cannot read it. Close that program, then try again.",
+  "error.import.transferFileNoAccess":
+    "OpenBot does not have permission to read “{item}”. Change the permissions, then try again.",
+  "error.import.transferFilePathLong":
+    "The path of “{item}” is too long, so the export cannot read it. Move or rename it to make the path shorter, then try again.",
+  "error.import.transferFileUnreadable":
+    "The export cannot read “{item}”. Close the programs that use it, or move it out of this folder, then try again.",
   "error.import.transferProviderKey": "{name}: enter its API key again in Settings.",
   "error.import.transferAgentEnv": "{name}: enter the values of {names} again in Settings.",
   "error.import.transferMcpValues":
@@ -140,6 +167,8 @@ export const messages = defineMessages("error.import", {
     "{name}: it used {number} folders outside its workspace. Add them again in its settings, in Folders.",
   "error.import.transferPartsClosed": "The transfer with the server stopped. Try again.",
   "error.import.transferPartInvalid": "Part of the transfer file did not arrive correctly. Try again.",
+  "error.import.transferStalled":
+    "The upload stopped because the server did not answer. Check the connection and try again.",
   "error.import.transferStepFailed": "This server did not save it.",
   "error.import.transferNoSpace": "There is not enough free disk space on the server for this transfer file.",
 });

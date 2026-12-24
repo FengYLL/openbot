@@ -1,4 +1,5 @@
-import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc";
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
+import type { ConversationMessage, QueueChannelRequest, QueueDelivery } from "@openbot/contracts/ipc";
 import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileAgentWait } from "@/features/workspace/model/agent-activity";
 
@@ -11,15 +12,20 @@ export interface AwaitingReply {
   preview: string | null;
   deliveryId: string | null;
   wait: MobileAgentWait | null;
+  threadTitle?: string;
+  channel?: { id: string; name: string; agentIds: string[] };
 }
 
 export function awaitingReplies(
   messages: readonly ConversationMessage[],
   replies: readonly QueueDelivery[],
   waits: Readonly<Record<string, MobileAgentWait>> = {},
+  agentName: (agentId: string) => string | undefined = () => undefined,
+  channelRequests: readonly QueueChannelRequest[] = [],
 ): AwaitingReply[] {
   const lastUserIndex = messages.findLastIndex((message) => message.author === "user");
   const lastRequestIndex = lastRequestIndexByRecipient(messages);
+  const lastThreadIndex = lastRequestIndexByThread(messages);
   const rows: AwaitingReply[] = [];
   const waitHolders = new Map<string, AwaitingReply>();
   const shown = new Set<string>();
@@ -40,14 +46,17 @@ export function awaitingReplies(
           id,
           agentId: delivery.recipientAgentId,
           state: "replied",
-          preview: replyPreview(reply),
+          preview: replyPreview(reply, agentName),
           deliveryId: reply.id,
           wait: null,
+          ...(exchange.recipientThread ? { threadTitle: exchange.recipientThread.title } : {}),
         });
         continue;
       }
       const state = deliveryState(delivery.status);
-      const superseded = index < lastUserIndex || index < (lastRequestIndex.get(delivery.recipientAgentId) ?? index);
+      const thread = exchange.recipientThread;
+      const newestIndex = thread ? lastThreadIndex.get(thread.taskId) : lastRequestIndex.get(delivery.recipientAgentId);
+      const superseded = index < lastUserIndex || index < (newestIndex ?? index);
       if (!state || (state === "failed" && superseded)) continue;
       const row: AwaitingReply = {
         id,
@@ -56,19 +65,33 @@ export function awaitingReplies(
         preview: null,
         deliveryId: null,
         wait: null,
+        ...(thread ? { threadTitle: thread.title } : {}),
       };
       rows.push(row);
-      if (state !== "failed") claimWait(waitHolders, row);
+      if (state !== "failed" && !thread) claimWait(waitHolders, row);
     }
   });
   for (const [agentId, row] of waitHolders) row.wait = waits[agentId] ?? null;
+  for (const request of channelRequests) {
+    if (request.taskId !== null) continue;
+    const channel = { id: request.channelId, name: request.channelName, agentIds: request.agentIds };
+    rows.push({
+      id: request.id,
+      agentId: "",
+      state: request.state,
+      preview: null,
+      deliveryId: null,
+      wait: null,
+      channel,
+    });
+  }
   for (const reply of replies) {
     if (shown.has(reply.id) || reply.sender.kind !== "agent") continue;
     rows.push({
       id: reply.id,
       agentId: reply.sender.agentId,
       state: "replied",
-      preview: replyPreview(reply),
+      preview: replyPreview(reply, agentName),
       deliveryId: reply.id,
       wait: null,
     });
@@ -91,8 +114,17 @@ function lastRequestIndexByRecipient(messages: readonly ConversationMessage[]): 
   const last = new Map<string, number>();
   messages.forEach((message, index) => {
     const exchange = message.exchange;
-    if (exchange?.direction !== "outgoing" || exchange.expectsReply === false) return;
+    if (exchange?.direction !== "outgoing" || exchange.expectsReply === false || exchange.recipientThread) return;
     for (const delivery of exchange.deliveries) last.set(delivery.recipientAgentId, index);
+  });
+  return last;
+}
+
+function lastRequestIndexByThread(messages: readonly ConversationMessage[]): Map<string, number> {
+  const last = new Map<string, number>();
+  messages.forEach(({ exchange }, index) => {
+    if (exchange?.direction === "outgoing" && exchange.recipientThread)
+      last.set(exchange.recipientThread.taskId, index);
   });
   return last;
 }
@@ -104,8 +136,8 @@ function deliveryState(status: QueueDelivery["status"]): Exclude<AwaitingReplySt
   return null;
 }
 
-function replyPreview(reply: QueueDelivery): string {
+function replyPreview(reply: QueueDelivery, agentName: (agentId: string) => string | undefined): string {
   const result = /^\s*Result:[ \t]*(.*?)(?=^\s*Evidence:|(?![\s\S]))/imsu.exec(reply.text)?.[1]?.trim();
-  const text = markdownPreviewText(markdownPreviewSource(result || reply.text));
+  const text = markdownPreviewText(markdownPreviewSource(withCurrentAgentNames(result || reply.text, agentName)));
   return text || reply.attachments.map((file) => file.name).join(", ");
 }

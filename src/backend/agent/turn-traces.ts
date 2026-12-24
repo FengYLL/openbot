@@ -15,8 +15,10 @@ import { redactText } from "@openbot/logging";
 
 export interface ToolOutcome {
   tool: string | null;
+  input: string | null;
   result: string | null;
   evidence: string | null;
+  folder: string | null;
 }
 
 interface RunningTrace {
@@ -91,13 +93,16 @@ export class TurnTraces {
       completed: boolean;
       failed?: boolean;
       text?: string | null;
+      toolName?: string | null;
       command?: string | null;
       shell?: boolean;
       recipientAgentIds?: string[] | null;
       error?: string | null;
       tool?: string | null;
       result?: string | null;
+      input?: string | null;
       evidence?: string | null;
+      folder?: string | null;
     },
   ): void {
     const trace = this.#turns.get(turnId);
@@ -117,6 +122,8 @@ export class TurnTraces {
     if (event.shell) trace.commands.add(itemId);
     if (kind === "tool" && step.text === undefined && event.text)
       step.text = event.text.slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
+    if (kind === "tool" && step.toolName === undefined && event.toolName)
+      step.toolName = event.toolName.slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
     const command = event.command?.trim();
     if (kind === "tool" && step.command === undefined && command)
       step.command = redactText(command).slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
@@ -125,12 +132,14 @@ export class TurnTraces {
     if (kind === "tool" && step.error === undefined && event.error) step.error = event.error;
     if (event.completed && step.endedAt === null) step.endedAt = now;
     if (event.completed && event.failed) step.failed = true;
-    if (step.kind === "tool" && (event.tool || event.result || event.evidence)) {
+    if (step.kind === "tool" && (event.tool || event.input || event.result || event.evidence || event.folder)) {
       const outcome = trace.outcomes.get(itemId);
       trace.outcomes.set(itemId, {
         tool: outcome?.tool ?? event.tool ?? null,
         result: event.result ?? outcome?.result ?? null,
+        input: event.input ?? outcome?.input ?? null,
         evidence: event.evidence ?? outcome?.evidence ?? null,
+        folder: outcome?.folder ?? event.folder ?? null,
       });
     }
   }

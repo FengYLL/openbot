@@ -38,7 +38,10 @@ const CHAT_MESSAGES_SQL = `SELECT created_at, turn_id, json_extract(message_json
     AND thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)
     AND thread_id NOT IN (SELECT thread_id FROM projection_messaging_threads)`;
 
-const CHANNEL_MESSAGES_SQL = `SELECT channel_id,
+const CHANNEL_MESSAGES_SQL = `SELECT COALESCE(
+      (SELECT json_extract(channel_json, '$.parentChannelId') FROM projection_channels
+        WHERE projection_channels.channel_id = projection_channel_messages.channel_id),
+      channel_id) AS channel_id,
     json_extract(message_json, '$.author.id') AS author_id,
     json_extract(message_json, '$.message.createdAt') AS created_at
   FROM projection_channel_messages

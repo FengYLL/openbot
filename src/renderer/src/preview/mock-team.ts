@@ -302,15 +302,6 @@ export function createMockTeam(
       return () => presenceListeners.delete(receive);
     },
     listDirectThreads: async () => clone(directThreads),
-    readDirectConversation: async (memberId) =>
-      clone(
-        directSnapshots[memberId] ?? {
-          threadId: `direct-${memberId}`,
-          otherMemberId: memberId,
-          messages: [],
-          revision: 0,
-        },
-      ),
     readDirectConversationPage: async (input) => {
       if (!input.anchor || input.anchor.type === "latest") {
         emit(latestDirectConversationListeners, input.memberId);
@@ -416,6 +407,11 @@ export function createMockTeam(
       emitHostStatus(hostStatus);
       return clone(hostStatus);
     },
+    startNewIdentity: async () => {
+      hostStatus = { ...hostStatus, serverId: crypto.randomUUID() };
+      emitHostStatus(hostStatus);
+      return clone(hostStatus);
+    },
     getPresence: async () => clone(presence),
     start: async () => {
       hostStatus = { ...hostStatus, phase: "online", apiOnline: true, remoteDesktopReady: true };
@@ -447,10 +443,10 @@ export function createMockTeam(
     revokeSession: async (sessionId) => {
       sessions = sessions.filter((session) => session.id !== sessionId);
     },
-    getRemoteControlPolicy: async () => clone(remoteControlPolicy),
+    getRemoteControlPolicy: async () => ({ ...remoteControlPolicy, askAvailable: true }),
     setRemoteControlPolicy: async (policy) => {
       remoteControlPolicy = { access: policy.access, askOnHost: policy.askOnHost };
-      return clone(remoteControlPolicy);
+      return { ...remoteControlPolicy, askAvailable: true };
     },
     stopRemoteControl: async () => {
       hostStatus = { ...hostStatus, remoteDesktopActiveSessions: 0 };

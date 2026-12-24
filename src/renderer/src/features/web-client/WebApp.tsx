@@ -11,6 +11,12 @@ import {
   WEB_APP_MARKETPLACE_AGENT_PARAM,
   WEB_APP_MARKETPLACE_SKILL_PARAM,
 } from "@openbot/contracts/marketplace-links";
+import {
+  type McpInstallRequest,
+  mcpInstallFromWebAppSearch,
+  WEB_APP_MCP_INSTALL_CONFIG_PARAM,
+  WEB_APP_MCP_INSTALL_NAME_PARAM,
+} from "@openbot/contracts/mcp-install-links";
 import { pluginSlugFromWebAppSearch, WEB_APP_PLUGIN_PARAM } from "@openbot/contracts/plugin-links";
 import { forgetReferralCode, readReferralCode } from "@openbot/contracts/referral";
 import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -46,10 +52,13 @@ import { clearStoredComposerDrafts } from "../conversation/composer-draft-storag
 import { clearStorageUsageCache } from "../files/storage-usage";
 import { AnalyticsConsentRow, ConsentNotice } from "../onboarding/AnalyticsConsent";
 import { createOnboardingTeam, onboardingSessionSeed } from "../onboarding/onboarding-avatars";
+import { SignInScene } from "../onboarding/SignInScene";
 import { keepLoadedSchedules } from "../schedule/schedule-cache";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
 import { keepUsageReports } from "../usage/usage-report-cache";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
+import { startupWindow } from "../window/startup-window";
+import { forgetSavedWindow } from "../window/startup-window-store";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
 import { WebExtensionConnect } from "./WebExtensionConnect";
 import { WebLanguageStep } from "./WebLanguageStep";
@@ -62,6 +71,7 @@ import { deleteSavedAgentPictures } from "./web-agent-pictures";
 import { createWebAppearancePreference } from "./web-appearance-preference";
 import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
 import { syncWebChatBackground } from "./web-chat-background";
+import { saveChatLinkForSignIn, takeChatLink } from "./web-chat-link";
 import type { WebRuntimeFactory } from "./web-client-context";
 import { extensionReturnUrl, forgetExtensionConnect, takeExtensionConnect } from "./web-extension-connect";
 import { deleteCachedWebHosts } from "./web-host-cache";
@@ -178,6 +188,16 @@ function takeMarketplaceLink(): MarketplaceListingLink | null {
   return link;
 }
 
+function takeMcpInstallLink(): McpInstallRequest | null {
+  const url = new URL(window.location.href);
+  const request = mcpInstallFromWebAppSearch(url.search);
+  if (!request) return null;
+  url.searchParams.delete(WEB_APP_MCP_INSTALL_NAME_PARAM);
+  url.searchParams.delete(WEB_APP_MCP_INSTALL_CONFIG_PARAM);
+  window.history.replaceState(window.history.state, "", url);
+  return request;
+}
+
 function takeEmailLink(): EmailLink | null {
   const url = new URL(window.location.href);
   const link = emailLinkFromWebAppSearch(url.search);
@@ -256,7 +276,9 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   const [inviteUrl, setInviteUrl] = createSignal(takeInviteLink());
   const [pluginSlug, setPluginSlug] = createSignal(takePluginLink());
   const [marketplaceListing, setMarketplaceListing] = createSignal(takeMarketplaceLink());
+  const [mcpInstallRequest, setMcpInstallRequest] = createSignal(takeMcpInstallLink());
   const [emailLink, setEmailLink] = createSignal(takeEmailLink());
+  const [chatLink, setChatLink] = createSignal(takeChatLink());
   const [startLink, setStartLink] = createSignal(takeStartLink());
   const extensionConnect = takeExtensionConnect();
   createEffect(
@@ -280,7 +302,9 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     inviteUrl() !== null ||
     pluginSlug() !== null ||
     marketplaceListing() !== null ||
+    mcpInstallRequest() !== null ||
     emailLink() !== null ||
+    chatLink() !== null ||
     startLink() !== null ||
     extensionConnect !== null ||
     initialBillingReturn !== null ||
@@ -307,6 +331,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       keepUsageReports(null);
       deleteCachedWebHosts(null);
       clearStorageUsageCache();
+      forgetSavedWindow();
     }
     sessionGeneration += 1;
     flush(() =>
@@ -578,6 +603,8 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     });
     const value = await response.json().catch(() => null);
     if (response.ok && isDynamicRecord(value) && isString(value.authorizationUrl)) {
+      const link = chatLink();
+      if (link) saveChatLinkForSignIn(link);
       window.location.assign(value.authorizationUrl);
       return;
     }
@@ -673,7 +700,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                     when={!languageWheelOpen()}
                     fallback={
                       <WebLanguageStep
-                        variant={variant}
                         language={languagePreference.language()}
                         onChangeLanguage={languagePreference.setLanguage}
                         onDone={() => setLanguageWheelOpen(false)}
@@ -682,6 +708,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                   >
                     <AccountLogin
                       variant={variant}
+                      scene={() => <SignInScene />}
                       language={resolveLocale(languagePreference.language(), navigator.language)}
                       onChangeLanguage={() => setLanguageWheelOpen(true)}
                       state={state.login}
@@ -733,6 +760,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       <Dynamic
                         component={workspace()}
                         accountId={accountId}
+                        splashShown={loadingShown}
                         accountEmail={state.account?.email ?? ""}
                         accountName={state.account?.name ?? null}
                         accountAvatarUrl={state.account?.avatarUrl ?? null}
@@ -752,8 +780,12 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         onPluginSlugConsumed={() => setPluginSlug(null)}
                         marketplaceListing={marketplaceListing()}
                         onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
+                        mcpInstallRequest={mcpInstallRequest()}
+                        onMcpInstallRequestConsumed={() => setMcpInstallRequest(null)}
                         emailLink={emailLink()}
                         onEmailLinkConsumed={() => setEmailLink(null)}
+                        chatLink={chatLink()}
+                        onChatLinkConsumed={() => setChatLink(null)}
                         start={startLink()}
                         onStartConsumed={() => setStartLink(null)}
                         billingReturn={billingReturn()}
@@ -785,6 +817,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                 label={text.t("app.loading")}
                 title={text.t("app.loading")}
                 scene={startupLoadingScene()}
+                appWindow={startupWindow()}
                 ready={state.loaded}
                 onExited={() => {
                   setLoadingShown(false);

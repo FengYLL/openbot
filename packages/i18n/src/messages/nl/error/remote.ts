@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Sessie voor bediening op afstand niet gevonden.",
   "error.remote.controlNotAllowed": "De eigenaar van deze computer staat je rol niet toe om hem te bedienen.",
   "error.remote.controlDeclined": "De persoon bij deze computer heeft bediening op afstand niet toegestaan.",
+  "error.remote.controlAskUnavailable":
+    "Deze server heeft geen venster om de vraag te tonen, dus hij kan niet vragen vóór bediening op afstand.",
+  "error.remote.controlAskLocalOnly": "Alleen de persoon bij deze computer kan deze vraag uitzetten.",
   "error.remote.testRuntimeUpdate": "Werk de macOS-runtime voor extern bureaublad bij om deze test uit te voeren.",
   "error.remote.testOtherSessions": "Beëindig andere sessies van extern bureaublad voordat je een test start.",
   "error.remote.testPermissions": "Controleer de toestemmingen en de GUI-sessie op de host voordat je de test start.",
@@ -77,6 +80,8 @@ export const messages = {
   "error.remote.inviteIdentityChanged":
     "De identiteit van de host van de uitnodiging is gewijzigd tijdens het accepteren.",
   "error.remote.localServerRemove": "De lokale server kan niet worden verwijderd.",
+  "error.remote.localServerTrashFailed":
+    "OpenBot kan de bestanden van deze server niet naar de prullenbak verplaatsen. Sluit de programma's die deze bestanden gebruiken of start de computer opnieuw op. Probeer het daarna opnieuw.",
   "error.remote.desktopSetupHostUpdate":
     "Werk OpenBot bij op de host om de instelling van extern bureaublad te controleren.",
   "error.remote.desktopTestHostUpdate": "Werk OpenBot bij op de host om de instelling van extern bureaublad te testen.",
@@ -186,6 +191,8 @@ export const messages = {
   "error.remote.sessionNotActive": "De externe sessie is niet actief.",
   "error.remote.accountSessionEnded": "De accountsessie is beëindigd.",
   "error.remote.hostOffline": "De host is offline.",
+  "error.remote.ownerSignedOutHere":
+    "Deze server staat op deze computer. Hij draait alleen als het eigenaarsaccount hier bij OpenBot is aangemeld. Meld je aan met het eigenaarsaccount om hem te openen.",
   "error.remote.sessionEnded": "De externe sessie is beëindigd.",
   "error.remote.ticketInvalidOrExpired": "Het externe ticket is ongeldig of verlopen.",
   "error.remote.signalInvalidMessage": "Signal gaf een ongeldig bericht terug.",
@@ -231,6 +238,8 @@ export const messages = {
   "error.remote.hostRefused": "De host heeft het verzoek geweigerd ({status}).",
   "error.remote.formUnavailable": "Dit formulier is niet meer beschikbaar.",
   "error.remote.hostedServerRemoval": "Gebruik Facturering om een gehoste server te verwijderen.",
+  "error.remote.hostInUseElsewhere":
+    "Een andere kopie van OpenBot gebruikt deze server nu. Sluit OpenBot op de andere computer of probeer het over 10 minuten opnieuw.",
   "error.remote.hostRemoved": "De eigenaar heeft deze server uit het account verwijderd.",
   "error.remote.ownerTransferSelf": "Deze server is al van jou. Voer het e-mailadres van de nieuwe eigenaar in.",
   "error.remote.ownerTransferHosted": "Een server die OpenBot host, kan niet van eigenaar wisselen.",
@@ -243,6 +252,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot kon de server niet laden. Probeer het opnieuw.",
   "error.remote.localServerNotStarted":
     "De server op deze computer is niet gestart. Probeer het opnieuw. Start hij niet, start OpenBot dan opnieuw op deze computer.",
+  "error.remote.localServerDatabaseDamaged":
+    "De gegevens van deze server zijn beschadigd, dus de server kan niet starten. OpenBot heeft de gegevens niet gewijzigd of verwijderd. Je andere servers werken nog. Kies Help > Meld een probleem om hulp te krijgen.",
   "error.remote.restoreConflict":
     "Sommige serverbestanden ontbreken of zijn gewijzigd. OpenBot kan de server niet veilig herstellen.",
   "error.remote.localServerShared":

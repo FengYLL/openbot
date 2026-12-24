@@ -136,6 +136,7 @@ const TASKS: AgentTask[] = [
 ];
 
 const REPLIES: Record<string, string> = {
+  "task-board-update": "I have the finance notes and the product metrics. I will save the draft on your Desktop.",
   "task-hiring-loops":
     "There are three open loops for the design lead role.\n\n- **Maya Chen**: on-site done, two strong yes, one lean yes. The offer call is the next step.\n- **Jonas Ferreira**: the portfolio review is on Thursday.\n- **Priya Natarajan**: waiting for her to choose a slot for the first call.\n\nMaya is the closest to an offer. Do you want me to draft it?",
   "task-citations": "I started to read the reading list, but the citation service stopped my requests.",
@@ -165,6 +166,7 @@ function conversationOf(task: AgentTask): ConversationSnapshot {
         ? [
             {
               id: `${task.id}-reply`,
+              turnId: `${task.id}-turn`,
               author: "assistant" as const,
               source: "assistant" as const,
               text: reply,

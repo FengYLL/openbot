@@ -104,6 +104,8 @@ export const messages = {
   "marketplace.app.reconnect": "Połącz ponownie",
   "marketplace.app.connectNamed": "Połącz: {name}",
   "marketplace.app.reconnectNamed": "Połącz ponownie: {name}",
+  "marketplace.app.addAgent": "Dodaj agenta",
+  "marketplace.app.addAgentNamed": "Dodaj agenta: {name}",
   "marketplace.app.connected": "Połączono",
   "marketplace.app.attention": "Wymaga uwagi",
   "marketplace.app.partialTitle": "{name} nie jest kompletny",
@@ -330,7 +332,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "Przekaż plik procesu płatności: wypisz ekrany, komponenty i style.",
   "marketplace.plugin.figma.prompt.audit": "Sprawdź ten plik pod kątem niespójnych odstępów i kolorów.",
   "marketplace.plugin.figma.prompt.assets": "Wyeksportuj ikony marketingowe w 2x do pakietu aplikacji.",
-  "marketplace.plugin.paper.tagline": "Płótno projektowe oparte na HTML i CSS",
+  "marketplace.plugin.paper.tagline": "Używa Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper pozwala agentom czytać i zapisywać plik projektu otwarty w Paper Desktop: sprawdzać plansze, zaznaczenia, obliczone style, JSX i tokeny oraz tworzyć lub zmieniać ramki, tekst i style. Zainstaluj Paper Desktop, otwórz go raz i otwórz plik przed rozpoczęciem. OpenBot uruchamia Paper CLI instalowane przez Paper Desktop. Paper nie wymaga klucza. Narzędzia zapisu zmieniają otwarty plik, więc sprawdź każdy zapis, zanim go zatwierdzisz.",
   "marketplace.plugin.paper.app":
@@ -341,6 +343,13 @@ export const messages = {
     "Użyj stylów z tego repozytorium i zaprojektuj w Paper stronę ustawień.",
   "marketplace.plugin.paper.prompt.tokens":
     "Wypisz tokeny projektu z otwartego pliku Paper i porównaj je z naszym motywem.",
+  "marketplace.plugin.paperCloud.tagline": "Bez Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper pozwala agentom czytać i zapisywać Twoje pliki projektów Paper: sprawdzać plansze, zaznaczenia, obliczone style, JSX i tokeny oraz tworzyć lub zmieniać ramki, tekst i style. Zaloguj się kontem Paper. OpenBot łączy się ze zdalnym serwerem MCP Paper, więc nie potrzebujesz Paper Desktop, także gdy Twoi agenci działają na serwerze. Paper określa ten serwer jako wczesny dostęp. Narzędzia zapisu zmieniają Twój plik, więc sprawdź każdy zapis, zanim go zatwierdzisz.",
+  "marketplace.plugin.paperCloud.app":
+    "Czyta i zapisuje Twoje pliki Paper przez zdalny serwer MCP Paper. Każdy użytkownik loguje się własnym kontem Paper.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "Wypisz tokeny projektu z mojego pliku Paper i porównaj je z naszym motywem.",
   "marketplace.plugin.higgsfield.tagline": "Obrazy, wideo i audio z AI",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield pozwala agentom generować obrazy, wideo, postacie i audio modelami Higgsfield, takimi jak Seedance, Kling, Veo i MiniMax Hailuo, sprawdzać saldo kredytów i przeglądać Asset Library. Wyniki są zapisywane w Assets Higgsfield użytkownika. Każdy użytkownik loguje się do własnego konta Higgsfield w przeglądarce. Każde generowanie zużywa kredyty tego konta według standardowych stawek, także w planie bez limitu.",
@@ -486,7 +495,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.recall": "Co moje notatki mówią o decyzjach w tym projekcie?",
   "marketplace.plugin.obsidian.prompt.save": "Zapisz tę decyzję jako nową notatkę w moim sejfie.",
   "marketplace.plugin.obsidian.prompt.log": "Dodaj podsumowanie dzisiejszej pracy do mojej notatki Dziennik pracy.",
-  "marketplace.plugin.obsidian.hint.apiKey": "W Obsidianie otwórz Settings > Local REST API i skopiuj klucz API.",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    "W Obsidianie otwórz Ustawienia > Wtyczki społeczności > Przeglądaj, a następnie zainstaluj i włącz wtyczkę „Local REST API with MCP” (autor: Adam Coddington). Skopiuj klucz API z ustawień tej wtyczki.",
   "marketplace.plugin.resend.tagline": "E-maile transakcyjne",
   "marketplace.plugin.resend.description":
     "Resend pozwala agentom wysyłać e-maile transakcyjne i sprawdzać ich dostarczenie przez jedno API. Klucz API z panelu Resend jest przekazywany do lokalnego serwera jako jedna zmienna środowiskowa.",
@@ -756,6 +766,7 @@ export const messages = {
   "marketplace.skills.github.openName": "Otwórz {repository} w GitHub",
   "marketplace.skills.status.notAdded": "Niedodana",
   "marketplace.skills.status.on": "Włączona: {agents}",
+  "marketplace.skills.status.newAgents": "U nowych agentów",
   "marketplace.skills.agentCount": {
     one: "{count} agent",
     few: "{count} agenci",
@@ -782,6 +793,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Dodaj do agentów",
   "marketplace.skills.onOf": "Włączona u {have} z {total}",
   "marketplace.skills.chooseAgents": "{name} jest u: {agents}. Wybierz agentów",
+  "marketplace.skills.newAgents.choice": "Dodaj też do nowych agentów",
+  "marketplace.skills.newAgents.title": "Nowi agenci",
+  "marketplace.skills.newAgents.description": "Agenci utworzeni później dostają tę umiejętność",
+  "marketplace.skills.newAgents.inline": "nowych agentów",
+  "marketplace.skills.newAgents.removeName": "Usuń {name} z nowych agentów",
   "marketplace.skills.dialog.list": "Agenci z umiejętnością {name}",
   "marketplace.skills.dialog.search": {
     one: "Szukaj: {count} agent",
@@ -863,6 +879,8 @@ export const messages = {
     many: "Usunięto {name} z {count} agentów.",
     other: "Usunięto {name} z {count} agenta.",
   },
+  "marketplace.notice.newAgentsOn": "Każdy nowy agent dostaje umiejętność {name}.",
+  "marketplace.notice.newAgentsOff": "Nowi agenci nie dostają już umiejętności {name}.",
   "marketplace.error.skillPartial": "{name} nie zmieniła się u tych agentów: {agents}. {reason}",
   "marketplace.error.openLink": "Nie udało się otworzyć linku.",
   "marketplace.error.copyLink": "Nie udało się skopiować linku.",

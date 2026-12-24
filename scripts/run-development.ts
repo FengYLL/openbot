@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { devServerCommand, devServerEnvironment } from "./dev-server-command";
 import {
   developmentChildEnvironment,
   developmentSettingsForService,
@@ -8,7 +9,6 @@ import {
   loadTestDeploymentEnvironment,
   requireDevelopmentValues,
 } from "./development-environment";
-import { resolvePackageBin } from "./package-bin";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -25,8 +25,7 @@ async function main(): Promise<void> {
   let args: string[];
   let cwd = projectRoot;
   if (mode === "api") {
-    executable = resolvePackageBin(projectRoot, "vite");
-    args = ["dev", ...extra];
+    ({ executable, args } = devServerCommand(projectRoot, "vite", ["dev", ...extra]));
     cwd = join(projectRoot, "apps/auth-api");
   } else if (mode === "remote") {
     args = ["run", "--cwd", join(projectRoot, "remote/api"), "dev", ...extra];
@@ -42,9 +41,11 @@ async function main(): Promise<void> {
   const child = spawn(executable, args, {
     cwd,
     env:
-      mode === "api" || mode === "remote"
-        ? developmentChildEnvironment({ ...developmentSettingsForService(environment, mode), ...process.env }, mode)
-        : environment,
+      mode === "api"
+        ? devServerEnvironment(serviceEnvironment(environment, mode))
+        : mode === "remote"
+          ? serviceEnvironment(environment, mode)
+          : environment,
     stdio: "inherit",
   });
   const terminate = () => child.kill("SIGTERM");
@@ -59,6 +60,13 @@ async function main(): Promise<void> {
     process.removeListener("SIGTERM", terminate);
     process.exitCode = code ?? (signal ? 1 : 0);
   });
+}
+
+function serviceEnvironment(environment: NodeJS.ProcessEnv, service: "api" | "remote"): NodeJS.ProcessEnv {
+  return developmentChildEnvironment(
+    { ...developmentSettingsForService(environment, service), ...process.env },
+    service,
+  );
 }
 
 if (import.meta.main) {

@@ -12,8 +12,10 @@ import { ErrorReference } from "../../error-reference";
 import { X } from "../../icons";
 import { useText } from "../../text";
 import { toast } from "../../toast";
-import { AppLoadingScreen } from "../account/AppLoadingScreen";
+import { AppLoadingScreen, type LoadingScene } from "../account/AppLoadingScreen";
+import type { AppWindowView } from "../account/window-drawing";
 import { ServerStatusDialog } from "./ServerStatusDialog";
+import { formatElapsed } from "./server-steps";
 
 const START_STEP_TEXT = {
   machine: "server.hosted.detail.start.boot",
@@ -75,12 +77,15 @@ export interface ServerConnectionNoticeProps {
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
   screen?: boolean;
-  loadingScene?: "pile" | "quiet";
+  loadingScene?: LoadingScene;
+  appWindow?: AppWindowView | undefined;
   hideDetails?: boolean;
   onRetry: () => void;
   onWaitedLong?: ((waited: boolean) => void) | undefined;
   onManage?: () => void;
+  onSwitchAccount?: (() => void) | undefined;
   upsell?: { onSeePlans: () => void } | null | undefined;
+  otherServer?: { name: string; onOpen: () => void } | null | undefined;
 }
 
 const FIRST_LOAD_TOAST_DELAY_MS = 10_000;
@@ -195,6 +200,15 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       </Button>
     </Show>
   );
+  const switchAccountButton = (size: "default" | "sm") => (
+    <Show when={props.onSwitchAccount}>
+      {(onSwitchAccount) => (
+        <Button variant="outline" size={size} onClick={() => onSwitchAccount()()}>
+          {t("server.connection.switchAccount")}
+        </Button>
+      )}
+    </Show>
+  );
   const detailsButton = (size: "default" | "sm") => (
     <Show when={!props.hideDetails}>
       <Button variant="ghost" size={size} onClick={() => setDetailsOpen(true)}>
@@ -202,12 +216,23 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       </Button>
     </Show>
   );
+  const otherServerButton = (size: "default" | "sm") => (
+    <Show when={props.otherServer}>
+      {(other) => (
+        <Button class="server-connection-open-other" variant="outline" size={size} onClick={() => other().onOpen()}>
+          <span>{t("server.paywall.open", { name: other().name })}</span>
+        </Button>
+      )}
+    </Show>
+  );
   const actions = () => (
     <>
       <Button variant="outline" disabled={props.busy} onClick={retry}>
         {t("server.connection.retry")}
       </Button>
+      {otherServerButton("default")}
       {manageButton("default")}
+      {switchAccountButton("default")}
       {detailsButton("default")}
     </>
   );
@@ -261,6 +286,8 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
         <div class="server-connection-toast-actions ui-toast-card-actions">
           {detailsButton("sm")}
           {manageButton("sm")}
+          {otherServerButton("sm")}
+          {switchAccountButton("sm")}
           <Button variant="default" size="sm" onClick={retry}>
             {t("server.connection.retry")}
           </Button>
@@ -304,7 +331,11 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       <Show
         when={props.initial}
         fallback={
-          <section class="server-connection-notice" role="status" aria-live="polite">
+          <section
+            class={["server-connection-notice", { "server-connection-notice-other": Boolean(props.otherServer) }]}
+            role="status"
+            aria-live="polite"
+          >
             <div>
               <p>{title()}</p>
               <p class="server-connection-detail">{detail()}</p>
@@ -323,6 +354,7 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
                 label={title()}
                 title={title()}
                 scene={props.loadingScene ?? "pile"}
+                appWindow={props.appWindow}
                 ready={props.ready}
                 onExited={props.onExited}
                 onMountViews={props.onMountViews}
@@ -344,10 +376,6 @@ export function ServerConnectionNotice(props: ServerConnectionNoticeProps) {
       {statusDialog()}
     </>
   );
-}
-
-function formatElapsed(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 const CONVERSATION_LOADING_DELAY_MS = 150;

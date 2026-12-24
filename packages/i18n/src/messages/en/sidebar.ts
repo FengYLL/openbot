@@ -46,6 +46,7 @@ export const messages = defineMessages("sidebar", {
   "sidebar.topbar.forward": "Forward",
   "sidebar.topbar.forwardTo": "Forward to {name}",
   "sidebar.empty.noAgents": "No agents yet",
+  "sidebar.empty.notConnected": "Not connected",
   "sidebar.empty.firstAgent": "Create your first agent",
   "sidebar.section.layoutUnsupported": "This server does not support sidebar layout changes.",
   "sidebar.section.actions": "Folder actions",
@@ -148,6 +149,8 @@ export const messages = defineMessages("sidebar", {
   "sidebar.delete.title": "Delete {name}?",
   "sidebar.delete.agentDescription":
     "This removes the agent and its OpenBot conversation from the app. Its queue, memories, routines, and workspace are deleted. History stored separately by the connected CLI provider is not deleted.",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "This removes the agent and its OpenBot conversation from the app. Its queue, memories, routines, and workspace are deleted. The connected CLI provider's history of its chats is deleted too. Codex only archives its chats, and some provider history can stay.",
   "sidebar.delete.channelDescription":
     "This stops the channel. Its history stays in Deleted channels for preview only. You can restore it from there. Member agents are kept.",
   "sidebar.delete.sectionDescription":

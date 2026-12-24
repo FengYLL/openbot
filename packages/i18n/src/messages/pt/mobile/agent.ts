@@ -60,6 +60,8 @@ export const messages = {
   "mobile.agent.menu.actionFailed": "O servidor não conseguiu concluir esta ação. Tente de novo.",
   "mobile.agent.menu.deleteTitle": "Apagar {name}?",
   "mobile.agent.menu.deleteBody": "O agente será removido deste servidor.",
+  "mobile.agent.menu.deleteBodyWithProviderHistory":
+    "Isso remove o agente e a conversa dele no OpenBot do app. A fila, as memórias, as rotinas e a área de trabalho dele são excluídas. O histórico dos chats guardado pelo provedor de CLI conectado também é excluído. O Codex só arquiva os chats dele, e parte do histórico do provedor pode ficar.",
   "mobile.agent.menu.markRead": "Marcar como lido",
   "mobile.agent.menu.markUnread": "Marcar como não lido",
   "mobile.agent.menu.mute": "Silenciar",
@@ -159,8 +161,8 @@ export const messages = {
     "Este anfitrião não oferece suporte a habilidades. Atualize o OpenBot no anfitrião.",
   "mobile.agent.info.noSkills": "Nenhuma habilidade ainda.",
   "mobile.agent.info.skillsManaged": "As habilidades deste agente são gerenciadas no anfitrião.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Toque em + para criar uma habilidade com este agente. Para adicionar habilidades do marketplace, use o OpenBot em um computador ou o app web.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Toque em + para criar uma habilidade com este agente. Adicione outras habilidades pela Loja.",
   "mobile.agent.info.filesUnsupported":
     "Este anfitrião não oferece suporte ao gerenciamento de arquivos. Atualize o OpenBot no anfitrião.",
   "mobile.agent.info.memoryGone": "Esta memória não existe mais.",
@@ -200,6 +202,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "Não foi possível salvar as alterações. Tente de novo.",
   "mobile.agent.record.testFailed": "Falha ao iniciar a execução de teste.",
   "mobile.agent.record.memory": "Memória",
+  "mobile.agent.record.memoryTooLong":
+    "Encurte a memória para {limit} caracteres ou divida-a em várias memórias. Uma memória mais longa não é salva.",
   "mobile.agent.record.deleteMemoryTitle": "Apagar memória?",
   "mobile.agent.record.deleteMemoryBody": "Esta memória vai ser removida.",
   "mobile.agent.record.deleteMemory": "Apagar memória",
@@ -217,6 +221,8 @@ export const messages = {
   "mobile.agent.trigger.monthlyDescription": "Todo mês em um dia escolhido",
   "mobile.agent.trigger.yearlyDescription": "Todo ano em uma data escolhida",
   "mobile.agent.trigger.customDescription": "Em um agendamento cron",
+  "mobile.agent.trigger.interval": "Intervalo",
+  "mobile.agent.trigger.intervalDescription": "Em intervalos fixos",
   "mobile.agent.trigger.webhookDescription": "Quando este webhook receber uma requisição",
   "mobile.agent.record.eventType": "Tipo de evento",
   "mobile.agent.record.eventTypePlaceholder": "build.completed",
@@ -298,6 +304,11 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Meses sem o dia {day} são ignorados.",
   "mobile.agent.record.cronHint":
     "Cinco campos: minuto, hora, dia do mês, mês e dia da semana. Por exemplo, 0 9 * * 1-5 executa às 9:00 nos dias úteis.",
+  "mobile.agent.record.intervalMinutes": "A cada {amount} min",
+  "mobile.agent.record.intervalHours": "A cada {amount} h",
+  "mobile.agent.record.intervalDays": "A cada {amount} dias",
+  "mobile.agent.record.intervalFirstRun": "Primeira vez: {start}",
+  "mobile.agent.record.intervalStarted": "Início: {start}",
   "mobile.agent.record.problem.invalidDate": "Este mês não tem este dia.",
   "mobile.agent.record.problem.cronRequired": "Digite uma expressão cron.",
   "mobile.agent.record.problem.cronTooLong": "A expressão cron é muito longa.",
@@ -361,6 +372,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "Chave de API",
   "mobile.agent.runtime.accountUnsupported":
     "Este computador anfitrião não pode alterar a conta do agente a partir de um dispositivo remoto.",
+  "mobile.agent.record.model.agent": "Igual ao agente ({model}, {effort})",
+  "mobile.agent.record.model.own": "Outro modelo",
   "mobile.agent.runtime.model": "Modelo",
   "mobile.agent.runtime.reasoning": "Raciocínio",
   "mobile.agent.runtime.effort.none": "Nenhum",
@@ -372,6 +385,7 @@ export const messages = {
   "mobile.agent.runtime.effort.max": "Máximo",
   "mobile.agent.runtime.effort.ultra": "Ultra",
   "mobile.agent.runtime.effort.persistent": "Persistente",
+  "mobile.agent.runtime.effortFixed": "{effort}, definido por {provider}",
   "mobile.agent.runtime.loadingModels": "Carregando os modelos…",
   "mobile.agent.runtime.noModels": "Este provedor não tem modelos disponíveis.",
   "mobile.agent.runtime.searchModels": "Buscar modelos",
@@ -383,6 +397,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "Limite de uso atingido",
   "mobile.agent.runtime.usageLimitWindow": "Limite ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Renova em {time}",
+  "mobile.agent.runtime.pendingWait":
+    "Este modelo começa quando o trabalho atual do agente terminar, também nas threads laterais. Até lá, as novas mensagens aguardam.",
+  "mobile.agent.runtime.keepCurrent": "Manter o modelo atual",
   "mobile.agent.access.title": "Acesso",
   "mobile.agent.access.label": "Acesso concedido ao agente",
   "mobile.agent.access.workspace": "Apenas o espaço de trabalho",
@@ -421,8 +438,13 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Quando {model} atinge o limite de uso antes de {name} começar a escrever, {name} pergunta qual modelo você quer usar.",
   "mobile.agent.backupModels.introAutomatic":
-    "Quando {model} atinge o limite de uso ou de gastos, {name} troca para o primeiro modelo disponível na ordem. {name} também troca quando {model} falha por um erro do provedor antes de {name} começar a escrever.",
+    "Quando {model} atinge o limite de uso ou de gastos, {name} troca para o primeiro modelo disponível na ordem. {name} também pode trocar quando {model} falha por um erro do provedor.",
+  "mobile.agent.backupModels.introLowUsage":
+    "Quando {model} tem {percent} ou menos de um limite de uso restante, {name} começa a próxima mensagem no primeiro modelo disponível na ordem. Ele volta para {model} depois da renovação. {name} também pode trocar quando {model} falha por um erro do provedor.",
   "mobile.agent.backupModels.ask": "Perguntar antes de trocar",
+  "mobile.agent.backupModels.switchAt": "Trocar com",
+  "mobile.agent.backupModels.switchAtLimit": "No limite",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} restante",
   "mobile.agent.backupModels.order": "Ordem",
   "mobile.agent.backupModels.empty": "Nenhuma ordem definida. {name} oferece cada modelo disponível.",
   "mobile.agent.backupModels.add": "Adicionar modelo de reserva",
@@ -536,7 +558,7 @@ export const messages = {
     "Este computador anfitrião não pode iniciar um novo chat a partir de um dispositivo remoto.",
   "mobile.agent.agentNewChat.title": "O agente inicia novos chats",
   "mobile.agent.agentNewChat.footer":
-    "Permite que o agente inicie um novo chat quando o chat dele ficar longo. Ele salva notas antes.",
+    "Permite que o agente inicie um novo chat quando o chat dele ficar longo. Ele salva notas antes. Outros agentes também podem iniciar um para ele.",
   "mobile.agent.tables.title": "Tabelas",
   "mobile.agent.tables.loading": "Carregando tabelas…",
   "mobile.agent.tables.failed": "Não foi possível carregar as tabelas.",
@@ -789,6 +811,7 @@ export const messages = {
   "mobile.agent.folders.inFolder": "{folder} está em {parent}, que já foi adicionada",
   "mobile.agent.folders.protected":
     "Não é possível adicionar {folder}: ela contém dados do OpenBot ou arquivos de outros agentes",
+  "mobile.agent.folders.wholeDrive": "{folder} é uma unidade inteira. Adicione uma pasta dentro dela",
   "mobile.agent.folders.missing": "{folder} não é uma pasta no computador host",
   "mobile.agent.folders.limit": {
     one: "Você pode adicionar no máximo {count} pasta",

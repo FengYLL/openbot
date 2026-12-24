@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Beceri paketleri sembolik bağlantılar içeremez.",
-  "error.skill.expandedTooLarge": "Açılmış beceri 10 MB altında olmalı.",
+  "error.skill.expandedTooLarge": "Açılmış beceri {limit} MB altında olmalı.",
   "error.skill.irregularEntry": "Beceri paketleri yalnızca normal dosya ve klasörler içerebilir.",
-  "error.skill.packageTooLarge": "Beceri paketi 10 MB altında olmalı.",
+  "error.skill.packageTooLarge": "Beceri paketi {limit} MB altında olmalı.",
   "error.skill.missingSkillFile": "Beceri paketinin kökünde SKILL.md bulunmalı.",
   "error.skill.frontmatterMissing": "SKILL.md, YAML ön bilgisiyle başlamalı.",
   "error.skill.metadataInvalid": "SKILL.md meta verileri geçerli değil.",
@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "Böyle bir beceri yok.",
   "error.skill.disableModified":
     "Bu becerinin yerel değişiklikleri var. Devre dışı bırakmadan önce her iki sağlayıcı kopyasını kaydedin veya uzlaştırın.",
+  "error.skill.disableDifferentChanges":
+    "Bu beceri iki farklı şekilde değiştirildi. Ajandan yalnızca bir sürümü tutmasını isteyin, sonra beceriyi yeniden devre dışı bırakın.",
   "error.skill.disableNeedsRepair": "Bu becerinin devre dışı bırakılabilmesi için onarılması gerekiyor.",
   "error.skill.enableNeedsRepair": "Bu becerinin etkinleştirilebilmesi için onarılması gerekiyor.",
   "error.skill.providerFolderOccupied":
@@ -38,6 +40,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Önce bir yerel ajan seçin.",
   "error.skill.localLibraryUnavailable": "Yerel beceri kitaplığına ulaşılamıyor.",
   "error.skill.lockInvalid": "Yüklü beceri kaydı geçersiz. Değiştirilmeden bırakıldı.",
+  "error.skill.recordDamaged": "Bu becerinin kurulum kaydı bozuk. Beceriyi onarın veya kaldırın.",
   "error.skill.installPathSymlink": "Beceri kurulum yolları sembolik bağlantılar içeremez.",
   "error.skill.duplicateSlug": 'İki beceri "{slug}" olarak adlandırılmış. Yayımlamadan önce birini yeniden adlandırın.',
   "error.skill.publishNeedsRepair": "{name} yerel değişikliklere sahip veya yayımlanmadan önce onarılması gerekiyor.",

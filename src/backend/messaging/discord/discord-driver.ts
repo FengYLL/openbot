@@ -63,7 +63,7 @@ const RATE_LIMIT_RETRIES = 3;
 const RATE_LIMIT_WAIT_LIMIT_MS = 60_000;
 const REDIRECT_LIMIT = 3;
 const CDN_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
-const POSSIBLY_POSTED_CODES = new Set(["unreachable", "invalid_answer", "discord_failed"]);
+const POSSIBLY_POSTED_CODES = new Set(["unauthorized", "unreachable", "invalid_answer", "discord_failed"]);
 
 const { io: adapterIo } = causeHelpers(MessagingAdapterError);
 
@@ -232,6 +232,10 @@ class DiscordAdapter implements MessagingAdapter {
     return firstId;
   });
 
+  fileBytesLimit(): number {
+    return DISCORD_UPLOAD_BYTES_LIMIT;
+  }
+
   readonly upload = Effect.fnUntraced(function* (
     this: DiscordAdapter,
     target: MessageTarget,
@@ -317,7 +321,7 @@ class DiscordAdapter implements MessagingAdapter {
     const now = Date.now();
     if (threadKey) {
       const chain = yield* this.#chain(platformChannelId, threadKey, snowflakeAt(now + CLOCK_MARGIN_MS));
-      return { messages: (yield* this.#entries(chain.filter(hasContent))).slice(-limit) };
+      return { messages: (yield* this.#entries(chain.filter(readable))).slice(-limit) };
     }
     let calls = 0;
     let visible: DiscordHistoryMessage[] | null = null;
@@ -336,7 +340,7 @@ class DiscordAdapter implements MessagingAdapter {
         if (last) cursor = last.id;
       }
       if (!complete && visible) break;
-      visible = read.filter(hasContent);
+      visible = read.filter(readable);
       leftOut = read.length - visible.length;
       none = complete && read.length === 0 && window === RECENT_WINDOWS_MS.at(-1);
       if (!complete || visible.length >= limit || calls >= RECENT_CALLS) break;
@@ -436,6 +440,7 @@ class DiscordAdapter implements MessagingAdapter {
         ),
         sentAt: message.sentAt,
         ...(message.attachments.length ? { files: message.attachments.map(inboundFile) } : {}),
+        ...(message.mentionsOpenBot === undefined ? {} : { mentionsOpenBot: message.mentionsOpenBot }),
       }),
     );
   });
@@ -630,6 +635,10 @@ function hasContent(message: DiscordHistoryMessage): boolean {
     message.embeds.length > 0 ||
     message.forwarded
   );
+}
+
+function readable(message: DiscordHistoryMessage): boolean {
+  return hasContent(message) || message.mentionsOpenBot === true;
 }
 
 function leftOutNote(count: number): string {

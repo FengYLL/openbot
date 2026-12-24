@@ -76,16 +76,18 @@ export function requestPerson(request: ChannelMessage | null): { id: string; nam
   return { id: request.author.id, name: request.author.name };
 }
 
-export function channelWorkOwners(task: ChannelTask, tasks: readonly ChannelTask[]): Set<string> {
-  const owners = new Set<string>();
-  const seen = new Set<string>();
-  for (let item: ChannelTask | undefined = task; item && !seen.has(item.id); ) {
-    seen.add(item.id);
-    if (item.ownerAgentId) owners.add(item.ownerAgentId);
+export function channelTaskLineage(task: ChannelTask, tasks: readonly ChannelTask[]): ChannelTask[] {
+  const lineage = new Map<string, ChannelTask>();
+  for (let item: ChannelTask | undefined = task; item && !lineage.has(item.id); ) {
+    lineage.set(item.id, item);
     const parentId: string | null = item.parentTaskId;
     item = parentId ? tasks.find((candidate) => candidate.id === parentId) : undefined;
   }
-  return owners;
+  return [...lineage.values()];
+}
+
+export function channelWorkOwners(task: ChannelTask, tasks: readonly ChannelTask[]): Set<string> {
+  return new Set(channelTaskLineage(task, tasks).flatMap((item) => (item.ownerAgentId ? [item.ownerAgentId] : [])));
 }
 
 export function channelDraftChange(

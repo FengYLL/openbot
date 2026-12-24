@@ -14,8 +14,18 @@ import { useAgents } from "./agents-context";
 export function createAgentActivity() {
   const { agentList, mutedAgentIds } = useAgents();
   const { activeServerSupportsCapability } = useServers();
-  const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
-    useTurns();
+  const {
+    activeTurns,
+    subagentTurns,
+    queues,
+    workingAgentIds,
+    failedTurns,
+    usageLimits,
+    pendingPrompts,
+    pendingApprovals,
+    approvals,
+  } = useTurns();
+  const workingIds = createMemo(() => new Set(workingAgentIds()));
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
   const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
@@ -39,6 +49,7 @@ export function createAgentActivity() {
         agentIds: agentList().map((agent) => agent.id),
         activeTurns: workingTurns(),
         queues: queues(),
+        workingAgentIds: workingIds(),
         unreadReplies: unreadReplies(),
         unreadThreadReplies: agentTasks.unreadTotals(),
         recentReplies: recentReplies(),
@@ -64,6 +75,7 @@ export function createAgentActivity() {
         agentIds: agentList().map((agent) => agent.id),
         activeTurns: workingTurns(),
         queues: queues(),
+        workingAgentIds: workingIds(),
         failedTurns: failedTurns(),
         pendingPrompts: attentionByAgent(pendingPrompts(), agentList()),
         pendingApprovals: pendingApprovals(),

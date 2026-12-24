@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
@@ -53,6 +54,8 @@ function json(response: ServerResponse, status: number, value: unknown): void {
 
 type Metadata = "published" | "absent" | "refused" | "unreadable" | "busy" | "unanswered";
 
+type Redirect = "same-address-with-cookie" | "same-address" | "other-address-with-cookie";
+
 const resourcePath = "/.well-known/oauth-protected-resource";
 
 function serveResource(
@@ -97,7 +100,17 @@ function serveResource(
   json(response, 404, { error: "not found" });
 }
 
-async function fakeServer(metadata: Metadata): Promise<FakeServer> {
+const COOKIE = "browser-check=e2e-cookie-value";
+
+function redirect(kind: Redirect, base: string, response: ServerResponse): void {
+  response.writeHead(307, {
+    location: kind === "other-address-with-cookie" ? `${base}/elsewhere` : `${base}/mcp`,
+    ...(kind === "same-address" ? {} : { "set-cookie": `${COOKIE}; Path=/` }),
+  });
+  response.end();
+}
+
+async function fakeServer(metadata: Metadata, redirects?: Redirect): Promise<FakeServer> {
   const state: Omit<FakeServer, "url" | "close"> = { toolLists: [], tokenRequests: 0 };
   let base = "";
   const server: Server = createServer((request, response) => {
@@ -121,6 +134,7 @@ async function fakeServer(metadata: Metadata): Promise<FakeServer> {
         return json(response, 200, { access_token: ACCESS_TOKEN, token_type: "Bearer", expires_in: 3600 });
       }
       if (path !== "/mcp") return json(response, 404, { error: "not found" });
+      if (redirects) return redirect(redirects, base, response);
       if (request.method !== "POST") {
         response.writeHead(405).end();
         return;
@@ -186,9 +200,14 @@ function httpConfig(url: string): McpServerConfig {
   };
 }
 
-async function runCase(name: string, metadata: Metadata, action: "sign-in" | "test" = "sign-in"): Promise<Case> {
+async function runCase(
+  name: string,
+  metadata: Metadata,
+  action: "sign-in" | "test" = "sign-in",
+  redirects?: Redirect,
+): Promise<Case> {
   const signIn = action === "sign-in";
-  const server = await fakeServer(metadata);
+  const server = await fakeServer(metadata, redirects);
   const records = new Map<string, McpOAuthRecord>();
   records.set(server.url, { app: { clientId: CLIENT_ID, clientSecret: "e2e-secret" } });
   let pagesOpened = 0;
@@ -265,6 +284,22 @@ async function checkDiscovery(): Promise<void> {
   }
 }
 
+async function checkRedirects(): Promise<void> {
+  const cookieCheck = sourceText("error.backend.mcpServerCookieCheck");
+  const scenarios = [
+    ["same-address-with-cookie", cookieCheck],
+    ["same-address", "The server answered 307."],
+    ["other-address-with-cookie", sourceText("error.backend.mcpServerHttpUrl", { status: 404 })],
+  ] as const;
+  for (const [redirects, expectedError] of scenarios) {
+    const entry = await runCase(`test-redirect-${redirects}`, "absent", "test", redirects);
+    const { error, toolCount } = entry.result;
+    check(entry, error === expectedError, `the redirect returned an unexpected error: ${error}`);
+    check(entry, toolCount === 0, `the redirect returned ${toolCount} tools`);
+    report.cases.push(entry);
+  }
+}
+
 async function main(): Promise<void> {
   await mkdir(out, { recursive: true });
   try {
@@ -278,6 +313,7 @@ async function main(): Promise<void> {
     report.cases.push(signIn);
 
     await checkDiscovery();
+    await checkRedirects();
 
     const test = await runCase("test-public-tools", "published", "test");
     check(test, test.result.error === null, `the test failed: ${test.result.error}`);

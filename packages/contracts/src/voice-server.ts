@@ -2,7 +2,13 @@ import type { SpeechAudio, VoiceServerModels, VoiceServerRoutes } from "./ipc";
 import { VOICE_SERVER_LIMITS } from "./ipc";
 import { isDynamicRecord, isString } from "./runtime-values";
 
-export const OPENAI_VOICES = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"];
+const OPENAI_VOICES = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"];
+
+const GROQ_ORPHEUS_VOICES: ReadonlyMap<string, readonly string[]> = new Map([
+  ["canopylabs/orpheus-v1-english", ["autumn", "diana", "hannah", "austin", "daniel", "troy"]],
+  ["canopylabs/orpheus-arabic-saudi", ["abdullah", "aisha", "fahad", "sultan", "lulwa", "noura"]],
+]);
+const GROQ_ORPHEUS_INPUT_LENGTH = 200;
 
 export const VOICE_SERVER_VOICE_PATHS = ["audio/voices", "audio/speech/voices"] as const;
 
@@ -10,10 +16,13 @@ const TRANSCRIPTION_MODEL = /whisper|transcri|stt|asr|parakeet|scribe|canary|sen
 const SPEECH_MODEL = /tts|kokoro|piper|orpheus|xtts|kitten|chatterbox|melo|zonos|supertonic|text-to-speech/i;
 const REALTIME_ONLY_MODEL = /(?:^|\/)gpt-(?:[^/]*[-_.])?(?:realtime|live)(?:[-_.]|$)/i;
 
-export function voiceServerModelLists(body: unknown): { transcription: string[]; speech: string[] } | null {
+export function voiceServerModelLists(
+  body: unknown,
+): { transcription: string[]; speech: string[]; other: string[] } | null {
   if (!isDynamicRecord(body) || !Array.isArray(body.data)) return null;
   const transcription: string[] = [];
   const speech: string[] = [];
+  const other: string[] = [];
   for (const entry of body.data) {
     if (!isDynamicRecord(entry) || !isString(entry.id)) continue;
     const id = entry.id.trim();
@@ -30,10 +39,10 @@ export function voiceServerModelLists(body: unknown): { transcription: string[];
               ? transcription
               : SPEECH_MODEL.test(id)
                 ? speech
-                : null;
+                : other;
     if (route && !route.includes(id) && route.length < VOICE_SERVER_LIMITS.entries) route.push(id);
   }
-  return { transcription, speech };
+  return { transcription, speech, other };
 }
 
 export function voiceServerVoiceNames(body: unknown): string[] {
@@ -59,11 +68,73 @@ export function voiceServerVoiceNames(body: unknown): string[] {
   return names;
 }
 
+export type VoiceServerRoute = "transcription" | "speech";
+
+export function voiceServerModelChoices(
+  models: VoiceServerModels,
+  route: VoiceServerRoute,
+): { options: string[]; other: boolean } {
+  const recognized = models[route];
+  return recognized.length > 0 ? { options: recognized, other: false } : { options: models.other, other: true };
+}
+
+export function voiceServerVoiceChoices(models: VoiceServerModels, speechModel: string | null): readonly string[] {
+  if (models.voices.length > 0) return models.voices;
+  if (!speechModel) return [];
+  return GROQ_ORPHEUS_VOICES.get(speechModel) ?? OPENAI_VOICES;
+}
+
+export function voiceServerSpeechChoice(
+  models: VoiceServerModels,
+  speechModel: string | null,
+  voice: string | null,
+): Pick<VoiceServerRoutes, "speechModel" | "voice"> {
+  const voices = voiceServerVoiceChoices(models, speechModel);
+  return { speechModel, voice: voice && voices.includes(voice) ? voice : (voices[0] ?? null) };
+}
+
+export function voiceServerSpeechInputs(speechModel: string, text: string): string[] {
+  if (!GROQ_ORPHEUS_VOICES.has(speechModel) || text.length <= GROQ_ORPHEUS_INPUT_LENGTH) return [text];
+  const inputs: string[] = [];
+  let rest = text.trim();
+  while (rest.length > GROQ_ORPHEUS_INPUT_LENGTH) {
+    const end = speechInputEnd(rest.slice(0, GROQ_ORPHEUS_INPUT_LENGTH + 1));
+    inputs.push(rest.slice(0, end).trimEnd());
+    rest = rest.slice(end).trimStart();
+  }
+  if (rest) inputs.push(rest);
+  return inputs;
+}
+
+function speechInputEnd(window: string): number {
+  const limit = window.length - 1;
+  for (const boundary of [/[.!?…؟](?=\s)/gu, /[,;:،؛](?=\s)/gu, /\S(?=\s)/gu]) {
+    const last = Array.from(window.matchAll(boundary)).at(-1);
+    const end = last ? last.index + last[0].length : 0;
+    if (end > limit / 2) return end;
+  }
+  return /[\uD800-\uDBFF]/u.test(window.charAt(limit - 1)) ? limit - 1 : limit;
+}
+
+export function joinSpeechAudio(parts: readonly SpeechAudio[]): SpeechAudio | null {
+  const [first] = parts;
+  if (!first || parts.some((part) => part.sampleRate !== first.sampleRate)) return null;
+  if (parts.length === 1) return first;
+  const pcm = new Uint8Array(parts.reduce((length, part) => length + part.pcm.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) {
+    pcm.set(part.pcm, offset);
+    offset += part.pcm.byteLength;
+  }
+  return { pcm, sampleRate: first.sampleRate };
+}
+
 export function fitVoiceServerRoutes(routes: VoiceServerRoutes, models: VoiceServerModels): VoiceServerRoutes {
   const known = (list: readonly string[], value: string | null) => (value && list.includes(value) ? value : null);
-  const transcriptionModel = known(models.transcription, routes.transcriptionModel) ?? models.transcription[0] ?? null;
-  const speechModel = known(models.speech, routes.speechModel) ?? models.speech[0] ?? null;
-  const voice = known(models.voices, routes.voice) ?? models.voices[0] ?? null;
+  const pick = (route: VoiceServerRoute, value: string | null) =>
+    known(voiceServerModelChoices(models, route).options, value) ?? models[route][0] ?? null;
+  const transcriptionModel = pick("transcription", routes.transcriptionModel);
+  const { speechModel, voice } = voiceServerSpeechChoice(models, pick("speech", routes.speechModel), routes.voice);
   const dictation =
     (routes.dictation || (!routes.transcriptionModel && models.transcription.length > 0)) && !!transcriptionModel;
   const speech = (routes.speech || (!routes.speechModel && models.speech.length > 0)) && !!speechModel && !!voice;
@@ -94,16 +165,52 @@ export function voiceTranscriptionPrompt(model: string, language: string | null)
   return PUNCTUATED_TRANSCRIPTION_SAMPLES[language] ?? null;
 }
 
-function comparableTranscript(text: string): string {
-  return text.trim().replace(/\s+/gu, " ").toLowerCase();
+const SENTENCE_BREAK = /(?<=[.?!…؟](?:\s?[\p{Pe}\p{Pf}"'“])*)\s+|(?<=[。？！])\s*/gu;
+const PROMPT_ECHO_SIMILARITY = 0.87;
+
+function lastSentenceStart(text: string): number {
+  const breaks = Array.from(text.matchAll(SENTENCE_BREAK), (match) => match.index + match[0].length);
+  return breaks.filter((end) => end < text.length).at(-1) ?? 0;
 }
 
-function promptEchoes(prompt: string): string[] {
-  return [prompt, ...prompt.split(/(?<=[.?!。？！])\s*/u)].map(comparableTranscript).filter(Boolean);
+function spokenCharacters(sentence: string): string[] {
+  return Array.from(sentence.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, ""));
+}
+
+function editDistance(from: readonly string[], to: readonly string[]): number {
+  let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
+  for (const [row, character] of from.entries()) {
+    const current = [row + 1];
+    for (const [column, other] of to.entries()) {
+      const replaced = (previous[column] ?? 0) + (character === other ? 0 : 1);
+      const removed = (previous[column + 1] ?? 0) + 1;
+      const added = (current[column] ?? 0) + 1;
+      current.push(Math.min(replaced, removed, added));
+    }
+    previous = current;
+  }
+  return previous[to.length] ?? 0;
+}
+
+function isPromptEcho(sentence: readonly string[], sample: readonly string[], similarity: number): boolean {
+  const longest = Math.max(sentence.length, sample.length);
+  const allowedEdits = longest * (1 - similarity);
+  if (Math.abs(sentence.length - sample.length) > allowedEdits) return false;
+  return editDistance(sentence, sample) <= allowedEdits;
 }
 
 export function transcriptWithoutPromptEcho(text: string, prompt: string | null): string {
-  return prompt && promptEchoes(prompt).includes(comparableTranscript(text)) ? "" : text;
+  if (!prompt) return text;
+  const samples = prompt.split(SENTENCE_BREAK).map(spokenCharacters);
+  let kept = text;
+  while (kept) {
+    const start = lastSentenceStart(kept);
+    const sentence = spokenCharacters(kept.slice(start));
+    const similarity = start === 0 ? 1 : PROMPT_ECHO_SIMILARITY;
+    if (sentence.length === 0 || !samples.some((sample) => isPromptEcho(sentence, sample, similarity))) break;
+    kept = kept.slice(0, start).trimEnd();
+  }
+  return kept;
 }
 
 export function shortVoiceServerModel(model: string | null): string {

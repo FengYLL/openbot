@@ -1,0 +1,25 @@
+.archive-threads-names {
+  display: grid;
+  gap: var(--openbot-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-threads-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--openbot-space-3);
+}
+
+.archive-threads-title {
+  overflow: hidden;
+  color: var(--openbot-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-threads-time {
+  color: var(--openbot-text-muted);
+  font-variant-numeric: tabular-nums;
+}

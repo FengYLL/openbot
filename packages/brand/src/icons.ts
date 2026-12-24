@@ -475,6 +475,16 @@ export const GalleryVerticalEnd: readonly IconShape[] = [
   ["rect", { "data-icon-motion": "down", x: "2", y: "8", width: "16", height: "10", rx: "2.75" }],
   ["path", { d: "M4 5h12M6 2h8" }],
 ];
+export const Gamepad: readonly IconShape[] = [
+  [
+    "path",
+    {
+      d: "M6.5 4.25h7c2.35 0 3.6 1.65 4.15 4l1.05 5.4c.46 2.45-2.22 3.77-3.95 2.05l-2.2-2.2h-5.1l-2.2 2.2c-1.73 1.72-4.41.4-3.95-2.05l1.05-5.4c.55-2.35 1.8-4 4.15-4Z",
+    },
+  ],
+  ["path", { d: "M4.6 9h3.8M6.5 7.1v3.8" }],
+  ["path", { d: "M12.5 10.1h.01M14.75 7.85h.01", "stroke-width": "2" }],
+];
 export const Gauge: readonly IconShape[] = [
   ["path", { d: "M4 16a8 8 0 1 1 12 0Z" }],
   ["path", { "data-icon-motion": "needle", d: "M10 12l4-5" }],

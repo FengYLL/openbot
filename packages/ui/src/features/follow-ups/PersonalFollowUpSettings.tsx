@@ -2,6 +2,7 @@ import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferenc
 import type { FollowUpChange } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
   type FollowUpGroup,
+  type FollowUpSourceDraft,
   followUpDateFormat,
   followUpSourceStatus,
   followUpSummary,
@@ -21,6 +22,8 @@ export interface PersonalFollowUpControls {
   viewDetails: (view: "settings" | "list") => () => void;
   save: (preferences: FollowUpPreferences) => Promise<boolean>;
   change: (serverId: string, command: FollowUpChange) => Promise<boolean>;
+  openApps: (serverId: string) => void;
+  saveSettings: (serverId: string, command: FollowUpChange, sources?: FollowUpSourceDraft) => Promise<boolean>;
 }
 
 export function reveal(element: HTMLElement) {
@@ -56,6 +59,31 @@ export function CheckDetails(props: { notice: JSX.Element; children: JSX.Element
   );
 }
 
+export function ServerStatus(props: { server: FollowUpGroup; multiple: boolean; retry: (id: string) => void }) {
+  const { t } = useText();
+  return (
+    <div class="follow-up-actions">
+      <Show when={props.multiple}>
+        <bdi>{props.server.name}</bdi>
+      </Show>
+      <span class="follow-up-note">
+        {t(
+          !props.server.online
+            ? unavailableReason(props.server)
+            : props.server.failed || props.server.snapshot
+              ? "error.agent.followUpsRead"
+              : "common.loading",
+        )}
+      </span>
+      <Show when={props.server.online && (props.server.failed || props.server.snapshot)}>
+        <Button variant="outline" size="sm" onClick={() => props.retry(props.server.id)}>
+          {t("common.retry")}
+        </Button>
+      </Show>
+    </div>
+  );
+}
+
 export function FollowUpSources(
   props: Omit<PersonalFollowUpControls, "save"> & {
     selectMount: HTMLElement | undefined;
@@ -83,9 +111,10 @@ export function FollowUpSources(
     if (!server.snapshot.included || !settings.enabled || !props.preferences.enabled) return t("followUps.paused");
     const sources = [t("followUps.agentChats")];
     if (settings.topics.includes("waiting")) {
-      if (settings.mailboxId) sources.push(t("email.page.title"));
+      if (settings.mailboxId || server.controls?.mailboxes.length) sources.push(t("email.page.title"));
       if (settings.github) sources.push(t("connector.github.title"));
     }
+    if (server.controls?.calendars.length) sources.push(t("followUps.calendars"));
     return format.list(sources);
   }
 
@@ -168,12 +197,17 @@ export function FollowUpSources(
                 <h3 dir="auto">{entry().name}</h3>
               </div>
               <p class="follow-up-note">{t("followUps.local")}</p>
+              <Show when={entry().hasControls && !entry().controls}>
+                <ServerStatus server={entry()} multiple={false} retry={props.retryServer} />
+              </Show>
               <FollowUpSettingsForm
                 selectMount={props.selectMount}
                 agents={snapshot().agents}
                 snapshot={snapshot()}
                 pending={props.pending}
-                change={(command) => props.change(entry().id, command)}
+                controls={entry().controls}
+                change={(command, sources) => props.saveSettings(entry().id, command, sources)}
+                openApps={() => props.openApps(entry().id)}
                 onSaved={() => setSelected(null)}
               />
             </section>

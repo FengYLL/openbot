@@ -1,8 +1,8 @@
 import type { ConversationNearPayment, NearPaymentState } from "@openbot/contracts/ipc";
 import type { UiBlockStatus } from "@openbot/contracts/ui-blocks";
 import type { AppMessages } from "@openbot/i18n";
-import { buttonVariants, CircleAlert, ExternalLink, LabelTooltip, LabelTooltipTrigger } from "@openbot/ui";
-import { createEffect, createSignal, Show } from "solid-js";
+import { buttonVariants, CircleAlert, ExternalLink } from "@openbot/ui";
+import { Show } from "solid-js";
 import { useText } from "../../text";
 import { ResultWave } from "../conversation/ResultWave";
 import { paymentRecordTransition } from "../conversation/result-waves";
@@ -32,24 +32,6 @@ const CARD_STATUS = {
 
 export function nearTransactionUrl(hash: string): string {
   return `https://nearblocks.io/txns/${encodeURIComponent(hash)}`;
-}
-
-function PaymentSubtitle(props: { text: string }) {
-  const [element, setElement] = createSignal<HTMLElement>();
-  const [cut, setCut] = createSignal(false);
-  createEffect(element, (target) => {
-    if (!target) return;
-    const observer = new ResizeObserver(() => setCut(target.scrollWidth > target.clientWidth));
-    observer.observe(target);
-    return () => observer.disconnect();
-  });
-  return (
-    <LabelTooltip content={props.text} disabled={!cut()}>
-      <LabelTooltipTrigger as="span" class="near-payment-subtitle" ref={setElement}>
-        {props.text}
-      </LabelTooltipTrigger>
-    </LabelTooltip>
-  );
 }
 
 export function NearPaymentRecordCard(props: NearPaymentRecordCardProps) {
@@ -82,10 +64,8 @@ function PaymentRecord(props: NearPaymentRecordCardProps & { state: NearPaymentS
   };
   return (
     <UiBlockCard
-      class="near-chat-card near-payment-record"
       status={CARD_STATUS[props.state]}
       outcome={outcome()}
-      outcomeBadge
       waiting={props.state === "sending"}
       waitingLabel={t("vault.near.sending")}
       outcomeIcon={
@@ -93,33 +73,29 @@ function PaymentRecord(props: NearPaymentRecordCardProps & { state: NearPaymentS
           <CircleAlert class="near-payment-alert" data-icon="inline-start" aria-hidden="true" />
         </Show>
       }
-      icon={<SiteIcon domain={props.payment.domain} class="ui-block-icon" />}
-      title={
-        <span class="near-payment-title">
-          {t(TITLE[props.state], { amount: `${props.payment.amount} ${props.payment.symbol}` })}
-          <Show when={link()}>
-            {(url) => (
-              <a
-                class={`${buttonVariants({ variant: "link", size: "sm" })} near-payment-link`}
-                href={url()}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t("vault.near.openTransaction")}
-                onClick={(event) => {
-                  if (!props.onOpenLink) return;
-                  event.preventDefault();
-                  props.onOpenLink(url());
-                }}
-              >
-                <ExternalLink aria-hidden="true" />
-              </a>
-            )}
-          </Show>
-        </span>
-      }
-      subtitle={<PaymentSubtitle text={`${props.payment.domain} · ${props.payment.reason}`} />}
+      icon={<SiteIcon domain={props.payment.domain} class="ui-block-logo" />}
+      title={t(TITLE[props.state], { amount: `${props.payment.amount} ${props.payment.symbol}` })}
+      subtitle={`${props.payment.domain} · ${props.payment.reason}`}
     >
       <Show when={note()}>{(text) => <p class="near-payment-note">{text()}</p>}</Show>
+      <Show when={link()}>
+        {(url) => (
+          <a
+            class={`${buttonVariants({ variant: "link", size: "sm" })} near-payment-link`}
+            href={url()}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(event) => {
+              if (!props.onOpenLink) return;
+              event.preventDefault();
+              props.onOpenLink(url());
+            }}
+          >
+            {t("vault.near.openTransaction")}
+            <ExternalLink aria-hidden="true" />
+          </a>
+        )}
+      </Show>
     </UiBlockCard>
   );
 }

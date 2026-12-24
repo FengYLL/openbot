@@ -1,5 +1,5 @@
 import { type BigIntStats, createWriteStream } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -31,7 +31,7 @@ interface BrowserUploadRoot {
 interface BrowserUploadReservation {
   bytes: number;
   inputId: string;
-  documentId: string;
+  documentId: string | null;
   invalidated: boolean;
   root: string | null;
   reused: BrowserUploadRoot | null;
@@ -51,6 +51,7 @@ export interface BrowserUploadTarget {
     params: DynamicToolCallParams,
     hooks?: BrowserUploadHooks,
   ): Effect.Effect<DynamicToolResult, BrowserOperationError>;
+  toolCanUseTab(params: DynamicToolCallParams, tabId: string, access?: "use"): boolean;
 }
 
 export interface BrowserUploadSources {
@@ -81,9 +82,19 @@ const logger = createOpenBotLogger("browser-uploads");
 
 const MAX_BROWSER_UPLOAD_INPUTS_PER_TAB = 10;
 const MAX_BROWSER_UPLOAD_BYTES_PER_TAB = ATTACHMENT_LIMITS.totalBytes;
-const MAX_BROWSER_UPLOAD_BYTES_TOTAL = ATTACHMENT_LIMITS.totalBytes * 2;
+const MAX_BROWSER_UPLOAD_BYTES_PER_CHAT = ATTACHMENT_LIMITS.totalBytes * 2;
+const MAX_BROWSER_UPLOAD_BYTES_TOTAL = ATTACHMENT_LIMITS.totalBytes * 8;
 
 const REUSE_SETTLED_MS = 5_000;
+const PERSON_INPUT_ID = "person";
+const ORIGINAL_FILES_NOTE =
+  "The page reads the original files from the disk while it uploads them. Do not change, move or delete these files, and keep this tab open, until the site shows that the upload is finished.";
+
+export interface PersonUploadFile {
+  path: string;
+  name: string;
+  size: number;
+}
 
 function uploadKey(
   sources: readonly GeneratedAttachmentSource[],
@@ -166,18 +177,11 @@ export class BrowserUploads {
               Promise.all(sources.map((source) => source.handle.stat({ bigint: true }))),
             );
             const sizes = stats.map((metadata) => Number(metadata.size));
-            const key = uploadKey(sources, stats, Date.now());
-            if (sizes.some((size) => size > ATTACHMENT_LIMITS.fileBytes)) {
-              return yield* attachmentFailure(
-                new Error(`Each browser upload file must not exceed ${ATTACHMENT_LIMITS.fileBytes} bytes.`),
-              );
-            }
-            const stagedBytes = sizes.reduce((total, size) => total + size, 0);
-            if (stagedBytes > ATTACHMENT_LIMITS.totalBytes) {
-              return yield* attachmentFailure(
-                new Error(`Browser upload files must not exceed ${ATTACHMENT_LIMITS.totalBytes} bytes in total.`),
-              );
-            }
+            const totalBytes = sizes.reduce((total, size) => total + size, 0);
+            const usesOriginals =
+              totalBytes > ATTACHMENT_LIMITS.totalBytes || sizes.some((size) => size > ATTACHMENT_LIMITS.fileBytes);
+            const stagedBytes = usesOriginals ? 0 : totalBytes;
+            const key = usesOriginals ? null : uploadKey(sources, stats, Date.now());
             yield* Effect.gen({ self: this }, function* () {
               reused = yield* this.#holdReusable(key);
             }).pipe(Effect.uninterruptible);
@@ -190,9 +194,12 @@ export class BrowserUploads {
               reused,
             };
             const currentReservation = reservation;
-            yield* attachmentSync(() => this.#reserve(tabId, reservationId, currentReservation));
+            const chatCanUse = (id: string) => id === tabId || this.#browser.toolCanUseTab(params, id);
+            yield* attachmentSync(() => this.#reserve(tabId, reservationId, currentReservation, chatCanUse));
             const stagedPaths = reused ? [...reused.files] : [];
-            if (!reused) {
+            if (usesOriginals) {
+              stagedPaths.push(...sources.map((source) => source.path));
+            } else if (!reused) {
               yield* Effect.gen(function* () {
                 stagingRoot = yield* attachmentCall(() => mkdtemp(join(tmpdir(), "openbot-browser-upload-")));
                 currentReservation.root = stagingRoot;
@@ -231,7 +238,7 @@ export class BrowserUploads {
             }
             if (reservation.invalidated)
               return yield* attachmentFailure(new Error("The browser document changed during upload staging."));
-            return yield* this.#browser
+            const result = yield* this.#browser
               .handleDynamicTool(
                 { ...params, arguments: { ...args, paths: stagedPaths } },
                 {
@@ -254,8 +261,12 @@ export class BrowserUploads {
                       (stagingRoot
                         ? { path: stagingRoot, bytes: stagedBytes, files: stagedPaths, sizes, key, holders: 0 }
                         : null);
-                    if (!root || this.#isStopping() || !reservation || reservation.invalidated) {
+                    if ((!root && !usesOriginals) || this.#isStopping() || !reservation || reservation.invalidated) {
                       throw new Error("The browser document changed while files were being staged.");
+                    }
+                    if (!root) {
+                      releaseReservation();
+                      return;
                     }
                     const roots = this.#roots.get(tabId) ?? new Map<string, BrowserUploadRoot[]>();
                     const held = roots.get(inputId) ?? [];
@@ -277,6 +288,11 @@ export class BrowserUploads {
                 },
               )
               .pipe(Effect.mapError((error) => attachmentFailure(error.cause)));
+            if (!usesOriginals || !result.success) return result;
+            return {
+              ...result,
+              contentItems: [...result.contentItems, { type: "inputText" as const, text: ORIGINAL_FILES_NOTE }],
+            };
           }).pipe(
             Effect.ensuring(
               Effect.gen({ self: this }, function* () {
@@ -312,6 +328,61 @@ export class BrowserUploads {
     );
   });
 
+  readonly assignPersonFiles = Effect.fn("BrowserUploads.assignPersonFiles")(function* (
+    this: BrowserUploads,
+    tabId: string,
+    files: readonly PersonUploadFile[],
+    assign: (paths: string[]) => Effect.Effect<void, BrowserOperationError>,
+  ): Effect.fn.Return<void, AttachmentOperationError> {
+    const reservationId = Symbol("person-upload");
+    const sizes = files.map((file) => file.size);
+    const bytes = sizes.reduce((total, size) => total + size, 0);
+    const reservation: BrowserUploadReservation = {
+      bytes,
+      inputId: PERSON_INPUT_ID,
+      documentId: null,
+      invalidated: false,
+      root: null,
+      reused: null,
+    };
+    yield* attachmentSync(() => this.#reserve(tabId, reservationId, reservation, null));
+    yield* Effect.gen({ self: this }, function* () {
+      const root = yield* attachmentCall(() => mkdtemp(join(tmpdir(), "openbot-browser-upload-")));
+      reservation.root = root;
+      const paths: string[] = [];
+      for (const [index, file] of files.entries()) {
+        const directory = join(root, String(index));
+        const path = join(directory, basename(file.name));
+        yield* attachmentCall(async () => {
+          await mkdir(directory, { mode: 0o700 });
+          await copyFile(file.path, path);
+          await chmod(path, 0o600);
+        });
+        paths.push(path);
+      }
+      if (reservation.invalidated || this.#isStopping())
+        return yield* attachmentFailure(new Error("The browser tab closed while files were being staged."));
+      yield* assign(paths).pipe(Effect.mapError((error) => attachmentFailure(error.cause)));
+      if (reservation.invalidated)
+        return yield* attachmentFailure(new Error("The browser tab closed while files were being staged."));
+      const roots = this.#roots.get(tabId) ?? new Map<string, BrowserUploadRoot[]>();
+      roots.set(PERSON_INPUT_ID, [
+        ...(roots.get(PERSON_INPUT_ID) ?? []),
+        { path: root, bytes, files: paths, sizes, key: null, holders: 1 },
+      ]);
+      this.#roots.set(tabId, roots);
+      reservation.root = null;
+    }).pipe(
+      Effect.ensuring(
+        Effect.suspend(() => {
+          this.#releaseReservation(tabId, reservationId);
+          return reservation.root ? removeUploadRoot(reservation.root) : Effect.void;
+        }),
+      ),
+      Effect.uninterruptible,
+    );
+  });
+
   readonly retainTabs = Effect.fn("BrowserUploads.retainTabs")(function* (
     this: BrowserUploads,
     tabs: readonly { id: string }[],
@@ -331,7 +402,7 @@ export class BrowserUploads {
     const reservations = this.#reservations.get(tabId);
     if (reservations) {
       for (const [id, reservation] of reservations) {
-        if (documentIds.has(reservation.documentId)) continue;
+        if (reservation.documentId === null || documentIds.has(reservation.documentId)) continue;
         reservations.delete(id);
         reservation.invalidated = true;
         if (reservation.root) yield* removeUploadRoot(reservation.root);
@@ -360,7 +431,12 @@ export class BrowserUploads {
     this.#scope = Scope.makeUnsafe();
   }, Effect.uninterruptible);
 
-  #reserve(tabId: string, id: symbol, reservation: BrowserUploadReservation): void {
+  #reserve(
+    tabId: string,
+    id: symbol,
+    reservation: BrowserUploadReservation,
+    chatCanUse: ((tabId: string) => boolean) | null,
+  ): void {
     const roots = this.#roots.get(tabId);
     const reservations = this.#reservations.get(tabId) ?? new Map<symbol, BrowserUploadReservation>();
     if ([...reservations.values()].some((value) => value.inputId === reservation.inputId)) {
@@ -377,9 +453,17 @@ export class BrowserUploads {
       );
     }
     const tabIds = new Set([...this.#roots.keys(), ...this.#reservations.keys()]);
+    if (
+      chatCanUse &&
+      this.#chargedBytes([...tabIds].filter(chatCanUse), reservation) > MAX_BROWSER_UPLOAD_BYTES_PER_CHAT
+    ) {
+      throw new Error(
+        `The browser tabs of this chat can retain up to ${MAX_BROWSER_UPLOAD_BYTES_PER_CHAT} upload bytes in total. A tab keeps its uploaded files until it closes: close the tabs of this chat whose uploads are finished, then try again.`,
+      );
+    }
     if (this.#chargedBytes(tabIds, reservation) > MAX_BROWSER_UPLOAD_BYTES_TOTAL) {
       throw new Error(
-        `Browser uploads can retain up to ${MAX_BROWSER_UPLOAD_BYTES_TOTAL} bytes in total. A tab keeps its uploaded files until it closes: close the tabs whose uploads are finished, then try again.`,
+        `The browser tabs of other chats keep most of the ${MAX_BROWSER_UPLOAD_BYTES_TOTAL} upload bytes that all chats can retain. Ask the user to close the browser tabs of other chats whose uploads are finished, then try again.`,
       );
     }
     reservations.set(id, reservation);

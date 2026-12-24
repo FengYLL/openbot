@@ -1,5 +1,5 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
-import { Button, Check, CircleAlert, LoaderCircle, PlushLoader } from "@openbot/ui";
+import { Check, CircleAlert, LoaderCircle, PlushLoader } from "@openbot/ui";
 import { createSignal, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { ServerMark } from "../servers/ServerRail";
@@ -28,9 +28,9 @@ export function ServerInstallCard(props: ServerInstallCardProps) {
   };
   return (
     <UiBlockCard
-      class="marketplace-suggestion server-install-card"
+      class="server-install-card"
       status="pending"
-      inlineActions
+      report
       title={name()}
       subtitle={
         <span class="server-install-card-status" data-step={props.step} role="status">
@@ -40,15 +40,8 @@ export function ServerInstallCard(props: ServerInstallCardProps) {
         </span>
       }
       icon={<ServerInstallTile step={props.step} server={props.server ?? null} />}
-      actions={
-        <Show when={props.step === "connected" ? props.onOpenServer : undefined}>
-          {(open) => (
-            <Button type="button" size="sm" class="server-install-card-action" onClick={() => open()()}>
-              {t("server.hosted.open")}
-            </Button>
-          )}
-        </Show>
-      }
+      onOpen={props.step === "connected" ? props.onOpenServer : undefined}
+      openLabel={t("server.hosted.open")}
     />
   );
 }
@@ -60,11 +53,7 @@ function ServerInstallTile(props: {
   const revealed = untrack(() => isLive(props.step));
   const [loaderGone, setLoaderGone] = createSignal(revealed);
   return (
-    <span
-      class="ui-block-icon server-install-card-tile"
-      data-step={props.step}
-      data-revealed={revealed ? "" : undefined}
-    >
+    <span class="server-install-card-tile" data-step={props.step} data-revealed={revealed ? "" : undefined}>
       <Show
         when={props.step !== "expired"}
         fallback={<CircleAlert class="install-server-warning" aria-hidden="true" />}
@@ -76,7 +65,7 @@ function ServerInstallTile(props: {
               if (event.animationName === "server-install-pop-out") setLoaderGone(true);
             }}
           >
-            <PlushLoader size={24} layout="stack" />
+            <PlushLoader size={14} layout="stack" />
           </span>
         </Show>
         <Show when={isLive(props.step) ? props.server : null}>

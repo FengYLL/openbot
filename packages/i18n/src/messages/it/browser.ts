@@ -77,6 +77,10 @@ export const messages = {
   "browser.liveView.dialog.page": "Questa pagina dice",
   "browser.liveView.dialog.waiting": "La pagina attende la tua risposta.",
   "browser.liveView.dialog.ok": "OK",
+  "browser.liveView.files.site": "Carica su {site}",
+  "browser.liveView.files.page": "Carica su questa pagina",
+  "browser.liveView.files.choose": "Scegli da questo computer…",
+  "browser.liveView.files.failed": "Impossibile aggiungere i file a questa pagina. Riprova.",
   "browser.previews.label": "Anteprime nel browser",
   "browser.previews.resize": "Cambia la larghezza del pannello destro",
   "browser.previews.empty": "Nessuna scheda aperta",
@@ -159,6 +163,12 @@ export const messages = {
   "browser.dock.held.sending": "Attendi l’invio dell’ultimo messaggio. Poi invia di nuovo.",
   "browser.tab.newRight": "Nuova scheda a destra",
   "browser.tab.duplicate": "Duplica",
+  "browser.siteData.action": "Cancella dati del sito",
+  "browser.siteData.title": "Cancellare i dati di {site}?",
+  "browser.siteData.description":
+    "Questa azione esegue la disconnessione da {site} ed elimina i suoi cookie e i dati salvati in questo profilo del browser. Gli altri siti restano connessi. Le pagine aperte di {site} si ricaricano.",
+  "browser.siteData.confirm": "Cancella dati",
+  "browser.siteData.failed": "OpenBot non è riuscito a cancellare i dati del sito.",
   "browser.tab.moveLeft": "Sposta a sinistra",
   "browser.tab.moveRight": "Sposta a destra",
   "browser.tab.close": "Chiudi scheda",
@@ -188,6 +198,7 @@ export const messages = {
   "browser.signIn.windowClosed":
     "La finestra di accesso è chiusa. Seleziona Fine per inviare l’accesso, o apri di nuovo la finestra.",
   "browser.signIn.reopen": "Apri la finestra di accesso",
+  "browser.signIn.restart": "Ricomincia",
   "browser.signIn.sending": "Invio a {server}…",
   "browser.signIn.sent": "Accesso a {site} inviato a {server}",
   "browser.signIn.notFound": "OpenBot non ha trovato un accesso per {site}. Accedi nella finestra, poi seleziona Fine.",
@@ -270,7 +281,12 @@ export const messages = {
   "browser.location.block": "Blocca",
   "browser.location.allow": "Consenti",
   "browser.location.allowAlways": "Consenti sempre",
-  "browser.location.unavailable": "Impossibile ottenere la posizione di questo dispositivo.",
+  "browser.location.retry":
+    "Impossibile ottenere la posizione di questo dispositivo. Fai clic su Consenti per riprovare, oppure su Blocca.",
+  "browser.location.denied":
+    "Questo dispositivo non ha condiviso la sua posizione. Attiva la posizione per OpenBot nelle impostazioni di questo dispositivo o del browser, poi fai di nuovo clic su Consenti. Per fermare la richiesta, fai clic su Blocca.",
+  "browser.location.deniedMac":
+    "Questo Mac non ha condiviso la sua posizione. Apri Impostazioni di Sistema > Privacy e sicurezza > Localizzazione, attiva la localizzazione e OpenBot, poi fai di nuovo clic su Consenti. Per fermare la richiesta, fai clic su Blocca.",
   "browser.location.answerFailed": "Impossibile rispondere alla richiesta di posizione.",
   "browser.elementNotes.pick": "Commenta elementi",
   "browser.elementNotes.list": "Note sugli elementi della pagina",

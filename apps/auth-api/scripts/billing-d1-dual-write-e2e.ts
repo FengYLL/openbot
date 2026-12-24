@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { CREDIT_METADATA, CREDIT_METADATA_KIND, creditStopAt, formatCreditCode } from "@openbot/contracts/credits";
 import { Schema } from "effect";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { BILLING_D1_TABLES } from "../src/server/billing-d1-tables";
 import { checkBillingD1 } from "./billing-d1-check";
 import { freePort } from "./local-ports";
@@ -460,6 +461,7 @@ async function prepareConfigs(app: string, vars: Record<string, string>) {
     const config = join(directory, `worker-${workerConfig}.json`);
     const modeVars = {
       ...vars,
+      HOST_D1_MODE: "off",
       BILLING_D1_MODE: modeOf(workerConfig),
       BILLING_D1_REPLICA_READS: workerConfig === "read-replica" ? "on" : "off",
     };
@@ -794,23 +796,7 @@ async function scenario(app: string) {
   };
   try {
     for (const binding of ["DB", "BILLING_DB"]) {
-      await run(
-        "bunx",
-        [
-          "wrangler",
-          "d1",
-          "migrations",
-          "apply",
-          binding,
-          "--local",
-          "--persist-to",
-          state,
-          "--config",
-          configs.config("off"),
-        ],
-        app,
-        { ...process.env, CI: "1" },
-      );
+      await applyLocalD1Migrations({ config: configs.config("off"), persistTo: state, database: binding });
     }
     let worker = await startWorker(app, configs.config("off"), configs.gatewayConfig, state);
     const switchMode = async (workerConfig: WorkerConfig) => {
