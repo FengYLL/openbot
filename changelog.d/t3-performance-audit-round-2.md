@@ -12,7 +12,8 @@
 - Agent email writes only the thread that changed to the disk.
 - Threads on a joined server use much less data. The server must also be on the new version.
 - The home page and the changelog page of the OpenBot website load less data. Each month of the changelog
-  has its own page.
+  has its own page. The live preview on the home page loads after the page, and only when it is near the
+  screen.
 
 ### Fixed
 

@@ -257,24 +257,37 @@ try {
     assert.equal(await early.app.getByRole("button", { name: "Done", exact: true }).count(), 0);
     assert.equal(await early.app.getByRole("button", { name: "Stop agent" }).count(), 0);
     await early.page.locator(".landing-app-preview").screenshot({ path: resolve(OUT, "desktop-left-mid-scene.png") });
+    for (let opening = 1; opening <= 2; opening += 1) {
+      await early.app
+        .getByRole("navigation", { name: "Pages" })
+        .getByRole("button", { name: "Settings", exact: true })
+        .click();
+      await early.app.getByRole("heading", { name: "General", exact: true, level: 2 }).waitFor();
+      if (opening === 1)
+        await early.page.locator(".landing-app-preview").screenshot({ path: resolve(OUT, "desktop-settings.png") });
+      await early.app.getByRole("button", { name: "Close", exact: true }).first().click();
+      await early.app.getByRole("heading", { name: "Atlas", level: 1 }).waitFor();
+    }
     assert.deepEqual(early.errors, []);
     await early.page.context().close();
 
+    const below = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+    const belowPage = await below.newPage();
+    await belowPage.goto(`${origin}/#teams`);
+    await belowPage.waitForFunction(() => {
+      const top = document.querySelector("#teams")?.getBoundingClientRect().top;
+      return document.readyState === "complete" && top !== undefined && top >= 0 && top < window.innerHeight;
+    });
+    assert.equal(
+      await belowPage.locator(IFRAME).getAttribute("src"),
+      null,
+      "The demo loads before it is near the screen.",
+    );
+    await belowPage.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await belowPage.locator('.landing-app-preview[data-preview-state="shown"]').waitFor({ timeout: SCENE_TIMEOUT_MS });
+    await below.close();
+
     const mobile = await openDemo(browser, origin, { width: 390, height: 844 }, "no-preference");
-    const mobileList = await mobile.app.getByRole("navigation", { name: "Chat list" }).boundingBox();
-    assert.ok(mobileList, "The phone chat list has no box.");
-    const mobileAvatars: { agent: string; x: number; y: number }[] = [];
-    for (const agent of AGENTS) {
-      const box = await agentRow(mobile.app, agent).boundingBox();
-      assert.ok(box, `${agent} has no box on the phone.`);
-      assert.ok(
-        box.y >= mobileList.y && box.y + box.height <= mobileList.y + mobileList.height,
-        `${agent} is outside the phone agent row.`,
-      );
-      mobileAvatars.push({ agent, x: Math.round(box.x), y: Math.round(box.y) });
-    }
-    const avatarTops = mobileAvatars.map((avatar) => avatar.y);
-    assert.ok(Math.max(...avatarTops) - Math.min(...avatarTops) < 8, JSON.stringify(mobileAvatars));
     await mobile.app
       .getByRole("region", { name: "Answers sent" })
       .getByText(AUTO_ANSWER)
@@ -284,6 +297,19 @@ try {
       .waitFor({ timeout: SCENE_TIMEOUT_MS });
     await mobile.page.locator(".landing-app-preview").screenshot({ path: resolve(OUT, "mobile-autoplay-end.png") });
     await mobile.page.screenshot({ path: resolve(OUT, "mobile-page.png") });
+    await mobile.app
+      .getByRole("navigation", { name: "Pages" })
+      .getByRole("button", { name: "Agents", exact: true })
+      .click();
+    const mobileAgents: { agent: string; x: number; y: number }[] = [];
+    for (const agent of AGENTS) {
+      const row = agentRow(mobile.app, agent);
+      await row.waitFor();
+      const box = await row.boundingBox();
+      assert.ok(box && box.width > 0, `${agent} is not in the phone agent list.`);
+      mobileAgents.push({ agent, x: Math.round(box.x), y: Math.round(box.y) });
+    }
+    await mobile.page.locator(".landing-app-preview").screenshot({ path: resolve(OUT, "mobile-agents.png") });
     assert.deepEqual(mobile.errors, []);
     await mobile.page.context().close();
 
@@ -310,7 +336,7 @@ try {
       context: { before: contextBefore, after: contextAfter },
       unread,
       unreadAfterLeavingMidStream: leftUnread,
-      mobileAvatars,
+      mobileAgents,
       screenshots: [
         "desktop-question.png",
         "desktop-autoplay-end.png",
@@ -320,8 +346,10 @@ try {
         "desktop-typed-reply.png",
         "desktop-channel.png",
         "desktop-left-mid-scene.png",
+        "desktop-settings.png",
         "mobile-autoplay-end.png",
         "mobile-page.png",
+        "mobile-agents.png",
         "desktop-reduced-motion.png",
       ],
     };

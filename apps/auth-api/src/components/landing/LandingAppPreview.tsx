@@ -7,7 +7,11 @@ import { onSettled } from "solid-js";
 import { useLandingText } from "./LandingText";
 
 const LANDING_PREVIEW_URL = "/app-preview";
-const LANDING_PREVIEW_LOAD_DELAY_MS = 300;
+const LANDING_PREVIEW_PAGE_LOAD_LIMIT_MS = 2_500;
+const LANDING_PREVIEW_IDLE_LIMIT_MS = 300;
+const LANDING_PREVIEW_NEAR_SCREEN = "50% 0px";
+const LANDING_PREVIEW_BELOW_HEADER = "-80px 0px 0px";
+const LANDING_PREVIEW_ANCHOR_SCROLL_MS = 500;
 const LANDING_PREVIEW_REVEAL_FALLBACK_MS = 240;
 
 const LANDING_PREVIEW_MARKS = {
@@ -25,6 +29,32 @@ function readDuration(name: string, fallback: number): number {
 
 function markPreviewTiming(name: (typeof LANDING_PREVIEW_MARKS)[keyof typeof LANDING_PREVIEW_MARKS]): void {
   window.performance.mark?.(name);
+}
+
+function afterPageLoad(run: () => void): () => void {
+  let limitTimer: ReturnType<typeof setTimeout> | undefined;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let idleCallback: number | undefined;
+  const loaded = () => {
+    window.removeEventListener("load", loaded);
+    if (limitTimer) clearTimeout(limitTimer);
+    if (typeof window.requestIdleCallback === "function") {
+      idleCallback = window.requestIdleCallback(run, { timeout: LANDING_PREVIEW_IDLE_LIMIT_MS });
+    } else {
+      idleTimer = setTimeout(run, LANDING_PREVIEW_IDLE_LIMIT_MS);
+    }
+  };
+  if (document.readyState === "complete") loaded();
+  else {
+    window.addEventListener("load", loaded);
+    limitTimer = setTimeout(loaded, LANDING_PREVIEW_PAGE_LOAD_LIMIT_MS);
+  }
+  return () => {
+    window.removeEventListener("load", loaded);
+    if (limitTimer) clearTimeout(limitTimer);
+    if (idleTimer) clearTimeout(idleTimer);
+    if (idleCallback !== undefined) window.cancelIdleCallback(idleCallback);
+  };
 }
 
 export interface LandingAppPreviewProps {
@@ -51,9 +81,6 @@ export function LandingAppPreview(props: LandingAppPreviewProps) {
     let ready = false;
     let started = false;
     let alive = true;
-    let firstPaintFrame: number | undefined;
-    let stablePaintFrame: number | undefined;
-    let loadTimer: ReturnType<typeof setTimeout> | undefined;
     let startTimer: ReturnType<typeof setTimeout> | undefined;
 
     const start = () => {
@@ -96,30 +123,31 @@ export function LandingAppPreview(props: LandingAppPreviewProps) {
 
     window.addEventListener("message", handleMessage);
     let previewObserver: IntersectionObserver | undefined;
-    firstPaintFrame = window.requestAnimationFrame(() => {
-      stablePaintFrame = window.requestAnimationFrame(() => {
-        if (window.location.hash === "#machine") {
-          previewObserver = new IntersectionObserver(
-            ([entry]) => {
-              if (!entry?.isIntersecting) return;
-              previewObserver?.disconnect();
-              load();
-            },
-            { rootMargin: "-80px 0px 0px" },
-          );
-          previewObserver.observe(preview);
-        } else {
-          loadTimer = setTimeout(load, LANDING_PREVIEW_LOAD_DELAY_MS);
-        }
-      });
+    let anchorScrollTimer: ReturnType<typeof setTimeout> | undefined;
+    const loadNearScreen = () => {
+      previewObserver?.disconnect();
+      load();
+    };
+    const cancelPageLoadWait = afterPageLoad(() => {
+      previewObserver = new IntersectionObserver(
+        (entries) => {
+          if (anchorScrollTimer) clearTimeout(anchorScrollTimer);
+          if (!entries.at(-1)?.isIntersecting) return;
+          if (window.location.hash) anchorScrollTimer = setTimeout(loadNearScreen, LANDING_PREVIEW_ANCHOR_SCROLL_MS);
+          else loadNearScreen();
+        },
+        {
+          rootMargin: window.location.hash === "#machine" ? LANDING_PREVIEW_BELOW_HEADER : LANDING_PREVIEW_NEAR_SCREEN,
+        },
+      );
+      previewObserver.observe(preview);
     });
 
     return () => {
       alive = false;
+      cancelPageLoadWait();
       previewObserver?.disconnect();
-      if (firstPaintFrame !== undefined) window.cancelAnimationFrame(firstPaintFrame);
-      if (stablePaintFrame !== undefined) window.cancelAnimationFrame(stablePaintFrame);
-      if (loadTimer) clearTimeout(loadTimer);
+      if (anchorScrollTimer) clearTimeout(anchorScrollTimer);
       if (startTimer) clearTimeout(startTimer);
       window.removeEventListener("message", handleMessage);
     };
