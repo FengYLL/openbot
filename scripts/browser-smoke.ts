@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -50,9 +50,15 @@ try {
       ...TASK_SCENARIOS.map((scenario) => scenarioTask(scenario)),
       { name: "persistence", run: (app) => runPersistencePhases(app, persistenceRoot) },
     ];
-    process.exitCode = await runTasks(tasks, jobs, (args, display, lines) =>
-      run("xvfb-run", ["-n", String(display), "-a", electron, ...electronFlags, outputPath, ...args], lines),
-    );
+    process.exitCode = await runTasks(tasks, jobs, async (args, lane, lines) => {
+      const display = String(FIRST_DISPLAY + lane * DISPLAYS_PER_LANE);
+      const temporaryFolder = join(outputRoot, `tmp-${lane}`);
+      await mkdir(temporaryFolder, { recursive: true });
+      return run("xvfb-run", ["-n", display, "-a", electron, ...electronFlags, outputPath, ...args], lines, {
+        ...process.env,
+        TMPDIR: temporaryFolder,
+      });
+    });
   } else {
     const exitCode = await runApp([`--smoke-root=${smokeRoot}`, ...process.argv.slice(2)]);
     if (exitCode !== 0) {
@@ -94,15 +100,15 @@ function scenarioTask(scenario: string, ...options: string[]): SmokeTask {
 async function runTasks(
   tasks: readonly SmokeTask[],
   lanes: number,
-  start: (args: string[], display: number, lines: string[]) => Promise<number>,
-): Promise<number> {
+  start: (args: string[], lane: number, lines: string[]) => Promise<number>,
+): Promise<0 | 1> {
   const waiting = [...tasks];
   const failed: string[] = [];
   const runLane = async (lane: number): Promise<void> => {
     for (let task = waiting.shift(); task; task = waiting.shift()) {
       const lines: string[] = [];
       const started = Date.now();
-      const exitCode = await task.run((args) => start(args, FIRST_DISPLAY + lane * DISPLAYS_PER_LANE, lines));
+      const exitCode = await task.run((args) => start(args, lane, lines));
       if (exitCode !== 0) failed.push(task.name);
       const seconds = ((Date.now() - started) / 1_000).toFixed(1);
       const result = exitCode === 0 ? "passed" : `failed with exit code ${exitCode}`;
@@ -232,12 +238,17 @@ function close(server: ReturnType<typeof createServer>): Promise<void> {
   return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
 }
 
-function run(executable: string, arguments_: string[], output: Output = "inherit"): Promise<number> {
+function run(
+  executable: string,
+  arguments_: string[],
+  output: Output = "inherit",
+  environment: NodeJS.ProcessEnv = process.env,
+): Promise<number> {
   return new Promise((resolve, reject) => {
     const collected = Array.isArray(output) ? output : null;
     const child = spawn(executable, arguments_, {
       stdio: ["inherit", collected ? "pipe" : "inherit", output === "inherit" ? "inherit" : "pipe"],
-      env: withoutElectronRuntimeFlags(process.env),
+      env: withoutElectronRuntimeFlags(environment),
     });
     for (const stream of [child.stdout, child.stderr]) {
       if (!stream) continue;
