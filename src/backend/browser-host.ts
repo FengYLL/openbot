@@ -257,10 +257,14 @@ export interface BrowserSiteVisit {
   agentId: string | null;
 }
 
+type CaptureFormat = "compact" | "png";
+
 const RECENT_PRESS_MS = 60_000;
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 const MAX_ENCODED_CAPTURE_PIXELS = 4_194_304;
 const MIN_CAPTURE_SIDE = 64;
+const PHOTO_CAPTURE_JPEG_QUALITY = 85;
+const PHOTO_CAPTURE_MIN_PNG_TO_JPEG_BYTES = 3;
 const DOCUMENT_ENUMERATION_TIMEOUT_MS = 10_000;
 const PREVIEW_STALE_AFTER_MS = 1_000;
 const PAGE_CHANGE_INTERVAL_MS = 250;
@@ -3087,6 +3091,7 @@ export class BrowserHost {
     this: BrowserHost,
     tabId: string,
     target?: BrowserTarget,
+    format: CaptureFormat = "compact",
   ): Effect.fn.Return<string, BrowserOperationError> {
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
       Effect.gen({ self: this }, function* () {
@@ -3099,7 +3104,7 @@ export class BrowserHost {
           "Browser screenshot timed out.",
           keepQueueBlocked,
         );
-        const imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image));
+        const imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image, format));
         if (!target) markImageTaken(tab);
         return imageUrl;
       }),
@@ -3125,7 +3130,7 @@ export class BrowserHost {
           return yield* browserFailure(new Error("The page changed during the screenshot. Try again."));
         }
         const { image, area } = captured;
-        const imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image));
+        const imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image, "png"));
         const result: DynamicToolResult = {
           success: true,
           contentItems: [
@@ -3559,7 +3564,7 @@ export class BrowserHost {
                     "Browser screenshot timed out.",
                     keepQueueBlocked,
                   );
-                  imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image));
+                  imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image, "compact"));
                   markImageTaken(tab);
                 }),
             );
@@ -3714,7 +3719,7 @@ export class BrowserHost {
           ? { kind: "ref", ref: args.ref, revision: Number(args.ref.split(":", 1)[0]) }
           : undefined;
         if (!target && this.#tabs.get(args.tabId)?.keptSecrets) return yield* this.#captchaScreenshot(args.tabId);
-        const imageUrl = yield* this.screenshot(args.tabId, target);
+        const imageUrl = yield* this.screenshot(args.tabId, target, args.save ? "png" : "compact");
         return { success: true, contentItems: [{ type: "inputImage", imageUrl }] };
       }),
     run_script: ({ args }, params, hooks) =>
@@ -6394,7 +6399,7 @@ function readConsoleMessage(args: unknown[]): BrowserConsoleMessageDetails | nul
   };
 }
 
-function boundedCaptureDataUrl(image: NativeImage): string {
+function boundedCaptureDataUrl(image: NativeImage, format: CaptureFormat): string {
   const size = image.getSize();
   if (size.width <= 0 || size.height <= 0)
     throw new Error(
@@ -6412,7 +6417,22 @@ function boundedCaptureDataUrl(image: NativeImage): string {
         });
   const fittedSize = fitted.getSize();
   if (fittedSize.width < MIN_CAPTURE_SIDE || fittedSize.height < MIN_CAPTURE_SIDE) return paddedCaptureDataUrl(fitted);
-  return fitted.toDataURL();
+  return format === "png" ? fitted.toDataURL() : compactCaptureDataUrl(fitted);
+}
+
+function compactCaptureDataUrl(image: NativeImage): string {
+  const png = image.toPNG();
+  const jpeg = image.toJPEG(PHOTO_CAPTURE_JPEG_QUALITY);
+  const isPhoto = jpeg.length > 0 && png.length >= jpeg.length * PHOTO_CAPTURE_MIN_PNG_TO_JPEG_BYTES;
+  return isPhoto && isOpaque(image)
+    ? `data:image/jpeg;base64,${jpeg.toString("base64")}`
+    : `data:image/png;base64,${png.toString("base64")}`;
+}
+
+function isOpaque(image: NativeImage): boolean {
+  const pixels = image.toBitmap();
+  for (let alpha = 3; alpha < pixels.length; alpha += 4) if (pixels[alpha] !== 255) return false;
+  return true;
 }
 
 function paddedCaptureDataUrl(image: NativeImage): string {

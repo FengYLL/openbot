@@ -12,12 +12,14 @@ import {
   type ChannelSummary,
   type ConversationMessage,
   type ConversationPage,
+  type ConversationSnapshot,
   decodeChannelSummaries,
   isQueueSnapshot,
   type TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import type { AgentTaskConversationChangeEvent } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { CAPABILITIES_REQUIRED_CODE } from "@openbot/contracts/team-protocol/capability-session-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CLIENT_BROWSER_CAPABILITY, CLIENT_BROWSER_ROUTES } from "@openbot/contracts/team-protocol/client-browser-v1";
@@ -572,6 +574,12 @@ function recordSync(manager: Manager): SyncServerMessage[] {
   return received;
 }
 
+function payloadType(frame: TeamProtocolV2EventFrame): string | null {
+  return frame.type === "event" && isDynamicRecord(frame.payload) && isString(frame.payload.type)
+    ? frame.payload.type
+    : null;
+}
+
 const openWaits = new Set<() => void>();
 
 function until<T>(manager: Manager, read: () => T | null | undefined): Promise<T> {
@@ -777,6 +785,7 @@ try {
         agents: service,
         mailbox,
         browser: teamBrowser,
+        agentTasks: service,
         sidebarLayout: sidebar,
         appVersion: APP_VERSION,
         channels: service.channels,
@@ -1389,10 +1398,6 @@ try {
       loopback.recordHostEvents = true;
       const resetsBefore = resets();
       const sent = () => loopback.hostEvents;
-      const payloadType = (frame: TeamProtocolV2EventFrame) =>
-        frame.type === "event" && isDynamicRecord(frame.payload) && isString(frame.payload.type)
-          ? frame.payload.type
-          : null;
       const agentList = (name: string) => hostService.listAgents().map((agent) => ({ ...agent, name }));
       const emitSnapshots = (count: number) => {
         for (let index = 0; index < count; index += 1)
@@ -1459,7 +1464,7 @@ try {
     const requestId = randomUUID();
     const partial = Promise.withResolvers<void>();
     let approvals = snapshot.pendingApprovals;
-    const receive = (id: string, event: AgentEvent | TeamRealtimeEvent) => {
+    const receive = (id: string, event: AgentEvent | TeamRealtimeEvent | AgentTaskConversationChangeEvent) => {
       if (id !== serverId || event.type !== "runtime-snapshot") return;
       approvals = reconcilePendingRequests(
         approvals,
@@ -1512,6 +1517,110 @@ try {
     );
     return { approvalReceived: true };
   });
+
+  await step(
+    "Two running threads stay equal to the host through changed messages, an event-reset and a WebRTC reconnect",
+    async () => {
+      const saved = new Map<string, ConversationSnapshot>();
+      const shown = new Map<string, ConversationSnapshot>();
+      const taskIds = ["task-first", "task-second"];
+      const threadMessage = (id: string, text: string): ConversationMessage => ({
+        id,
+        author: "assistant",
+        text,
+        createdAt: "2026-12-24T08:00:00.000Z",
+        status: "completed",
+      });
+      for (const taskId of taskIds)
+        saved.set(taskId, {
+          agentId,
+          threadId: `thread-${taskId}`,
+          activeTurnId: "turn-long",
+          revision: 1,
+          messages: Array.from({ length: 98 }, (_, index) =>
+            threadMessage(`${taskId}-${index}`, `${taskId} reply ${index} `.repeat(20)),
+          ),
+        });
+      const readTask = hostService.readTask.bind(hostService);
+      hostService.readTask = (id, taskId, purpose, readerId) =>
+        saved.get(taskId) ?? readTask(id, taskId, purpose, readerId);
+      const narrate = (count: number) => {
+        for (let index = 0; index < count; index += 1)
+          for (const taskId of taskIds) {
+            const current = saved.get(taskId);
+            assert.ok(current);
+            const revision = current.revision + 1;
+            const message = threadMessage(`${taskId}-narration-${revision}`, `Narration ${revision}. `.repeat(8));
+            const snapshot = { ...current, revision, messages: [...current.messages, message] };
+            saved.set(taskId, snapshot);
+            hostService.emit("event", {
+              type: "agent-task-conversation",
+              taskId,
+              snapshot: structuredClone(snapshot),
+            });
+          }
+      };
+      const receive = (id: string, event: AgentEvent) => {
+        if (id !== serverId || event.type !== "agent-task-conversation") return;
+        const newest = shown.get(event.taskId)?.revision ?? 0;
+        assert.ok(event.snapshot.revision >= newest, "A thread went back to an older revision.");
+        shown.set(event.taskId, event.snapshot);
+      };
+      const settled = () => until(client, () => (isDeepStrictEqual(shown, saved) ? true : null));
+      const threadTypes = () =>
+        loopback.hostEvents.map(payloadType).filter((type) => type?.startsWith("agent-task-conversation"));
+      client.on("agent", receive);
+      loopback.hostEvents.length = 0;
+      loopback.recordHostEvents = true;
+      const gate = Promise.withResolvers<void>();
+      try {
+        narrate(20);
+        await settled();
+        const running = threadTypes();
+        assert.equal(running.filter((type) => type === "agent-task-conversation").length, taskIds.length);
+        assert.equal(running.length, 40);
+
+        const resetsBefore = resets();
+        loopback.eventGate = gate.promise;
+        const framesBefore = loopback.hostEvents.length;
+        narrate(1);
+        await until(client, () => (loopback.hostEvents.length > framesBefore ? true : null));
+        narrate(3);
+        for (let batch = 0; batch < 22; batch += 1) {
+          for (let event = 0; event < 100; event += 1)
+            hostService.emit("event", { type: "browser-user-control-changed", tabIds: [] });
+          await waitForQueuedEvents();
+        }
+        loopback.eventGate = null;
+        gate.resolve();
+        await until(client, () => (resets() > resetsBefore ? true : null));
+        await waitForQueuedEvents();
+        loopback.hostEvents.length = 0;
+        narrate(3);
+        await settled();
+        const afterReset = threadTypes();
+        assert.equal(afterReset.filter((type) => type === "agent-task-conversation").length, taskIds.length);
+
+        loopback.cut();
+        const revisionAtCut = saved.get("task-first")?.revision ?? 0;
+        narrate(2);
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        await until(client, () => {
+          narrate(1);
+          return taskIds.every((taskId) => (shown.get(taskId)?.revision ?? 0) > revisionAtCut) ? true : null;
+        });
+        await settled();
+        return { running: running.length, resets: resets() - resetsBefore, afterReset };
+      } finally {
+        loopback.eventGate = null;
+        gate.resolve();
+        loopback.recordHostEvents = false;
+        hostService.readTask = readTask;
+        client.off("agent", receive);
+      }
+    },
+  );
 
   await step("A queue overflow during event reset triggers another sync", async () => {
     const receipt = Promise.withResolvers<void>();

@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { SIGNAL_GO_AWAY_WITHIN_MS_LIMIT } from "@openbot/contracts/signal-protocol/messages";
+import type { AgentTaskConversationChangeEvent } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
   CAPABILITY_SESSION_CAPABILITY,
@@ -121,7 +122,7 @@ const EARLY_EVENT_CHARACTER_LIMIT = 8 * 1024 * 1024;
 interface TeamWebRtcClientTransportEvents {
   connected: [hostId: string, initialSyncAccepted?: boolean];
   disconnected: [hostId: string];
-  event: [hostId: string, event: AgentEvent | TeamRealtimeEvent];
+  event: [hostId: string, event: AgentEvent | TeamRealtimeEvent | AgentTaskConversationChangeEvent];
   sync: [hostId: string, message: SyncServerMessage];
   eventReset: [hostId: string];
   path: [hostId: string, path: "p2p" | "relay"];

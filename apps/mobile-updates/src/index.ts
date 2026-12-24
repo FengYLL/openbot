@@ -6,6 +6,8 @@ import {
   decodeStoredUpdate,
   decodeUpdatePointer,
   isUpdatePlatform,
+  launchAssetHash,
+  patchKey,
   pointerKey,
   RUNTIME_VERSION_PATTERN,
   rolloutBucket,
@@ -39,6 +41,7 @@ export interface MobileUpdatesRuntime {
 const POINTER_CACHE_SECONDS = 30;
 const UPDATE_CACHE_SECONDS = 24 * 60 * 60;
 const ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable";
+const PATCH_FORMAT = "bsdiff";
 
 export default {
   async fetch(request: Request, env: MobileUpdatesEnv, ctx: ExecutionContext): Promise<Response> {
@@ -117,7 +120,7 @@ const routeGet = Effect.fn("MobileUpdates.routeGet")(function* (
 ) {
   if (url.pathname === "/manifest") return yield* manifestResponse(request, url, runtime);
   if (url.pathname.startsWith("/assets/")) {
-    return yield* assetResponse(url, url.pathname.slice("/assets/".length), runtime);
+    return yield* assetResponse(request, url, url.pathname.slice("/assets/".length), runtime);
   }
   if (url.pathname === "/") return textResponse(200, "OpenBot mobile updates.");
   return textResponse(404, "Not found.");
@@ -241,22 +244,21 @@ const writeCache = (cache: Pick<Cache, "put">, request: Request, response: Respo
     ),
   );
 
-const assetResponse = Effect.fn("MobileUpdates.assetResponse")(function* (
-  url: URL,
-  hash: string,
+const storedFile = Effect.fn("MobileUpdates.storedFile")(function* (
+  cacheUrl: URL,
+  key: string,
   runtime: MobileUpdatesRuntime | undefined,
 ) {
-  if (!ASSET_HASH_PATTERN.test(hash)) return textResponse(404, "Not found.");
   const storage = yield* UpdateStorage;
-  const cacheRequest = new Request(new URL(`/assets/${hash}`, url.origin), { method: "GET" });
+  const cacheRequest = new Request(cacheUrl, { method: "GET" });
   if (runtime) {
     const cached = yield* storageCall(() => runtime.cache.match(cacheRequest)).pipe(
       Effect.catch(() => Effect.succeed(undefined)),
     );
     if (cached?.status === 200) return cached;
   }
-  const object = yield* storage.get(assetKey(hash));
-  if (!object) return textResponse(404, "Not found.");
+  const object = yield* storage.get(key);
+  if (!object) return null;
   const response = new Response(object.body, {
     headers: {
       "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
@@ -269,6 +271,55 @@ const assetResponse = Effect.fn("MobileUpdates.assetResponse")(function* (
   if (runtime) runtime.schedule(writeCache(runtime.cache, cacheRequest, response.clone()));
   return response;
 });
+
+const assetResponse = Effect.fn("MobileUpdates.assetResponse")(function* (
+  request: Request,
+  url: URL,
+  hash: string,
+  runtime: MobileUpdatesRuntime | undefined,
+) {
+  if (!ASSET_HASH_PATTERN.test(hash)) return textResponse(404, "Not found.");
+  const patch = yield* patchResponse(request.headers, url, hash, runtime).pipe(
+    Effect.catch((error) => {
+      console.error(JSON.stringify({ event: "mobile_updates_patch_error", message: error.message }));
+      return Effect.succeed(null);
+    }),
+  );
+  if (patch) return patch;
+  const file = yield* storedFile(new URL(`/assets/${hash}`, url.origin), assetKey(hash), runtime);
+  return file ?? textResponse(404, "Not found.");
+});
+
+const patchResponse = Effect.fn("MobileUpdates.patchResponse")(function* (
+  headers: Headers,
+  url: URL,
+  targetHash: string,
+  runtime: MobileUpdatesRuntime | undefined,
+) {
+  const baseId = headers.get("expo-current-update-id")?.toLowerCase() ?? "";
+  if (!acceptsPatch(headers.get("a-im")) || !UPDATE_ID_PATTERN.test(baseId)) return null;
+  const base = yield* readJson(url, updateKey(baseId), UPDATE_CACHE_SECONDS, decodeStoredUpdate, runtime);
+  const baseHash = base ? launchAssetHash(base.manifest) : null;
+  if (baseHash === null || baseHash === targetHash) return null;
+  const key = patchKey(baseHash, targetHash);
+  const file = yield* storedFile(new URL(`/_cache/${key}`, url.origin), key, runtime);
+  if (!file) return null;
+  const patchHeaders = new Headers({
+    "Content-Type": "application/octet-stream",
+    IM: PATCH_FORMAT,
+    "expo-base-update-id": baseId,
+    "Cache-Control": "no-store",
+    Vary: "A-IM, Expo-Current-Update-ID",
+    "X-Content-Type-Options": "nosniff",
+  });
+  const size = file.headers.get("content-length");
+  if (size !== null) patchHeaders.set("Content-Length", size);
+  return new Response(file.body, { status: 226, headers: patchHeaders });
+});
+
+function acceptsPatch(header: string | null): boolean {
+  return header?.split(",").some((format) => format.trim().toLowerCase() === PATCH_FORMAT) ?? false;
+}
 
 function protocolHeaders(): Headers {
   return new Headers({

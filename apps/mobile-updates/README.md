@@ -13,24 +13,42 @@ How to publish, roll out and take back an update is in
 | Route | Answer |
 | --- | --- |
 | `GET /manifest` | The update that the phone must run, as `multipart/mixed` with a signed `manifest` part, or a signed `directive` part that returns the phone to the bundle in its binary. `204` when the phone must keep what it runs. |
-| `GET /assets/<hash>` | A bundle or an asset. The name is the SHA-256 of the file, so the answer never changes and has a one-year cache time. |
+| `GET /assets/<hash>` | A bundle or an asset. The name is the SHA-256 of the file, so the answer never changes and has a one-year cache time. A phone that asks for a patch can get one: see [Patches](#patches). |
 
 The phone sends `expo-platform`, `expo-runtime-version` and `expo-channel-name`. One binary is one
 combination of these three values, and the server keeps one pointer for each binary.
 
 ## Bucket
 
-The private R2 bucket `openbot-mobile-updates` (binding `UPDATES`) has three kinds of objects.
+The private R2 bucket `openbot-mobile-updates` (binding `UPDATES`) has four kinds of objects.
 `src/protocol.ts` defines them, and `scripts/mobile-ota-lib.ts` writes them.
 
 | Key | Content |
 | --- | --- |
 | `assets/<sha256, base64url>` | One file of an update. |
+| `patches/<earlier bundle sha256>/<new bundle sha256>` | The difference between two bundles, in the `BSDIFF40` format. |
 | `updates/<update id>.json` | The manifest text of one update and its signature. It never changes. |
 | `pointers/<channel>/<platform>/<runtime version>.json` | What the phones of one binary get: an update with its rollout percentage and its base update, or the directive of a rollback. It also keeps the last 50 changes. |
 
-A publish writes the files first, then the update, then the pointer. So a phone never gets a
+A publish writes the files first, then the update, then the patches, then the pointer. So a phone never gets a
 manifest whose files are not there.
+
+## Patches
+
+A publish makes a patch from each of the last three different bundles of the same binary
+(`scripts/mobile-ota-patch.ts`). It applies each patch again and compares the SHA-256 before it
+writes the patch. It writes no patch that is not smaller than the compressed bundle. A patch that
+cannot be made does not stop the publish; the summary of the publish names it. The script uses the
+`bzip2` command.
+
+`expo-updates` asks for the bundle with `A-IM: bsdiff` and the ID of the update that it runs
+(`Expo-Current-Update-ID`). The Worker finds the bundle of that update and answers `226` with
+`IM: bsdiff`, `expo-base-update-id` and the patch. When there is no patch, or the bucket does not
+answer, the phone gets the full bundle. The phone compares the result with the SHA-256 in the
+signed manifest. If a patch is damaged, the phone downloads the full bundle.
+
+The first update after a store build is always a full download: the bucket does not have the bundle
+that is in the binary, nor its update ID.
 
 ## Security
 
@@ -50,7 +68,8 @@ manifest whose files are not there.
 ## Cache
 
 The Worker keeps bucket answers in the Cache API of each location: a pointer for 30 seconds, an
-update for one day, a file for one year. A publish, a rollout change or a rollback thus reaches all
+update for one day, a file or a patch for one year. A patch has its own cache address and goes out
+with `no-store`, so no cache can give a patch in place of a bundle. A publish, a rollout change or a rollback thus reaches all
 phones after 30 seconds at the latest. An object that does not exist is in the cache too, because
 most requests come from a binary that has no update.
 

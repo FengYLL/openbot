@@ -2,10 +2,10 @@ import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { createEffect, createSignal, For } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { IMAGE_COLLAGE } from "./chat-visual-collage";
 import {
   CDN_CHART,
   COMPARISON_MOCKUP,
-  IMAGE_COLLAGE,
   INLINE_SVG_CHART,
   INTERACTIVE_CHOICE,
   LINK_OUT,

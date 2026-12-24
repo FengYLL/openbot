@@ -1692,10 +1692,11 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   with the key of the operating system's secret storage. So that a conversation opens at once, it also
   keeps the text of the conversations that you opened and of the 20 newest conversations of the inbox
   (sender, recipients, subject, date, flags, message text and the names and sizes of attachments, not
-  the attachment files) in `email-threads.bin`, encrypted the same way: at most 400 conversations
-  and 24 MB, the oldest removed first. Without secret storage it keeps neither file.
+  the attachment files) in the `email-threads` folder, one file for each conversation, encrypted the
+  same way: at most 400 conversations and 24 MB, the oldest removed first. The file names do not show
+  an address or a subject. Without secret storage it keeps none of these files.
   Remove mailbox deletes the account and its rules from these files and its mail from
-  `email-cache.bin` and `email-threads.bin`; turning Email off deletes both files. The password is
+  `email-cache.bin` and `email-threads`; turning Email off deletes both. The password is
   redacted from logs, exports and diagnostics.
 - The xAI API key for spoken replies is kept in
   `~/Library/Application Support/OpenBot/xai-api-key.json`, encrypted by the operating system's

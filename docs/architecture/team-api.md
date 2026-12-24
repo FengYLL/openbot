@@ -541,8 +541,11 @@ WebRTC, the host reads the protocol of an `http.request` from the capability mar
 with no marker comes from a release before v0.7.0, and the host refuses it with status 426 and
 `client_update_required`, as the HTTP gate refuses a request with no protocol header.
 
-Two optional capabilities make the WebRTC traffic smaller. The client sends each of them only when
-the host declares it, and mobile sends neither.
+Two optional capabilities make the WebRTC traffic smaller. The client uses each of them only when
+the host declares it. The phone app declares `capability-session-v1` on its native transport
+(`wireSavings: "requests"`), and both on its web view transport. The native transport does not declare
+`frame-deflate-v1`, because the Hermes engine inflates on the JavaScript thread: about 7 ms for a 50 KB
+answer on an Apple silicon Mac, and more on a phone. The share extension of the phone declares neither.
 
 - `capability-session-v1` (`capability-session-v1.ts`): the client sends its full `capabilities`
   and `absent` lists in one request, then omits them on the next requests of the same connection.
@@ -1017,6 +1020,17 @@ capability and includes conversations, and only for an agent that the member can
 steps in memory: after a reconnect it lists the new steps, and the desktop and web clients show the full
 saved trace when the turn ends. A host without the capability does not send it, and the thread shows only
 the `progress` text of `agent-tasks-changed` while it runs.
+
+The optional `agent-task-conversation-changes-v1` capability (protocol 10 only) adds the
+`agent-task-conversation-change` event: an `agent-task-conversation` event whose `snapshot.messages` holds only the
+new and changed messages, with `change` (`baseRevision`, `length`, `removedIds`, `indexes`). `indexes` gives the
+place of each sent message in the new list, and `length` is the size of that list. The host
+(`src/main/team-api/thread-conversation-changes.ts`) keeps, for each event socket, the message digests of the last
+threads that it sent. It sends the full `agent-task-conversation` when it has no base, when messages moved, when all
+messages changed, and when the revision went back. A new `agent-event-scope` clears the bases: the WebRTC host peer
+sends it again after an `event-reset`. The client (`packages/team-client/src/agent-task-conversations.ts`) builds the
+full event again before the app sees it. When the base does not match, it reads the thread with
+`POST /v1/agent-tasks/read` and shows nothing partial. A peer without the capability gets the full event each time.
 
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`
 (empty body) and `POST /v1/agent-usage-limit/switch` (`agentId`, `provider`, `model`,

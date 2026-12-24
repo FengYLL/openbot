@@ -54,6 +54,7 @@ import {
   type ChannelRoutine,
   type ChannelTask,
   type ConversationMessage,
+  type ConversationSnapshot,
   type CustomAgentResult,
   type CustomAgentSummary,
   type CustomProviderResult,
@@ -95,6 +96,7 @@ import {
   isAccountUsage,
   isConnectWhatsAppAgentResult,
   isConversationMessage,
+  isConversationSnapshot,
   isLocalVoiceModelId,
   isQueueSnapshot,
   isWhatsAppEveryMessageList,
@@ -274,6 +276,7 @@ import {
   AGENT_THREAD_REPLIES_CAPABILITY,
   AGENT_THREAD_REPLIES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
+import { AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { AGENT_TASK_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-steps-v1";
 import { AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-events-v1";
 import {
@@ -1002,6 +1005,7 @@ import {
 import { SHARED_TABLES_CAPABILITY } from "@openbot/contracts/team-protocol/shared-tables-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup, teeLogLines } from "@openbot/logging";
+import { AgentTaskConversations } from "@openbot/team-client/agent-task-conversations";
 import { planLimitRows } from "@openbot/team-client/plan-limits";
 import { buildRoutineCalendar } from "@openbot/team-client/routine-calendar";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
@@ -3016,6 +3020,7 @@ let fullThreadList = false;
 let queuedTaskHold: AgentTaskHold | null = null;
 let namingTaskId: string | null = null;
 const openedRoutineThreads = new Set<string>();
+const threadChats = new Map<string, ConversationSnapshot>();
 const fakeAgentTasks: TeamApiAgentTasks = {
   listAgents: () => agents,
   tasksForReader: (snapshot, readerId) => ({
@@ -3121,6 +3126,8 @@ const fakeAgentTasks: TeamApiAgentTasks = {
   readTask: (agentId, taskId, purpose, readerId) => {
     record("readTask", [agentId, taskId], purpose);
     if (purpose === "chat" && readerId) openedRoutineThreads.add(`${readerId}:${taskId}`);
+    const threadChat = threadChats.get(taskId);
+    if (threadChat) return threadChat;
     return {
       agentId,
       threadId: "thread-multi-select",
@@ -27423,6 +27430,8 @@ try {
           isDynamicRecord(value) &&
           (value.type === "agent-thread-requests-changed" ||
             value.type === "agent-task-step" ||
+            value.type === "agent-task-conversation" ||
+            value.type === "agent-task-conversation-change" ||
             value.type === "turn-progress" ||
             value.type === "conversation-invalidated" ||
             value.type === "agent-tasks-changed" ||
@@ -27608,6 +27617,207 @@ try {
       hiddenSettled && stepEvents(withSteps.seen).length === stepsBefore.length,
       withSteps.seen,
     );
+    const openThreadClient = async (capabilities: string[]) => {
+      const opened = await openRequestsSocket([AGENT_TASKS_CAPABILITY, ...capabilities], true);
+      const conversations = new AgentTaskConversations();
+      const threads = new Map<string, unknown>();
+      const types: string[] = [];
+      let taken = 0;
+      let bytes = 0;
+      let reads = 0;
+      const take = async (lost: (index: number) => boolean = () => false) => {
+        const fresh = opened.seen.slice(taken);
+        taken = opened.seen.length;
+        for (const [index, value] of fresh.entries()) {
+          const decoded = optionalTeamEvent(value);
+          if (decoded?.type !== "agent-task-conversation" && decoded?.type !== "agent-task-conversation-change")
+            continue;
+          types.push(decoded.type);
+          bytes += Buffer.byteLength(JSON.stringify(value));
+          if (lost(index)) continue;
+          const { event, read } = conversations.receive(decoded);
+          if (event?.type === "agent-task-conversation") threads.set(event.taskId, event.snapshot);
+          if (!read) continue;
+          reads += 1;
+          await Effect.runPromise(
+            conversations.recover(
+              read,
+              Effect.promise(async () => {
+                const answer = await call("POST", AGENT_TASKS_ROUTES.read, {
+                  token: bobToken,
+                  capabilities: [AGENT_TASKS_CAPABILITY],
+                  json: { agentId: read.agentId, taskId: read.taskId },
+                });
+                assert.ok(isConversationSnapshot(answer.body), "The full thread did not load.");
+                return answer.body;
+              }),
+              (recovered) =>
+                Effect.sync(() => {
+                  if (recovered.type === "agent-task-conversation") threads.set(recovered.taskId, recovered.snapshot);
+                }),
+            ),
+          );
+        }
+      };
+      return {
+        ...opened,
+        threads,
+        types,
+        take,
+        cost: () => ({ events: types.length, bytes, reads }),
+      };
+    };
+    const threadMessage = (id: string, text: string, status: ConversationMessage["status"]): ConversationMessage => ({
+      id,
+      turnId: "turn-long",
+      author: "assistant",
+      source: "assistant",
+      text,
+      createdAt: "2026-12-24T08:00:00.000Z",
+      status,
+    });
+    const longThreads = ["task-idle", "task-queued"];
+    for (const taskId of longThreads)
+      threadChats.set(taskId, {
+        agentId: "agent-ada",
+        threadId: `thread-${taskId}`,
+        activeTurnId: "turn-long",
+        revision: 1,
+        messages: Array.from({ length: 98 }, (_, index) =>
+          threadMessage(`${taskId}-${index}`, `${taskId} reply ${index} `.repeat(20), "completed"),
+        ),
+      });
+    const saveThread = (taskId: string, change: (messages: ConversationMessage[]) => ConversationMessage[]) => {
+      const current = threadChats.get(taskId);
+      assert.ok(current);
+      const snapshot = { ...current, revision: current.revision + 1, messages: change([...current.messages]) };
+      threadChats.set(taskId, snapshot);
+      emitAgentEvent({ type: "agent-task-conversation", taskId, snapshot: structuredClone(snapshot) });
+    };
+    const narrate = (from: number, count: number) => {
+      for (let index = from; index < from + count; index += 1)
+        for (const taskId of longThreads) {
+          const id = `${taskId}-narration-${index}`;
+          saveThread(taskId, (messages) => [...messages, threadMessage(id, "", "streaming")]);
+          saveThread(taskId, (messages) => [
+            ...messages.slice(0, -1),
+            threadMessage(id, `Narration ${index} of ${taskId}. `.repeat(8), "completed"),
+          ]);
+        }
+    };
+    let threadRevision = 91_100;
+    const olderThreads = await openThreadClient([]);
+    let changedThreads = await openThreadClient([AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY]);
+    const settleThreads = async (lost?: (index: number) => boolean) => {
+      threadRevision += 1;
+      emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: threadRevision });
+      assert.ok(await olderThreads.barrier(threadRevision), "The older client did not get the thread events.");
+      assert.ok(await changedThreads.barrier(threadRevision), "The current client did not get the thread events.");
+      await olderThreads.take();
+      await changedThreads.take(lost);
+    };
+    const threadsMatch = () => {
+      const saved = Object.fromEntries(threadChats);
+      return (
+        isDeepStrictEqual(Object.fromEntries(olderThreads.threads), saved) &&
+        isDeepStrictEqual(Object.fromEntries(changedThreads.threads), saved)
+      );
+    };
+    await settleThreads();
+    narrate(0, 20);
+    await settleThreads();
+    const narrationCost = { older: olderThreads.cost(), changed: changedThreads.cost() };
+    check(
+      "a client with agent-task-conversation-changes-v1 gets only the changed messages of two running threads, and an older client gets each full thread, and both show the same threads",
+      threadsMatch() &&
+        olderThreads.types.every((type) => type === "agent-task-conversation") &&
+        changedThreads.types.filter((type) => type === "agent-task-conversation").length === longThreads.length &&
+        narrationCost.changed.events === narrationCost.older.events &&
+        narrationCost.changed.reads === 0 &&
+        narrationCost.changed.bytes * 10 < narrationCost.older.bytes &&
+        list(field(compatibility.body, "capabilities")).includes(AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY) &&
+        !list(field(olderCompatibility.body, "capabilities")).includes(AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY),
+      narrationCost,
+    );
+    process.stdout.write(`Thread narration bytes ${JSON.stringify(narrationCost)}\n`);
+    saveThread("task-idle", (messages) => messages.filter((message) => message.id !== "task-idle-40"));
+    saveThread("task-idle", (messages) =>
+      messages.map((message) => (message.id === "task-idle-12" ? { ...message, text: "Edited reply" } : message)),
+    );
+    saveThread("task-idle", (messages) => messages.slice(10));
+    await settleThreads();
+    const editedMatch = threadsMatch();
+    saveThread("task-queued", (messages) => [...messages.slice(0, 3), ...messages.slice(3).reverse()]);
+    await settleThreads();
+    check(
+      "a deleted, an edited and a moved message of a thread reach a client that gets only the changes",
+      editedMatch && threadsMatch() && changedThreads.cost().reads === 0,
+      changedThreads.cost(),
+    );
+    narrate(20, 3);
+    await settleThreads((index) => index === 4);
+    const recoveredMatch = threadsMatch();
+    const recoveryReads = changedThreads.cost().reads;
+    const typesBeforeScope = changedThreads.types.length;
+    changedThreads.socket.send(
+      JSON.stringify({
+        type: "agent-event-scope",
+        includeConversations: true,
+        capabilities: [
+          AGENT_TASKS_CAPABILITY,
+          AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY,
+          AGENT_THREAD_READS_EVENTS_CAPABILITY,
+        ],
+      }),
+    );
+    const scopeAnswers = () =>
+      changedThreads.seen.filter((value) => isDynamicRecord(value) && value.type === "agent-task-conversation").length;
+    const fullBefore = scopeAnswers();
+    for (let attempt = 0; attempt < 100 && scopeAnswers() === fullBefore; attempt += 1) {
+      narrate(100 + attempt, 1);
+      await new Promise((resolveWait) => setTimeout(resolveWait, 20));
+    }
+    await settleThreads();
+    const fullAfterScope = changedThreads.types
+      .slice(typesBeforeScope)
+      .filter((type) => type === "agent-task-conversation").length;
+    check(
+      "a client that loses a thread change reads the full thread and shows the saved thread, and a new event scope makes the next event of each thread full",
+      recoveredMatch && recoveryReads > 0 && fullAfterScope === longThreads.length && threadsMatch(),
+      { recoveredMatch, recoveryReads, fullAfterScope },
+    );
+    changedThreads.socket.close();
+    narrate(23, 2);
+    changedThreads = await openThreadClient([AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY]);
+    narrate(25, 2);
+    await settleThreads();
+    check(
+      "a client that reconnects during a turn gets each full thread first and then only the changes",
+      threadsMatch() &&
+        changedThreads.cost().reads === 0 &&
+        isDeepStrictEqual(changedThreads.types.slice(0, 3), [
+          "agent-task-conversation",
+          "agent-task-conversation-change",
+          "agent-task-conversation",
+        ]) &&
+        changedThreads.types.slice(3).every((type) => type === "agent-task-conversation-change"),
+      changedThreads.types,
+    );
+    const threadChange = changedThreads.seen.find(
+      (value) => isDynamicRecord(value) && value.type === "agent-task-conversation-change",
+    );
+    assert.ok(isDynamicRecord(threadChange) && isDynamicRecord(threadChange.change));
+    for (const change of [
+      null,
+      { ...threadChange.change, indexes: [5, 4] },
+      { ...threadChange.change, indexes: [0, 1, 2] },
+      { ...threadChange.change, length: 0 },
+      { ...threadChange.change, removedIds: [7] },
+    ])
+      assert.throws(() => optionalTeamEvent({ ...threadChange, change }));
+    olderThreads.socket.close();
+    changedThreads.socket.close();
+    threadChats.clear();
     accessLevels = { revision: 99, everyone: { "agent-ada": "view" }, roles: [] };
     const viewOnly = await openRequestsSocket([
       AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY,

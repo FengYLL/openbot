@@ -3229,9 +3229,20 @@ characters, and `tool_search` cannot find a hashed name, so the server names are
 (`piMcpServerName`, `openbot_` and 8 hex characters). Secrets are supplied through process state,
 not copied into the extension source. A Workspace only Pi runs in a sandbox that its MCP servers
 would inherit, so OpenBot starts each stdio server itself (`mcp-stdio-relay.ts`) and registers it
-in Pi as a Streamable HTTP server on 127.0.0.1, with a bearer token. Each Pi session of the server
-starts its own process, and the process stops with that session or with the thread. The Access
+in Pi as a Streamable HTTP server on 127.0.0.1, with a bearer token. Each Pi session has its
+own process of the server, and the process stops with that session or with the thread. The Access
 setting does not limit MCP servers, as for Claude and Codex (#6191).
+
+The stdio relay remembers the answers to `initialize` and to the first page of each list
+(`mcp-stdio-lists.ts`), in memory only and for at most 60 minutes. A new session of an equal server gets
+these answers with no process. The server starts at the first request that the relay cannot answer,
+usually the first tool call. The relay then compares the lists and sends `list_changed` when one is
+different. Two servers are equal when the command, arguments, environment, folder, client capabilities, and
+the size and date of the program and of each file in the arguments are equal. A change in a file that
+the program imports is not visible to the relay: the old list stays until the first call, the time
+limit, or a check of the server in the settings (`inspectMcpServer`), which deletes all remembered answers.
+A server that sends a request or a notification before its first call, that has more than one page of
+tools, or that has no tools always starts with the session.
 
 Pi reads its input only after the `session_start` handlers of its extensions end
 ([earendil-works/pi#12147](https://github.com/earendil-works/pi/issues/12147)). A user extension that

@@ -53,7 +53,7 @@ const INDEXED_OR_PENDING_CANDIDATES = `
   WHERE thread_message_search.text MATCH ?
   UNION
   SELECT queued_message.rowid FROM thread_message_search_pending pending
-  JOIN projection_thread_messages queued_message
+  CROSS JOIN projection_thread_messages queued_message
     ON queued_message.thread_id = pending.thread_id AND queued_message.message_id = pending.message_id
   WHERE queued_message.status IS NOT 'streaming'`;
 

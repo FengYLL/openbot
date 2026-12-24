@@ -326,8 +326,11 @@ try {
   for (const [index, explained] of queryPlans(database.path, plans).entries()) {
     assert.match(explained.plain, /SCAN|SEARCH/, `Query plan ${index} is empty.`);
     assert.equal(explained.live, explained.plain, `The live check changes query plan ${index}.`);
+    assert.doesNotMatch(explained.plain, /SCAN queued_message/, `Query plan ${index} reads every message.`);
   }
   check("the live check does not change the query plans");
+  assert.match(queryPlans(database.path, plans)[0]?.plain ?? "", /SEARCH queued_message USING/);
+  check("a search finds the messages that wait for the index by their key");
 
   await assert.rejects(run(worker, { query: "kalo", cursor: "not-a-cursor" }), /cursor is invalid/);
   check("an invalid cursor fails with the same message");

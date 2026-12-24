@@ -1,4 +1,6 @@
-import { readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readdir, readFile, rm, stat, utimes } from "node:fs/promises";
+import { join } from "node:path";
 import type { EmailMessage, EmailMessageRef } from "@openbot/contracts/ipc";
 import { isEmailThread } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -7,7 +9,9 @@ import { writeFileAtomically } from "../../backend/atomic-json-file";
 import type { SecretStorageCipher } from "../secret-storage-cipher";
 import type { ReadMessage } from "./email-read";
 
-const FILE_FORMAT = 3;
+const FILE_FORMAT = 4;
+const FILE_SUFFIX = ".bin";
+const FILE_CONCURRENCY = 4;
 const ENTRY_OVERHEAD_BYTES = 256;
 const FLAG_LOG_LIMIT = 256;
 
@@ -57,7 +61,11 @@ function compareRefs(left: readonly [string, number], right: readonly [string, n
 function sizeOf(thread: CachedThread): number {
   return thread.reads.reduce(
     (sum, read) =>
-      sum + ENTRY_OVERHEAD_BYTES + Buffer.byteLength(read.message.text) + Buffer.byteLength(read.message.subject),
+      sum +
+      ENTRY_OVERHEAD_BYTES +
+      Buffer.byteLength(read.message.text) +
+      Buffer.byteLength(read.message.html ?? "") +
+      Buffer.byteLength(read.message.subject),
     ENTRY_OVERHEAD_BYTES,
   );
 }
@@ -248,62 +256,186 @@ function decodeThread(value: unknown): SavedThread | null {
   };
 }
 
-function decodeFile(value: unknown): SavedThread[] {
-  if (!isDynamicRecord(value) || value.format !== FILE_FORMAT || !Array.isArray(value.threads)) return [];
-  return value.threads.flatMap((entry) => {
-    const thread = decodeThread(entry);
-    return thread ? [thread] : [];
-  });
+interface SavedFile {
+  readonly thread: SavedThread;
+  readonly size: number;
+  readonly stamp: number;
 }
 
-function boundedJson(threads: readonly SavedThread[], maxBytes: number): string {
-  const kept: string[] = [];
-  let bytes = 0;
-  for (const { at: _at, ...thread } of threads) {
-    const encoded = JSON.stringify(thread);
-    const size = Buffer.byteLength(encoded);
-    if (bytes + size > maxBytes) break;
-    kept.push(encoded);
-    bytes += size;
-  }
-  return `{"format":${FILE_FORMAT},"threads":[${kept.join(",")}]}`;
+interface PlannedFile {
+  readonly name: string;
+  readonly thread: SavedThread;
+  readonly encoded: string | null;
+  readonly size: number;
 }
 
-export class EmailThreadFile {
-  readonly #path: string;
+function fileName(key: string): string {
+  return `${createHash("sha256").update(key).digest("hex")}${FILE_SUFFIX}`;
+}
+
+function encodeThread({ at: _at, ...thread }: SavedThread): string {
+  return JSON.stringify({ format: FILE_FORMAT, ...thread });
+}
+
+function decodeFile(name: string, value: unknown): SavedThread | null {
+  if (!isDynamicRecord(value) || value.format !== FILE_FORMAT) return null;
+  const thread = decodeThread(value);
+  return thread && fileName(thread.key) === name ? thread : null;
+}
+
+function sameContent(left: SavedThread, right: SavedThread): boolean {
+  return (
+    left.reads === right.reads &&
+    left.folders === right.folders &&
+    left.validity === right.validity &&
+    left.versions === right.versions
+  );
+}
+
+export class EmailThreadFiles {
+  readonly #directory: string;
+  readonly #replacedPath: string;
   readonly #cipher: SecretStorageCipher;
   readonly #maxBytes: number;
-  readonly #writes = Semaphore.makeUnsafe(1);
+  readonly #turns = Semaphore.makeUnsafe(1);
+  readonly #saved = new Map<string, SavedFile>();
 
-  constructor(options: { path: string; cipher: SecretStorageCipher; maxBytes: number }) {
-    this.#path = options.path;
+  constructor(options: { directory: string; replacedPath: string; cipher: SecretStorageCipher; maxBytes: number }) {
+    this.#directory = options.directory;
+    this.#replacedPath = options.replacedPath;
     this.#cipher = options.cipher;
     this.#maxBytes = options.maxBytes;
   }
 
   read(): Effect.Effect<SavedThread[]> {
-    return Effect.tryPromise(() => readFile(this.#path)).pipe(
-      Effect.flatMap((sealed) =>
-        Effect.try((): unknown => JSON.parse(this.#cipher.decrypt(sealed))).pipe(Effect.map(decodeFile)),
+    return this.#inTurn(
+      this.#deleteReplaced().pipe(
+        Effect.andThen(this.#names()),
+        Effect.flatMap((names) =>
+          Effect.forEach(names, (name) => this.#readFile(name), { concurrency: FILE_CONCURRENCY }),
+        ),
+        Effect.map((files) =>
+          files
+            .flatMap((file) => (file ? [file] : []))
+            .sort((left, right) => right.stamp - left.stamp)
+            .map((file) => file.thread),
+        ),
       ),
-      Effect.orElseSucceed((): SavedThread[] => []),
     );
   }
 
   write(threads: readonly SavedThread[]): Effect.Effect<void> {
-    const save = Effect.suspend(() => {
-      if (threads.length === 0 || !this.#cipher.canPersist()) return this.#removal;
-      return Effect.try(() => this.#cipher.encrypt(boundedJson(threads, this.#maxBytes))).pipe(
-        Effect.flatMap((sealed) => writeFileAtomically(this.#path, sealed)),
-        Effect.ignore,
-      );
-    });
-    return this.#writes.withPermit(save);
+    return this.#inTurn(
+      Effect.suspend(() =>
+        threads.length === 0 || !this.#cipher.canPersist() ? this.#deleteAll() : this.#save(threads),
+      ),
+    );
   }
 
   remove(): Effect.Effect<void> {
-    return this.#writes.withPermit(this.#removal);
+    return this.#inTurn(this.#deleteAll());
   }
 
-  readonly #removal = Effect.ignore(Effect.tryPromise(() => rm(this.#path, { force: true })));
+  #inTurn<Value>(work: Effect.Effect<Value>): Effect.Effect<Value> {
+    return Effect.uninterruptible(this.#turns.withPermit(work));
+  }
+
+  #names(): Effect.Effect<string[]> {
+    return Effect.tryPromise(() => readdir(this.#directory)).pipe(Effect.orElseSucceed((): string[] => []));
+  }
+
+  #readFile(name: string): Effect.Effect<SavedFile | null> {
+    const path = join(this.#directory, name);
+    return Effect.tryPromise(() => Promise.all([readFile(path), stat(path)])).pipe(
+      Effect.flatMap(([sealed, { mtimeMs }]) =>
+        Effect.try(() => {
+          const encoded = this.#cipher.decrypt(sealed);
+          const thread = decodeFile(name, JSON.parse(encoded));
+          if (!thread) return null;
+          const file = { thread, size: Buffer.byteLength(encoded), stamp: mtimeMs };
+          this.#saved.set(name, file);
+          return file;
+        }),
+      ),
+      Effect.orElseSucceed(() => null),
+    );
+  }
+
+  #save(threads: readonly SavedThread[]): Effect.Effect<void> {
+    return Effect.flatMap(this.#names(), (names) => {
+      const planned = this.#plan(threads, new Set(names));
+      const wanted = new Set(planned.map((file) => file.name));
+      return Effect.forEach(
+        names.filter((name) => !wanted.has(name)),
+        (name) => this.#delete(name),
+        { concurrency: FILE_CONCURRENCY, discard: true },
+      ).pipe(Effect.andThen(this.#writePlanned(planned)));
+    });
+  }
+
+  #plan(threads: readonly SavedThread[], present: ReadonlySet<string>): PlannedFile[] {
+    const planned: PlannedFile[] = [];
+    let bytes = 0;
+    for (const thread of threads) {
+      const name = fileName(thread.key);
+      const saved = present.has(name) ? this.#saved.get(name) : undefined;
+      const encoded = saved && sameContent(saved.thread, thread) ? null : encodeThread(thread);
+      const size = encoded === null ? (saved?.size ?? 0) : Buffer.byteLength(encoded);
+      if (bytes + size > this.#maxBytes) break;
+      planned.push({ name, thread, encoded, size });
+      bytes += size;
+    }
+    return planned;
+  }
+
+  #writePlanned(planned: readonly PlannedFile[]): Effect.Effect<void> {
+    const now = Date.now();
+    let last = 0;
+    const stamped = [...planned].reverse().map((file) => {
+      const known = file.encoded === null ? this.#saved.get(file.name)?.stamp : undefined;
+      last = known !== undefined && known > last ? known : Math.max(now, Math.floor(last) + 1);
+      return { file, stamp: last, moved: last !== known };
+    });
+    return Effect.forEach(
+      stamped.filter(({ moved }) => moved),
+      ({ file, stamp }) => this.#writeFile(file, stamp),
+      { concurrency: FILE_CONCURRENCY, discard: true },
+    );
+  }
+
+  #writeFile({ name, thread, encoded, size }: PlannedFile, stamp: number): Effect.Effect<void> {
+    const path = join(this.#directory, name);
+    const content =
+      encoded === null
+        ? Effect.void
+        : Effect.try(() => this.#cipher.encrypt(encoded)).pipe(
+            Effect.flatMap((sealed) => writeFileAtomically(path, sealed, { createDirectory: true })),
+          );
+    return content.pipe(
+      Effect.andThen(Effect.tryPromise(() => utimes(path, new Date(stamp), new Date(stamp)))),
+      Effect.andThen(Effect.sync(() => this.#saved.set(name, { thread, size, stamp }))),
+      Effect.catch(() => Effect.sync(() => this.#saved.delete(name))),
+      Effect.asVoid,
+    );
+  }
+
+  #delete(name: string): Effect.Effect<void> {
+    this.#saved.delete(name);
+    return Effect.ignore(
+      Effect.tryPromise(() => rm(join(this.#directory, name), { recursive: true, force: true, maxRetries: 3 })),
+    );
+  }
+
+  #deleteReplaced(): Effect.Effect<void> {
+    return Effect.ignore(Effect.tryPromise(() => rm(this.#replacedPath, { force: true })));
+  }
+
+  #deleteAll(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      this.#saved.clear();
+      return Effect.ignore(
+        Effect.tryPromise(() => rm(this.#directory, { recursive: true, force: true, maxRetries: 3 })),
+      );
+    }).pipe(Effect.andThen(this.#deleteReplaced()));
+  }
 }

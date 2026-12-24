@@ -45,6 +45,7 @@ export function StudioProjectView(props: {
   name: string;
   player: JSX.Element;
   history?: JSX.Element;
+  historyOpen: boolean;
   active: boolean;
   previewOpen: boolean;
   chatSize: StudioChatSize | undefined;
@@ -237,6 +238,8 @@ export function StudioProjectView(props: {
         onDragLeave={drop.onDragLeave}
         onDrop={drop.onDrop}
         data-stacked={limits().dimension === "height" ? "" : undefined}
+        data-preview-closed={props.previewOpen ? undefined : ""}
+        data-history-open={props.historyOpen ? "" : undefined}
         style={{ "--studio-chat-size": `${chatSize()}px` }}
       >
         <div id={`studio-chat-${props.id}`} class="studio-discussion">

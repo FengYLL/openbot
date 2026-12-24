@@ -5,7 +5,7 @@ import {
 } from "@openbot/contracts/marketplace-links";
 import { BRAND_PAGE_UPDATED_AT, BRAND_ROUTE } from "../lib/brand-page";
 import { changelogUrl } from "../lib/changelog";
-import { CHANGELOG_UPDATED_AT } from "../lib/changelog-releases";
+import { CHANGELOG_UPDATED_AT, changelogMonthUpdates } from "../lib/changelog-releases";
 import { CONTENT_COLLECTIONS } from "../lib/content";
 import {
   articleOgImageUrl,
@@ -120,6 +120,10 @@ function contentSitemapXml(listings: MarketplaceSitemapListings | null): string 
     ...marketplaceSitemapEntries(listings),
     ...SITE_PLUGINS.map((plugin) => ({ loc: pluginUrl(plugin.slug), lastmod: PLUGINS_UPDATED_AT })),
     { loc: changelogUrl(), lastmod: CHANGELOG_UPDATED_AT },
+    ...changelogMonthUpdates("desktop").map(({ month, updatedAt }) => ({
+      loc: changelogUrl(OPENBOT_SITE_URL, "desktop", month),
+      lastmod: updatedAt,
+    })),
     { loc: new URL(TEAMS_ROUTE, OPENBOT_SITE_URL).toString(), lastmod: TEAMS_PAGE_UPDATED_AT },
     ...localizedSitemapEntries(TEAMS_ROUTE, TEAMS_PAGE_UPDATED_AT),
     { loc: new URL(PRICING_ROUTE, OPENBOT_SITE_URL).toString(), lastmod: PRICING_PAGE_UPDATED_AT },

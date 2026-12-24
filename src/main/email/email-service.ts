@@ -120,7 +120,13 @@ import { suggestReplies } from "./email-suggest";
 import { createEmailSync, type EmailPageInput, type EmailSync, type EmailSyncSnapshot } from "./email-sync";
 import { EmailTemplateStore } from "./email-template-store";
 import { hasReplyPrefix } from "./email-text";
-import { type CachedThread, EmailThreadCache, EmailThreadFile, type FlagChange, threadKey } from "./email-thread-cache";
+import {
+  type CachedThread,
+  EmailThreadCache,
+  EmailThreadFiles,
+  type FlagChange,
+  threadKey,
+} from "./email-thread-cache";
 import { type ListedMessage, summarizeThreads } from "./email-threads";
 import { EmailThrottle } from "./email-throttle";
 import { type EmailArrival, EmailWatcher } from "./email-watcher";
@@ -262,8 +268,9 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   const listings = new BoundedCache<CachedListing>(LISTING_CACHE_SIZE);
   const messages = new BoundedCache<ReadMessage>(MESSAGE_CACHE_SIZE);
   const threads = new EmailThreadCache({ count: THREAD_CACHE_COUNT, bytes: THREAD_CACHE_BYTES });
-  const threadFile = new EmailThreadFile({
-    path: join(options.directory, "email-threads.bin"),
+  const threadFiles = new EmailThreadFiles({
+    directory: join(options.directory, "email-threads"),
+    replacedPath: join(options.directory, "email-threads.bin"),
     cipher: options.cipher,
     maxBytes: THREAD_FILE_BYTES,
   });
@@ -364,16 +371,18 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   );
 
   const restoreSnapshot = Effect.suspend(() => {
-    if (!preferences.get().enabled) return Effect.void;
+    if (!preferences.get().enabled) return threadFiles.remove();
     return Effect.flatMap(
-      Effect.all([snapshotFile.read(), threadFile.read()], { concurrency: "unbounded" }),
+      Effect.all([snapshotFile.read(), threadFiles.read()], { concurrency: "unbounded" }),
       ([saved, savedThreadList]) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           threads.restore(savedThreadList, new Set(accounts.list().map((entry) => entry.account.id)));
           savedThreads = threads.revision();
-          if (!saved) return;
-          sync.restore(saved);
-          restoreListings(saved.pages);
+          if (saved) {
+            sync.restore(saved);
+            restoreListings(saved.pages);
+          }
+          return threadFiles.write(threads.newestFirst());
         }),
     );
   });
@@ -383,7 +392,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const revision = threads.revision();
     if (revision === savedThreads || !preferences.get().enabled) return Effect.void;
     savedThreads = revision;
-    return threadFile.write(threads.newestFirst());
+    return threadFiles.write(threads.newestFirst());
   });
 
   function persistThreadsLater(): void {
@@ -603,7 +612,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       listedIds.clear();
       morePages.clear();
       savedThreads = threads.revision();
-      yield* Effect.all([pool.closeAll(), smtp.closeAll(), threadFile.remove()], {
+      yield* Effect.all([pool.closeAll(), smtp.closeAll(), threadFiles.remove()], {
         concurrency: "unbounded",
         discard: true,
       });

@@ -99,6 +99,7 @@ import {
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
   AGENT_NOTIFICATION_LEVELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import type { AgentTaskConversationChangeEvent } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { AGENT_USAGE_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import {
   AGENT_VOICES_CAPABILITY,
@@ -598,7 +599,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       onOffline: (serverId) => this.#presence.markOffline(serverId),
       onChanged: () => this.#emitChanged(),
       onEventsOpen: (serverId) => this.#syncOnline(serverId),
-      onEventsClosed: (serverId) => this.sync.offline(serverId),
+      onEventsClosed: (serverId) => {
+        this.#refresh.forgetTaskConversations(serverId);
+        this.sync.offline(serverId);
+      },
       onSync: (serverId, message) => this.sync.receive(serverId, message),
     });
     this.#remoteViewerProxy = this.#webrtcTransport
@@ -655,6 +659,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       );
     });
     this.#webrtcTransport?.on("disconnected", (serverId) => {
+      this.#refresh.forgetTaskConversations(serverId);
       this.sync.offline(serverId);
       const wasOnline = this.#connections.statusFor(serverId).state === "online";
       if (wasOnline) this.#events.markSeenOnline(serverId);
@@ -680,7 +685,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     });
     this.#webrtcTransport?.on("event", (serverId, event) => this.#handleWebRtcEvent(serverId, event));
     this.#webrtcTransport?.on("sync", (serverId, message) => this.sync.receive(serverId, message));
-    this.#webrtcTransport?.on("eventReset", (serverId) => this.sync.reset(serverId));
+    this.#webrtcTransport?.on("eventReset", (serverId) => {
+      this.#refresh.resetTaskConversations(serverId);
+      this.sync.reset(serverId);
+    });
     this.#webrtcTransport?.on("error", (serverId, code, message) => {
       const hostedStarting = this.#awaitsHostedStart(serverId);
       const hostRestarting =
@@ -3391,7 +3399,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     yield* this.#store.replaceServers(servers);
   });
 
-  #handleWebRtcEvent(serverId: string, event: AgentEvent | TeamRealtimeEvent): void {
+  #handleWebRtcEvent(serverId: string, event: AgentEvent | TeamRealtimeEvent | AgentTaskConversationChangeEvent): void {
     if (event.type === "team-identity") {
       this.#applyServerIdentity(serverId, event);
     } else if (event.type === "team-presence") {

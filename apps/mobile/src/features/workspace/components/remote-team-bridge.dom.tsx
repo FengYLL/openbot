@@ -145,6 +145,8 @@ export default function RemoteTeamBridge({
     runtime.current = createRemoteTeamPeer(actions, {
       clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
       clientKind: "phone",
+      wireSavings: true,
+      conditionalReads: true,
       signalHomes: {
         get: (hostId) => (knownSignalHome.current?.hostId === hostId ? knownSignalHome.current.signalUrl : undefined),
         set: (hostId, signalUrl) => {

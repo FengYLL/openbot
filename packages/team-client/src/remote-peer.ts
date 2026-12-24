@@ -1,4 +1,4 @@
-import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import { type AgentEvent, isConversationSnapshot, type TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
 import {
@@ -43,12 +43,12 @@ import {
   teamProtocolV2AuthenticationTranscript,
   teamWebRtcClientProtocol,
 } from "@openbot/contracts/team-protocol";
+import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import {
   CAPABILITY_SESSION_CAPABILITY,
   isCapabilityListRefusalCode,
   teamCapabilityListKey,
-  WIRE_SAVINGS_CAPABILITIES,
 } from "@openbot/contracts/team-protocol/capability-session-v1";
 import type { TeamClientKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
@@ -93,6 +93,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { errorReference, referenceFrom } from "@openbot/user-errors/reference";
 import { Context, Deferred, Effect, Exit, Layer, ManagedRuntime, Result, Schema, Scope, Semaphore } from "effect";
+import { type AgentTaskConversationRead, AgentTaskConversations } from "./agent-task-conversations";
 import { base64ToBytes, base64UrlToBytes, bytesToBase64Url } from "./base64";
 import { type ClientTimer, clientRuntime } from "./client-runtime";
 import {
@@ -503,6 +504,7 @@ interface PeerState {
   pathWatchTimer: ClientTimer | null;
   receivedOnPath: { pairId: string; bytes: number } | null;
   fullSnapshotRequested: boolean;
+  readonly taskConversations: AgentTaskConversations;
   lastAnswerAt: number;
   lastProgressAt: number;
   lastSignalClose: number | null;
@@ -617,12 +619,13 @@ export function createRemoteTeamPeer(
     signalHomes?: RemoteSignalHomes;
     clientProtocol?: TeamProtocolSupportV1["protocol"];
     clientKind?: TeamClientKind;
-    wireSavings?: boolean;
+    wireSavings?: boolean | "requests";
     conditionalReads?: boolean;
     syncOnlyReload?: boolean;
   } = {},
 ) {
-  const wireSavings = options.wireSavings === true;
+  const compressesFrames = options.wireSavings === true;
+  const keepsCapabilitySession = compressesFrames || options.wireSavings === "requests";
   const conditionalReads = new WeakMap<PeerState, ConditionalReadCache>();
   const runtime = ManagedRuntime.make(RemotePeerIO.layer(actions));
   const workScope = Scope.makeUnsafe();
@@ -1324,6 +1327,7 @@ export function createRemoteTeamPeer(
         pathWatchTimer: null,
         receivedOnPath: null,
         fullSnapshotRequested: false,
+        taskConversations: new AgentTaskConversations(),
         lastAnswerAt: 0,
         lastProgressAt: 0,
         lastSignalClose: null,
@@ -2301,6 +2305,7 @@ export function createRemoteTeamPeer(
       if (frame.type === "event-reset") {
         diagnose(state, "event-reset", `after ${state.lastEventSequence}, next ${frame.nextSequence}`);
         state.lastEventSequence = frame.nextSequence - 1;
+        state.taskConversations.reset();
         yield* RemotePeerIO.use((io) =>
           io.connectionUpdate({
             hostId: state.hostId,
@@ -2364,10 +2369,31 @@ export function createRemoteTeamPeer(
         const event = state.hostCapabilities.includes(QUEUE_WELCOME_CAPABILITY)
           ? yield* peerDecode(() => withQueueEventWelcome(decoded.event, frame.payload))
           : decoded.event;
-        yield* RemotePeerIO.use((io) => io.teamEvent(state.hostId, event));
+        const received = state.taskConversations.receive<RemoteTeamEvent>(event);
+        if (received.read)
+          yield* Effect.forkIn(readTaskConversation(state, received.read), workScope, { startImmediately: true });
+        const current = received.event;
+        if (current) yield* RemotePeerIO.use((io) => io.teamEvent(state.hostId, current));
       }
       scheduleEventAck(state);
     })();
+  }
+
+  function readTaskConversation(state: PeerState, read: AgentTaskConversationRead) {
+    const { agentId, taskId } = read;
+    return state.taskConversations
+      .recover(
+        read,
+        Effect.gen(function* () {
+          const { status, body } = yield* requestEffect("POST", AGENT_TASKS_ROUTES.read, { agentId, taskId });
+          if (status < 200 || status >= 300 || !isConversationSnapshot(body))
+            return yield* new RemotePeerError({ message: sourceText("error.remote.malformedEvent") });
+          return body;
+        }),
+        (event) =>
+          state.closed || peer !== state ? Effect.void : RemotePeerIO.use((io) => io.teamEvent(state.hostId, event)),
+      )
+      .pipe(Effect.ignore);
   }
 
   function handleAuthenticationFrameEffect(state: PeerState, frame: TeamProtocolV2AuthFrame) {
@@ -2473,7 +2499,7 @@ export function createRemoteTeamPeer(
     return Effect.fn("RemotePeer.applyInlineCompatibility")(function* () {
       state.inlineCompatibility = yield* peerDecode(() => applyCompatibility(state, body));
       if (
-        wireSavings &&
+        keepsCapabilitySession &&
         state.hostCapabilities.includes(CAPABILITY_SESSION_CAPABILITY) &&
         state.inlineCompatibilityListKey
       )
@@ -2519,7 +2545,8 @@ export function createRemoteTeamPeer(
         (capability) =>
           (options.clientKind === "web" || !TEAM_COMPUTER_ONLY_CAPABILITIES.has(capability)) &&
           (options.conditionalReads || capability !== CONDITIONAL_READ_CAPABILITY) &&
-          (wireSavings || !WIRE_SAVINGS_CAPABILITIES.has(capability)) &&
+          (keepsCapabilitySession || capability !== CAPABILITY_SESSION_CAPABILITY) &&
+          (compressesFrames || capability !== FRAME_DEFLATE_CAPABILITY) &&
           (checksConnection ||
             state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY) ||
             capability !== FILE_REQUEST_ID_CAPABILITY),
@@ -2609,7 +2636,8 @@ export function createRemoteTeamPeer(
             : null;
         const capabilityLists = teamCapabilityLists(capabilityProtocol, protocolCapabilities);
         const capabilityListKey = teamCapabilityListKey(capabilityLists.capabilities, capabilityLists.absent);
-        const sessionCapabilities = wireSavings && state.hostCapabilities.includes(CAPABILITY_SESSION_CAPABILITY);
+        const sessionCapabilities =
+          keepsCapabilitySession && state.hostCapabilities.includes(CAPABILITY_SESSION_CAPABILITY);
         const omitCapabilities =
           sessionCapabilities &&
           !checksConnection &&
@@ -2951,7 +2979,7 @@ export function createRemoteTeamPeer(
   ) {
     return Effect.fn("RemotePeer.sendPayload")(function* () {
       const deflate =
-        wireSavings &&
+        compressesFrames &&
         (kind === "rpc" || kind === "events") &&
         state.hostCapabilities.includes(FRAME_DEFLATE_CAPABILITY);
       const relay = state.relay;
@@ -3272,6 +3300,7 @@ export function createRemoteTeamPeer(
       closeOpeningSocket();
       if (!state) return;
       state.closed = true;
+      state.taskConversations.clear();
       lastTyping = null;
       typingInFlight = null;
       cancelRelay(state);

@@ -14,6 +14,7 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_PENDING_RUNTIME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
+import { AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { AGENT_TASK_UI_BLOCKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-ui-blocks-v1";
 import { AGENT_WORKING_LIST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-working-list-v1";
 import {
@@ -1398,6 +1399,7 @@ export class TeamWebRtcHostPeer {
         if (this.#peerCapabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           frame = withAttachmentDimensions(frame, event);
       } catch {
+        this.#restartThreadConversations();
         return;
       }
       this.#queueEvent({ frame, sequence, latestState });
@@ -1447,6 +1449,10 @@ export class TeamWebRtcHostPeer {
         capabilities: TEAM_CURRENT_CAPABILITIES.filter((capability) => this.#peerCapabilities.has(capability)),
       }),
     );
+  }
+
+  #restartThreadConversations(): void {
+    if (this.#peerCapabilities.has(AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY)) this.#sendAgentEventScope();
   }
 
   #scheduleLocalEventsReconnect(): void {
@@ -1515,6 +1521,7 @@ export class TeamWebRtcHostPeer {
           this.#eventResetPending = true;
           continue;
         }
+        this.#restartThreadConversations();
       }
       const sent = yield* send(
         peerId,

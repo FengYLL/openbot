@@ -67,7 +67,7 @@ export function NearIntentsPayments() {
       <p>The NEAR Intents Agent API is in beta on mainnet. Payments use real funds.</p>
 
       <p>
-        <a href="/changelog#v0-79-0">OpenBot changelog</a> ·{" "}
+        <a href="/changelog/2026-11#v0-79-0">OpenBot changelog</a> ·{" "}
         <a href="https://docs.agentsonintents.com/integration/agent-api/overview">NEAR Intents Agent API</a>
       </p>
     </>

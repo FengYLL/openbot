@@ -461,6 +461,7 @@
     "./team-protocol/follow-ups-v1": "./src/team-protocol/follow-ups-v1.ts",
     "./team-protocol/attention-queue-v1": "./src/team-protocol/attention-queue-v1.ts",
     "./team-protocol/agent-thread-reads-events-v1": "./src/team-protocol/agent-thread-reads-events-v1.ts",
+    "./team-protocol/agent-task-conversation-changes-v1": "./src/team-protocol/agent-task-conversation-changes-v1.ts",
     "./team-protocol/agent-task-steps-v1": "./src/team-protocol/agent-task-steps-v1.ts",
     "./team-protocol/agent-thread-requests-events-v1": "./src/team-protocol/agent-thread-requests-events-v1.ts",
     "./team-protocol/agent-thread-unread-v1": "./src/team-protocol/agent-thread-unread-v1.ts",

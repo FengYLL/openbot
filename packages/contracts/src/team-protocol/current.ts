@@ -58,6 +58,7 @@ import { AGENT_SESSION_SETTINGS_CAPABILITY } from "./agent-session-settings-v1";
 import { AGENT_SETUP_GUIDE_CAPABILITY } from "./agent-setup-guide-v1";
 import { AGENT_SKILL_LIMIT_CAPABILITY } from "./agent-skill-limit-v1";
 import { AGENT_SPEED_CAPABILITY } from "./agent-speed-v1";
+import { AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY } from "./agent-task-conversation-changes-v1";
 import { AGENT_TASK_LIMIT_CAPABILITY } from "./agent-task-limit-v1";
 import { AGENT_TASK_STEPS_CAPABILITY } from "./agent-task-steps-v1";
 import { AGENT_TASK_UI_BLOCKS_CAPABILITY } from "./agent-task-ui-blocks-v1";
@@ -1311,6 +1312,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_WORKING_LIST_CAPABILITY, V10],
   [AGENT_TASK_STEPS_CAPABILITY, V10],
   [PROVIDER_DOWNLOAD_CAPABILITY, V10],
+  [AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

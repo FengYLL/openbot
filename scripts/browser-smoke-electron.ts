@@ -14,11 +14,13 @@ import {
   clipboard,
   type DownloadItem,
   type Event as ElectronEvent,
+  nativeImage,
   type WebContents,
   type WebContentsConsoleMessageEventParams,
   webContents,
 } from "electron";
 import { z } from "zod";
+import { saveBrowserScreenshot } from "../src/backend/agent/browser-screenshot-file";
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import { attachmentCall } from "../src/backend/attachment-effects";
 import { CONSENT_WORLD } from "../src/backend/browser-consent";
@@ -62,6 +64,11 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   if (answerLateDraw(url.pathname, response)) return;
   if (answerSiteData(url.pathname, response)) return;
+  if (url.pathname === "/photo-page" || url.pathname === "/clear-photo-page") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(photoPage(url.pathname === "/clear-photo-page" ? "rgb(255 255 255 / 0.5)" : "white"));
+    return;
+  }
   if (url.pathname === "/receive-upload") {
     let bytes = 0;
     let tail = Buffer.alloc(0);
@@ -781,6 +788,7 @@ const SCENARIOS = [
   "site-data",
   "tab-sound",
   "styled-radio",
+  "screenshot-format",
 ];
 
 void main().catch((error) => {
@@ -909,6 +917,8 @@ async function main(): Promise<void> {
           await runChatUploadQuotaScenario(browser, origin, temporaryRoot);
         } else if (scenario === "styled-radio") {
           await runStyledRadioScenario(browser, origin);
+        } else if (scenario === "screenshot-format") {
+          await runScreenshotFormatScenario(browser, origin, temporaryRoot);
         } else {
           const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`, "smoke-thread", "smoke-bot");
           try {
@@ -943,6 +953,7 @@ async function main(): Promise<void> {
     await runStuckClickWithLiveViewScenario(browser, origin);
     await runNoScriptsScenario(browser, origin);
     await runLateDrawScenario(browser, origin);
+    await runScreenshotFormatScenario(browser, origin, temporaryRoot);
     await runSiteDataScenario(browser, origin);
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
@@ -4612,8 +4623,7 @@ async function runDragAction(browser: BrowserHost, tabId: string, v2Contents: We
 function imageSize(result: DynamicToolResult): { width: number; height: number } | null {
   const image = result.contentItems.find((item) => item.type === "inputImage");
   if (!result.success || !image || image.type !== "inputImage") return null;
-  const png = Buffer.from(image.imageUrl.replace(/^data:image\/png;base64,/u, ""), "base64");
-  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+  return nativeImage.createFromDataURL(image.imageUrl).getSize();
 }
 
 async function runControlActions(browser: BrowserHost, tabId: string, v2Contents: WebContents): Promise<void> {
@@ -5703,6 +5713,71 @@ async function runPopupScenario(browser: BrowserHost, origin: string): Promise<v
   } finally {
     await runCauseEffect(browser.close(parent.id));
   }
+}
+
+function photoPage(background: string): string {
+  return `<!doctype html><title>Photo</title><style>body{margin:0;background:${background}}canvas{display:block}</style>
+    <h1>Photo</h1><canvas width="800" height="480"></canvas><script>
+      const context = document.querySelector("canvas").getContext("2d");
+      const picture = context.createImageData(800, 480);
+      for (let index = 0; index < picture.data.length; index += 4) {
+        const x = (index / 4) % 800;
+        const y = Math.floor(index / 3200);
+        const grain = ((index * 2654435761) >>> 28) - 8;
+        picture.data[index] = 128 + 90 * Math.sin(x / 90) + grain;
+        picture.data[index + 1] = 128 + 90 * Math.cos(y / 70) + grain;
+        picture.data[index + 2] = 128 + 90 * Math.sin((x + y) / 120) + grain;
+        picture.data[index + 3] = 255;
+      }
+      context.putImageData(picture, 0, 0);
+    </script>`;
+}
+
+async function runScreenshotFormatScenario(browser: BrowserHost, origin: string, temporaryRoot: string): Promise<void> {
+  const imageOf = (result: DynamicToolResult) => {
+    const image = result.contentItems.find((item) => item.type === "inputImage");
+    if (!result.success || !image) throw new Error(`No browser image: ${toolError(result)}`);
+    const [, type, data = ""] = /^data:image\/(png|jpeg);base64,(.+)$/su.exec(image.imageUrl) ?? [];
+    return { type, bytes: Buffer.from(data, "base64"), size: nativeImage.createFromDataURL(image.imageUrl).getSize() };
+  };
+  const capture = async (path: string, tool: "screenshot" | "snapshot", args: DynamicRecord) => {
+    const { tab, contents } = await openTabWithContents(browser, `${origin}${path}`, "smoke-thread", "smoke-bot");
+    try {
+      await waitForPresentedFrame(contents);
+      return await callBrowserTool(browser, tool, { tabId: tab.id, ...args });
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  };
+  const photo = imageOf(await capture("/photo-page", "screenshot", {}));
+  const photoSnapshot = imageOf(await capture("/photo-page", "snapshot", { image: "always" }));
+  const text = imageOf(await capture("/v2", "screenshot", {}));
+  const clear = imageOf(await capture("/clear-photo-page", "screenshot", {}));
+  const savedResult = await capture("/photo-page", "screenshot", { save: true });
+  const saved = imageOf(savedResult);
+  const noted = await runCauseEffect(
+    saveBrowserScreenshot(() => temporaryRoot, { tabId: "saved", save: true }, savedResult),
+  );
+  const note = noted.contentItems.find((item) => item.type === "inputText")?.text ?? "";
+  const savedPath = /^Saved as (.+\.png)\. /u.exec(note)?.[1];
+  if (!savedPath) throw new Error(`The saved screenshot is not a PNG file: ${note}`);
+  assert.deepEqual(await readFile(savedPath), saved.bytes);
+  const formats = {
+    photo: photo.type,
+    photoSnapshot: photoSnapshot.type,
+    text: text.type,
+    clear: clear.type,
+    saved: saved.type,
+  };
+  assert.deepEqual(formats, { photo: "jpeg", photoSnapshot: "jpeg", text: "png", clear: "png", saved: "png" });
+  assert.deepEqual(photo.size, saved.size);
+  assert.ok(photo.bytes.length * 3 <= saved.bytes.length);
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(
+    ".openbot-build/browser-screenshot-format.json",
+    JSON.stringify({ formats, size: photo.size, jpegBytes: photo.bytes.length, pngBytes: saved.bytes.length }, null, 2),
+  );
+  process.stdout.write("BrowserHost: photo pages gave JPEG images; text and saved screenshots stayed PNG.\n");
 }
 
 async function runStyledRadioScenario(browser: BrowserHost, origin: string): Promise<void> {

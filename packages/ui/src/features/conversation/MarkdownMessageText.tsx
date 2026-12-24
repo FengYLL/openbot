@@ -693,8 +693,13 @@ function MarkdownTable(props: {
   streaming: boolean;
   agentReply?: boolean | undefined;
 }) {
-  const headers = createMemo(() => props.token.header);
-  const rows = createMemo(() => props.token.rows);
+  const table = createMemo<Tokens.Table>((earlier) => ({
+    ...props.token,
+    header: keptCells(earlier?.header, props.token.header),
+    rows: props.token.rows.map((row, index) => keptCells(earlier?.rows[index], row)),
+  }));
+  const headers = createMemo(() => table().header);
+  const rows = createMemo(() => table().rows);
   const streamingCellIndex = createMemo(() =>
     props.streaming === true ? activeStreamingTableCellIndex(props.token) : -1,
   );
@@ -727,19 +732,28 @@ function MarkdownTable(props: {
             style={`--message-markdown-table-columns: ${headers().length}`}
             dir={cellsDirection([...headers(), ...rows().flat()])}
           >
-            <TableRows table={props.token} renderCell={renderCell} cellDirection={cellDirectionOverride} />
+            <TableRows table={table()} renderCell={renderCell} cellDirection={cellDirectionOverride} />
           </table>
         </ScrollEdges>
       }
     >
       <Match when={comparison()}>
-        <ComparisonTable table={props.token} renderCell={renderCell} />
+        <ComparisonTable table={table()} renderCell={renderCell} />
       </Match>
       <Match when={replyTable()}>
-        <DataTable table={props.token} renderCell={renderCell} />
+        <DataTable table={table()} renderCell={renderCell} />
       </Match>
     </Switch>
   );
+}
+
+function keptCells(earlier: Tokens.TableCell[] | undefined, cells: Tokens.TableCell[]): Tokens.TableCell[] {
+  if (!earlier) return cells;
+  const next = cells.map((cell, index) => {
+    const before = earlier[index];
+    return before && before.text === cell.text && JSON.stringify(before) === JSON.stringify(cell) ? before : cell;
+  });
+  return next.length === earlier.length && next.every((cell, index) => cell === earlier[index]) ? earlier : next;
 }
 
 function MarkdownInline(props: {
@@ -753,10 +767,10 @@ function MarkdownInline(props: {
     repairEscapedLocalFileLinkTokens(props.tokens, props.content.math === false ? markdownWithoutMath : markdown),
   );
   const tailAfter = createTailOffsets(tokens, () => props.streamingTailAfter);
+  const streaming = createMemo(() => props.streaming === true);
   const renderedTokens = createMemo(() => {
     const values = tokens();
-    const markerTokenIndexes =
-      props.streaming === true ? incompleteEmphasisMarkerTokenIndexes(values) : new Set<number>();
+    const markerTokenIndexes = streaming() ? incompleteEmphasisMarkerTokenIndexes(values) : new Set<number>();
     return values.map((token, index) => ({
       token,
       streaming: markerTokenIndexes.has(index),

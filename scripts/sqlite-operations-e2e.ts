@@ -362,6 +362,27 @@ if (!benchmark)
       ["m1", "m2", "m3", "m4"],
     );
     assert.deepEqual(database.readConversationRecoveryMessages("other", threadId), []);
+    const settled = pending.map((entry): ConversationMessage => {
+      if (entry.questionPrompt)
+        return { ...entry, questionPrompt: { ...entry.questionPrompt, resolution: { status: "expired" } } };
+      if (entry.nearPayment) return { ...entry, nearPayment: { ...entry.nearPayment, state: "uncertain" } };
+      if (entry.subagents)
+        return { ...entry, subagents: entry.subagents.map((task) => ({ ...task, status: "completed" })) };
+      return { ...entry, status: "streaming" };
+    });
+    database.persistConversationChanges({
+      agentId: agent.id,
+      threadId,
+      activeTurnId: null,
+      changedMessages: [{ ...reply, status: "interrupted" }, ...settled],
+      eventType: "conversation.snapshot-updated",
+    });
+    assert.deepEqual(
+      database.readConversationRecoveryMessages(agent.id, threadId).map((row) => row.id),
+      ["m5"],
+    );
+    database.deleteThreadHistory({ agentId: agent.id, threadId });
+    assert.deepEqual(database.readConversationRecoveryMessages(agent.id, threadId), []);
   });
 if (!benchmark) await exercise("settings", settings);
 if (!benchmark) await exercise("automation", automation);

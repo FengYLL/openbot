@@ -273,6 +273,7 @@ export function AppStudioProject(
       onOpenLink={openLink}
       onRetry={() => void messages.refresh()}
       onOlder={messages.older}
+      historyOpen={props.historyOpen}
       history={
         <Show when={props.historyOpen}>
           <StudioHistory

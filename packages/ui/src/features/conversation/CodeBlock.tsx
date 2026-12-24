@@ -7,6 +7,7 @@ import { ScrollEdges } from "../../components/ScrollEdges";
 import { observeNearScreen, observeOnScreen } from "../../on-screen";
 import { useText } from "../../text";
 import { keepHighlightRanges, selectionEndsIn } from "./code-highlight-ranges";
+import { type SettledCode, settledCodeStart } from "./code-highlight-settled";
 
 export interface MessageCodeBlock {
   type: "code";
@@ -30,6 +31,7 @@ interface HighlightedCode {
   language: ShjBuiltinLanguage;
   lines: CodeLine[];
   restarts: boolean[];
+  settled?: SettledCode | undefined;
 }
 
 const LANGUAGE_ALIASES = new Map<string, ShjBuiltinLanguage>(
@@ -407,6 +409,12 @@ function reusedCodeLines(code: string, highlightedLines: CodeLine[], current: Co
   });
 }
 
+function lineCount(code: string, end: number): number {
+  let count = 0;
+  for (let start = 0; start < end; start = code.indexOf("\n", start) + 1) count += 1;
+  return count;
+}
+
 const EMBEDDING_LANGUAGES = new Set<ShjBuiltinLanguage>(["html", "md", "leanpub-md"]);
 
 async function highlightedCode(
@@ -436,8 +444,11 @@ async function highlightedCode(
       }
     }
   }
-  const whole = await tokenizedCode(code, language);
-  return { code, language, lines: whole?.lines ?? plainCodeLines(code), restarts: whole?.restarts ?? [] };
+  const settled = settledCodeStart(language, earlier, code);
+  const kept = earlier?.lines.slice(0, lineCount(code, settled.length)) ?? [];
+  const rest = await tokenizedCode(code.slice(settled.length), language);
+  if (!rest) return { code, language, lines: plainCodeLines(code), restarts: [] };
+  return { code, language, lines: [...kept, ...rest.lines], restarts: rest.restarts, settled };
 }
 
 async function tokenizedCode(

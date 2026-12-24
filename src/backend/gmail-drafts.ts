@@ -2,6 +2,7 @@ import { normalizeUiBlockSpec, UI_BLOCK_LIMITS, type UiBlockSpec } from "@openbo
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { z } from "zod";
+import { htmlToText } from "./html-text";
 import { readLimitedBody } from "./limited-body";
 
 export const GMAIL_MCP_URL = "https://gmailmcp.googleapis.com/mcp/v1";
@@ -221,7 +222,7 @@ function readDraft(body: unknown, draftId: string, account: GmailAccountToken): 
   const attachments: string[] = [];
   const plain = partText(payload, "text/plain", attachments);
   const html = partText(payload, "text/html", []);
-  const full = mailText(html === null ? (plain ?? message.snippet ?? "") : htmlText(html));
+  const full = mailText(html === null ? (plain ?? message.snippet ?? "") : htmlToText(html));
   const text = html !== null && plain !== null && squashed(plain) !== squashed(full) ? mailText(plain) : "";
   const redirectedLinks = redirectTargets([plain, html]);
   const reserve = redirectedLinks.length > 0 ? REDIRECT_PREVIEW_RESERVE : 0;
@@ -247,7 +248,7 @@ function redirectTargets(parts: readonly (string | null)[]): string[] {
   const targets = new Set<string>();
   for (const part of parts) {
     for (const [link] of (part ?? "").replace(/&(?:amp|#38|#x26);/giu, "&").matchAll(GMAIL_REDIRECT_LINK)) {
-      const target = gmailRedirectTarget(link.replace(/[.,;:!?)\]}]+$/u, ""));
+      const target = gmailRedirectTarget(link.replace(/(?<![.,;:!?)\]}])[.,;:!?)\]}]+$/u, ""));
       if (target) targets.add(target);
     }
   }
@@ -285,18 +286,4 @@ function partText(part: GmailPart, mimeType: string, attachments: string[]): str
     found ??= childText;
   }
   return found;
-}
-
-function htmlText(html: string): string {
-  return html
-    .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/giu, "")
-    .replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6])>/giu, "\n")
-    .replace(/<[^>]+>/gu, "")
-    .replace(/&nbsp;/gu, " ")
-    .replace(/&lt;/gu, "<")
-    .replace(/&gt;/gu, ">")
-    .replace(/&quot;/gu, '"')
-    .replace(/&#39;/gu, "'")
-    .replace(/&amp;/gu, "&")
-    .replace(/\n{3,}/gu, "\n\n");
 }

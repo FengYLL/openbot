@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { McpServerConfig, McpSignInState } from "@openbot/contracts/ipc";
 import { OUTLOOK_CALENDAR_MCP_URL } from "@openbot/contracts/outlook-mcp";
@@ -107,8 +107,7 @@ ImapFlow.prototype.connect = async function () {
   });
 };
 
-function mailbox(enabled: boolean) {
-  const directory = mkdtempSync(join(output, "mail-"));
+function mailbox(enabled: boolean, directory = mkdtempSync(join(output, "mail-"))) {
   const account = {
     id: mail.mailboxId,
     address,
@@ -205,6 +204,120 @@ try {
 } finally {
   await service.dispose();
   await disabled.dispose();
+  ImapFlow.prototype.connect = original;
+}
+
+let reads = 0;
+ImapFlow.prototype.connect = async function () {
+  Object.assign(this, {
+    usable: true,
+    logout: async () => {},
+    close: () => {},
+    list: async () => [{ path: "INBOX", flags: new Set() }],
+    getMailboxLock: async (path: string) => {
+      Object.assign(this, { mailbox: { path, uidValidity: 1n } });
+      return { release: () => {} };
+    },
+    search: async () => [],
+    fetchAll: async (uids: unknown, fields: { source?: unknown }) => {
+      if (!Array.isArray(uids)) return [];
+      if (fields.source) reads += uids.length;
+      return uids.map((uid) => {
+        const envelope = {
+          messageId: `<${uid}@example.test>`,
+          subject: `Budget ${uid}`,
+          from: [{ name: "Kim", address: "kim@example.test" }],
+          date: new Date("2027-01-04T10:00:00.000Z"),
+        };
+        const html = uid === 9 ? `<p>Before</p><${" ".repeat(60_000)}` : `<p>Text <b>${uid}</b></p>`;
+        const source = Buffer.from(
+          [
+            "From: Kim <kim@example.test>",
+            `Message-ID: ${envelope.messageId}`,
+            `Subject: ${envelope.subject}`,
+            "Content-Type: text/html; charset=utf-8",
+            "",
+            html,
+          ].join("\r\n"),
+        );
+        return { uid, flags: new Set<string>(), envelope, source };
+      });
+    },
+  });
+};
+const cacheDirectory = mkdtempSync(join(output, "mail-cache-"));
+const threadFolder = join(cacheDirectory, "email-threads");
+const replacedFile = join(cacheDirectory, "email-threads.bin");
+const threadFiles = () => (existsSync(threadFolder) ? readdirSync(threadFolder).sort() : []);
+const open = (from: ReturnType<typeof mailbox>, uid: number) =>
+  Effect.runPromise(from.thread({ accountId: mail.mailboxId, refs: [{ folderPath: "INBOX", uid }] }));
+let cached = mailbox(true, cacheDirectory);
+try {
+  writeFileSync(replacedFile, "old cache");
+  const first = await open(cached, 1);
+  assert.equal(first.messages[0]?.text, "Text 1");
+  const started = performance.now();
+  assert.match((await open(cached, 9)).messages[0]?.text ?? "", /^Before/u);
+  assert.ok(performance.now() - started < 2_000);
+  pass("Read a message with broken HTML and do not stop the host");
+  await open(cached, 2);
+  await cached.dispose();
+  const files = threadFiles();
+  assert.equal(files.length, 3);
+  assert.ok(files.every((name) => /^[0-9a-f]{64}\.bin$/u.test(name)));
+  if (process.platform !== "win32")
+    assert.ok(files.every((name) => (statSync(join(threadFolder, name)).mode & 0o777) === 0o600));
+  assert.ok(!existsSync(replacedFile));
+  pass("Save each opened conversation in its own file and delete the earlier single file");
+
+  const times = () => threadFiles().map((name) => statSync(join(threadFolder, name)).mtimeMs);
+  const savedTimes = times();
+  cached = mailbox(true, cacheDirectory);
+  const missing = reads;
+  await open(cached, 3);
+  assert.equal(reads, missing + 1);
+  await cached.dispose();
+  assert.equal(threadFiles().length, 4);
+  assert.equal(times().filter((time) => savedTimes.includes(time)).length, 3);
+  pass("A new conversation writes only its own file");
+
+  const damaged = files[0] ?? "";
+  writeFileSync(join(threadFolder, damaged), "damaged");
+  writeFileSync(join(threadFolder, `${damaged}.unfinished.tmp`), "unfinished");
+  cached = mailbox(true, cacheDirectory);
+  const beforeRestart = reads;
+  const restored = await Promise.all([1, 2, 3, 9].map((uid) => open(cached, uid)));
+  assert.deepEqual(restored[0], first);
+  assert.equal(reads, beforeRestart + 1);
+  assert.ok(!threadFiles().some((name) => name.endsWith(".tmp")));
+  pass("After a restart, a damaged file loses only its own conversation");
+
+  await Effect.runPromise(cached.setSettings({ enabled: false }));
+  assert.ok(!existsSync(threadFolder));
+  await cached.dispose();
+  assert.ok(!existsSync(threadFolder));
+  mkdirSync(threadFolder);
+  writeFileSync(join(threadFolder, damaged), "left by a crash");
+  writeFileSync(replacedFile, "old cache");
+  cached = mailbox(false, cacheDirectory);
+  await Effect.runPromise(cached.settings());
+  assert.ok(!existsSync(threadFolder) && !existsSync(replacedFile));
+  await cached.dispose();
+  pass("When Email is off, no conversation file stays, also after a crash");
+
+  cached = mailbox(true, cacheDirectory);
+  await open(cached, 1);
+  await cached.dispose();
+  assert.equal(threadFiles().length, 1);
+  cached = mailbox(true, cacheDirectory);
+  await open(cached, 2);
+  assert.ok((await Effect.runPromise(cached.removeAccount({ accountId: mail.mailboxId }))).ok);
+  assert.deepEqual(threadFiles(), []);
+  await cached.dispose();
+  assert.deepEqual(threadFiles(), []);
+  pass("Removal of the mailbox deletes its conversation files, also with a save that waits");
+} finally {
+  await cached.dispose();
   ImapFlow.prototype.connect = original;
 }
 

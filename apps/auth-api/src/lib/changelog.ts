@@ -3,7 +3,8 @@ import { OPENBOT_SITE_URL, type PageSocialImage } from "./site-metadata";
 import { englishPageHead } from "./site-page-head";
 
 export const CHANGELOG_ROUTE = "/changelog";
-const CHANGELOG_TITLE = "OpenBot Changelog: Release Notes for Every Version";
+const CHANGELOG_NAME = "OpenBot Changelog";
+const CHANGELOG_TITLE = `${CHANGELOG_NAME}: Release Notes for Every Version`;
 export const CHANGELOG_DESCRIPTION =
   "Every OpenBot release, newest first: new features, improvements and fixes, with what to do after you upgrade.";
 const CHANGELOG_SOCIAL_IMAGE: PageSocialImage = {
@@ -47,6 +48,16 @@ export interface ChangelogRelease {
   intro: string[];
   notices: string[];
   groups: ChangelogGroup[];
+}
+
+export type ChangelogReleaseSummary = Pick<ChangelogRelease, "version" | "date" | "stores" | "anchor">;
+
+export interface ChangelogView {
+  platform: ChangelogPlatform;
+  month: string | null;
+  monthPlatforms: ChangelogPlatform[];
+  index: ChangelogReleaseSummary[];
+  releases: ChangelogRelease[];
 }
 
 export type InlineSegment =
@@ -212,16 +223,33 @@ export function parseInline(text: string): InlineSegment[] {
   return segments;
 }
 
-export function changelogUrl(siteUrl: string = OPENBOT_SITE_URL, platform: ChangelogPlatform = "desktop"): string {
-  const url = new URL(CHANGELOG_ROUTE, siteUrl);
-  if (platform === "mobile") url.searchParams.set("platform", platform);
-  return url.toString();
+const MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+export function releaseMonth(release: Pick<ChangelogRelease, "date">): string {
+  return release.date.slice(0, 7);
 }
 
-export function changelogHead(siteUrl: string, platform: ChangelogPlatform = "desktop") {
+export function changelogMonthLabel(month: string): string {
+  return MONTH_FORMAT.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+export function changelogPath(platform: ChangelogPlatform, month: string | null): string {
+  const path = month ? `${CHANGELOG_ROUTE}/${month}` : CHANGELOG_ROUTE;
+  return platform === "mobile" ? `${path}?platform=${platform}` : path;
+}
+
+export function changelogUrl(
+  siteUrl: string = OPENBOT_SITE_URL,
+  platform: ChangelogPlatform = "desktop",
+  month: string | null = null,
+): string {
+  return new URL(changelogPath(platform, month), siteUrl).toString();
+}
+
+export function changelogHead(siteUrl: string, platform: ChangelogPlatform = "desktop", month: string | null = null) {
   return englishPageHead(siteUrl, {
-    path: changelogUrl(siteUrl, platform),
-    title: CHANGELOG_TITLE,
+    path: changelogUrl(siteUrl, platform, month),
+    title: month ? `${CHANGELOG_NAME}: ${changelogMonthLabel(month)}` : CHANGELOG_TITLE,
     description: CHANGELOG_DESCRIPTION,
     image: CHANGELOG_SOCIAL_IMAGE,
   });

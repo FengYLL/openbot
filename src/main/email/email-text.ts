@@ -1,4 +1,5 @@
 import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
+import { replaceTags, withoutComments, withoutElements } from "../../backend/html-text";
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   amp: "&",
@@ -37,15 +38,19 @@ export function decodeEntities(text: string): string {
 }
 
 const BLOCK_TAGS =
-  /<\s*\/?\s*(?:p|div|br|tr|li|ul|ol|table|h[1-6]|blockquote|section|article|header|footer|hr|pre)\b[^>]*>/giu;
+  /<\s*(?:\/\s*)?(?:p|div|br|tr|li|ul|ol|table|h[1-6]|blockquote|section|article|header|footer|hr|pre)\b[^>]*>/giu;
+
+function closingTag(name: string): string {
+  return `[\\s\\S]*?<\\s*/\\s*${name}\\s*>`;
+}
 
 export function htmlToText(html: string): string {
-  const stripped = html
-    .replace(/<!--[\s\S]*?-->/gu, "")
-    .replace(/<\s*(script|style|head|title|template)\b[\s\S]*?<\s*\/\s*\1\s*>/giu, "")
-    .replace(/<\s*(?:script|style|head)\b[\s\S]*$/iu, "")
-    .replace(BLOCK_TAGS, "\n")
-    .replace(/<[^>]*>/gu, "");
+  const visible = withoutElements(
+    withoutComments(html),
+    /<\s*(script|style|head|title|template)\b/giu,
+    closingTag,
+  ).replace(/<\s*(?:script|style|head)\b[\s\S]*$/iu, "");
+  const stripped = replaceTags(replaceTags(visible, BLOCK_TAGS, "\n"), /<[^>]*>/gu, "");
   return collapseBlankLines(
     decodeEntities(stripped)
       .split("\n")
@@ -56,10 +61,11 @@ export function htmlToText(html: string): string {
 
 export function mailHtml(html: string | undefined): string | null {
   if (!html) return null;
-  const cleaned = html
-    .replace(/<!--[\s\S]*?-->/gu, "")
-    .replace(/<\s*(script|noscript|template|title)\b[\s\S]*?<\s*\/\s*\1\s*>/giu, "")
-    .trim();
+  const cleaned = withoutElements(
+    withoutComments(html),
+    /<\s*(script|noscript|template|title)\b/giu,
+    closingTag,
+  ).trim();
   if (!cleaned || cleaned.length > EMAIL_LIMITS.html) return null;
   return cleaned;
 }
@@ -77,7 +83,7 @@ export function clip(text: string, max: number): { text: string; truncated: bool
 }
 
 const QUOTE_HEADER_PATTERN =
-  /^(?:on\b.*\bwrote:|am\b.*\bschrieb\b.*:|le\b.*\ba écrit\s*:|-{2,}\s*original message\s*-{2,})$/iu;
+  /^(?:on\b.*\bwrote:|am\b(?=.*:$).*\bschrieb\b.*:|le\b.*\ba écrit\s*:|-{2,}\s*original message\s*-{2,})$/iu;
 
 export function previewText(text: string): string {
   const lines: string[] = [];
@@ -91,7 +97,7 @@ export function previewText(text: string): string {
   return lines.join(" ").replace(/\s+/gu, " ").trim().slice(0, EMAIL_LIMITS.preview);
 }
 
-const REPLY_PREFIX = /^\s*(?:re|fwd?|fw|aw|sv|wg)\s*(?:\[\d+\])?\s*:\s*/iu;
+const REPLY_PREFIX = /^\s*(?:re|fwd?|fw|aw|sv|wg)\s*(?:\[\d+\]\s*)?:\s*/iu;
 
 export function normalizeSubject(subject: string): string {
   let current = subject;

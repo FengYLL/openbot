@@ -271,7 +271,6 @@ import {
   HERMES_EXPORT_SKILL,
   HERMES_IMPORT_PREVIEW,
 } from "../../stories/agent-import-fixtures";
-import { filePreviewForPath } from "../../stories/file-previews";
 import { INSTANCE_TRANSFER_PREVIEW } from "../../stories/instance-transfer-fixtures";
 import { toggleChannelMember } from "../features/channels/channels-draft";
 import { readStateForMessages } from "../features/conversation/conversation-read-state";
@@ -510,7 +509,8 @@ export interface MockOpenBotControls {
   dispose: () => void;
 }
 
-function mockFilePreview(path: string, fallbackName: string): FilePreview {
+async function mockFilePreview(path: string, fallbackName: string): Promise<FilePreview> {
+  const { filePreviewForPath } = await import("../../stories/file-previews");
   return (
     filePreviewForPath(path) ?? {
       name: path.split("/").at(-1) ?? fallbackName,

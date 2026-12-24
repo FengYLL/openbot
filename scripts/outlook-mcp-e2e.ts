@@ -272,7 +272,7 @@ async function runMailMcpChecks() {
           subject: "Quarterly Review",
           from: { emailAddress: { name: "Alex", address: "alex@example.com" } },
           toRecipients: [{ emailAddress: { address: "me@outlook.com" } }],
-          body: { contentType: "html", content: "<p>Hello <b>team</b></p><p>Line 2</p>" },
+          body: { contentType: "html", content: `<p>Hello <b>team</b></p><p>Line 2</p>${"<!--".repeat(16_000)}` },
           attachments: [{ id: "att-1", name: "q4.pdf", contentType: "application/pdf", size: 1024, isInline: false }],
         });
       }
@@ -308,7 +308,7 @@ async function runMailMcpChecks() {
     );
     const detailJson = toolCallResponseSchema.parse(await detail.json());
     const parsed = messageDetailSchema.parse(JSON.parse(detailJson.result.content[0]?.text ?? "{}"));
-    assert.equal(parsed.body, "Hello team\nLine 2");
+    assert.ok(parsed.body.startsWith("Hello team\nLine 2"));
     assert.equal(parsed.attachments[0]?.name, "q4.pdf");
   });
 

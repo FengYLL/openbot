@@ -177,6 +177,8 @@ export function createNativeTeamTransport(
     createRemoteTeamPeer(actions, {
       clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
       clientKind: "phone",
+      wireSavings: "requests",
+      conditionalReads: true,
       signalHomes: {
         get: (target) => (target === hostId ? knownSignalHome : undefined),
         set: (target, signalUrl) => {

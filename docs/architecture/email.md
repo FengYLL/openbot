@@ -29,7 +29,7 @@ on, and a saved `false` (from the earlier Experimental switch) stays off. The sw
 not show Email, an open Email page closes, and the host stops the inbox watcher and closes its IMAP
 and SMTP connections. The accounts, the tags and the rules stay. The service refuses every other
 operation with `missing` while the switch is off, so that no request fills the sync caches or
-writes `email-cache.bin` or `email-threads.bin` again. A change sends `email-changed`, so each client reads the switch
+writes `email-cache.bin` or `email-threads/` again. A change sends `email-changed`, so each client reads the switch
 again.
 
 ## New mail dot
@@ -225,7 +225,7 @@ other caches are in memory only.
 | First pages | Main (`email-sync.ts`) | account, folder, flag, tag | 400 | The page of a list without search or `before`, with the folder version when it loaded. Thread summaries are made when the page is read, so tag and alias changes need no fetch. |
 | List rows | Main | account, folder, `UIDVALIDITY`, UID | 5,000 | A cached row fetches only its flags again. |
 | Read messages | Main | account, folder, `UIDVALIDITY`, UID | 120 | A thread fetches only the flags of cached messages. For the others, one `FETCH` gets the headers, the structure and the first 256 KB of the source. A larger source up to 5 MB is fetched again in batches of 8 MB. |
-| Thread results | Main (`email-thread-cache.ts`) | account, drafts, message refs | 400 and 48 MB | The read messages of a thread, with the `UIDVALIDITY` and the version of each folder that it read. |
+| Thread results | Main (`email-thread-cache.ts`) | account, drafts, message refs | 400 and 48 MB of text and HTML | The read messages of a thread, with the `UIDVALIDITY` and the version of each folder that it read. |
 | Next pages | Main | account, folder, flag, tag, `before` | 60 | A page with `before`, valid while the folder version is the same, and for at most 60 s when the version cannot show flag changes. An own edit drops all pages of the account. |
 | Place lists | Renderer | mailbox filter and place, no search | 30 | A place shows its last list at once. It refreshes the list when it is older than 15 s or after `email-changed`. Flag, tag, move and Mark all as read edits change the cached lists too. |
 | Threads | Renderer | thread key and its message refs | 40 | A cached thread shows at once. It loads again when it is older than 30 s or when `email-changed` comes. |
@@ -246,11 +246,15 @@ move to Trash removes the results that hold the moved messages and marks the oth
 folders for a check. A sent, deleted or replaced draft is removed in the same way. Mark all as
 read, send and other draft changes remove the results of the folders that they changed. A folder create, rename or delete removes all results of the account.
 
-`email-threads.bin` in the user data folder keeps the thread results, newest first, up to 24 MB,
-encrypted with the secret storage key. It is written 5 s after a result is added, read again or
-removed, and when the app stops. An own flag change alone does not write it: at start, its results
-are stale and are checked at the first read. Remove of a mailbox drops its
-results. Without secret storage, or when Email is off, there is no file.
+The folder `email-threads/` in the user data folder keeps the thread results, the newest up to 24 MB,
+one file for each result, encrypted with the secret storage key. The file name is the SHA-256 of the
+key of the result, so it shows no address or subject. The file time keeps the order of use. A save runs
+5 s after a result is added, read again or removed, and when the app stops. It writes only the results
+that changed, and deletes each other file in the folder. An own flag change alone does not start a save:
+at start, the results are stale and are checked at the first read. A damaged file loses only its own
+result. Remove of a mailbox deletes the files of its results. Without secret storage, or when Email is
+off, there is no folder. The start also deletes the files that a crash left, and `email-threads.bin`,
+the single file of earlier versions: its threads load again from the mail server.
 
 After a list of Inbox loads, the main process reads the newest 20 threads of that page, one at a time,
 into the thread results, and stops during a throttle cooldown. After a list page without search loads,

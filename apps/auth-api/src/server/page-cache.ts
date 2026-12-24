@@ -16,9 +16,10 @@ const SHARED_PAGES = new Set([
   "/providers",
   "/teams",
 ]);
-const SHARED_PAGE_FAMILIES = /^\/(compare|download|guides|news|plugins|providers)\/[^/]+$/u;
+const SHARED_PAGE_FAMILIES = /^\/(changelog|compare|download|guides|news|plugins|providers)\/[^/]+$/u;
 const LOCALIZED_SHARED_PAGES = /^\/[a-z]{2}\/(contact|teams)$/u;
 const PAGE_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = { "/": ["ref"], "/changelog": ["platform"] };
+const CHANGELOG_MONTH_PAGE = /^\/changelog\/[^/]+$/u;
 const KEY_PREFIX = "/__openbot-page-cache";
 const STORED_CACHE_CONTROL = "public, max-age=3600";
 const ORIGINAL_CACHE_CONTROL = "X-OpenBot-Page-Cache-Control";
@@ -68,7 +69,8 @@ function isSharedPage(path: string): boolean {
 }
 
 function readsQuery(url: URL): boolean {
-  const keys = PAGE_QUERY_KEYS[url.pathname] ?? [];
+  const page = CHANGELOG_MONTH_PAGE.test(url.pathname) ? "/changelog" : url.pathname;
+  const keys = PAGE_QUERY_KEYS[page] ?? [];
   return keys.some((key) => url.searchParams.has(key));
 }
 

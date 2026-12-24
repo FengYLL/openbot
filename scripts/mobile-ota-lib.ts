@@ -3,12 +3,15 @@ import { createHash, createSign, createVerify, randomUUID, X509Certificate } fro
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { gzipSync } from "node:zlib";
 import {
   assetKey,
   decodeStoredUpdate,
   decodeUpdatePointer,
+  launchAssetHash,
   type PointerHistoryEntry,
   type PointerTarget,
+  patchKey,
   pointerKey,
   SIGNING_ALGORITHM,
   SIGNING_KEY_ID,
@@ -18,9 +21,11 @@ import {
   type UpdatePointer,
   updateKey,
 } from "../apps/mobile-updates/src/protocol";
+import { applyPatch, createPatch } from "./mobile-ota-patch";
 
 export interface UpdateStore {
   read(key: string): Promise<string | null>;
+  readBytes(key: string): Promise<Uint8Array | null>;
   exists(key: string): Promise<boolean>;
   write(key: string, body: Uint8Array | string, contentType: string): Promise<void>;
 }
@@ -51,6 +56,7 @@ interface ManifestFields {
 }
 
 const HISTORY_LENGTH = 50;
+const PATCH_BASES = 3;
 const run = promisify(execFile);
 
 export async function fingerprint(platform: UpdatePlatform, mobileDir: string): Promise<string> {
@@ -241,6 +247,70 @@ async function writeUpdate(store: UpdateStore, update: StoredUpdate): Promise<vo
   await store.write(updateKey(update.id), JSON.stringify(update), "application/json");
 }
 
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("base64url");
+}
+
+async function patchBases(store: UpdateStore, pointer: UpdatePointer | null, targetHash: string): Promise<string[]> {
+  const ids = new Set(pointer?.history.flatMap((entry) => (entry.id === null ? [] : [entry.id])));
+  const bases = new Set<string>();
+  for (const id of ids) {
+    if (bases.size === PATCH_BASES) break;
+    const text = await store.read(updateKey(id));
+    const update = text === null ? null : decodeStoredUpdate(text);
+    const hash = update ? launchAssetHash(update.manifest) : null;
+    if (hash !== null && hash !== targetHash) bases.add(hash);
+  }
+  return [...bases];
+}
+
+export interface PatchResult {
+  baseHash: string | null;
+  bytes: number | null;
+  problem: string | null;
+}
+
+async function writePatch(
+  store: UpdateStore,
+  baseHash: string,
+  target: { hash: string; bytes: Uint8Array; compressedSize: number },
+): Promise<PatchResult> {
+  const key = patchKey(baseHash, target.hash);
+  const base = await store.readBytes(assetKey(baseHash));
+  if (!base || sha256(base) !== baseHash) {
+    return { baseHash, bytes: null, problem: "the earlier bundle is missing or damaged in the bucket" };
+  }
+  const patch = createPatch(base, target.bytes);
+  if (patch.length >= target.compressedSize) {
+    return { baseHash, bytes: null, problem: "the patch is not smaller than the bundle" };
+  }
+  if (sha256(applyPatch(base, patch)) !== target.hash) {
+    return { baseHash, bytes: null, problem: "the patch does not give the new bundle" };
+  }
+  await store.write(key, patch, "application/octet-stream");
+  return { baseHash, bytes: patch.length, problem: null };
+}
+
+function failedPatch(baseHash: string | null, error: unknown): PatchResult {
+  return { baseHash, bytes: null, problem: error instanceof Error ? error.message : String(error) };
+}
+
+async function writePatches(
+  store: UpdateStore,
+  pointer: UpdatePointer | null,
+  launch: ExportedFile,
+): Promise<PatchResult[]> {
+  const bases = await patchBases(store, pointer, launch.hash);
+  if (bases.length === 0) return [];
+  const bytes = await readFile(launch.path);
+  const target = { hash: launch.hash, bytes, compressedSize: gzipSync(bytes).length };
+  const results: PatchResult[] = [];
+  for (const baseHash of bases) {
+    results.push(await writePatch(store, baseHash, target).catch((error: unknown) => failedPatch(baseHash, error)));
+  }
+  return results;
+}
+
 export interface SigningKeys {
   privateKeyPem: string;
   certificatePem: string;
@@ -259,7 +329,7 @@ export async function publishUpdate(
     keys: SigningKeys;
     now?: Date;
   },
-): Promise<{ update: StoredUpdate; pointer: UpdatePointer; uploaded: number }> {
+): Promise<{ update: StoredUpdate; pointer: UpdatePointer; uploaded: number; patches: PatchResult[] }> {
   assertRollout(input.rollout);
   const now = input.now ?? new Date();
   const previous = await readPointer(store, input.scope);
@@ -298,6 +368,9 @@ export async function publishUpdate(
     republishOf: null,
   };
   await writeUpdate(store, update);
+  const patches = await writePatches(store, previous, input.update.launch).catch((error: unknown) => [
+    failedPatch(null, error),
+  ]);
   const pointer = await writePointer(
     store,
     input.scope,
@@ -306,7 +379,7 @@ export async function publishUpdate(
     "publish",
     now,
   );
-  return { update, pointer, uploaded };
+  return { update, pointer, uploaded, patches };
 }
 
 function assertRollout(rollout: number): void {

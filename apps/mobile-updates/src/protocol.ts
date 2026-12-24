@@ -18,6 +18,10 @@ export function assetKey(hash: string): string {
   return `assets/${hash}`;
 }
 
+export function patchKey(baseHash: string, targetHash: string): string {
+  return `patches/${baseHash}/${targetHash}`;
+}
+
 export function updateKey(id: string): string {
   return `updates/${id}.json`;
 }
@@ -115,6 +119,12 @@ export function decodeStoredUpdate(text: string): StoredUpdate | null {
     message: value.message,
     republishOf: value.republishOf,
   };
+}
+
+export function launchAssetHash(manifest: string): string | null {
+  const launchAsset = parseObject(manifest)?.launchAsset;
+  const hash = isRecord(launchAsset) ? launchAsset.hash : null;
+  return typeof hash === "string" && ASSET_HASH_PATTERN.test(hash) ? hash : null;
 }
 
 function decodeTarget(value: unknown): PointerTarget | null {

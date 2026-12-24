@@ -911,11 +911,11 @@
 .studio-stage[hidden] {
   display: none;
 }
-.studio-project:has(> .studio-stage[hidden]) {
+.studio-workspace .studio-project[data-preview-closed] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
-.studio-project:has(> .studio-stage[hidden]) > .studio-discussion {
+.studio-workspace .studio-project[data-preview-closed] > .studio-discussion {
   grid-area: 1 / 1;
   width: min(100%, 864px);
   justify-self: center;
@@ -1128,14 +1128,14 @@
 .studio-project[data-stacked] > :is(.studio-stage, .studio-version-stage) {
   grid-area: 1 / 1;
 }
-.studio-project:has(> .studio-versions) .studio-discussion > :not(.studio-resizer),
+.studio-project[data-history-open] .studio-discussion > :not(.studio-resizer),
 .studio-project:has(> .studio-version-stage) > .studio-stage {
   visibility: hidden;
 }
-.studio-project:has(> .studio-versions) .studio-discussion {
+.studio-project[data-history-open] .studio-discussion {
   pointer-events: none;
 }
-.studio-project:has(> .studio-versions) .studio-resizer {
+.studio-project[data-history-open] .studio-resizer {
   pointer-events: auto;
 }
 .studio-versions {

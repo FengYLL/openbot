@@ -143,12 +143,29 @@ function expected(prompts: number[], previousPrompt: number) {
   });
 }
 
+function byContext(requests: ReturnType<typeof expected>) {
+  const merged: ((typeof requests)[number] & { requests: number })[] = [];
+  for (const request of requests) {
+    const row = merged.find((entry) => entry.context === request.context);
+    if (!row) {
+      merged.push({ ...request, tokens: { ...request.tokens }, requests: 1 });
+      continue;
+    }
+    for (const key of ["uncachedInput", "cachedInput", "cacheCreation", "output"] as const)
+      row.tokens[key] += request.tokens[key];
+    row.cost += request.cost;
+    row.requests += 1;
+  }
+  return merged;
+}
+
 interface UsageRecord {
   agentId: string;
   threadId: string;
   turnId: string;
   model: string;
   tokens: UsageTokens;
+  requests: number;
   cost: number | null;
   context: string | null;
 }
@@ -229,18 +246,24 @@ function records(turnId: string): UsageRecord[] {
     .prepare(
       `SELECT r.agent_id, s.thread_id, r.turn_id, r.model, r.tokens_json, r.estimated_cost_usd, r.rate_basis
        FROM agent_usage_records r JOIN projection_provider_sessions s ON s.id = r.session_id
-       WHERE r.turn_id = ? ORDER BY r.recorded_at, r.rowid`,
+       WHERE r.turn_id = ? ORDER BY r.rowid`,
     )
     .all(turnId)
-    .map((row) => ({
+    .map((row) => ({ row, stored: JSON.parse(String(row.tokens_json)) }))
+    .map(({ row, stored }) => ({
       agentId: String(row.agent_id),
       threadId: String(row.thread_id),
       turnId: String(row.turn_id),
       model: String(row.model),
-      tokens: decodeUsageTokens(JSON.parse(String(row.tokens_json))),
+      tokens: decodeUsageTokens(stored),
+      requests: Array.isArray(stored.requests) ? stored.requests.length : 1,
       cost: typeof row.estimated_cost_usd === "number" ? row.estimated_cost_usd : null,
       context: typeof row.rate_basis === "string" ? (JSON.parse(row.rate_basis).context ?? null) : null,
     }));
+}
+
+function requestsOf(turnId: string | undefined): number {
+  return records(turnId ?? "").reduce((sum, record) => sum + record.requests, 0);
 }
 
 function turnsOf(threadId: string): string[] {
@@ -272,15 +295,20 @@ function check(name: string, threadId: string, turnId: string, agentId: string, 
     passed: false,
   };
   report.cases.push(result);
-  assert.equal(got.length, want.length, `${name}: one record per reported request`);
-  for (const [index, entry] of want.entries()) {
+  const rows = byContext(want);
+  assert.equal(got.length, rows.length, `${name}: one record per context price`);
+  for (const [index, entry] of rows.entries()) {
     const record = got[index];
     assert.ok(record);
     assert.equal(record.agentId, agentId, `${name}: the record belongs to the agent`);
     assert.equal(record.threadId, threadId, `${name}: the record belongs to the thread of the turn`);
-    assert.deepEqual(record.tokens, entry.tokens, `${name}: request ${index + 1} tokens`);
-    assert.equal(record.context, entry.context, `${name}: request ${index + 1} context price`);
-    assert.ok(record.cost !== null && Math.abs(record.cost - entry.cost) < 1e-12, `${name}: request ${index + 1} cost`);
+    assert.deepEqual(record.tokens, entry.tokens, `${name}: ${entry.context} context tokens`);
+    assert.equal(record.context, entry.context, `${name}: record ${index + 1} context price`);
+    assert.ok(
+      record.cost !== null && Math.abs(record.cost - entry.cost) < 1e-12,
+      `${name}: ${entry.context} context cost`,
+    );
+    assert.equal(record.requests, entry.requests, `${name}: a repeated usage update counts once`);
   }
   const line = lines[report.cases.length - 1];
   assert.ok(line, `${name}: no local measurement`);
@@ -326,7 +354,7 @@ try {
   );
   const chatTurn = await waitFor(
     "the chat turn to report usage",
-    () => records(turnsOf(chatThread)[0] ?? "").length === 2 && turnsOf(chatThread)[0],
+    () => requestsOf(turnsOf(chatThread)[0]) === 2 && turnsOf(chatThread)[0],
   );
   await waitFor("the chat turn to end", () =>
     agents
@@ -339,27 +367,24 @@ try {
   assert.notEqual(task.threadId, chatThread, "The task runs in its own thread.");
   const taskTurn = await waitFor(
     "the task turn to report usage",
-    () => records(turnsOf(task.threadId)[0] ?? "").length === 2 && turnsOf(task.threadId)[0],
+    () => requestsOf(turnsOf(task.threadId)[0]) === 2 && turnsOf(task.threadId)[0],
   );
   await waitFor("the task turn to end", () => agents.listTasks(agent.id).tasks.find((t) => t.id === task.id)?.outcome);
   check("task turn", task.threadId, taskTurn, agent.id, expected([12000, 15000], 0));
 
-  for (const [index, prompt] of [250_000, 300_000].entries()) {
+  let previousPrompt = 15_000;
+  for (const [index, prompts] of [[250_000], [300_000], [250_000, 300_000, 20_000, 280_000]].entries()) {
+    const label = `task request of ${prompts.join(", ")} tokens`;
     const receipt = await runCauseEffect(
-      agents.sendMessage({ agentId: agent.id, taskId: task.id, text: `prompts=${prompt}` }),
+      agents.sendMessage({ agentId: agent.id, taskId: task.id, text: `prompts=${prompts.join(",")}` }),
     );
     const deliveryId = receipt.deliveries[0]?.id;
     assert.ok(deliveryId);
-    await settled(deliveryId, `task request of ${prompt} tokens`);
+    await settled(deliveryId, label);
     const turnId = turnsOf(task.threadId)[index + 1];
-    assert.ok(turnId, `task request of ${prompt} tokens: no turn`);
-    check(
-      `task request of ${prompt} tokens`,
-      task.threadId,
-      turnId,
-      agent.id,
-      expected([prompt], index === 0 ? 15000 : 250_000),
-    );
+    assert.ok(turnId, `${label}: no turn`);
+    check(label, task.threadId, turnId, agent.id, expected(prompts, previousPrompt));
+    previousPrompt = prompts.at(-1) ?? previousPrompt;
   }
 
   const sessionId = String(
@@ -405,7 +430,7 @@ try {
       (record.tokens.output ?? 0),
     0,
   );
-  assert.equal(analytics.totals.turns, 5, "Analytics count the chat and task turns.");
+  assert.equal(analytics.totals.turns, 6, "Analytics count the chat and task turns.");
   assert.equal(analytics.totals.missingUsageTurns, 0, "Every turn has usage.");
   assert.equal(analytics.totals.unpricedRecords, 0, "Every record is priced.");
   assert.equal(analytics.totals.processedTokens, tokens, "Analytics count each record once.");
@@ -432,7 +457,10 @@ try {
   assert.ok(group.elapsedMs.total >= group.turnMs);
   assert.equal(group.commands, 2 * report.cases.length);
   assert.ok(group.commandMs > 0);
-  assert.equal(group.modelRequests.total, recorded.length);
+  assert.equal(
+    group.modelRequests.total,
+    recorded.reduce((sum, record) => sum + record.requests, 0),
+  );
   assert.equal(group.costUsd.reported.turns, 0);
   assert.equal(group.costUsd.estimate.turns, report.cases.length);
   assert.ok(Math.abs(group.costUsd.estimate.total - cost) < 1e-12);

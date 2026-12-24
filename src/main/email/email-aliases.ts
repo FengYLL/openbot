@@ -10,7 +10,7 @@ const RECEIVED_MINIMUM = 2;
 const CATCH_ALL_MINIMUM = 5;
 const DELIVERY_HEADERS = ["x-original-to", "delivered-to"];
 const INBOX = "INBOX";
-const ADDRESS_PATTERN = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/gu;
+const ADDRESS_PATTERN = /(?<![^\s<>,;:"'()[\]])[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+/gu;
 
 type Counts = Map<string, { address: string; count: number }>;
 

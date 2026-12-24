@@ -1,6 +1,11 @@
 import { Link } from "@tanstack/solid-router";
 import { createEffect, For, onSettled } from "solid-js";
-import { CHANGELOG_PLATFORMS, type ChangelogPlatform, type ChangelogSearch } from "../../lib/changelog";
+import {
+  CHANGELOG_PLATFORMS,
+  type ChangelogPlatform,
+  type ChangelogSearch,
+  type ChangelogView,
+} from "../../lib/changelog";
 
 export const PLATFORM_LABELS: Record<ChangelogPlatform, string> = {
   desktop: "Desktop & web",
@@ -9,8 +14,14 @@ export const PLATFORM_LABELS: Record<ChangelogPlatform, string> = {
 
 const platformSearch = (platform: ChangelogPlatform): ChangelogSearch => (platform === "mobile" ? { platform } : {});
 
+function tabPage(view: ChangelogView, platform: ChangelogPlatform) {
+  return view.month && view.monthPlatforms.includes(platform)
+    ? ({ to: "/changelog/$month", params: { month: view.month } } as const)
+    : ({ to: "/changelog" } as const);
+}
+
 export interface ChangelogPlatformTabsProps {
-  platform: ChangelogPlatform;
+  view: ChangelogView;
   onSelect: () => void;
 }
 
@@ -25,14 +36,14 @@ export function ChangelogPlatformTabs(props: ChangelogPlatformTabsProps) {
     track.style.setProperty("--changelog-pill-width", `${link.offsetWidth}px`);
   };
 
-  createEffect(() => props.platform, place);
+  createEffect(() => props.view.platform, place);
 
   onSettled(() => {
     if (!track) return;
     const element = track;
-    const observer = new ResizeObserver(() => place(props.platform));
+    const observer = new ResizeObserver(() => place(props.view.platform));
     observer.observe(element);
-    place(props.platform);
+    place(props.view.platform);
     element.dataset.ready = "";
     return () => observer.disconnect();
   });
@@ -45,7 +56,7 @@ export function ChangelogPlatformTabs(props: ChangelogPlatformTabsProps) {
             <Link
               ref={(element: HTMLAnchorElement) => links.set(platform, element)}
               class="changelog-platform"
-              to="/changelog"
+              {...tabPage(props.view, platform)}
               search={platformSearch(platform)}
               activeOptions={{ exact: true }}
               replace
@@ -53,7 +64,7 @@ export function ChangelogPlatformTabs(props: ChangelogPlatformTabsProps) {
               onClick={(event: MouseEvent) => {
                 const plain =
                   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-                if (plain && platform !== props.platform) props.onSelect();
+                if (plain && platform !== props.view.platform) props.onSelect();
               }}
             >
               {PLATFORM_LABELS[platform]}

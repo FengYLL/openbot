@@ -22,8 +22,9 @@ import {
   type UpdateStore,
   verifySignature,
 } from "../../../scripts/mobile-ota-lib";
+import { applyPatch, createPatch } from "../../../scripts/mobile-ota-patch";
 import { type MobileUpdatesRuntime, routeRequest, type UpdateObject } from "../src/index";
-import { pointerKey, updateKey } from "../src/protocol";
+import { assetKey, patchKey, pointerKey, updateKey } from "../src/protocol";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -48,10 +49,12 @@ const proxy = await getPlatformProxy<{ UPDATES: R2Bucket }>({
 try {
   const bucket = proxy.env.UPDATES;
   let bucketReads = 0;
+  let refusedKeys: string | null = null;
   const env = {
     UPDATES: {
       get: async (key: string): Promise<UpdateObject | null> => {
         bucketReads += 1;
+        if (refusedKeys !== null && key.startsWith(refusedKeys)) throw new Error("The bucket does not answer.");
         const object = await bucket.get(key);
         if (!object) return null;
         const bytes = await object.arrayBuffer();
@@ -67,6 +70,10 @@ try {
   };
   const store: UpdateStore = {
     read: async (key) => (await (await bucket.get(key))?.text()) ?? null,
+    readBytes: async (key) => {
+      const object = await bucket.get(key);
+      return object ? new Uint8Array(await object.arrayBuffer()) : null;
+    },
     exists: async (key) => (await bucket.head(key)) !== null,
     write: async (key, body, contentType) => {
       await bucket.put(key, body, { httpMetadata: { contentType } });
@@ -176,8 +183,9 @@ try {
     minute: number,
     signer = keys,
     of: UpdateScope = scope,
+    into: UpdateStore = store,
   ) =>
-    publishUpdate(store, {
+    publishUpdate(into, {
       scope: of,
       update: await readExport(directory, of.platform),
       assetBaseUrl: `${SERVER}/assets`,
@@ -438,6 +446,184 @@ try {
     "a runtime version with two platforms is refused",
     twoPlatforms?.includes("one platform") === true,
     twoPlatforms,
+  );
+
+  const patchScope: UpdateScope = { ...scope, runtimeVersion: "runtime-patch" };
+  const bundleText = (version: number) =>
+    Array.from({ length: 6_000 }, (_, line) => {
+      const edited = line % 1_000 === version;
+      return createHash("sha256")
+        .update(`${line}${edited ? `-${version}` : ""}`)
+        .digest("base64url");
+    }).join("\n");
+  const releases: Awaited<ReturnType<typeof publish>>[] = [];
+  for (let version = 1; version <= 5; version += 1) {
+    const directory = await writeExport(`patch-export-${version}`, bundleText(version));
+    releases.push(await publish(directory, 100, `patch ${version}`, 20 + version, keys, patchScope));
+  }
+  const launchOf = (update: { manifest: string }): string => JSON.parse(update.manifest).launchAsset.hash;
+  const release = (version: number) => {
+    const found = releases[version - 1];
+    if (!found) throw new Error(`There is no release ${version}.`);
+    return { id: found.update.id, hash: launchOf(found.update), patches: found.patches };
+  };
+  const bundleOf = async (hash: string) => (await store.readBytes(assetKey(hash))) ?? new Uint8Array();
+  const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("base64url");
+  const patchHeaders = (currentId: string, extra: HeadersInit = {}): RequestInit => ({
+    headers: {
+      accept: "*/*",
+      "a-im": "bsdiff",
+      "expo-current-update-id": currentId,
+      "expo-embedded-update-id": EMBEDDED_ID,
+      ...extra,
+    },
+  });
+  async function expoDownload(currentId: string, baseHash: string, targetHash: string, fresh = true) {
+    const answer = await request(`/assets/${targetHash}`, patchHeaders(currentId), fresh);
+    const body = new Uint8Array(await answer.arrayBuffer());
+    const isPatch = answer.status === 226 || answer.headers.get("im") === "bsdiff";
+    if (!isPatch) return { way: "full", bytes: body.length, valid: sha256(body) === targetHash };
+    try {
+      if (answer.headers.get("expo-base-update-id") !== currentId) throw new Error("another base update");
+      const base = await bundleOf(baseHash);
+      if (sha256(base) !== baseHash) throw new Error("another base bundle");
+      if (sha256(applyPatch(base, body)) !== targetHash) throw new Error("another result");
+      return { way: "patch", bytes: body.length, valid: true };
+    } catch {
+      const full = await request(`/assets/${targetHash}`, { headers: { accept: "*/*" } }, false);
+      const bytes = new Uint8Array(await full.arrayBuffer());
+      return { way: "fallback", bytes: body.length + bytes.length, valid: sha256(bytes) === targetHash };
+    }
+  }
+
+  const newest = release(5);
+  const newestBundle = await bundleOf(newest.hash);
+  check(
+    "a publish makes a patch from each of the last three bundles of the binary",
+    release(1).patches.length === 0 &&
+      newest.patches.map((patch) => patch.baseHash).join() ===
+        [release(4).hash, release(3).hash, release(2).hash].join() &&
+      newest.patches.every((patch) => patch.bytes !== null && patch.bytes < newestBundle.length / 10),
+    newest.patches,
+  );
+  const patched = await expoDownload(release(4).id, release(4).hash, newest.hash);
+  check(
+    "a phone on the earlier update downloads a small patch that gives the new bundle",
+    patched.way === "patch" && patched.valid && patched.bytes < newestBundle.length / 10,
+    { ...patched, fullBytes: newestBundle.length },
+  );
+  const patchAnswer = await request(`/assets/${newest.hash}`, patchHeaders(release(4).id));
+  check(
+    "no cache can keep a patch as the bundle",
+    patchAnswer.status === 226 &&
+      patchAnswer.headers.get("cache-control") === "no-store" &&
+      patchAnswer.headers.get("vary") === "A-IM, Expo-Current-Update-ID",
+    Object.fromEntries(patchAnswer.headers),
+  );
+  const isFullBundle = async (init: RequestInit, fresh = true) => {
+    const response = await request(`/assets/${newest.hash}`, init, fresh);
+    return (
+      response.status === 200 &&
+      !response.headers.has("im") &&
+      !response.headers.has("vary") &&
+      (response.headers.get("cache-control") ?? "").includes("immutable") &&
+      sha256(new Uint8Array(await response.arrayBuffer())) === newest.hash
+    );
+  };
+  check(
+    "after a patch, a phone that asks for no patch gets the full bundle from a warm cache",
+    (await isFullBundle({}, false)) && (await isFullBundle({}, false)),
+  );
+  bucketReads = 0;
+  const warm = await expoDownload(release(4).id, release(4).hash, newest.hash, false);
+  check("after the full bundle, a patch comes from the cache", warm.way === "patch" && bucketReads === 0, {
+    ...warm,
+    bucketReads,
+  });
+  const fullAnswers: { [name: string]: RequestInit } = {
+    "no A-IM header": patchHeaders(release(4).id, { "a-im": "" }),
+    "another patch format": patchHeaders(release(4).id, { "a-im": "vcdiff, bsdiffx" }),
+    "the bundle in the binary": patchHeaders(EMBEDDED_ID),
+    "an update ID that is not valid": patchHeaders("../pointers"),
+    "an update older than the patches": patchHeaders(release(1).id),
+    "the update that has this bundle": patchHeaders(newest.id),
+  };
+  for (const [name, init] of Object.entries(fullAnswers)) {
+    check(
+      `the full bundle goes to a request with ${name}`,
+      (await isFullBundle(init)) && (await isFullBundle(init, false)),
+    );
+  }
+  check(
+    "the patch format is found in a list and in capital letters",
+    (await request(`/assets/${newest.hash}`, patchHeaders(release(4).id.toUpperCase(), { "a-im": "gzip, BSDIFF" })))
+      .status === 226,
+  );
+  check(
+    "a patch request for an unknown bundle is not found",
+    (await request(`/assets/${"A".repeat(43)}`, patchHeaders(release(4).id))).status === 404,
+  );
+  for (const refused of ["patches/", "updates/"]) {
+    refusedKeys = refused;
+    const served = await isFullBundle(patchHeaders(release(4).id));
+    refusedKeys = null;
+    check(`the full bundle goes out when the bucket does not answer for ${refused}`, served);
+  }
+
+  const patchName = patchKey(release(4).hash, newest.hash);
+  const goodPatch = (await store.readBytes(patchName)) ?? new Uint8Array();
+  const flipped = goodPatch.slice();
+  flipped[Math.floor(flipped.length / 2)] = (flipped[Math.floor(flipped.length / 2)] ?? 0) ^ 0xff;
+  const damaged = {
+    "a changed byte": flipped,
+    "a missing end": goodPatch.slice(0, goodPatch.length / 2),
+    "another bundle as its result": createPatch(await bundleOf(release(4).hash), await bundleOf(release(3).hash)),
+  };
+  for (const [name, bytes] of Object.entries(damaged)) {
+    await store.write(patchName, bytes, "application/octet-stream");
+    const cold = await expoDownload(release(4).id, release(4).hash, newest.hash);
+    const again = await expoDownload(release(4).id, release(4).hash, newest.hash, false);
+    check(
+      `a patch with ${name} makes the phone download the full bundle`,
+      cold.way === "fallback" && cold.valid && again.way === "fallback" && again.valid,
+      { cold, again },
+    );
+  }
+  await bucket.delete(patchName);
+  const old = await expoDownload(release(4).id, release(4).hash, newest.hash);
+  check("an update with no patch in the bucket still downloads", old.way === "full" && old.valid, old);
+
+  await rollBack(store, { scope: patchScope, toEmbedded: false, keys, now: new Date(Date.UTC(2026, 10, 10, 12, 26)) });
+  const rolledBackId = (await servedId(phone({}, patchScope))) ?? "";
+  await store.write(assetKey(release(3).hash), "damaged", "application/javascript");
+  const sixth = await publish(await writeExport("patch-export-6", bundleText(6)), 100, "patch 6", 27, keys, patchScope);
+  const sixthHash = launchOf(sixth.update);
+  const afterRollback = await expoDownload(rolledBackId, release(4).hash, sixthHash);
+  check(
+    "a phone on a rolled back update gets a patch from the bundle that it runs",
+    rolledBackId !== release(4).id && afterRollback.way === "patch" && afterRollback.valid,
+    afterRollback,
+  );
+  check(
+    "a damaged earlier bundle gives no patch and does not stop the publish",
+    sixth.patches.some((patch) => patch.baseHash === release(3).hash && patch.problem !== null) &&
+      (await store.exists(patchKey(release(3).hash, sixthHash))) === false &&
+      (await servedId(phone({}, patchScope))) === sixth.update.id,
+    sixth.patches,
+  );
+  const unreadable: UpdateStore = {
+    ...store,
+    read: (key) =>
+      key === updateKey(sixth.update.id) ? Promise.reject(new Error("The bucket did not answer.")) : store.read(key),
+  };
+  const seventhExport = await writeExport("patch-export-7", bundleText(7));
+  const seventh = await publish(seventhExport, 100, "patch 7", 28, keys, patchScope, unreadable);
+  check(
+    "an earlier update that the bucket cannot read gives no patch and does not stop the publish",
+    seventh.patches.length === 1 &&
+      seventh.patches[0]?.problem === "The bucket did not answer." &&
+      (await servedId(phone({}, patchScope))) === seventh.update.id,
+    seventh.patches,
   );
 
   const appJson = JSON.parse(await readFile(join(MOBILE, "app.json"), "utf8"));

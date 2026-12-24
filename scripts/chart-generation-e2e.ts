@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { AGENT_PROVIDERS, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
 import { parseChatChart } from "@openbot/contracts/chat-chart";
 import {
@@ -36,7 +36,7 @@ import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
 import { publishedDashboardPage } from "../src/main/dashboard-page-static";
 import { DashboardPagesService } from "../src/main/dashboard-pages-service";
 import { DashboardService } from "../src/main/dashboard-service";
-import { listManagedSkillsForChat, managedSkillsAt } from "../src/main/managed-skill-service";
+import { listManagedSkillsForChat, managedSkillsAt, OWNERSHIP_MARKER } from "../src/main/managed-skill-service";
 import { HttpError } from "../src/main/team-api/http-error";
 import { requestCapabilities, requestProtocol } from "../src/main/team-api/request-helpers";
 import { routeDashboard } from "../src/main/team-api/route-dashboard";
@@ -90,6 +90,46 @@ async function installSkill(workspacePath: string) {
   });
   assert.ok(prompt.includes(SKILL));
   return { agent, prompt, source };
+}
+
+async function keepManagedSkillsSafe(agent: AgentSummary, source: string) {
+  const workspacePath = join(agent.workspacePath, "skill-safety");
+  await mkdir(workspacePath);
+  const sync = () =>
+    Effect.runPromise(
+      Effect.forEach(
+        managedSkillsAt(join(ROOT, "resources", "managed-skills")),
+        (service) => service.syncAll([{ ...agent, workspacePath }]),
+        { concurrency: "unbounded", discard: true },
+      ),
+    );
+  const [agentsFile, claudeFile] = MANAGED_SKILL_FOLDERS.map((folder) =>
+    join(workspacePath, folder, SKILL, "SKILL.md"),
+  );
+  assert.ok(agentsFile && claudeFile);
+  await sync();
+  const installed = await stat(agentsFile);
+  await sync();
+  const unchanged = await stat(agentsFile);
+  assert.deepEqual([unchanged.ino, unchanged.ctimeMs], [installed.ino, installed.ctimeMs]);
+  await writeFile(agentsFile, source.replace("name:", "nAme:"));
+  await utimes(agentsFile, installed.atime, installed.mtime);
+  assert.equal((await stat(agentsFile)).size, installed.size);
+  await sync();
+  assert.equal(await readFile(agentsFile, "utf8"), source);
+  const outside = join(workspacePath, "outside.md");
+  await rename(claudeFile, outside);
+  await symlink(outside, claudeFile);
+  await sync();
+  assert.ok((await lstat(claudeFile)).isSymbolicLink());
+  await rm(join(dirname(agentsFile), OWNERSHIP_MARKER));
+  await writeFile(agentsFile, "A skill of the user.");
+  await sync();
+  assert.equal(await readFile(agentsFile, "utf8"), "A skill of the user.");
+  await rm(agentsFile);
+  await sync();
+  assert.equal(await readFile(agentsFile, "utf8"), source);
+  return { unchanged: true, sameSizeEdit: "restored", symlink: "kept", userSkill: "kept", removed: "restored" };
 }
 
 function blocks(markdown: string, language: string) {
@@ -334,6 +374,7 @@ async function refreshTogether(workspace: string, agentId: string) {
 
 async function run(workspace: string) {
   const { agent, source, prompt } = await installSkill(workspace);
+  const managedSkillSafety = await keepManagedSkillsSafe(agent, source);
   const examples = blocks(source, "chart");
   const first = blocks(prompt, "chart");
   assert.ok(first.some((chart) => parseChatChart(chart)?.target));
@@ -364,7 +405,7 @@ async function run(workspace: string) {
     const spec = parseChatChart(chart);
     assert.ok(spec, chart);
     plots.push(spec.plot?.kind ?? spec.type);
-    await call({ action: "add", title: spec.title, chart, refresh: await fileRefresh(chart) });
+    await call({ action: "add", title: spec.title || spec.type, chart, refresh: await fileRefresh(chart) });
   }
   for (const expected of ["composed", "boxplot", "waterfall", "band", "lollipop"]) assert.ok(plots.includes(expected));
   const cards = blocks(source, "json");
@@ -463,6 +504,7 @@ async function run(workspace: string) {
   const concurrent = await refreshTogether(workspace, agent.id);
   const report = {
     skill: SKILL,
+    managedSkillSafety,
     providers: AGENT_PROVIDERS.length,
     promptExamples: first.length,
     skillExamples: examples.length,
