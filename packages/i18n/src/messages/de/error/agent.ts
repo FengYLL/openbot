@@ -225,7 +225,8 @@ export const messages = {
   "error.agent.newChatLocalOnly": "Nur der Computer, auf dem der Agent läuft, kann ihm neue Chats erlauben.",
   "error.agent.quickAcknowledgementLocalOnly":
     "Nur der Computer, auf dem der Agent läuft, kann diese Einstellung ändern.",
-  "error.agent.sideQuestionBusy": "Es laufen zu viele Nebenfragen. Versuche es gleich noch einmal.",
+  "error.agent.sideQuestionBusy":
+    "Andere Generierungsaufgaben belegen gerade alle Modellplätze. Versuche es gleich noch einmal.",
   "error.agent.sideQuestionFailed": "Der Agent konnte die Nebenfrage nicht beantworten. Versuche es erneut.",
   "error.agent.webSearchSignIn": "Die Websuche braucht eine Codex-Anmeldung mit einem ChatGPT-Konto.",
   "error.agent.webSearchBusy": "Es laufen zu viele Suchen und Nebenfragen. Versuche es gleich noch einmal.",

@@ -1051,6 +1051,10 @@ export class TurnLifecycle {
     return this.#runningTurns.get(turnId)?.startedAt ?? null;
   }
 
+  runningSteps(turnId: string): readonly ConversationTraceStep[] {
+    return this.#traces.running(turnId);
+  }
+
   turnSession(turnId: string): string | undefined {
     return this.#runningTurns.get(turnId)?.threadId;
   }

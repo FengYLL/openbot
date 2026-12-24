@@ -174,7 +174,7 @@ export const messages = {
   "error.agent.automationLocalOnly": "只有运行该智能体的电脑才能允许本地脚本。",
   "error.agent.newChatLocalOnly": "只有运行该智能体的电脑才能让它开始新聊天。",
   "error.agent.quickAcknowledgementLocalOnly": "只有运行该助手的电脑才能更改此设置。",
-  "error.agent.sideQuestionBusy": "正在运行的顺带提问太多。请稍后再试。",
+  "error.agent.sideQuestionBusy": "其他生成任务正占满所有模型槽位。请稍后再试。",
   "error.agent.sideQuestionFailed": "该助手无法回答顺带提问。请重试。",
   "error.agent.webSearchSignIn": "网页搜索需要使用 ChatGPT 账号登录 Codex。",
   "error.agent.webSearchBusy": "正在运行的搜索和旁支问题过多。请稍后重试。",

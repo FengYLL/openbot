@@ -181,7 +181,7 @@ export const messages = {
   "error.agent.automationLocalOnly": "لا يمكن السماح بالسكربتات المحلية إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.newChatLocalOnly": "الحاسوب الذي يشغّل الوكيل وحده يمكنه السماح له ببدء دردشات جديدة.",
   "error.agent.quickAcknowledgementLocalOnly": "الحاسوب الذي يشغّل الوكيل وحده يمكنه تغيير هذا الإعداد.",
-  "error.agent.sideQuestionBusy": "تعمل أسئلة جانبية كثيرة جدًا. أعد المحاولة بعد قليل.",
+  "error.agent.sideQuestionBusy": "مهام التوليد الأخرى تستخدم جميع خانات النموذج الآن. أعد المحاولة بعد قليل.",
   "error.agent.sideQuestionFailed": "تعذّر على الوكيل الإجابة عن السؤال الجانبي. أعد المحاولة.",
   "error.agent.webSearchSignIn": "يحتاج البحث في الويب إلى تسجيل الدخول إلى Codex بحساب ChatGPT.",
   "error.agent.webSearchBusy": "تعمل عمليات بحث وأسئلة جانبية كثيرة جدًا. حاول مرة أخرى بعد قليل.",

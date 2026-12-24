@@ -197,7 +197,8 @@ export const messages = {
   "error.agent.automationLocalOnly": "Na lokalne skrypty można zezwolić tylko na komputerze, na którym działa agent.",
   "error.agent.newChatLocalOnly": "Tylko komputer, na którym działa agent, może pozwolić mu rozpoczynać nowe czaty.",
   "error.agent.quickAcknowledgementLocalOnly": "Tylko komputer, na którym działa agent, może zmienić to ustawienie.",
-  "error.agent.sideQuestionBusy": "Trwa zbyt wiele pytań pobocznych. Spróbuj ponownie za chwilę.",
+  "error.agent.sideQuestionBusy":
+    "Inne zadania generowania zajmują teraz wszystkie sloty modelu. Spróbuj ponownie za chwilę.",
   "error.agent.sideQuestionFailed": "Agent nie mógł odpowiedzieć na pytanie poboczne. Spróbuj ponownie.",
   "error.agent.webSearchSignIn": "Wyszukiwanie w sieci wymaga zalogowania się do Codex kontem ChatGPT.",
   "error.agent.webSearchBusy": "Działa zbyt wiele wyszukiwań i pytań pobocznych. Spróbuj ponownie za chwilę.",

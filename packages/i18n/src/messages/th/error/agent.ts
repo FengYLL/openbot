@@ -170,7 +170,7 @@ export const messages = {
   "error.agent.automationLocalOnly": "อนุญาตสคริปต์ในเครื่องได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.newChatLocalOnly": "เฉพาะคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้นที่อนุญาตให้เอเจนต์เริ่มแชทใหม่ได้",
   "error.agent.quickAcknowledgementLocalOnly": "เฉพาะคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้นที่เปลี่ยนการตั้งค่านี้ได้",
-  "error.agent.sideQuestionBusy": "มีคำถามข้างเคียงกำลังทำงานอยู่มากเกินไป ลองอีกครั้งในอีกสักครู่",
+  "error.agent.sideQuestionBusy": "งานสร้างอื่นกำลังใช้ช่องของโมเดลทั้งหมดอยู่ ลองอีกครั้งในอีกสักครู่",
   "error.agent.sideQuestionFailed": "เอเจนต์ตอบคำถามข้างเคียงไม่สำเร็จ ลองอีกครั้ง",
   "error.agent.webSearchSignIn": "การค้นหาเว็บต้องลงชื่อเข้าใช้ Codex ด้วยบัญชี ChatGPT",
   "error.agent.webSearchBusy": "มีการค้นหาและคำถามข้างเคียงกำลังทำงานอยู่มากเกินไป ลองอีกครั้งในอีกสักครู่",

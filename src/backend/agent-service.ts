@@ -403,7 +403,7 @@ import {
 } from "./agent/openbot-tool-router";
 import { PlanContinuation } from "./agent/plan-continuation";
 import { type PoolAccountBlock, poolSignInText } from "./agent/pool-sign-in-text";
-import { ProfileClients } from "./agent/profile-clients";
+import { PROFILE_CLIENT_SLOT_POLL_MS, ProfileClientSlotUnavailable, ProfileClients } from "./agent/profile-clients";
 import {
   GenerationUsageLimitError,
   generateProfile,
@@ -459,7 +459,12 @@ import { buildRuntimeSnapshot } from "./agent/runtime-snapshot";
 import type { ScreenCaptureHost } from "./agent/screen-capture";
 import { SessionSettings } from "./agent/session-settings";
 import { generateSetupAgents, SETUP_AGENT_MIN_PROMPTS, setupAgentHistory, setupAgentModel } from "./agent/setup-agents";
-import { SIDE_QUESTION_CHAT_MESSAGES, sideQuestionPrompt } from "./agent/side-question";
+import {
+  SIDE_QUESTION_CHAT_MESSAGES,
+  sideQuestionLiveTurn,
+  sideQuestionPrompt,
+  sideQuestionRuntimeState,
+} from "./agent/side-question";
 import type { AgentSidebar, AgentSidebarUnpin } from "./agent/sidebar-tools";
 import type { SkillInstallSource, SkillLearner } from "./agent/skill-learning";
 import type { LocalSkillTools } from "./agent/skill-tools";
@@ -869,6 +874,7 @@ function serverRecapPersonKey(person: ServerRecapPerson): string {
 }
 
 const STOP_TURN_END_WAIT_MS = 2_000;
+const SIDE_QUESTION_SLOT_WAIT_MS = 20_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
 
@@ -4760,7 +4766,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const agent = this.listAgents().find((candidate) => candidate.id === input.agentId);
       if (!agent) return yield* failed(sourceText("error.agent.gone"));
       if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
-      if (this.#profileClients.busy()) return yield* failed(sourceText("error.agent.sideQuestionBusy"));
       yield* this.#providers.ensureProvider(agent.provider);
       const model = this.#agentModels(agent).find(
         (candidate) => candidate.provider === agent.provider && candidate.id === agent.model,
@@ -4768,42 +4773,77 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (!model) return yield* failed(sourceText("error.provider.noModel"));
       const instructionsFile = yield* promptInstructionsFile(agent.workspacePath, []);
       if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
-      if (this.#profileClients.busy()) return yield* failed(sourceText("error.agent.sideQuestionBusy"));
       const taskId = input.taskId;
       if (taskId !== undefined && !this.#tasks.has(agent.id, taskId))
         return yield* failed(sourceText("error.backend.threadNotFound"));
       const taskThreadId = taskId === undefined ? undefined : this.#tasks.require(agent.id, taskId).threadId;
       const threadId = taskThreadId ?? agent.threadId;
-      const loaded =
-        taskThreadId === undefined
-          ? this.#conversation.loadedSnapshot(agent.id)
-          : this.#conversation.loadedExecutionSnapshot(taskThreadId);
-      const messages =
-        loaded?.messages ??
-        this.#store.database.readLatestConversation(agent.id, threadId, SIDE_QUESTION_CHAT_MESSAGES).messages;
-      const client = this.#providers.createProfileClient(agent.provider, agent.providerAccountId);
+      const conversation = this.#conversation;
+      const store = this.#store;
+      const turn = this.#turn;
+      const sharedInstructions = this.#sharedInstructions?.();
       return yield* this.#profileClients
-        .run(client, (cancelled) =>
-          generateTextWithoutTools(
-            client,
-            { ...model, defaultReasoningEffort: agent.reasoningEffort },
-            sideQuestionPrompt(agent, messages, input, instructionsFile, this.#sharedInstructions?.()),
-            cancelled,
-          ),
+        .runWhenFree(
+          () => this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+          (client, cancelled) =>
+            Effect.gen(function* () {
+              const loaded =
+                taskThreadId === undefined
+                  ? conversation.loadedSnapshot(agent.id)
+                  : conversation.loadedExecutionSnapshot(taskThreadId);
+              const messages =
+                loaded?.messages ??
+                store.database.readLatestConversation(agent.id, threadId, SIDE_QUESTION_CHAT_MESSAGES).messages;
+              const liveSnapshot = conversation.anyWorkingSnapshot(agent.id);
+              const liveTurnId = liveSnapshot?.activeTurnId;
+              const activeTurnId = liveTurnId ?? (loaded !== undefined ? loaded.activeTurnId : undefined);
+              const runtime = sideQuestionRuntimeState(
+                activeTurnId,
+                activeTurnId ? turn.turnStartedAt(activeTurnId) : null,
+              );
+              const liveMessages =
+                activeTurnId === null || activeTurnId === undefined
+                  ? []
+                  : activeTurnId === liveTurnId
+                    ? (liveSnapshot?.messages ?? [])
+                    : activeTurnId === loaded?.activeTurnId
+                      ? (loaded?.messages ?? [])
+                      : [];
+              const liveTurn = sideQuestionLiveTurn(
+                liveMessages,
+                activeTurnId ?? null,
+                activeTurnId ? turn.runningSteps(activeTurnId) : [],
+              );
+              return yield* generateTextWithoutTools(
+                client,
+                { ...model, defaultReasoningEffort: agent.reasoningEffort },
+                sideQuestionPrompt(agent, messages, input, instructionsFile, sharedInstructions, runtime, liveTurn),
+                cancelled,
+              );
+            }),
+          SIDE_QUESTION_SLOT_WAIT_MS,
+          PROFILE_CLIENT_SLOT_POLL_MS,
+          () => this.#stopping,
         )
         .pipe(
           Effect.tapError((failure) =>
             Effect.sync(() =>
-              logger.warn("Could not answer a side question.", { provider: agent.provider, error: failure.cause }),
+              logger.warn("Could not answer a side question.", {
+                provider: agent.provider,
+                error: failure instanceof ProfileClientSlotUnavailable ? failure : failure.cause,
+              }),
             ),
           ),
-          Effect.mapError((failure) =>
-            failed(
+          Effect.mapError((failure) => {
+            if (failure instanceof ProfileClientSlotUnavailable) {
+              return failed(sourceText(this.#stopping ? "error.backend.shuttingDown" : "error.agent.sideQuestionBusy"));
+            }
+            return failed(
               failure instanceof GenerationUsageLimitError
                 ? sourceText("error.provider.usageLimitReached")
                 : sourceText("error.agent.sideQuestionFailed"),
-            ),
-          ),
+            );
+          }),
         );
     },
     Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "ask side question", cause: failure.cause })),

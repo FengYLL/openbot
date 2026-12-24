@@ -205,7 +205,8 @@ export const messages = {
   "error.agent.automationLocalOnly": "Los scripts locales solo se pueden permitir en el equipo que ejecuta el agente.",
   "error.agent.newChatLocalOnly": "Solo el equipo que ejecuta el agente puede permitirle iniciar chats nuevos.",
   "error.agent.quickAcknowledgementLocalOnly": "Solo el equipo que ejecuta el agente puede cambiar este ajuste.",
-  "error.agent.sideQuestionBusy": "Hay demasiadas preguntas aparte en curso. Inténtalo de nuevo en breve.",
+  "error.agent.sideQuestionBusy":
+    "Otras tareas de generación están usando todos los espacios del modelo. Inténtalo de nuevo en breve.",
   "error.agent.sideQuestionFailed": "El agente no pudo responder la pregunta aparte. Inténtalo de nuevo.",
   "error.agent.webSearchSignIn": "La búsqueda web necesita iniciar sesión en Codex con una cuenta de ChatGPT.",
   "error.agent.webSearchBusy":

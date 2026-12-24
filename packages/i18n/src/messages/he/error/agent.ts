@@ -181,7 +181,7 @@ export const messages = {
   "error.agent.automationLocalOnly": "אפשר לאפשר סקריפטים מקומיים רק במחשב שמריץ את הסוכן.",
   "error.agent.newChatLocalOnly": "רק המחשב שמריץ את הסוכן יכול לאפשר לו להתחיל צ'אטים חדשים.",
   "error.agent.quickAcknowledgementLocalOnly": "רק המחשב שמריץ את הסוכן יכול לשנות את ההגדרה הזו.",
-  "error.agent.sideQuestionBusy": "יותר מדי שאלות צדדיות פועלות. יש לנסות שוב בעוד רגע.",
+  "error.agent.sideQuestionBusy": "משימות יצירה אחרות משתמשות כעת בכל משבצות המודל. יש לנסות שוב בעוד רגע.",
   "error.agent.sideQuestionFailed": "הסוכן לא הצליח לענות על השאלה הצדדית. יש לנסות שוב.",
   "error.agent.webSearchSignIn": "חיפוש באינטרנט דורש התחברות ל-Codex עם חשבון ChatGPT.",
   "error.agent.webSearchBusy": "פועלים יותר מדי חיפושים ושאלות צד. נסו שוב בעוד רגע.",

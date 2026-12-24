@@ -202,7 +202,7 @@ export const messages = {
   "error.agent.newChatLocalOnly":
     "Hanya komputer yang menjalankan agen yang dapat mengizinkannya memulai obrolan baru.",
   "error.agent.quickAcknowledgementLocalOnly": "Pengaturan ini hanya dapat diubah di komputer yang menjalankan agen.",
-  "error.agent.sideQuestionBusy": "Terlalu banyak pertanyaan sampingan sedang diproses. Coba lagi sebentar lagi.",
+  "error.agent.sideQuestionBusy": "Pekerjaan pembuatan lain sedang memakai semua slot model. Coba lagi sebentar lagi.",
   "error.agent.sideQuestionFailed": "Agen gagal menjawab pertanyaan sampingan. Coba lagi.",
   "error.agent.webSearchSignIn": "Pencarian web mengharuskan Anda masuk ke Codex dengan akun ChatGPT.",
   "error.agent.webSearchBusy":

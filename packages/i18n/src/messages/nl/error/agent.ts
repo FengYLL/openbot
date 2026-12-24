@@ -210,7 +210,7 @@ export const messages = {
   "error.agent.newChatLocalOnly": "Alleen de computer waarop de agent draait, kan de agent nieuwe chats laten starten.",
   "error.agent.quickAcknowledgementLocalOnly":
     "Alleen de computer waarop de agent draait, kan deze instelling wijzigen.",
-  "error.agent.sideQuestionBusy": "Er lopen te veel zijvragen. Probeer het zo opnieuw.",
+  "error.agent.sideQuestionBusy": "Andere generatietaken gebruiken nu alle modelslots. Probeer het zo opnieuw.",
   "error.agent.sideQuestionFailed": "De agent kon de zijvraag niet beantwoorden. Probeer het opnieuw.",
   "error.agent.webSearchSignIn": "Zoeken op het web vereist een Codex-aanmelding met een ChatGPT-account.",
   "error.agent.webSearchBusy": "Er lopen te veel zoekopdrachten en zijvragen. Probeer het zo opnieuw.",

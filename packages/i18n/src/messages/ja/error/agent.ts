@@ -212,7 +212,8 @@ export const messages = {
     "新しいチャットの開始を許可できるのは、エージェントを実行しているコンピューターだけです。",
   "error.agent.quickAcknowledgementLocalOnly":
     "この設定を変更できるのは、エージェントを実行しているコンピューターだけです。",
-  "error.agent.sideQuestionBusy": "実行中のサイド質問が多すぎます。しばらくしてからもう一度お試しください。",
+  "error.agent.sideQuestionBusy":
+    "ほかの生成処理がモデルの枠をすべて使用中です。しばらくしてからもう一度お試しください。",
   "error.agent.sideQuestionFailed": "エージェントはサイド質問に回答できませんでした。もう一度お試しください。",
   "error.agent.webSearchSignIn": "Web 検索には ChatGPT アカウントでの Codex へのサインインが必要です。",
   "error.agent.webSearchBusy": "実行中の検索とサイド質問が多すぎます。少し待ってからもう一度お試しください。",

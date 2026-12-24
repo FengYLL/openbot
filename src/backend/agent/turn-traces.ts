@@ -148,6 +148,10 @@ export class TurnTraces {
     return this.#turns.get(turnId)?.outcomes ?? new Map();
   }
 
+  running(turnId: string): readonly ConversationTraceStep[] {
+    return [...(this.#turns.get(turnId)?.steps.values() ?? [])];
+  }
+
   take(turnId: string, endedAt: string) {
     const trace = this.#turns.get(turnId);
     this.#turns.delete(turnId);

@@ -198,7 +198,8 @@ export const messages = {
   "error.agent.automationLocalOnly": "Локальные скрипты можно разрешить только на компьютере, где запущен агент.",
   "error.agent.newChatLocalOnly": "Разрешить агенту начинать новые чаты можно только на компьютере, где он работает.",
   "error.agent.quickAcknowledgementLocalOnly": "Изменить этот параметр можно только на компьютере, где работает агент.",
-  "error.agent.sideQuestionBusy": "Выполняется слишком много побочных вопросов. Повторите попытку чуть позже.",
+  "error.agent.sideQuestionBusy":
+    "Другие задачи генерации сейчас занимают все слоты модели. Повторите попытку чуть позже.",
   "error.agent.sideQuestionFailed": "Агенту не удалось ответить на побочный вопрос. Повторите попытку.",
   "error.agent.webSearchSignIn": "Для веб-поиска нужен вход в Codex с аккаунтом ChatGPT.",
   "error.agent.webSearchBusy": "Выполняется слишком много поисков и побочных вопросов. Повторите попытку чуть позже.",
