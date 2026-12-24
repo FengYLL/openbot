@@ -124,6 +124,7 @@ function restoreDatabase(): void {
 }
 
 function damageDatabaseHeader(): void {
+  for (const suffix of DATABASE_SUFFIXES) if (suffix) rmSync(`${databasePath}${suffix}`, { force: true });
   const file = openSync(databasePath, "r+");
   try {
     writeSync(file, Buffer.alloc(16), 0, 16, 0);
