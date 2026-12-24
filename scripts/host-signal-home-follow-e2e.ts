@@ -160,8 +160,15 @@ async function followScenario(): Promise<ScenarioTrace> {
     );
 
     account.lostAnswers = 2;
+    const closedAt = Date.now();
     bridge.closeSignal(HOST_ID);
-    await until(() => account.requests.length === 1, "The move request after the close");
+    await until(() => account.requests.length === 1, "The move request after the close", FIRST_MOVE_WAIT_MS);
+    const moveWaitMs = Date.now() - closedAt;
+    record(
+      "the host asks for a new home 20 to 40 s after the close",
+      moveWaitMs >= 20_000 && moveWaitMs < 41_000,
+      `${moveWaitMs} ms`,
+    );
     await new Promise((done) => setImmediate(done));
     const move = account.requests[0];
     record(
@@ -185,7 +192,7 @@ async function followScenario(): Promise<ScenarioTrace> {
       JSON.stringify(firstCheck),
     );
 
-    await until(() => bridge.signalUrl === SIGNAL_URLS.b, "The move to home b");
+    await until(() => bridge.signalUrl === SIGNAL_URLS.b, "The move to home b", FIRST_MOVE_WAIT_MS);
     const secondCheck = account.requests[2];
     record(
       "the host checks again later and moves to the stored home b",
@@ -392,10 +399,12 @@ async function healthScenario(): Promise<ScenarioTrace> {
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
-  const follow = await followScenario();
-  const sameHome = await sameHomeScenario();
-  const readyDuringRequest = await readyDuringRequestScenario();
-  const health = await healthScenario();
+  const [follow, sameHome, readyDuringRequest, health] = await Promise.all([
+    followScenario(),
+    sameHomeScenario(),
+    readyDuringRequestScenario(),
+    healthScenario(),
+  ]);
   const passed = checks.every((check) => check.passed);
   const report = {
     generatedAt: new Date().toISOString(),

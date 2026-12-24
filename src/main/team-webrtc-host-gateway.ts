@@ -30,6 +30,7 @@ const logger = createOpenBotLogger("team-webrtc-host");
 
 const SIGNAL_MOVE_AFTER_MS = 20_000;
 const SIGNAL_MOVE_LIMIT_MS = 10 * 60_000;
+const SIGNAL_MOVE_SPREAD_LIMIT_MS = 60_000;
 const SIGNAL_LOST_REPORT_AFTER_MS = 3 * 60_000;
 const SIGNAL_HOME_RETURN_CHECK_MS = 15 * 60_000;
 const SIGNAL_HOME_FOLLOW_DELAY_MS = 1_000;
@@ -116,6 +117,11 @@ class HostSignal extends Context.Service<
       }),
     );
   }
+}
+
+function spreadSignalDelay(attempts: number): number {
+  const delay = Math.min(SIGNAL_MOVE_AFTER_MS * 2 ** attempts, SIGNAL_MOVE_LIMIT_MS);
+  return delay + Math.floor(Math.random() * Math.min(delay, SIGNAL_MOVE_SPREAD_LIMIT_MS));
 }
 
 export class TeamWebRtcHostGateway {
@@ -319,7 +325,7 @@ export class TeamWebRtcHostGateway {
   }
 
   #checkSignalHomeLater(): void {
-    const delay = Math.min(SIGNAL_MOVE_AFTER_MS * 2 ** this.#signalHomeChecks, SIGNAL_MOVE_LIMIT_MS);
+    const delay = spreadSignalDelay(this.#signalHomeChecks);
     this.#signalHomeChecks += 1;
     logger.info(`Host Signal home is not confirmed; the host checks it again in ${Math.round(delay / 1000)} s.`);
     this.scheduleSignalHomeFollow(delay);
@@ -573,7 +579,7 @@ export class TeamWebRtcHostGateway {
     this.#options.onSignalLost?.(true);
   };
 
-  #scheduleSignalMove(): void {
+  #scheduleSignalMove(delay = spreadSignalDelay(this.#signalMoves)): void {
     if (
       this.#signalMoveTimer !== null ||
       !this.#hostId ||
@@ -582,11 +588,7 @@ export class TeamWebRtcHostGateway {
       !this.#options.renewSignal
     )
       return;
-    this.#signalMoveTimer = setTimeout(this.#moveSignal, this.#signalMoveDelay());
-  }
-
-  #signalMoveDelay(): number {
-    return Math.min(SIGNAL_MOVE_AFTER_MS * 2 ** this.#signalMoves, SIGNAL_MOVE_LIMIT_MS);
+    this.#signalMoveTimer = setTimeout(this.#moveSignal, delay);
   }
 
   #cancelSignalMove(): void {
@@ -619,10 +621,9 @@ export class TeamWebRtcHostGateway {
             }
             if (refused) return;
             this.#doubtSignalHome();
-            logger.warn(
-              `Host Signal move failed; the host tries again in ${Math.round(this.#signalMoveDelay() / 1000)} s.`,
-            );
-            this.#scheduleSignalMove();
+            const delay = spreadSignalDelay(this.#signalMoves);
+            logger.warn(`Host Signal move failed; the host tries again in ${Math.round(delay / 1000)} s.`);
+            this.#scheduleSignalMove(delay);
           }),
         ),
       ),

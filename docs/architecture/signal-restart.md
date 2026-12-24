@@ -94,7 +94,7 @@ the trust came over in the snapshot and the live sync.
 | Client | Code | Close handling | Reconnect |
 | --- | --- | --- | --- |
 | Desktop host Signal socket | `src/renderer/src/features/team/team-webrtc.ts` | 4000 ends the peer. 1008 with `rate_limited` or no refusal holds 60 s. Others reconnect. | 0.5–4 s, then backoff to 30 s |
-| Desktop host gateway | `src/main/team-webrtc-host-gateway.ts` | Moves to another home only after 20 s not ready (`SIGNAL_MOVE_AFTER_MS`). | Same URL first |
+| Desktop host gateway | `src/main/team-webrtc-host-gateway.ts` | Moves to another home only after 20 s not ready (`SIGNAL_MOVE_AFTER_MS`), plus up to 20 s spread. Each later wait doubles, with up to 60 s spread. | Same URL first |
 | Desktop ingress | `src/main/signal-ingress.ts` | Any code: state `unavailable`. | 2 s backoff, plus up to 14 s spread when it was online |
 | Client peer (desktop, web, mobile) | `packages/team-client/src/remote-peer.ts` | 1008 holds. Others reconnect. `followHost` only after 2 failed opens, after 10 s waiting for the host, or on `go-away`. With `home-watch` in `host-waiting`, the wait ticket comes after about 60 min. | `signalRetryDelay` backoff, resume token kept |
 
