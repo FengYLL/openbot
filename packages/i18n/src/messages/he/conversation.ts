@@ -102,6 +102,11 @@ export const messages = {
   "conversation.threads.toSide": "פתיחה לצד הצ'אט",
   "conversation.threads.toChat": "פתיחה בצ'אט",
   "conversation.threads.archive": "העברה לארכיון",
+  "conversation.threads.archiveFinished.title": "העברת שרשורים שהסתיימו לארכיון",
+  "conversation.threads.archiveFinished.day": "ישנים מיום אחד",
+  "conversation.threads.archiveFinished.threeDays": "ישנים מ-3 ימים",
+  "conversation.threads.archiveFinished.week": "ישנים משבוע אחד",
+  "conversation.threads.archiveFinished.all": "כל אלה שהסתיימו",
   "conversation.threads.archiveCard.done": {
     one: "שרשור אחד הועבר לארכיון",
     two: "שני שרשורים הועברו לארכיון",

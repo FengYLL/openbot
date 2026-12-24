@@ -7,6 +7,7 @@ import type {
   AgentSummary,
   AgentTemplateSkill,
   GithubSkillSource,
+  HostNewAgentSkills,
   InstalledSkill,
   InstallSkillInput,
   LibrarySkill,
@@ -15,6 +16,7 @@ import type {
   MarketplaceSkillPage,
   MarketplaceSkillQuery,
   SetEnabledSkillInput,
+  SetNewAgentSkillInput,
   UninstallSkillInput,
 } from "@openbot/contracts/ipc";
 import {
@@ -31,7 +33,8 @@ import {
 import { isIdentifier } from "@openbot/contracts/ipc-bounded-values";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Cache, Effect, Exit, Result, Schema, Semaphore } from "effect";
+import { createOpenBotLogger } from "@openbot/logging";
+import { Cache, Effect, Exit, Fiber, Result, Schema, Semaphore } from "effect";
 import { parse as parseYaml } from "yaml";
 import type { SkillInstallSource } from "../backend/agent/skill-learning";
 import type { LocalSkillEdits } from "../backend/agent/skill-tools";
@@ -47,6 +50,7 @@ import {
   withQuotedFrontmatter,
 } from "./local-skill-library";
 import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-service";
+import type { NewAgentSkillsStore } from "./new-agent-skills-store";
 import { listFolderSkills, listHomeFolderSkills, MAX_LISTED_SKILLS } from "./skill-folder-discovery";
 import {
   FINDER_METADATA_FILE,
@@ -60,9 +64,12 @@ import {
   readSkillArchive,
 } from "./skill-package";
 
+const logger = createOpenBotLogger("skill-marketplace");
 const UNCHANGED_LISTED_ICON_MAX_LENGTH = 24_000;
 const PNG_DATA_URL = "data:image/png;base64,";
 const CATALOG_VERSION_LIFETIME = "10 minutes";
+const NEW_AGENT_SKILLS_WAIT = "8 seconds";
+const NEW_AGENT_SKILLS_CONCURRENCY = 4;
 const SKILL_FOLDER_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 const DISABLED_SKILL_FOLDER = ".openbot/skills-disabled";
@@ -114,7 +121,67 @@ export class SkillMarketplaceService {
     private readonly skillLimit: () => number = () => DEFAULT_AGENT_SKILL_LIMIT,
     private readonly fitIcon: (png: Buffer) => Buffer | null = () => null,
     private readonly customAgents: () => readonly { readonly id: string; readonly command: string }[] = () => [],
+    readonly newAgentSkills?: NewAgentSkillsStore,
   ) {}
+
+  setNewAgentSkill(input: SetNewAgentSkillInput): Effect.Effect<HostNewAgentSkills, SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<HostNewAgentSkills, SkillMarketplaceFailure> {
+      const store = this.newAgentSkills;
+      if (!store)
+        return yield* new SkillMarketplaceFailure({
+          cause: new Error(sourceText("error.team.newAgentSkillsUnsupported")),
+        });
+      const others = (skillIds: readonly string[]) =>
+        skillIds.filter((skillId) => skillId !== input.skillId && !isOtherGithubCommit(input.skillId, skillId));
+      if (input.enabled) {
+        if (isLocalSkillId(input.skillId))
+          yield* this.requireLocalLibrary().revision(input.skillId).pipe(toSkillMarketplaceFailure);
+        const limit = this.skillLimit();
+        if (others(store.get().skillIds).length >= limit)
+          return yield* new SkillMarketplaceFailure({
+            cause: new Error(sourceText("error.skill.tooManySkills", { limit })),
+          });
+      }
+      return yield* store
+        .update(({ skillIds }) => ({
+          skillIds: input.enabled ? [...others(skillIds), input.skillId] : others(skillIds),
+        }))
+        .pipe(toSkillMarketplaceFailure);
+    });
+  }
+
+  installForNewAgent(agentId: string): Effect.Effect<void> {
+    const skillIds = this.newAgentSkills?.get().skillIds ?? [];
+    if (skillIds.length === 0) return Effect.void;
+    const installs = this.lockedSkillIds(agentId).pipe(
+      Effect.flatMap((own) =>
+        Effect.forEach(
+          skillIds.filter((skillId) => !own.includes(skillId)),
+          (skillId) =>
+            this.install({ agentId, skillId }).pipe(
+              Effect.catch((failure) =>
+                Effect.sync(() =>
+                  logger.warn("A skill for new agents was not installed.", {
+                    skillId,
+                    cause: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
+                  }),
+                ),
+              ),
+            ),
+          { concurrency: NEW_AGENT_SKILLS_CONCURRENCY, discard: true },
+        ),
+      ),
+      Effect.catch((failure) =>
+        Effect.sync(() => logger.warn("The skills for new agents were not installed.", { cause: String(failure) })),
+      ),
+    );
+    return Effect.forkDetach(installs, { startImmediately: true }).pipe(
+      Effect.flatMap((fiber) =>
+        Effect.interruptible(Fiber.await(fiber)).pipe(Effect.timeoutOption(NEW_AGENT_SKILLS_WAIT)),
+      ),
+      Effect.asVoid,
+    );
+  }
 
   readGithub(link: string): Effect.Effect<GithubSkillSource, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<GithubSkillSource, SkillMarketplaceFailure> {
@@ -521,6 +588,7 @@ export class SkillMarketplaceService {
     pastLimit: boolean,
   ): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
+      yield* skillSync(() => this.requireAgent(agent.id));
       if (sha256(bundle) !== detail.bundleSha256)
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.bundleMismatch")) });
       const readable = isLocalSkillId(detail.id) ? yield* skillSync(() => withQuotedFrontmatter(bundle)) : bundle;
@@ -686,6 +754,8 @@ export class SkillMarketplaceService {
         for (const agentId of holders.get(skillId) ?? [])
           yield* this.uninstall({ agentId, skillId, removeModified: true });
         yield* library.delete(skillId).pipe(toSkillMarketplaceFailure);
+        if (this.newAgentSkills?.get().skillIds.includes(skillId))
+          yield* this.setNewAgentSkill({ skillId, enabled: false });
       }
     });
   }

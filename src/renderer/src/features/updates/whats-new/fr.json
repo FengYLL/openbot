@@ -1,10 +1,49 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.1",
     "date": "2026-12-24",
     "notices": [
-      "Mettez à jour le serveur que vous avez rejoint en version 0.96.0 pour utiliser les nouvelles fonctions du serveur et les corrections."
+      "Mettez à jour le serveur que vous avez rejoint en version 0.96.1 pour utiliser les nouvelles fonctions du serveur et les corrections.",
+      "Connectez-vous à nouveau à Mistral sur chaque Mac qui fait tourner des agents Mistral. Ensuite, les agents avec « Espace de travail seul » restent connectés."
     ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Utilisez des fils dans un canal. Sélectionnez « Nouveau fil » dans le menu du canal. Les agents peuvent travailler dans plusieurs fils en même temps, et chaque fil conserve ses propres messages.",
+          "Consultez ce que vos agents conservent dans leurs tables. Ouvrez Tables depuis Plus dans la barre de gauche pour rechercher, trier et filtrer les enregistrements, ou pour les exporter sous forme de fichier CSV.",
+          "Choisissez un modèle pour chaque routine d’un agent. Ouvrez la routine et utilisez « Modèle ».",
+          "Lancez une conversation vocale dans un fil. Le bouton vocal se trouve dans la zone de message d’un fil, après son premier message.",
+          "Exécutez une étape d’agent de workflow dans son propre fil. Sélectionnez l’étape et cliquez sur « Exécuter dans un fil séparé ». Vous pouvez ensuite écrire à l’agent dans sa discussion principale pendant que l’étape s’exécute.",
+          "Supprimez les fichiers téléchargés d’un fournisseur sur un serveur rejoint pour libérer de l’espace disque. Désactivez le fournisseur dans Réglages du serveur › Fournisseurs, puis sélectionnez « Supprimer »."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les longues discussions et les canaux très actifs sont plus rapides. OpenBot utilise aussi moins de mémoire.",
+          "Muse s’appelle maintenant Muse Code, le nom que Meta utilise. Quand vous le connectez, OpenBot indique le forfait ou la clé Meta dont vous avez besoin.",
+          "Une conversation vocale de la discussion principale se termine lorsque vous ouvrez un fil à sa place. Avant, OpenBot continuait d’envoyer vos paroles à la discussion principale."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "La fenêtre d’OpenBot ne s’arrête plus et ne se recharge plus sans cesse. Cela pouvait se produire depuis la version 0.93.0.",
+          "Sur un Mac, OpenBot ne cesse plus de répondre lorsqu’un agent sélectionne une option dans une liste sur un site web.",
+          "Quand un message n’est pas envoyé, le bouton X replace son texte et ses fichiers dans la zone de message. Avant, ils étaient supprimés.",
+          "Un agent retrouve aussi les parties plus anciennes d’une longue discussion. Avant, il pouvait affirmer que vous n’aviez jamais abordé un sujet.",
+          "Un serveur se reconnecte environ une minute après le retour de sa connexion Internet. Avant, cela pouvait prendre 10 minutes.",
+          "Lors d’un appel vocal en direct avec Gemini, vous entendez la réponse complète lorsque l’agent termine le travail. Avant, vous n’entendiez qu’une réponse inachevée.",
+          "Le propriétaire peut choisir qui peut contrôler l’ordinateur de chaque serveur. Ouvrez Réglages du serveur › Bureau distant."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",

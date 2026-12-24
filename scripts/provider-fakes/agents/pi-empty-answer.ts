@@ -109,6 +109,7 @@ function turn(text: string): void {
     if (!refuseTooLong(text)) done();
   } else if (text.includes("OTHER-REFUSAL") && model !== "fake/backup")
     assistant([], "error", '403: {"code":403,"message":"This model is not available in your region"}');
+  else if (text.includes("CONTENT-BLOCK") && model !== "fake/backup") assistant([], "error", "400 content-blocked");
   else if (text.includes("UNREAD-BODY")) {
     if (!refuseUnreadBodyOnce()) done();
   } else if (text.includes("EMPTY-TURN")) assistant([]);

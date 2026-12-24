@@ -282,6 +282,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "Nie udało się zmienić sprawdzania. Spróbuj ponownie.",
   "agentSettings.runtime.workspaceNote":
     "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt i sieć pozostają dostępne.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt pozostaje dostępny, ale polecenia nie mogą łączyć się bezpośrednio z innymi komputerami, na przykład przez ssh lub z bazą danych. Do takich połączeń wybierz pełny dostęp.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Polecenie, które musi zapisać poza tymi folderami lub na Macu potrzebuje GPU, najpierw zapyta cię o zgodę. Jeśli się zgodzisz, tylko to polecenie działa poza piaskownicą.",
   "agentSettings.runtime.workspaceEnforcedClaude":

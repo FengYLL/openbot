@@ -18,7 +18,7 @@ import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { SkillMark } from "./MarketplaceParts";
 import type { MarketplaceAgent, MarketplaceModel } from "./marketplace-model";
-import { matches } from "./marketplace-skill-state";
+import { matches, onNewAgents } from "./marketplace-skill-state";
 
 export function libraryEntry(model: MarketplaceModel, skillId: string): LibrarySkill | undefined {
   return model.librarySkills?.()?.find((skill) => skill.id === skillId);
@@ -124,7 +124,10 @@ export function UnusedLibrarySkills(props: {
   const [state, setState] = createStore<{ picked: string[]; asking: boolean }>({ picked: [], asking: false });
   const unused = createMemo(() =>
     (props.model.librarySkills?.() ?? []).filter(
-      (skill) => skill.agentIds.length === 0 && matches(props.query, `${skill.name} ${skill.description}`),
+      (skill) =>
+        skill.agentIds.length === 0 &&
+        !onNewAgents(props.model, skill.id) &&
+        matches(props.query, `${skill.name} ${skill.description}`),
     ),
   );
   const picked = () => unused().filter((skill) => state.picked.includes(skill.id));

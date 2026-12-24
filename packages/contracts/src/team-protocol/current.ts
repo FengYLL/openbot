@@ -73,6 +73,7 @@ import { AGENT_THREAD_REPLIES_CAPABILITY } from "./agent-thread-replies-v1";
 import { AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY } from "./agent-thread-requests-events-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "./agent-thread-requests-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "./agent-thread-unread-v1";
+import { AGENT_THREADS_ARCHIVE_CAPABILITY } from "./agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY } from "./agent-threads-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "./agent-turn-retry-v1";
 import { AGENT_UPDATE_CAPABILITY } from "./agent-update-v1";
@@ -257,6 +258,7 @@ import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "./model-visibility-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY } from "./near-payment-v1";
 import { NEAR_WALLET_CAPABILITY } from "./near-wallet-v1";
+import { NEW_AGENT_SKILLS_CAPABILITY } from "./new-agent-skills-v1";
 import { NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, NOTIFICATION_RULES_CAPABILITY } from "./notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
@@ -652,6 +654,7 @@ export {
   MODEL_SWITCH_ERROR_CAPABILITY,
   MODEL_VISIBILITY_CAPABILITY,
   NEAR_WALLET_CAPABILITY,
+  NEW_AGENT_SKILLS_CAPABILITY,
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   OPENBOT_MCP_CAPABILITY,
@@ -1204,6 +1207,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [HOST_SHARED_INSTRUCTIONS_CAPABILITY, V10],
   [CREDITS_HOLD_OWN_CAPABILITY, V10],
   [AGENT_THREAD_UNREAD_CAPABILITY, V10],
+  [AGENT_THREADS_ARCHIVE_CAPABILITY, V10],
   [USAGE_LIMIT_EVENT_CAPABILITY, V10],
   [GOOGLE_APPS_USAGE_CAPABILITY, V10],
   [GEMINI_LIVE_VOICE_CAPABILITY, V10],
@@ -1317,6 +1321,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_TASK_STEPS_CAPABILITY, V10],
   [PROVIDER_DOWNLOAD_CAPABILITY, V10],
   [HOST_REMOTE_CONTROL_POLICY_CAPABILITY, V10],
+  [NEW_AGENT_SKILLS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

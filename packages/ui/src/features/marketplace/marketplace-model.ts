@@ -197,6 +197,8 @@ export interface MarketplaceModel {
   createSkill?: ((agentId: string) => void) | undefined;
   trySkill?: ((agentId: string, skill: MarketplaceSkillDetail) => void) | undefined;
   librarySkills?: (() => readonly LibrarySkill[] | undefined) | undefined;
+  newAgentSkills?: (() => readonly string[] | undefined) | undefined;
+  setNewAgentSkill?: ((skill: MarketplaceSkillRef, on: boolean) => Promise<void>) | undefined;
   deleteLibrarySkills?: ((skillIds: readonly string[]) => Promise<boolean>) | undefined;
 
   apps: () => readonly MarketplaceApp[];

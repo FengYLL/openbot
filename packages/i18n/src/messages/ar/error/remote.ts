@@ -236,6 +236,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "تعذّر على OpenBot تحميل الخادم. حاول مرة أخرى.",
   "error.remote.localServerNotStarted":
     "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل OpenBot على هذا الحاسوب.",
+  "error.remote.localServerDatabaseDamaged":
+    "بيانات هذا الخادم تالفة، لذلك لا يمكن تشغيل الخادم. لم يغيّر OpenBot البيانات ولم يحذفها. لا تزال خوادمك الأخرى تعمل. اختر المساعدة > الإبلاغ عن مشكلة للحصول على المساعدة.",
   "error.remote.restoreConflict": "بعض ملفات الخادم مفقودة أو تغيّرت. لا يمكن لـ OpenBot استعادة الخادم بأمان.",
   "error.remote.localServerShared": "يستخدم حساب آخر مساحة العمل المحلية هذه. لا يمكن لـ OpenBot حذفها من هذا الحساب.",
   "error.remote.localServerCleanupPending":

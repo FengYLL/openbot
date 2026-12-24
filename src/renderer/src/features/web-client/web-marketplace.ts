@@ -9,6 +9,7 @@ import {
   findT3Code,
   getHostAgentAccess,
   getHostMcpAccess,
+  getHostNewAgentSkills,
   installAgentSkill,
   installAgentTemplate,
   installMarketplaceAgent,
@@ -25,6 +26,7 @@ import {
   saveMcpSignInApp,
   setAgentSkillEnabled,
   setHostMcpAccess,
+  setHostNewAgentSkill,
   setMcpServerEnabled,
   signOutMcpServer,
   startMcpSignIn,
@@ -96,6 +98,10 @@ export function createWebMarketplaceCalls(
     shareOrigin: agentTemplateShareOrigin(window.location.origin),
     agentSkills: (serverId) => ({
       skillLimit: async () => webAgentSkillLimit(request(serverId), supportsSkillLimit()),
+      newAgentSkills: async () =>
+        runTeamEffect(getHostNewAgentSkills(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
+      setNewAgentSkill: async (input) =>
+        runTeamEffect(setHostNewAgentSkill(request(serverId), input).pipe(Effect.mapError((error) => error.cause))),
       listInstalled: async (agentId) =>
         runTeamEffect(listAgentSkills(request(serverId), agentId).pipe(Effect.mapError((error) => error.cause))),
       install: async (input) =>

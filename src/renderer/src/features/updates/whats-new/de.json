@@ -1,10 +1,49 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.1",
     "date": "2026-12-24",
     "notices": [
-      "Aktualisiere deinen verbundenen Server auf 0.96.0, um die neuen Serverfunktionen und Korrekturen zu nutzen."
+      "Aktualisiere deinen verbundenen Server auf 0.96.1, um die neuen Serverfunktionen und Korrekturen zu nutzen.",
+      "Melde dich auf jedem Mac, auf dem Mistral-Agenten laufen, noch einmal bei Mistral an. Danach bleiben Agenten mit „Nur Arbeitsbereich“ angemeldet."
     ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Nutze Threads in einem Kanal. Wähle „Neuer Thread“ im Kanalmenü. Die Agenten können gleichzeitig in mehreren Threads arbeiten, und jeder Thread behält seine eigenen Nachrichten.",
+          "Sieh dir an, was deine Agenten in ihren Tabellen speichern. Öffne Tabellen unter Mehr in der linken Leiste, um die Datensätze zu durchsuchen, zu sortieren und zu filtern oder als CSV-Datei zu exportieren.",
+          "Wähle für jede Routine eines Agenten ein Modell. Öffne die Routine und nutze „Modell“.",
+          "Starte ein Sprachgespräch in einem Thread. Die Sprachtaste steht nach der ersten Nachricht im Nachrichtenfeld des Threads.",
+          "Führe einen Workflow-Schritt eines Agenten in einem eigenen Thread aus. Wähle den Schritt und klicke auf „In einem eigenen Thread ausführen“. Du kannst dann dem Agenten im Hauptchat schreiben, während der Schritt läuft.",
+          "Lösche die heruntergeladenen Dateien eines Anbieters auf einem verbundenen Server, um Speicherplatz frei zu machen. Schalte den Anbieter in Servereinstellungen › Anbieter aus und wähle dann „Löschen“."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Lange Chats und stark genutzte Kanäle sind schneller. OpenBot braucht außerdem weniger Arbeitsspeicher.",
+          "Muse heißt jetzt Muse Code, so wie Meta es nennt. Wenn du es verbindest, zeigt OpenBot, welchen Meta-Tarif oder -Schlüssel du brauchst.",
+          "Ein Sprachgespräch im Hauptchat endet, wenn du an seiner Stelle einen Thread öffnest. Früher schickte OpenBot deine Worte weiter an den Hauptchat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Das OpenBot-Fenster bleibt nicht mehr immer wieder stehen und lädt neu. Das konnte seit Version 0.93.0 passieren.",
+          "Auf einem Mac hört OpenBot nicht mehr auf zu reagieren, wenn ein Agent auf einer Website eine Option in einer Liste auswählt.",
+          "Wenn eine Nachricht nicht gesendet wird, verschiebt die X-Schaltfläche ihren Text und ihre Dateien zurück in das Nachrichtenfeld. Früher wurden sie gelöscht.",
+          "Ein Agent findet jetzt auch ältere Teile eines langen Chats. Früher konnte er sagen, dass du ein Thema nie besprochen hast.",
+          "Ein Server verbindet sich wieder etwa eine Minute, nachdem sein Internet zurück ist. Früher konnte das 10 Minuten dauern.",
+          "Bei einem Live-Sprachanruf mit Gemini hörst du die vollständige Antwort, wenn der Agent die Arbeit abschließt. Früher konntest du manchmal nur eine unvollständige Antwort hören.",
+          "Der Eigentümer kann festlegen, wer den Computer jedes Servers steuern darf. Öffne Servereinstellungen › Remotedesktop."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",

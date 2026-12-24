@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { finishedThreads, threadsOlderThan } from "@openbot/team-client/agent-tasks";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { AgentStore } from "../src/backend/agent-store";
@@ -243,6 +244,39 @@ try {
       return { shown: shown.length, archived: done.length };
     },
   );
+
+  await step("The user archives finished threads by age, and Undo opens them again (#21328)", async () => {
+    archivedByHook.length = 0;
+    const agent = await newAgent("Gardener");
+    const today = tasks.create(agent.id, "Asked today", "user");
+    const twoDays = tasks.create(agent.id, "Two days quiet", "user");
+    const tenDays = tasks.create(agent.id, "Ten days quiet", "agent");
+    const unread = tasks.create(agent.id, "Unread reply", "user");
+    const running = tasks.create(agent.id, "Runs again", "user");
+    const routine = tasks.routineThread(agent.id, "weekly-report", "Weekly report");
+    assert.ok(routine);
+    lastActivity(twoDays, now - 2 * DAY_MS);
+    for (const task of [tenDays, unread, running, routine]) lastActivity(task, now - 10 * DAY_MS);
+    const shown = finishedThreads(tasks.snapshot(agent.id).tasks, (task) => (task.id === unread.taskId ? 1 : 0));
+    const ids = (days: 0 | 1 | 3 | 7) =>
+      threadsOlderThan(shown, days, now + 1_000)
+        .map((task) => task.id)
+        .sort();
+    const sorted = (...expected: AgentThreadRecord[]) => expected.map((task) => task.taskId).sort();
+    assert.deepEqual(ids(7), sorted(tenDays, running), "Unread and routine threads are not offered.");
+    assert.deepEqual(ids(3), sorted(tenDays, running));
+    assert.deepEqual(ids(1), sorted(twoDays, tenDays, running));
+    assert.deepEqual(ids(0), sorted(today, twoDays, tenDays, running));
+
+    busyThreads.add(running.threadId);
+    const done = tasks.archiveIdle(agent.id, ids(1));
+    assert.deepEqual(sorted(...done), sorted(twoDays, tenDays));
+    assert.ok([today, unread, running, routine].every(isOpen), "A thread that runs again is not stopped.");
+    for (const task of done) tasks.restore(threads.task(task.taskId) ?? task);
+    assert.ok([twoDays, tenDays].every(isOpen), "Undo opens the threads again.");
+    busyThreads.clear();
+    return { offered: ids(0).length, archived: done.length };
+  });
 
   report.passed = true;
 } finally {

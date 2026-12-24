@@ -88,6 +88,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "스킬 추가 중",
   "mobile.marketplace.skill.chooseAgents": "에이전트 선택",
   "mobile.marketplace.skill.loadFailed": "스킬을 불러올 수 없어요.",
+  "mobile.marketplace.skill.newAgents": "새 에이전트에도 추가",
+  "mobile.marketplace.skill.newAgentsHint": "나중에 만드는 에이전트에 이 스킬이 추가돼요.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "여기에서 새 에이전트용 스킬을 선택하려면 이 서버의 OpenBot을 업데이트해 주세요.",
+  "mobile.marketplace.skill.newAgentsFailed": "새 에이전트 설정을 저장하지 못했어요.",
   "mobile.marketplace.skill.addNamed": "{name} 추가 대상",
   "mobile.marketplace.skill.addToHint": "이 스킬을 받을 에이전트를 선택하세요.",
   "mobile.marketplace.skill.hasIt": "추가됨",

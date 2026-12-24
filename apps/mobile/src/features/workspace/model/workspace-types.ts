@@ -50,7 +50,9 @@ import type {
   AnswerWhatsAppRequestInput,
   ApplyAgentImportInput,
   ApplyInstanceTransferInput,
+  ArchiveAgentTasksInput,
   ArchivedAgentMemory,
+  ArchivedAgentTaskIds,
   AskSideQuestionInput,
   AvatarColor,
   AvatarHue,
@@ -102,6 +104,7 @@ import type {
   HostMemoryReview,
   HostMessagingConnectInput,
   HostMessagingWorkspaceInput,
+  HostNewAgentSkills,
   HostPersonality,
   HostProviderAccounts,
   HostReleaseStatus,
@@ -188,6 +191,7 @@ import type {
   SetMcpAccessInput,
   SetMessagePinnedInput,
   SetMessagingEnabledInput,
+  SetNewAgentSkillInput,
   SetNotificationDefaultsInput,
   SetNotificationExceptionInput,
   SetRoutineModelInput,
@@ -549,6 +553,9 @@ export interface MobileWorkspaceContextValue {
   canManageAgentSkillLimit: (serverId: string) => boolean;
   loadAgentSkillLimit: (serverId: string) => Promise<HostAgentSkillLimit>;
   setAgentSkillLimit: (limit: number, serverId: string) => Promise<HostAgentSkillLimit>;
+  canChooseNewAgentSkills: (serverId: string) => boolean;
+  loadNewAgentSkills: (serverId: string) => Promise<HostNewAgentSkills>;
+  setNewAgentSkill: (input: SetNewAgentSkillInput, serverId: string) => Promise<HostNewAgentSkills>;
   canManageMediaApprovalCredits: (serverId: string) => boolean;
   loadMediaApprovalCredits: (serverId: string) => Promise<MediaApprovalCreditsSetting>;
   setMediaApprovalCredits: (
@@ -962,6 +969,7 @@ export interface MobileWorkspaceContextValue {
   canUseFollowUpControls: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
+  canArchiveThreads: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
   canReadThreadUnread: (serverId: string) => boolean;
@@ -1041,6 +1049,7 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<QueuedMessageReceipt>;
   stopRoutineRun: (input: StopRoutineRunInput, serverId: string) => Promise<void>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
+  archiveAgentThreads: (input: ArchiveAgentTasksInput, serverId: string) => Promise<ArchivedAgentTaskIds>;
   renameAgentThread: (input: AgentTaskInput & { title: string }, serverId: string) => Promise<void>;
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
   branchAgentThread: (input: BranchAgentTaskInput, serverId: string) => Promise<AgentTask>;
@@ -1146,6 +1155,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canUseFollowUpControls"
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
+  | "canArchiveThreads"
   | "canEditThreads"
   | "canReadThreads"
   | "canReadThreadUnread"
@@ -1204,6 +1214,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageAgentSkillLimit"
+  | "canChooseNewAgentSkills"
   | "canManageMediaApprovalCredits"
   | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"

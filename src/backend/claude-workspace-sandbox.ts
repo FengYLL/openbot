@@ -27,6 +27,19 @@ export const claudeWorkspaceSandbox = Effect.fn("ClaudeWorkspace.sandbox")(funct
   };
 });
 
+const REFUSED_CONNECTION =
+  /\b(?:(?:connect to host|connectx? to|connection to server at) (\S+(?: \([^)\n]+\))?),? port \d+(?: \(\w+\))?(?: failed)?: (?:Operation not permitted|Network is unreachable)|connect (?:EPERM|ENETUNREACH) (\S+:\d+))/gu;
+const REFUSED_CONNECTION_WITHOUT_TARGET =
+  /\[Errno 101\] Network is unreachable|\b(?:Could not resolve hostname \S+|could not translate host name \S+ to address|getaddrinfo for host \S+ port \d+): Temporary failure in name resolution/u;
+const THIS_COMPUTER = /(?:^|["(])(?:localhost|(?:::ffff:)?127(?:\.\d{1,3}){3}|\[?::1\]?|0\.0\.0\.0)(?:[",):]|$)/u;
+
+export function claudeSandboxBlockedConnection(output: string): boolean {
+  if (REFUSED_CONNECTION_WITHOUT_TARGET.test(output)) return true;
+  return [...output.matchAll(REFUSED_CONNECTION)].some(
+    ([, target, address]) => !THIS_COMPUTER.test(target ?? address ?? ""),
+  );
+}
+
 export const CLAUDE_WORKSPACE_MANAGED_SETTINGS: NonNullable<Options["managedSettings"]> = {
   allowManagedHooksOnly: true,
 };

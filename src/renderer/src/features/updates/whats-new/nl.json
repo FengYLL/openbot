@@ -1,8 +1,49 @@
 [
   {
+    "version": "0.96.1",
+    "date": "2026-12-24",
+    "notices": [
+      "Werk je aangesloten server bij naar 0.96.1 om de nieuwe serverfuncties en oplossingen te gebruiken.",
+      "Meld je nog één keer aan bij Mistral op elke Mac waarop Mistral-agents draaien. Daarna blijven agents met “Alleen werkruimte” aangemeld."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gebruik threads in een kanaal. Selecteer “Nieuwe thread” in het kanaalmenu. De agents kunnen tegelijk in meerdere threads werken, en elke thread houdt zijn eigen berichten bij.",
+          "Bekijk wat je agents in hun tabellen bewaren. Open Tabellen via Meer in de linkerbalk om de records te zoeken, te sorteren en te filteren, of om ze als CSV-bestand te exporteren.",
+          "Kies een model voor elke routine van een agent. Open de routine en gebruik “Model”.",
+          "Start een spraakgesprek in een thread. De spraakknop staat in het berichtveld van een thread na het eerste bericht.",
+          "Voer een workflowstap van een agent uit in een eigen thread. Selecteer de stap en klik op “Uitvoeren in een aparte thread”. Daarna kun je de agent in zijn hoofdchat een bericht sturen terwijl de stap werkt.",
+          "Verwijder de gedownloade bestanden van een aanbieder op een aangesloten server om schijfruimte vrij te maken. Zet de aanbieder uit in Serverinstellingen › Aanbieders en selecteer “Verwijderen”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Lange chats en drukke kanalen zijn sneller. OpenBot gebruikt ook minder geheugen.",
+          "Muse heet nu Muse Code, de naam die Meta gebruikt. Als je het koppelt, laat OpenBot zien welk Meta-abonnement of welke sleutel je nodig hebt.",
+          "Een spraakgesprek van de hoofdchat stopt wanneer je in plaats daarvan een thread opent. Eerder bleef OpenBot je woorden naar de hoofdchat sturen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Het OpenBot-venster stopt en laadt niet meer steeds opnieuw. Dit kon gebeuren sinds versie 0.93.0.",
+          "Op een Mac stopt OpenBot niet meer met reageren wanneer een agent een optie in een lijst op een website selecteert.",
+          "Wanneer een bericht niet is verzonden, zet de X-knop de tekst en bestanden terug in het berichtveld. Eerder werden ze verwijderd.",
+          "Een agent vindt ook oudere delen van een lange chat. Eerder kon hij zeggen dat je een onderwerp nooit had besproken.",
+          "Een server maakt ongeveer één minuut nadat zijn internet terug is weer verbinding. Eerder kon dit 10 minuten duren.",
+          "Tijdens een live spraakgesprek met Gemini hoor je het volledige antwoord wanneer de agent het werk afrondt. Eerder hoorde je alleen een onafgemaakt antwoord.",
+          "De eigenaar kan kiezen wie de computer van elke server mag bedienen. Open Serverinstellingen › Extern bureaublad."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.96.0",
     "date": "2026-12-24",
-    "notices": ["Werk je aangesloten server bij naar 0.96.0 om de nieuwe serverfuncties en oplossingen te gebruiken."],
+    "notices": [],
     "groups": [
       {
         "type": "added",

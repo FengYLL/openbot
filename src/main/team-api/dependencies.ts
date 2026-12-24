@@ -476,6 +476,7 @@ export type TeamApiAgentTasks = Pick<
   | "stopTask"
   | "stopRoutineRun"
   | "closeTask"
+  | "archiveTasks"
   | "reopenTask"
   | "renameTask"
   | "deleteTask"
@@ -595,6 +596,8 @@ export interface TeamApiAdmin {
   >;
   skills?: Pick<
     SkillMarketplaceService,
+    | "newAgentSkills"
+    | "setNewAgentSkill"
     | "listInstalled"
     | "install"
     | "uninstall"

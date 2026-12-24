@@ -2089,6 +2089,7 @@ export class BrowserCdpEngine {
           const box = this.getBoundingClientRect();
           return {
             multiple: this.multiple,
+            listBox: this.size > 1,
             desiredIndices: this.multiple ? uniqueDesiredIndices : uniqueDesiredIndices.slice(0, 1),
             desiredLabel,
             selectedIndex: this.selectedIndex,
@@ -2217,7 +2218,7 @@ export class BrowserCdpEngine {
               yield* dispatchTextKey(send, initial, resolved.sessionId);
               presses++;
             }
-          } else if (firstDesiredIndex !== selectedIndex) {
+          } else if (firstDesiredIndex !== selectedIndex && (plan.listBox === true || process.platform !== "darwin")) {
             yield* dispatchShortcut(send, "Home", resolved.sessionId);
             for (let index = 0; index < targetRank; index++) {
               if (yield* committed) break;

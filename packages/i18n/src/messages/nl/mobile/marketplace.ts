@@ -90,6 +90,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "Vaardigheid toevoegen",
   "mobile.marketplace.skill.chooseAgents": "Kies agents",
   "mobile.marketplace.skill.loadFailed": "Kan de vaardigheid niet laden.",
+  "mobile.marketplace.skill.newAgents": "Ook aan nieuwe agents toevoegen",
+  "mobile.marketplace.skill.newAgentsHint": "Agents die je later maakt, krijgen deze vaardigheid.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "Werk OpenBot bij op deze server om hier vaardigheden voor nieuwe agents te kiezen.",
+  "mobile.marketplace.skill.newAgentsFailed": "Kan de keuze voor nieuwe agents niet opslaan.",
   "mobile.marketplace.skill.addNamed": "Voeg {name} toe aan",
   "mobile.marketplace.skill.addToHint": "Selecteer de agents die deze vaardigheid krijgen.",
   "mobile.marketplace.skill.hasIt": "Toegevoegd",

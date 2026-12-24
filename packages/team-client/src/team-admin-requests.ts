@@ -105,6 +105,7 @@ import {
   decodeHostGitHubConnectorStatus,
   decodeHostMemoryReview,
   decodeHostMessagingOverview,
+  decodeHostNewAgentSkills,
   decodeHostOnePasswordConnectorStatus,
   decodeHostPasswordManagerList,
   decodeHostPasswordManagerStatus,
@@ -181,6 +182,7 @@ import {
   type HostMessagingConnectInput,
   type HostMessagingPlatformInput,
   type HostMessagingWorkspaceInput,
+  type HostNewAgentSkills,
   type HostPersonality,
   type HostProviderAccountModels,
   type HostProviderAccounts,
@@ -303,6 +305,7 @@ import {
   type SetMcpAccessInput,
   type SetMcpServerEnabledInput,
   type SetMessagingEnabledInput,
+  type SetNewAgentSkillInput,
   type SetNotificationDefaultsInput,
   type SetNotificationExceptionInput,
   type SetOwnServerNotificationLevelInput,
@@ -490,6 +493,7 @@ import {
 import { MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGING_STATUS_ROUTE } from "@openbot/contracts/team-protocol/messaging-status-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NEW_AGENT_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/new-agent-skills-v1";
 import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
@@ -1298,6 +1302,19 @@ export function setHostAgentSkillLimit(
   limit: number,
 ): Effect.Effect<HostAgentSkillLimit, TeamAdminRequestError> {
   return adminCall(() => request("POST", AGENT_SKILL_LIMIT_ROUTES.update, decodeHostAgentSkillLimit, { limit }));
+}
+
+export function getHostNewAgentSkills(
+  request: TeamApiRequest,
+): Effect.Effect<HostNewAgentSkills, TeamAdminRequestError> {
+  return adminCall(() => request("POST", NEW_AGENT_SKILLS_ROUTES.settings, decodeHostNewAgentSkills, {}));
+}
+
+export function setHostNewAgentSkill(
+  request: TeamApiRequest,
+  input: SetNewAgentSkillInput,
+): Effect.Effect<HostNewAgentSkills, TeamAdminRequestError> {
+  return adminCall(() => request("POST", NEW_AGENT_SKILLS_ROUTES.update, decodeHostNewAgentSkills, { ...input }));
 }
 
 export function getHostRetention(request: TeamApiRequest): Effect.Effect<RetentionPolicy, TeamAdminRequestError> {

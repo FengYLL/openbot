@@ -111,6 +111,7 @@ import { MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pi
 import { MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NEW_AGENT_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/new-agent-skills-v1";
 import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/password-managers-v1";
@@ -228,6 +229,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   HOST_REMOTE_CONTROL_POLICY_ROUTES.settings,
   AGENT_MEMORY_LIMIT_ROUTES.settings,
   AGENT_SKILL_LIMIT_ROUTES.settings,
+  NEW_AGENT_SKILLS_ROUTES.settings,
   RETENTION_ROUTES.settings,
   RETENTION_ROUTES.preview,
   MEMORY_REVIEW_ROUTES.settings,

@@ -3,6 +3,7 @@ import {
   isRemovableSkill,
   type MarketplaceSkillDetail,
   type MarketplaceSkillSummary,
+  parseGithubSkillId,
 } from "@openbot/contracts/ipc";
 import {
   Button,
@@ -15,6 +16,7 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
+  Plus,
   Search,
   SettingsSection,
   Switch,
@@ -34,7 +36,16 @@ import { VerifiedMark } from "./MarketplaceSkills";
 import { GithubTrustNote, githubOrigin } from "./marketplace-github";
 import { CATEGORY_LABELS } from "./marketplace-listing";
 import type { MarketplaceAgent, MarketplaceModel } from "./marketplace-model";
-import { agentsWith, canSwitch, isOn, matches, outdated, useSkillWords } from "./marketplace-skill-state";
+import {
+  agentsWith,
+  canSwitch,
+  isOn,
+  matches,
+  onNewAgents,
+  outdated,
+  skillIdName,
+  useSkillWords,
+} from "./marketplace-skill-state";
 import { createDetail, type MarketplaceScope } from "./marketplace-view";
 
 const AGENT_SEARCH_FROM = 6;
@@ -46,7 +57,10 @@ function useSkillStatus(model: () => MarketplaceModel) {
     const have = agentsWith(model(), skillId);
     if (have.some((agent) => outdated(model().installedSkill(agent.id, skillId), version)))
       return { status: "attention", label: t("marketplace.skills.state.update") };
-    if (have.length === 0) return { status: "idle", label: t("marketplace.skills.status.notAdded") };
+    if (have.length === 0)
+      return onNewAgents(model(), skillId)
+        ? { status: "connected", label: t("marketplace.skills.status.newAgents") }
+        : { status: "idle", label: t("marketplace.skills.status.notAdded") };
     const on = have.filter((agent) => isOn(model().installedSkill(agent.id, skillId)));
     if (on.length === 0) return { status: "idle", label: t("marketplace.skills.state.off") };
     return { status: "connected", label: t("marketplace.skills.status.on", { agents: words.agentNames(on) }) };
@@ -117,6 +131,35 @@ function AgentSkillRow(props: {
   );
 }
 
+function NewAgentsRow(props: { model: MarketplaceModel; skill: DialogSkill }) {
+  const { t } = useText();
+  return (
+    <Item class="settings-modal-row">
+      <ItemMedia>
+        <span class="marketplace-avatar marketplace-new-agents-mark" data-size="md" aria-hidden="true">
+          <Plus />
+        </span>
+      </ItemMedia>
+      <ItemContent>
+        <ItemTitle>{t("marketplace.skills.newAgents.title")}</ItemTitle>
+        <ItemDescription>{t("marketplace.skills.newAgents.description")}</ItemDescription>
+      </ItemContent>
+      <ItemActions>
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive-ghost"
+          aria-label={t("marketplace.skills.newAgents.removeName", { name: props.skill.name })}
+          disabled={props.model.skillBusy(props.skill.id)}
+          onClick={() => void props.model.setNewAgentSkill?.(props.skill, false)}
+        >
+          {t("marketplace.skills.agent.remove")}
+        </Button>
+      </ItemActions>
+    </Item>
+  );
+}
+
 function SkillAgents(props: {
   model: MarketplaceModel;
   skill: DialogSkill;
@@ -133,8 +176,9 @@ function SkillAgents(props: {
       const installed = props.model.installedSkill(agent.id, props.skill.id);
       return installed !== undefined && isRemovableSkill(installed);
     });
+  const newAgents = () => onNewAgents(props.model, props.skill.id);
   return (
-    <Show when={have().length > 0}>
+    <Show when={have().length > 0 || newAgents()}>
       <SettingsSection
         title={props.title}
         description={props.description}
@@ -176,12 +220,15 @@ function SkillAgents(props: {
         }
       >
         <ItemGroup class="settings-modal-card">
+          <Show when={newAgents() && !search().trim()}>
+            <NewAgentsRow model={props.model} skill={props.skill} />
+          </Show>
           <For each={shown()} keyed={(agent) => agent.id}>
             {(agent) => (
               <AgentSkillRow model={props.model} agent={agent()} skill={props.skill} version={props.version} />
             )}
           </For>
-          <Show when={shown().length === 0}>
+          <Show when={have().length > 0 && shown().length === 0}>
             <div class="integration-card-body">
               <Text as="p" variant="body-sm" tone="muted">
                 {t("marketplace.skills.agents.noMatch", { query: search().trim() })}
@@ -234,6 +281,10 @@ export function MarketplaceSkillPage(props: { scope: MarketplaceScope; listing: 
   const skill = () => detail.value() ?? props.listing;
   const current = () => status(skill().id, skill().version);
   const origin = () => githubOrigin(skill().id);
+  const agentsTitle = () => {
+    const total = agentsWith(model(), skill().id).length;
+    return total > 0 ? t("marketplace.skills.agentsTitle", { total }) : t("marketplace.tab.agents");
+  };
   createEffect(
     () => props.listing.id,
     () => model().readSkills(),
@@ -341,12 +392,7 @@ export function MarketplaceSkillPage(props: { scope: MarketplaceScope; listing: 
         }
         details={<SkillInformation skill={skill()} />}
       >
-        <SkillAgents
-          model={model()}
-          skill={skill()}
-          version={skill().version}
-          title={t("marketplace.skills.agentsTitle", { total: agentsWith(model(), skill().id).length })}
-        />
+        <SkillAgents model={model()} skill={skill()} version={skill().version} title={agentsTitle()} />
         <Show when={detail.value()}>
           {(full) => (
             <SettingsSection title={t("marketplace.skill.doc")}>
@@ -384,6 +430,13 @@ export function MarketplaceLocalSkillPage(props: { scope: MarketplaceScope; skil
     if (skill)
       return { name: skill.name, subtitle: skill.description ?? words.sourceOf(skill), source: words.sourceOf(skill) };
     const entry = library();
+    if (!entry && onNewAgents(model(), props.skillId)) {
+      const github = parseGithubSkillId(props.skillId);
+      const source = github
+        ? t("marketplace.skills.origin.github", { repository: `${github.owner}/${github.repo}` })
+        : t("marketplace.skills.newAgents.description");
+      return { name: skillIdName(props.skillId), subtitle: source, source };
+    }
     if (!entry) return undefined;
     const source = t("marketplace.skills.origin.local");
     return { name: entry.name, subtitle: entry.description || source, source };

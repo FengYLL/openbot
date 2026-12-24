@@ -244,6 +244,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot이 서버를 불러오지 못했어요. 다시 시도하세요.",
   "error.remote.localServerNotStarted":
     "이 컴퓨터의 서버가 시작되지 않았어요. 다시 시도하세요. 시작되지 않으면 이 컴퓨터에서 OpenBot을 다시 시작하세요.",
+  "error.remote.localServerDatabaseDamaged":
+    "이 서버의 데이터가 손상되어 서버를 시작할 수 없습니다. OpenBot은 데이터를 변경하거나 삭제하지 않았습니다. 다른 서버는 계속 작동합니다. 도움말 > 문제 신고를 선택해 도움을 받으세요.",
   "error.remote.restoreConflict":
     "일부 서버 파일이 없거나 변경되었습니다. OpenBot이 서버를 안전하게 복원할 수 없습니다.",
   "error.remote.localServerShared": "다른 계정에서 이 로컬 작업 공간을 사용합니다. 이 계정에서는 삭제할 수 없습니다.",

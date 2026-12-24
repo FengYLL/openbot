@@ -87,6 +87,11 @@ export const messages = defineMessages("mobile.marketplace", {
   "mobile.marketplace.skill.adding": "Adding skill",
   "mobile.marketplace.skill.chooseAgents": "Choose agents",
   "mobile.marketplace.skill.loadFailed": "Could not load the skill.",
+  "mobile.marketplace.skill.newAgents": "Add to new agents too",
+  "mobile.marketplace.skill.newAgentsHint": "Agents created later get this skill.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "Update OpenBot on this server to choose skills for new agents here.",
+  "mobile.marketplace.skill.newAgentsFailed": "Could not save the choice for new agents.",
   "mobile.marketplace.skill.addNamed": "Add {name} to",
   "mobile.marketplace.skill.addToHint": "Select the agents that get this skill.",
   "mobile.marketplace.skill.hasIt": "Added",

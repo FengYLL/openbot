@@ -245,6 +245,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot sunucuyu yükleyemedi. Tekrar deneyin.",
   "error.remote.localServerNotStarted":
     "Bu bilgisayardaki sunucu başlamadı. Tekrar deneyin. Başlamazsa OpenBot'u bu bilgisayarda yeniden başlatın.",
+  "error.remote.localServerDatabaseDamaged":
+    "Bu sunucunun verileri hasarlı, bu yüzden sunucu başlatılamıyor. OpenBot verileri değiştirmedi veya silmedi. Diğer sunucuların çalışmaya devam ediyor. Yardım almak için Yardım > Sorun bildir'i seç.",
   "error.remote.restoreConflict":
     "Bazı sunucu dosyaları eksik veya değişmiş. OpenBot sunucuyu güvenli bir şekilde geri yükleyemiyor.",
   "error.remote.localServerShared":

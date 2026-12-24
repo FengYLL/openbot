@@ -1778,6 +1778,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `local-servers-v1` | List the servers that the desktop app runs on the host computer, create one, and delete one. Owner only: an admin gets 403. Only the desktop app's own server advertises it | none: only the mobile app sends it |
 | `agent-memory-limit-v1` | Read and set how many memories each agent keeps | `hostAdmin` |
 | `agent-skill-limit-v1` | Read and set how many skills each agent can have (32, 64, 128 or 256). Owner or admin. Protocol 10 only | `hostAdmin` |
+| `new-agent-skills-v1` | Read and change the skills that each new agent gets. Owner or admin. Protocol 10 only | `hostAdmin` |
 | `usage-reading-markers-v1` | Show the usage card of `openbot.read_usage` in a chat. The host leaves the card out for a client without it. Protocol 10 only | None |
 | `retention-v1` | Read, preview and set the data retention policy of the host. Protocol 10 only | `hostAdmin` |
 | `memory-review-v1` | Read and set how often the host's agents review their memories in the background, or Off | `hostAdmin` |
@@ -2032,6 +2033,11 @@ older version refuses an agent with more than 32 in `skills`; it imports the fir
 preview sends at most 64 skills. A host without the capability has a fixed limit of 32, and
 clients show that value. Server settings → Memory → Skills per agent sets the limit for this computer
 (`hostAdmin.setAgentSkillLimit`, local handler) and for a joined server.
+
+`new-agent-skills-v1` reads and changes the skills that each new agent of the host gets
+(`openbot-new-agent-skills-v1.json`, a list of skill IDs). An update names one skill and turns it on or
+off, so two clients do not replace each other's choices. See
+[Skills for new agents](skills-and-plugins.md#skills-for-new-agents).
 
 `memory-review-v1` reads and sets how many completed turns of one conversation pass between two
 background memory reviews of the host's agents (`openbot-memory-review-v1.json`; 10, 20 or 40, default

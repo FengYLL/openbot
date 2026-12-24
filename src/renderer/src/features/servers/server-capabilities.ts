@@ -154,6 +154,7 @@ export function serverSupportsCapability(
       capability === "host-appearance-v1" ||
       capability === "agent-memory-limit-v1" ||
       capability === "agent-skill-limit-v1" ||
+      capability === "new-agent-skills-v1" ||
       capability === "retention-v1" ||
       capability === "memory-review-v1" ||
       capability === "skill-learning-v1" ||

@@ -90,6 +90,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "スキルを追加中",
   "mobile.marketplace.skill.chooseAgents": "エージェントを選択",
   "mobile.marketplace.skill.loadFailed": "スキルを読み込めませんでした。",
+  "mobile.marketplace.skill.newAgents": "新しいエージェントにも追加",
+  "mobile.marketplace.skill.newAgentsHint": "今後作成するエージェントにこのスキルが追加されます。",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "ここで新しいエージェント用のスキルを選ぶには、このサーバーの OpenBot を更新してください。",
+  "mobile.marketplace.skill.newAgentsFailed": "新しいエージェントの設定を保存できませんでした。",
   "mobile.marketplace.skill.addNamed": "{name} の追加先",
   "mobile.marketplace.skill.addToHint": "このスキルを使うエージェントを選択してください。",
   "mobile.marketplace.skill.hasIt": "追加済み",

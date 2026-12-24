@@ -86,6 +86,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "מוסיף מיומנות",
   "mobile.marketplace.skill.chooseAgents": "בחירת סוכנים",
   "mobile.marketplace.skill.loadFailed": "לא ניתן לטעון את המיומנות.",
+  "mobile.marketplace.skill.newAgents": "הוספה גם לסוכנים חדשים",
+  "mobile.marketplace.skill.newAgentsHint": "סוכנים שייווצרו בהמשך יקבלו את המיומנות הזו.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "יש לעדכן את OpenBot בשרת הזה כדי לבחור כאן מיומנויות לסוכנים חדשים.",
+  "mobile.marketplace.skill.newAgentsFailed": "לא ניתן לשמור את הבחירה לסוכנים חדשים.",
   "mobile.marketplace.skill.addNamed": "הוספת {name} אל",
   "mobile.marketplace.skill.addToHint": "יש לבחור את הסוכנים שיקבלו את המיומנות הזו.",
   "mobile.marketplace.skill.hasIt": "נוספה",

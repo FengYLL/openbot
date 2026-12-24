@@ -2666,7 +2666,7 @@ async function run() {
           () => savedFileNote(agents, GROUP, "IN-KEEP-1") && savedFileNote(agents, GROUP, "IN-KEEP-2"),
           "the notes of the two failed downloads",
         );
-        const folder = runtime.filesPath(id);
+        const folder = runtime.files.folder(id);
         mkdirSync(folder, { recursive: true });
         const first = join(folder, "copy-first.txt");
         const second = join(folder, "copy-second.txt");
@@ -2761,7 +2761,7 @@ async function run() {
         assert.equal(early.messages.length, 0, "before did not limit the read.");
         const late = await readHistory(agents, { place: GROUP, before: "2999-01-01T00:00:00+02:00" });
         assert.equal(late.messages.length, all.messages.length);
-        const folder = runtime.filesPath(id);
+        const folder = runtime.files.folder(id);
         mkdirSync(folder, { recursive: true });
         const copy = join(folder, "copy-plan.pdf");
         writeFileSync(copy, "plan");
@@ -4725,7 +4725,7 @@ async function run() {
       assert.equal(existsSync(file), false, "The keys stayed on disk.");
       assert.equal(credentials.status(id), "missing");
       assert.equal(agents.messaging.history.recent(id, GROUP, null, 200).length, 0, "The saved messages stayed.");
-      assert.equal(existsSync(runtime.filesPath(id)), false, "The saved files stayed.");
+      assert.equal(existsSync(runtime.files.folder(id)), false, "The saved files stayed.");
       assert.equal(connection(messaging), undefined);
       assert.ok(!agents.listAgents().some((agent) => agent.id === orchestrator), "The orchestrator stayed.");
       assert.ok(

@@ -107,6 +107,11 @@ export const messages = {
   "conversation.threads.toSide": "Открыть рядом с чатом",
   "conversation.threads.toChat": "Открыть в чате",
   "conversation.threads.archive": "Архивировать",
+  "conversation.threads.archiveFinished.title": "Архивировать завершённые ветки",
+  "conversation.threads.archiveFinished.day": "Старше 1 дня",
+  "conversation.threads.archiveFinished.threeDays": "Старше 3 дней",
+  "conversation.threads.archiveFinished.week": "Старше 1 недели",
+  "conversation.threads.archiveFinished.all": "Все завершённые",
   "conversation.threads.archiveCard.done": {
     one: "{count} ветка в архиве",
     few: "{count} ветки в архиве",

@@ -111,6 +111,7 @@ import {
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "./messaging-types";
+import type { SavedMessagingFiles } from "./saved-files";
 import { type SlackAppPort, SlackConnect, type SlackConnectFailed } from "./slack/slack-connect";
 import { slackOrchestratorMemories, slackOrchestratorProfile } from "./slack/slack-orchestrator";
 import { slackPingedUsers } from "./slack/slack-render";
@@ -158,6 +159,7 @@ export interface MessagingAgents {
       avatarSeed: string;
       avatarHue: AgentSummary["avatarHue"];
       startOnRunnableProvider: boolean;
+      newAgentSkills: boolean;
     },
   ): Effect.Effect<AgentSummary, AgentLifecycleFailed>;
   createMemory(input: { agentId: string; text: string }): unknown;
@@ -180,6 +182,7 @@ export interface MessagingServiceOptions {
   telegramApp?: TelegramAppPort;
   whatsapp?: WhatsAppRuntime;
   whatsappAgent?: WhatsAppAgentRuntime;
+  telegramFiles?: SavedMessagingFiles;
   sidebar?: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent">;
   statusPath?: string;
 }
@@ -255,6 +258,7 @@ export class MessagingService {
   readonly #whatsapp: WhatsAppConnect | null;
   readonly #whatsappRuntime: WhatsAppRuntime | null;
   readonly #whatsappAgent: WhatsAppAgentRuntime | null;
+  readonly #telegramFiles: SavedMessagingFiles | null;
   readonly #sidebar: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent"> | null;
   #started = false;
   #connectionsStarted = false;
@@ -290,6 +294,7 @@ export class MessagingService {
         })
       : null;
     this.#whatsappAgent = options.whatsappAgent ?? null;
+    this.#telegramFiles = options.telegramFiles ?? null;
     if (this.#whatsappAgent) this.#whatsappAgent.locale = this.#locale;
     this.#whatsappAgent?.setSave((workspaceId, patch) => this.#saveWhatsAppAgent(workspaceId, patch));
     this.#sidebar = options.sidebar ?? null;
@@ -343,6 +348,7 @@ export class MessagingService {
       stopped: (connectionId) => this.#stopReason(connectionId),
       places: (connectionId) => this.#outboundPlaces(connectionId),
       history: (connectionId, placeId, limit, filter) => this.#outboundHistory(connectionId, placeId, limit, filter),
+      files: (connectionId, placeId, messageId) => this.#outboundFiles(connectionId, placeId, messageId),
       post: (connectionId, target, markdown, files, embeds, largeFiles) =>
         this.#outboundPost(connectionId, target, markdown, files, embeds, largeFiles),
       discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
@@ -579,7 +585,7 @@ export class MessagingService {
     if (storeId) runtime?.delete(storeId);
     yield* messagingStep(() => {
       this.#threads.history.forget(record.connectionId);
-      runtime?.deleteFiles(record.connectionId);
+      runtime?.files.delete(record.connectionId);
     });
     yield* whatsapp.clearCredentials(record.connectionId);
     yield* messagingStep(() =>
@@ -854,6 +860,7 @@ export class MessagingService {
         ...(input.model ? { model: input.model } : {}),
         ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
         startOnRunnableProvider: true,
+        newAgentSkills: true,
       })
       .pipe(toMessagingOperationFailed);
     const memories = discord ? discordOrchestratorMemories() : slackOrchestratorMemories();
@@ -1145,6 +1152,7 @@ export class MessagingService {
         ...(input.model ? { model: input.model } : {}),
         ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
         startOnRunnableProvider: true,
+        newAgentSkills: true,
       })
       .pipe(toMessagingOperationFailed);
     const memories = telegram ? telegramOrchestratorMemories() : whatsAppOrchestratorMemories();
@@ -1258,7 +1266,10 @@ export class MessagingService {
         }),
       (release) => Effect.sync(release),
     );
-    yield* messagingStep(() => this.#threads.history.forget(record.connectionId));
+    yield* messagingStep(() => {
+      this.#threads.history.forget(record.connectionId);
+      this.#telegramFiles?.delete(record.connectionId);
+    });
     yield* this.#credentials.clear(record.connectionId);
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
@@ -2042,6 +2053,35 @@ export class MessagingService {
         }),
       ),
     );
+  });
+
+  readonly #outboundFiles = Effect.fn("MessagingService.outboundFiles")(function* (
+    this: MessagingService,
+    connectionId: string,
+    placeId: string,
+    messageId: string,
+  ) {
+    const live = this.#live.get(connectionId);
+    if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
+    const { adapter, record } = live;
+    if (!adapter.messageWithFiles) return { error: FILES_OF_TELEGRAM_ONLY };
+    const readMessage = adapter.messageWithFiles(messageId);
+    return yield* Effect.gen(function* () {
+      const place = (yield* adapter.places()).places.find((candidate) => candidate.id === placeId);
+      if (!place)
+        return {
+          error:
+            "This connection has no place with that id. Call openbot.messaging_list_places with the connection for the ids.",
+        };
+      const message = yield* readMessage;
+      if (!message)
+        return {
+          error:
+            "The saved history of this chat has no message with the id in filesOf. Use the id of a message from openbot.messaging_history.",
+        };
+      if (!message.files) return { error: "The message in filesOf has no files." };
+      return { history: { platform: record.platform, place: place.name, messages: [message] } };
+    }).pipe(Effect.catch((failure) => Effect.succeed({ error: refusal(failure) })));
   });
 
   readonly #outboundPost = Effect.fn("MessagingService.outboundPost")(function* (
@@ -2965,8 +3005,10 @@ export class MessagingService {
     try {
       const cutoff = Date.now() - WHATSAPP_HISTORY_KEEP_MS;
       const paths = this.#threads.history.prune(new Date(cutoff).toISOString());
-      this.#whatsappRuntime?.deleteSavedFiles(paths);
-      this.#whatsappRuntime?.pruneFiles(cutoff);
+      for (const files of [this.#whatsappRuntime?.files, this.#telegramFiles]) {
+        files?.deletePaths(paths);
+        files?.prune(cutoff);
+      }
     } catch (cause) {
       this.#warn(cause);
     }
@@ -3163,6 +3205,8 @@ function postChangeRefusal(failure: MessagingAdapterError): string {
   return (cause instanceof DiscordApiError ? POST_CHANGE_REFUSALS.get(cause.code) : undefined) ?? refusal(failure);
 }
 
+const FILES_OF_TELEGRAM_ONLY =
+  "filesOf works only for a Telegram chat. A WhatsApp message already shows the path of each saved file.";
 const TELEGRAM_RELAY_OFFLINE =
   "OpenBot on this computer is not connected to the OpenBot service now. Telegram calls go through that service, so Telegram did not refuse this call, and the connection and place ids are not the cause. OpenBot connects again by itself. When a Telegram call fails again in a few minutes, tell the user that OpenBot on this computer cannot connect to its service, and that the computer must be online and signed in to OpenBot.";
 const TELEGRAM_RELAY_TIMEOUT =

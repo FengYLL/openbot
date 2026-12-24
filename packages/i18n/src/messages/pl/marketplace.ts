@@ -766,6 +766,7 @@ export const messages = {
   "marketplace.skills.github.openName": "Otwórz {repository} w GitHub",
   "marketplace.skills.status.notAdded": "Niedodana",
   "marketplace.skills.status.on": "Włączona: {agents}",
+  "marketplace.skills.status.newAgents": "U nowych agentów",
   "marketplace.skills.agentCount": {
     one: "{count} agent",
     few: "{count} agenci",
@@ -792,6 +793,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Dodaj do agentów",
   "marketplace.skills.onOf": "Włączona u {have} z {total}",
   "marketplace.skills.chooseAgents": "{name} jest u: {agents}. Wybierz agentów",
+  "marketplace.skills.newAgents.choice": "Dodaj też do nowych agentów",
+  "marketplace.skills.newAgents.title": "Nowi agenci",
+  "marketplace.skills.newAgents.description": "Agenci utworzeni później dostają tę umiejętność",
+  "marketplace.skills.newAgents.inline": "nowych agentów",
+  "marketplace.skills.newAgents.removeName": "Usuń {name} z nowych agentów",
   "marketplace.skills.dialog.list": "Agenci z umiejętnością {name}",
   "marketplace.skills.dialog.search": {
     one: "Szukaj: {count} agent",
@@ -873,6 +879,8 @@ export const messages = {
     many: "Usunięto {name} z {count} agentów.",
     other: "Usunięto {name} z {count} agenta.",
   },
+  "marketplace.notice.newAgentsOn": "Każdy nowy agent dostaje umiejętność {name}.",
+  "marketplace.notice.newAgentsOff": "Nowi agenci nie dostają już umiejętności {name}.",
   "marketplace.error.skillPartial": "{name} nie zmieniła się u tych agentów: {agents}. {reason}",
   "marketplace.error.openLink": "Nie udało się otworzyć linku.",
   "marketplace.error.copyLink": "Nie udało się skopiować linku.",

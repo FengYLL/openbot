@@ -147,7 +147,7 @@ const finish = (turn) => {
     write({ method: "item/completed", params: { threadId, turnId, item: spawn } });
   }
   if (turn.fail) {
-    const error = turn.usageLimit ? { message: "You've hit your usage limit. Try again later.", codexErrorInfo: "usageLimitExceeded" } : { message: "The upstream service refused the call." };
+    const error = turn.usageLimit ? { message: "You've hit your usage limit. Try again later.", codexErrorInfo: "usageLimitExceeded" } : turn.error ?? { message: "The upstream service refused the call." };
     write({ method: "error", params: { threadId, turnId, willRetry: false, error } });
     return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
   }
@@ -202,6 +202,8 @@ const callNext = (turn) => {
 };
 const EMPTY_NOTE = "ended with no text and no step";
 const decide = (text, model) => {
+  const refusal = [...text.matchAll(/--- collaborator message ---\\nTEAMMATE-REFUSED (.+)/g)].at(-1);
+  if (refusal) return { kind: "refused", calls: [], empty: false, fail: true, error: JSON.parse(refusal[1]), reply: "" };
   if (text.includes(${JSON.stringify(THREAD_TITLE_MARKER)})) return { kind: "title", calls: [], empty: false, reply: '{"title":"Work"}' };
   const wake = /WAIT-CHECK mode:([a-z-]+)/.exec(text);
   if (wake) {
@@ -1739,6 +1741,46 @@ try {
     assert.doesNotMatch(result.text, /The user must fix the cause/u);
     return { request: request?.status, text: result.text };
   });
+
+  const flagged = "This content was flagged for possible cybersecurity risk.";
+  for (const [name, error, blocked] of [
+    ["a safety block", { message: flagged, codexErrorInfo: "cyberPolicy" }, true],
+    ["a content-blocked reply", { message: "[400]: content-blocked" }, true],
+    ["a stop of the whole chat", { message: flagged, codexErrorInfo: "misalignmentPolicyViolation" }, false],
+    [
+      "a refused compaction",
+      { message: `Error running remote compact task: ${flagged}`, codexErrorInfo: "cyberPolicy" },
+      false,
+    ],
+    ["another refusal", { message: "The upstream service refused the call." }, false],
+  ] as const) {
+    for (const expectsReply of [true, false]) {
+      await check(`the note for ${name} (${expectsReply ? "request" : "handoff"})`, async () => {
+        const before = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+        await runCauseEffect(
+          agents.sendMessage({
+            agentId: lead.id,
+            text: `Ask the team. ${calls({
+              tool: "send_message",
+              arguments: {
+                recipientAgentIds: [alpha.id],
+                text: `TEAMMATE-REFUSED ${JSON.stringify(error)}`,
+                expectsReply,
+              },
+            })}`,
+          }),
+        );
+        const result = await waitFor("the failure note to end", () => {
+          const found = newResults(lead.id, before)[0];
+          return found && ended(found.status) ? found : null;
+        });
+        await waitFor("the lead to be idle", () => agents.listQueue(lead.id).deliveries.every((d) => ended(d.status)));
+        assert.equal(/Do not send it again unchanged/u.test(result.text), blocked, result.text);
+        assert.equal(/The user must fix the cause/u.test(result.text), !blocked, result.text);
+        return { text: result.text };
+      });
+    }
+  }
 
   for (const [mode, reason] of [
     ["text", BLOCK],

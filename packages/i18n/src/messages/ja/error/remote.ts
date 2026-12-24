@@ -253,6 +253,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot はサーバーを読み込めませんでした。もう一度お試しください。",
   "error.remote.localServerNotStarted":
     "このコンピューターのサーバーが起動しませんでした。もう一度お試しください。起動しない場合は、このコンピューターで OpenBot を再起動してください。",
+  "error.remote.localServerDatabaseDamaged":
+    "このサーバーのデータが破損しているため、サーバーを起動できません。OpenBot はデータを変更も削除もしていません。ほかのサーバーは引き続き使えます。ヘルプ > 問題を報告 を選んでサポートを受けてください。",
   "error.remote.restoreConflict":
     "一部のサーバーファイルが存在しないか、変更されています。OpenBot はサーバーを安全に復元できません。",
   "error.remote.localServerShared":

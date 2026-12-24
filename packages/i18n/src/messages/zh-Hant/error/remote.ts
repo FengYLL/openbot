@@ -226,6 +226,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot 無法載入該伺服器。請重試。",
   "error.remote.localServerNotStarted":
     "這台電腦上的伺服器沒有啟動。請重試。如果仍未啟動，請在這台電腦上重新啟動 OpenBot。",
+  "error.remote.localServerDatabaseDamaged":
+    "此伺服器的資料已損壞，因此伺服器無法啟動。OpenBot 沒有更改或刪除這些資料。你的其他伺服器仍可正常使用。請選擇 幫助 > 回饋問題 取得幫助。",
   "error.remote.restoreConflict": "部分伺服器檔案已丟失或更改。OpenBot 無法安全地恢復此伺服器。",
   "error.remote.localServerShared": "另一個帳號正在使用這個本機工作區。OpenBot 無法透過目前帳號刪除它。",
   "error.remote.localServerCleanupPending": "OpenBot 未能移動所有伺服器檔案。下次啟動時將重試。",

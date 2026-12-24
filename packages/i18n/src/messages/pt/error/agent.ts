@@ -254,6 +254,8 @@ export const messages = {
     "O Claude não consegue usar um sandbox neste computador, por isso o acesso Somente o espaço de trabalho não funciona com ele. Escolha Acesso completo ou outro provedor nas configurações do agente.",
   "error.agent.claudeSandboxBlocked":
     "O acesso Somente o espaço de trabalho precisa do sandbox do Claude, que o Claude não consegue iniciar neste computador, então os comandos do agente falham. Escolha Acesso completo ou outro provedor nas configurações do agente.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Um comando não conseguiu se conectar a outro computador. No acesso Somente o espaço de trabalho, o sandbox do Claude não deixa os comandos se conectarem diretamente a outros computadores, por exemplo com ssh ou a um banco de dados. Para permitir essas conexões, escolha Acesso completo ou outro provedor nas configurações do agente.",
   "error.agent.claudeModelRestricted": "Sua organização não permite {requested}, então o Claude usa {effective}.",
   "error.agent.claudeSkillsBlocked":
     "As definições do Claude da sua organização não permitem que este agente use as suas habilidades neste computador. O agente ainda pode conversar e usar as outras ferramentas.",

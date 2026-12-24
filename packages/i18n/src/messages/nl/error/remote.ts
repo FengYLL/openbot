@@ -252,6 +252,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot kon de server niet laden. Probeer het opnieuw.",
   "error.remote.localServerNotStarted":
     "De server op deze computer is niet gestart. Probeer het opnieuw. Start hij niet, start OpenBot dan opnieuw op deze computer.",
+  "error.remote.localServerDatabaseDamaged":
+    "De gegevens van deze server zijn beschadigd, dus de server kan niet starten. OpenBot heeft de gegevens niet gewijzigd of verwijderd. Je andere servers werken nog. Kies Help > Meld een probleem om hulp te krijgen.",
   "error.remote.restoreConflict":
     "Sommige serverbestanden ontbreken of zijn gewijzigd. OpenBot kan de server niet veilig herstellen.",
   "error.remote.localServerShared":

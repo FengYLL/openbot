@@ -172,6 +172,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Это подключение не поддерживает серверы на этом компьютере.",
   "error.team.routineResultsUnsupported": "Это подключение не поддерживает места отправки рутин.",
   "error.team.agentSkillLimitUnsupported": "Это подключение не поддерживает лимит навыков агентов.",
+  "error.team.newAgentSkillsUnsupported": "Это подключение не поддерживает навыки для новых агентов.",
   "error.team.agentMemoryLimitUnsupported": "Это подключение не поддерживает лимит памяти агентов.",
   "error.team.retentionUnsupported": "Это подключение не поддерживает настройки хранения данных.",
   "error.team.agentMemoryArchiveUnsupported": "Этот сервер не может архивировать записи памяти. Обновите сервер.",

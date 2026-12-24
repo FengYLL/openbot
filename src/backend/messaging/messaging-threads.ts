@@ -154,6 +154,11 @@ export interface MessagingOutbound {
     limit: number,
     filter: HistoryFilter,
   ): Effect.Effect<{ history: MessagingHistory } | { error: string }>;
+  files(
+    connectionId: string,
+    placeId: string,
+    messageId: string,
+  ): Effect.Effect<{ history: MessagingHistory } | { error: string }>;
   post(
     connectionId: string,
     target: MessageTarget,
@@ -282,6 +287,8 @@ const AUTHOR_QUEUE_LIMIT = 2;
 const EMPTY_MESSAGE_TEXT = "(The message has no text.)";
 const CONTEXT_TIMEOUT_MS = 5_000;
 const HISTORY_TIMEOUT_MS = 15_000;
+const FILES_TIMEOUT_MS = 120_000;
+const FILES_NO_ANSWER = "The files did not arrive in time. Try again in a few minutes.";
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
 const POST_CHANGE_NO_ANSWER =
   "Discord did not answer in time. The change can be applied already: check the post before you try again.";
@@ -548,6 +555,8 @@ export class MessagingThreads {
       );
       return "error" in changed ? openBotToolFailure(changed.error) : openBotToolResult(changed);
     }
+    if (call.tool === "messaging_history" && call.filesOf !== null)
+      return yield* this.#messageFiles(record.connectionId, call.place, call.filesOf);
     if (call.tool === "messaging_history") {
       const read = yield* outbound.history(record.connectionId, call.place, call.limit, call.filter).pipe(
         Effect.timeout(HISTORY_TIMEOUT_MS),
@@ -722,6 +731,8 @@ export class MessagingThreads {
           ? openBotToolResult({ accepted: true })
           : openBotToolResult({ accepted: false, reason: "No saved fact of this workspace has that memoryId." });
       case "messaging_history": {
+        if (call.filesOf !== null)
+          return yield* this.#messageFiles(link.connectionId, link.platformChannelId, call.filesOf);
         const source = this.#historySource;
         const history = source
           ? yield* source(link, call.scope, call.limit, call.filter).pipe(
@@ -735,6 +746,20 @@ export class MessagingThreads {
         return historyResult(history.value, call.scope);
       }
     }
+  });
+
+  readonly #messageFiles = Effect.fn("MessagingThreads.messageFiles")(function* (
+    this: MessagingThreads,
+    connectionId: string,
+    placeId: string,
+    messageId: string,
+  ): Effect.fn.Return<OpenBotToolResponse> {
+    if (!this.#outbound) return openBotToolFailure(MESSAGING_NOT_RUNNING);
+    const read = yield* this.#outbound.files(connectionId, placeId, messageId).pipe(
+      Effect.timeout(FILES_TIMEOUT_MS),
+      Effect.catch(() => Effect.succeed({ error: FILES_NO_ANSWER })),
+    );
+    return "error" in read ? openBotToolFailure(read.error) : historyResult(read.history, "channel");
   });
 
   readonly receive = Effect.fn("MessagingThreads.receive")(function* (

@@ -1,8 +1,49 @@
 [
   {
+    "version": "0.96.1",
+    "date": "2026-12-24",
+    "notices": [
+      "Perbarui server yang Anda ikuti ke versi 0.96.1 untuk menggunakan fitur dan perbaikan server baru.",
+      "Masuk lagi ke Mistral di setiap Mac yang menjalankan agen Mistral. Setelah itu, agen dengan “Hanya ruang kerja” tetap masuk."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gunakan utas dalam saluran. Pilih “Utas baru” di menu saluran. Agen dapat bekerja di beberapa utas pada waktu yang sama, dan setiap utas menyimpan pesannya sendiri.",
+          "Lihat apa yang disimpan agen Anda di tabelnya. Buka Tabel dari Lainnya di bilah kiri untuk mencari, mengurutkan dan memfilter catatan, atau mengekspornya sebagai file CSV.",
+          "Pilih model untuk setiap rutinitas agen. Buka rutinitas dan gunakan “Model”.",
+          "Mulai percakapan suara dalam utas. Tombol suara ada di kotak pesan utas setelah pesan pertama.",
+          "Jalankan langkah agen alur kerja di utasnya sendiri. Pilih langkah lalu klik “Jalankan di utas terpisah”. Anda kemudian dapat menulis ke agen di obrolan utama selagi langkah itu berjalan.",
+          "Hapus file unduhan penyedia di server yang Anda ikuti untuk membebaskan ruang disk. Matikan penyedia di Pengaturan server > Penyedia, lalu pilih “Hapus”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Obrolan panjang dan saluran yang ramai kini lebih cepat. OpenBot juga memakai lebih sedikit memori.",
+          "Muse kini bernama Muse Code, nama yang digunakan Meta. Saat Anda menghubungkannya, OpenBot menampilkan paket atau kunci Meta yang Anda perlukan.",
+          "Percakapan suara di obrolan utama berakhir saat Anda membuka utas di tempat obrolan itu. Sebelumnya, OpenBot terus mengirim kata-kata Anda ke obrolan utama."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Jendela OpenBot tidak lagi berhenti dan dimuat ulang berkali-kali. Ini dapat terjadi sejak versi 0.93.0.",
+          "Di Mac, OpenBot tidak lagi berhenti merespons saat agen memilih opsi dalam daftar di situs web.",
+          "Saat pesan tidak terkirim, tombol X memindahkan teks dan file-nya kembali ke kotak pesan. Sebelumnya, keduanya dihapus.",
+          "Agen juga menemukan bagian yang lebih lama dari obrolan panjang. Sebelumnya, agen bisa mengatakan bahwa Anda tidak pernah membahas suatu topik.",
+          "Server terhubung kembali sekitar satu menit setelah internetnya kembali. Sebelumnya, ini bisa memakan waktu 10 menit.",
+          "Dalam panggilan suara langsung Gemini, Anda mendengar jawaban lengkap saat agen menyelesaikan pekerjaan. Sebelumnya, Anda hanya bisa mendengar jawaban yang belum selesai.",
+          "Pemilik dapat memilih siapa yang bisa mengendalikan komputer setiap server. Buka Pengaturan server > Desktop jarak jauh."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.96.0",
     "date": "2026-12-24",
-    "notices": ["Perbarui server yang Anda ikuti ke versi 0.96.0 untuk menggunakan fitur dan perbaikan server baru."],
+    "notices": [],
     "groups": [
       {
         "type": "added",

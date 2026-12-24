@@ -87,6 +87,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "Menambahkan keahlian",
   "mobile.marketplace.skill.chooseAgents": "Pilih agen",
   "mobile.marketplace.skill.loadFailed": "Gagal memuat keahlian.",
+  "mobile.marketplace.skill.newAgents": "Tambahkan juga ke agen baru",
+  "mobile.marketplace.skill.newAgentsHint": "Agen yang dibuat nanti mendapat keahlian ini.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "Perbarui OpenBot di server ini agar dapat memilih keahlian untuk agen baru dari sini.",
+  "mobile.marketplace.skill.newAgentsFailed": "Tidak dapat menyimpan pilihan untuk agen baru.",
   "mobile.marketplace.skill.addNamed": "Tambahkan {name} ke",
   "mobile.marketplace.skill.addToHint": "Pilih agen yang akan menerima keahlian ini.",
   "mobile.marketplace.skill.hasIt": "Ditambahkan",

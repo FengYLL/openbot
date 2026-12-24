@@ -734,6 +734,7 @@ export const messages = {
   "marketplace.skills.github.openName": "فتح {repository} على GitHub",
   "marketplace.skills.status.notAdded": "غير مضافة",
   "marketplace.skills.status.on": "على {agents}",
+  "marketplace.skills.status.newAgents": "على الوكلاء الجدد",
   "marketplace.skills.agentCount": {
     zero: "لا وكلاء",
     one: "وكيل واحد",
@@ -764,6 +765,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "إضافة إلى الوكلاء",
   "marketplace.skills.onOf": "على {have} من {total}",
   "marketplace.skills.chooseAgents": "{name} موجودة على {agents}. اختر الوكلاء",
+  "marketplace.skills.newAgents.choice": "إضافة إلى الوكلاء الجدد أيضًا",
+  "marketplace.skills.newAgents.title": "الوكلاء الجدد",
+  "marketplace.skills.newAgents.description": "يحصل الوكلاء المُنشَؤون لاحقًا على هذه المهارة",
+  "marketplace.skills.newAgents.inline": "الوكلاء الجدد",
+  "marketplace.skills.newAgents.removeName": "إزالة {name} من الوكلاء الجدد",
   "marketplace.skills.dialog.list": "الوكلاء الذين لديهم {name}",
   "marketplace.skills.dialog.search": {
     zero: "البحث في لا وكلاء",
@@ -863,6 +869,8 @@ export const messages = {
     many: "أُزيلت {name} من {count} وكيلًا.",
     other: "أُزيلت {name} من {count} وكيل.",
   },
+  "marketplace.notice.newAgentsOn": "تُضاف {name} إلى كل وكيل جديد.",
+  "marketplace.notice.newAgentsOff": "لم تعد {name} تُضاف إلى الوكلاء الجدد.",
   "marketplace.error.skillPartial": "لم تتغير {name} على هؤلاء الوكلاء: {agents}. {reason}",
 
   "marketplace.error.openLink": "تعذّر فتح الرابط.",

@@ -86,6 +86,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "Adicionando habilidade",
   "mobile.marketplace.skill.chooseAgents": "Escolher agentes",
   "mobile.marketplace.skill.loadFailed": "Não foi possível carregar a habilidade.",
+  "mobile.marketplace.skill.newAgents": "Adicionar também a agentes novos",
+  "mobile.marketplace.skill.newAgentsHint": "Os agentes criados depois recebem esta habilidade.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "Atualize o OpenBot neste servidor para escolher aqui as habilidades dos agentes novos.",
+  "mobile.marketplace.skill.newAgentsFailed": "Não foi possível salvar a opção para agentes novos.",
   "mobile.marketplace.skill.addNamed": "Adicionar {name} a",
   "mobile.marketplace.skill.addToHint": "Selecione os agentes que recebem esta habilidade.",
   "mobile.marketplace.skill.hasIt": "Adicionada",

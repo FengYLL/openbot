@@ -267,6 +267,8 @@ export const messages = {
     "このコンピューターでは Claude がサンドボックスを使えないため、「ワークスペースのみ」は使えません。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
   "error.agent.claudeSandboxBlocked":
     "「ワークスペースのみ」には Claude のサンドボックスが必要ですが、このコンピューターでは Claude がサンドボックスを開始できないため、エージェントのコマンドが失敗します。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "コマンドが別のコンピューターに接続できませんでした。「ワークスペースのみ」では、Claude のサンドボックスにより、コマンドは ssh やデータベースなどで他のコンピューターに直接接続できません。これらの接続を許可するには、エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
   "error.agent.claudeModelRestricted":
     "組織で {requested} が許可されていないため、Claude は {effective} を使用します。",
   "error.agent.claudeSkillsBlocked":

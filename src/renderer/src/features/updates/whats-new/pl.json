@@ -1,8 +1,49 @@
 [
   {
+    "version": "0.96.1",
+    "date": "2026-12-24",
+    "notices": [
+      "Zaktualizuj dołączony serwer do wersji 0.96.1, aby korzystać z nowych funkcji serwera i poprawek.",
+      "Zaloguj się do Mistral jeszcze raz na każdym Macu, na którym działają agenci Mistral. Potem agenci z opcją „Tylko obszar roboczy” pozostaną zalogowani."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Używaj wątków w kanale. Wybierz „Nowy wątek” w menu kanału. Agenci mogą pracować w kilku wątkach naraz, a każdy wątek zachowuje swoje wiadomości.",
+          "Zobacz, co agenci zapisują w swoich tabelach. Otwórz Tabele z menu Więcej na lewym pasku, aby wyszukiwać, sortować i filtrować rekordy albo wyeksportować je do pliku CSV.",
+          "Wybierz model dla każdej rutyny agenta. Otwórz rutynę i użyj pola „Model”.",
+          "Rozpocznij rozmowę głosową w wątku. Przycisk głosowy znajduje się w polu wiadomości wątku po jego pierwszej wiadomości.",
+          "Uruchom krok agenta z przepływu pracy w osobnym wątku. Wybierz krok i kliknij „Uruchamiaj w osobnym wątku”. Potem możesz pisać do agenta w jego czacie głównym, gdy krok działa.",
+          "Usuń pobrane pliki dostawcy na połączonym serwerze, aby zwolnić miejsce na dysku. Wyłącz dostawcę w Ustawienia serwera › Dostawcy i wybierz „Usuń”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Długie czaty i ruchliwe kanały działają szybciej. OpenBot zużywa też mniej pamięci.",
+          "Muse nazywa się teraz Muse Code, pod nazwą, której używa Meta. Gdy go połączysz, OpenBot pokaże, jaki plan lub klucz Meta jest potrzebny.",
+          "Rozmowa głosowa z czatu głównego kończy się, gdy zamiast czatu głównego otworzysz wątek. Wcześniej OpenBot dalej wysyłał Twoje słowa do czatu głównego."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Okno OpenBot nie zatrzymuje się i nie ładuje ponownie raz po raz. Mogło się tak dziać od wersji 0.93.0.",
+          "Na Macu OpenBot nie przestaje odpowiadać, gdy agent wybiera opcję z listy na stronie internetowej.",
+          "Gdy wiadomość nie zostanie wysłana, przycisk X przenosi jej tekst i pliki z powrotem do pola wiadomości. Wcześniej były usuwane.",
+          "Agent znajduje też starsze fragmenty długiego czatu. Wcześniej mógł powiedzieć, że jakiś temat nigdy nie był poruszany.",
+          "Serwer łączy się ponownie około minutę po powrocie internetu. Wcześniej mogło to zająć 10 minut.",
+          "W rozmowie głosowej z Gemini na żywo pełną odpowiedź słychać, gdy agent kończy pracę. Wcześniej można było usłyszeć tylko niedokończoną odpowiedź.",
+          "Właściciel może wybrać, kto może sterować komputerem każdego serwera. Otwórz Ustawienia serwera › Zdalny pulpit."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.96.0",
     "date": "2026-12-24",
-    "notices": ["Zaktualizuj dołączony serwer do wersji 0.96.0, aby korzystać z nowych funkcji serwera i poprawek."],
+    "notices": [],
     "groups": [
       {
         "type": "added",

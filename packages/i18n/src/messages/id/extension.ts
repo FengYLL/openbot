@@ -97,6 +97,7 @@ export const messages = {
     "Agen X Anda tidak akan menerima balasan ini karena ekstensi tidak dapat menggunakan server Anda saat ini. Klik ikon OpenBot untuk melihat alasannya.",
   "extension.x.message.empty": "Baca postingan ini dari X.",
   "extension.x.message.answering": "Postingan yang saya balas di X:",
+  "extension.x.message.unread": "Pesan ini tidak memuat isi postingan yang saya balas di X.",
   "extension.x.message.before": "Sebelumnya dalam percakapan:",
   "extension.x.message.after": "Penulis melanjutkan:",
   "extension.x.message.article": "Artikel:",

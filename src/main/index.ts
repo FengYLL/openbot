@@ -170,7 +170,11 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
-import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
+import {
+  LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE,
+  openLocalServerControl,
+  takeLocalServerChildEnvironment,
+} from "./local-server-child";
 import { LOGO_COLOR_PREFERENCE_FILE, readSavedLogoColor } from "./logo-color-service";
 import { hideMacDockWithoutWindow, setDockIcon } from "./mac-dock";
 import { configureMacGpu } from "./mac-gpu-recovery";
@@ -1310,6 +1314,7 @@ function registerIpcHandlers({
       serverSharedInstructions,
       agentMemoryLimit,
       agentSkillLimit,
+      skills,
       retention,
       memoryReview,
       skillLearning,
@@ -2521,6 +2526,7 @@ if (!hasSingleInstanceLock) {
             : translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
         );
       }
+      if (localServerChild && damagedDatabase) startHaltExitCode = LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE;
       app.quit();
     });
 }

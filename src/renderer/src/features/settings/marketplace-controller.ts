@@ -135,6 +135,7 @@ export interface MarketplaceControllerProps {
   xApp?: boolean | undefined;
   githubSkills?: boolean | undefined;
   skillLibrary?: boolean | undefined;
+  newAgentSkills?: boolean | undefined;
   onRunPluginPrompt?: ((agentId: string, prompt: MarketplacePluginPrompt) => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   calls?: MarketplaceCalls | undefined;
@@ -251,6 +252,7 @@ export function createMarketplaceController(
   const activeAgentId = createMemo(() => props.activeAgentId);
   const hostServerId = createMemo(() => props.hostServerId);
   const libraryAllowed = createMemo(() => props.skillLibrary === true);
+  const newAgentsAllowed = createMemo(() => props.newAgentSkills === true);
   const mcpSignInRequest = createMemo(() => props.mcpSignInRequest ?? null);
 
   const [error, setErrorText] = createSignal<string | null>(null);
@@ -490,6 +492,47 @@ export function createMarketplaceController(
       libraryDeletes -= 1;
       for (const agentId of holders) void readInstalled(agentId);
       void readLibrary();
+      void readNewAgentSkills();
+    }
+  }
+
+  const [newAgentSkills, setNewAgentSkills] = createSignal<readonly string[] | undefined>(undefined);
+  let newAgentReads = 0;
+  const newAgentCalls = () => {
+    const current = skillCalls();
+    return newAgentsAllowed() && current.newAgentSkills && current.setNewAgentSkill
+      ? { read: current.newAgentSkills, set: current.setNewAgentSkill }
+      : undefined;
+  };
+
+  async function readNewAgentSkills() {
+    const current = untrack(newAgentCalls);
+    if (!current) return;
+    const request = ++newAgentReads;
+    try {
+      const { skillIds } = await current.read();
+      if (newAgentReads === request) setNewAgentSkills(skillIds);
+    } catch (cause) {
+      if (newAgentReads === request) setError(marketplaceErrorMessage(cause), cause);
+    }
+  }
+
+  async function setNewAgentSkill(skill: MarketplaceSkillRef, on: boolean) {
+    const current = untrack(newAgentCalls);
+    if (!current) return;
+    const request = ++newAgentReads;
+    setError(null);
+    try {
+      const { skillIds } = await current.set({ skillId: skill.id, enabled: on });
+      if (newAgentReads === request) setNewAgentSkills(skillIds);
+      const text = currentText().t(on ? "marketplace.notice.newAgentsOn" : "marketplace.notice.newAgentsOff", {
+        name: skill.name,
+      });
+      setNotice(text);
+      toast(text);
+    } catch (cause) {
+      void readNewAgentSkills();
+      reportSkillFailure(marketplaceErrorMessage(cause), cause);
     }
   }
 
@@ -502,6 +545,7 @@ export function createMarketplaceController(
       void readLimit();
     });
     void readLibrary();
+    void readNewAgentSkills();
   }
 
   let skillHost = untrack(() => props.hostServerId);
@@ -517,6 +561,8 @@ export function createMarketplaceController(
         });
         libraryReads += 1;
         setLibrary(undefined);
+        newAgentReads += 1;
+        setNewAgentSkills(undefined);
         limitReads += 1;
         setSkillLimit(null);
       }
@@ -1978,6 +2024,12 @@ export function createMarketplaceController(
     },
     get librarySkills() {
       return libraryCalls() ? library : undefined;
+    },
+    get newAgentSkills() {
+      return newAgentCalls() ? newAgentSkills : undefined;
+    },
+    get setNewAgentSkill() {
+      return newAgentCalls() ? setNewAgentSkill : undefined;
     },
     get deleteLibrarySkills() {
       return libraryCalls() ? deleteLibrarySkills : undefined;

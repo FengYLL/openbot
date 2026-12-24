@@ -139,6 +139,7 @@ import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
+import { AGENT_THREADS_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
 import {
@@ -258,6 +259,7 @@ import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
+import { NEW_AGENT_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/new-agent-skills-v1";
 import {
   NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
   NOTIFICATION_RULES_CAPABILITY,
@@ -416,6 +418,7 @@ import {
   getHostMcpAccess,
   getHostMediaApprovalCredits,
   getHostMemoryReview,
+  getHostNewAgentSkills,
   getHostPersonality,
   getHostReleaseStatus,
   getHostRemoteChatContent,
@@ -505,6 +508,7 @@ import {
   setHostMcpAccess,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
+  setHostNewAgentSkill,
   setNotificationDefaults as setHostNotificationDefaults,
   setNotificationException as setHostNotificationException,
   setHostPersonality,
@@ -561,6 +565,7 @@ import {
   applyAgentImport,
   applyInstanceTransfer,
   archiveAgentMemory,
+  archiveAgentThreads,
   branchAgentThread,
   clearAgentContext,
   deleteAgentThread,
@@ -707,6 +712,7 @@ type HostRequestActions = Pick<
   | "sendAgentTaskMessage"
   | "stopRoutineRun"
   | "controlAgentTask"
+  | "archiveAgentThreads"
   | "renameAgentThread"
   | "deleteAgentThread"
   | "branchAgentThread"
@@ -803,6 +809,8 @@ type HostRequestActions = Pick<
   | "setAgentMemoryLimit"
   | "loadAgentSkillLimit"
   | "setAgentSkillLimit"
+  | "loadNewAgentSkills"
+  | "setNewAgentSkill"
   | "loadMediaApprovalCredits"
   | "setMediaApprovalCredits"
   | "loadGoogleAppsUsage"
@@ -1075,6 +1083,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canUseAttentionQueue: (serverId) => has(serverId, ATTENTION_QUEUE_CAPABILITY),
     canRunQueuedMessageAsTask: (serverId) =>
       has(serverId, AGENT_QUEUE_TASK_CAPABILITY) && has(serverId, AGENT_TASKS_CAPABILITY),
+    canArchiveThreads: (serverId) => has(serverId, AGENT_THREADS_ARCHIVE_CAPABILITY),
     canEditThreads: (serverId) => has(serverId, AGENT_THREADS_CAPABILITY),
     canReadThreads: (serverId) => has(serverId, AGENT_THREAD_READS_CAPABILITY),
     canReadThreadUnread: (serverId) =>
@@ -1316,6 +1325,8 @@ export function createHostRequestActions({
     capabilityApi(serverId, AGENT_MEMORY_LIMIT_CAPABILITY, "mobile.server.settings.memoryLimitUnsupported");
   const skillLimitAdmin = (serverId: string) =>
     capabilityApi(serverId, AGENT_SKILL_LIMIT_CAPABILITY, "mobile.server.settings.skillLimitUnsupported");
+  const newAgentSkillsAdmin = (serverId: string) =>
+    capabilityApi(serverId, NEW_AGENT_SKILLS_CAPABILITY, "mobile.marketplace.skill.newAgentsUnsupported");
   const mediaApprovalCreditsAdmin = (serverId: string) =>
     capabilityApi(
       serverId,
@@ -1449,6 +1460,9 @@ export function createHostRequestActions({
     loadAgentSkillLimit: async (serverId) => runTeamRequest(getHostAgentSkillLimit(skillLimitAdmin(serverId))),
     setAgentSkillLimit: async (limit, serverId) =>
       runTeamRequest(setHostAgentSkillLimit(skillLimitAdmin(serverId), limit)),
+    loadNewAgentSkills: async (serverId) => runTeamRequest(getHostNewAgentSkills(newAgentSkillsAdmin(serverId))),
+    setNewAgentSkill: async (input, serverId) =>
+      runTeamRequest(setHostNewAgentSkill(newAgentSkillsAdmin(serverId), input)),
     loadMediaApprovalCredits: async (serverId) =>
       runTeamRequest(getHostMediaApprovalCredits(mediaApprovalCreditsAdmin(serverId))),
     setMediaApprovalCredits: async (update, serverId) =>
@@ -2170,6 +2184,13 @@ export function createHostRequestActions({
       ),
     controlAgentTask: async (action, input, serverId) =>
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
+    archiveAgentThreads: async (input, serverId) =>
+      runTeamRequest(
+        archiveAgentThreads(
+          capabilityApi(serverId, AGENT_THREADS_ARCHIVE_CAPABILITY, "mobile.chat.threads.unsupported"),
+          input,
+        ),
+      ),
     renameAgentThread: async (input, serverId) => runTeamRequest(renameAgentThread(threadsApi(serverId), input)),
     deleteAgentThread: async (input, serverId) => runTeamRequest(deleteAgentThread(threadsApi(serverId), input)),
     branchAgentThread: async (input, serverId) => runTeamRequest(branchAgentThread(threadBranchesApi(serverId), input)),

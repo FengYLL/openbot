@@ -79,6 +79,7 @@ import { isGeneratedAgentId, isUuidV4, legacyAgentId } from "@openbot/contracts/
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Result, Semaphore, Stream } from "effect";
+import { isPreviewOf, previewText } from "./agent/preview-text";
 import { ProfileCreationRecovery } from "./agent/profile-creation-recovery";
 import { StudioHistory } from "./agent/studio-history";
 import { isEmptyStoredFile, isHeldTargetError, parseStoredJson, writeFileAtomically } from "./atomic-json-file";
@@ -147,7 +148,6 @@ const LEGACY_AVATAR_COLORS = [
   "gray",
 ] as const;
 
-const AGENT_PREVIEW_MAX_LENGTH = 180;
 const DEFAULT_AGENT_MODEL: AgentModelId = "gpt-6.3-astra";
 export const DEFAULT_AGENT_PROVIDER: AgentProviderId = "codex";
 const DEFAULT_REASONING_EFFORT: AgentReasoningEffort = "low";
@@ -246,10 +246,6 @@ function ensureWorkspaceDirectory(record: StoredAgent) {
 
 function prepareWorkspace(agent: StoredAgent) {
   return ensureWorkspaceDirectory(agent).pipe(Effect.map((): AgentSummary => ({ ...agent })));
-}
-
-export function previewText(text: string) {
-  return text.slice(0, AGENT_PREVIEW_MAX_LENGTH);
 }
 
 export class AgentStore {
@@ -1569,7 +1565,7 @@ export class AgentStore {
 
   stagePreview(id: string, replacement: string, expected?: string): (() => void) | undefined {
     const agent = this.#requireAgent(id);
-    if (expected !== undefined && agent.preview !== previewText(expected)) return;
+    if (expected !== undefined && !isPreviewOf(agent.preview, expected)) return;
     const preview = previewText(replacement);
     if (preview === agent.preview) return;
     const agents = this.#state.agents.map((item) => (item === agent ? { ...agent, preview } : item));

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
@@ -6,13 +5,13 @@ import { createOpenBotLogger } from "@openbot/logging";
 import type { WAMessage } from "@openbot/whatsapp/baileys";
 import type { AuthoredEntry, MessagingHistoryStore } from "../messaging-history-store";
 import type { ContextEntry, HistoryFilter, InboundFile } from "../messaging-types";
+import { SAVED_FILES_MAX_BYTES, savedFileName } from "../saved-files";
 import { downloadWhatsAppMedia } from "./whatsapp-media";
 import type { WhatsAppSession } from "./whatsapp-session";
 
 const logger = createOpenBotLogger("whatsapp");
 
 export const WHATSAPP_HISTORY_KEEP_MS = 90 * 24 * 60 * 60_000;
-const WHATSAPP_FILES_MAX_BYTES = 2 * 1024 ** 3;
 const DOWNLOAD_DEADLINE_MS = 10 * 60_000;
 const TOO_LARGE_NOTE = `not saved: larger than the ${ATTACHMENT_LIMITS.fileBytes / 1024 ** 2} MB limit`;
 const FAILED_NOTE = "not saved: the download failed; the sender can send it again";
@@ -111,7 +110,7 @@ export class WhatsAppArchive {
 
   async #download(chatJid: string, messageId: string, file: InboundFile, media: WAMessage): Promise<void> {
     if (this.#closed.signal.aborted) return;
-    const path = join(this.#folder, savedName(file));
+    const path = join(this.#folder, savedFileName(file.id, file.name));
     const part = `${path}.part`;
     let size: number;
     try {
@@ -141,7 +140,7 @@ export class WhatsAppArchive {
       this.#delete(path);
       return;
     }
-    for (const old of this.#write(() => this.#store.trimFiles(this.connectionId, WHATSAPP_FILES_MAX_BYTES)) ?? [])
+    for (const old of this.#write(() => this.#store.trimFiles(this.connectionId, SAVED_FILES_MAX_BYTES)) ?? [])
       this.#delete(old);
   }
 
@@ -176,13 +175,4 @@ export class WhatsAppArchive {
 
 function fits(file: InboundFile): boolean {
   return file.size <= ATTACHMENT_LIMITS.fileBytes;
-}
-
-function savedName(file: InboundFile): string {
-  const hash = createHash("sha256").update(file.id).digest("hex").slice(0, 16);
-  const name = file.name
-    .replace(/[^\p{L}\p{N}._-]+/gu, "_")
-    .replace(/^[._]+/u, "")
-    .slice(-100);
-  return `${hash}-${name || "file"}`;
 }

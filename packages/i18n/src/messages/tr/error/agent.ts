@@ -249,6 +249,8 @@ export const messages = {
     "Claude bu bilgisayarda korumalı alan kullanamıyor, bu yüzden “Yalnızca çalışma alanı” onunla çalışmaz. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeSandboxBlocked":
     "“Yalnızca çalışma alanı” Claude korumalı alanına ihtiyaç duyar, ancak Claude bu bilgisayarda onu başlatamıyor, bu yüzden ajanın komutları başarısız oluyor. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Bir komut başka bir bilgisayara bağlanamadı. “Yalnızca çalışma alanı” modunda Claude korumalı alanı, komutların diğer bilgisayarlara doğrudan bağlanmasına izin vermez; örneğin ssh ile veya bir veritabanına. Bu bağlantılara izin vermek için ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeModelRestricted":
     "Kuruluşunuz {requested} modeline izin vermiyor, bu yüzden Claude {effective} kullanıyor.",
   "error.agent.claudeSkillsBlocked":

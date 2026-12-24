@@ -24,6 +24,7 @@ import { isTransportFailure } from "../hosted-site-service";
 import {
   formatLocalServerCommand,
   LOCAL_SERVER_CONTROL_FD,
+  LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE,
   LOCAL_SERVER_ENVIRONMENT,
   LOCAL_SERVER_MEMBERS_REQUEST,
   LOCAL_SERVER_OWNER_USERNAME,
@@ -151,6 +152,10 @@ function controlPipe(child: ChildProcess, platform: NodeJS.Platform): Writable |
 
 function startFailure(): LocalServerFailure {
   return new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerNotStarted")) });
+}
+
+function damagedDatabaseFailure(): LocalServerFailure {
+  return new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerDatabaseDamaged")) });
 }
 
 interface RunningChild {
@@ -368,6 +373,7 @@ export class LocalServers {
   readonly #scope = Scope.makeUnsafe("parallel");
   readonly #running = new Map<string, RunningChild>();
   readonly #exits = new Map<string, number[]>();
+  readonly #damagedDatabases = new Set<string>();
   readonly #restartPending = new Set<string>();
   readonly #deleting = new Set<string>();
   readonly #starts = new Map<string, Deferred.Deferred<ServerSummary, LocalServerFailure>>();
@@ -501,7 +507,10 @@ export class LocalServers {
   ): Effect.fn.Return<ServerSummary | null, LocalServerFailure> {
     const entry = this.#registry.findByServerId(serverId);
     if (!entry) return null;
-    if (!this.#running.has(entry.id)) this.#exits.delete(entry.id);
+    if (!this.#running.has(entry.id)) {
+      this.#exits.delete(entry.id);
+      yield* this.#clearDamagedDatabase(entry);
+    }
     return yield* this.#startIfStopped(entry);
   });
 
@@ -545,6 +554,7 @@ export class LocalServers {
     const entry = yield* this.#entry(serverId);
     yield* this.#stopChild(entry);
     this.#exits.delete(entry.id);
+    yield* this.#clearDamagedDatabase(entry);
     yield* this.#start(entry);
   });
 
@@ -917,7 +927,9 @@ export class LocalServers {
       Deferred.doneUnsafe(ready, Exit.fail(startFailure()));
     });
     child.once("exit", (code, signal) => {
-      Deferred.doneUnsafe(ready, Exit.fail(startFailure()));
+      const damagedDatabase = code === LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE;
+      if (damagedDatabase) this.#damagedDatabases.add(entry.id);
+      Deferred.doneUnsafe(ready, Exit.fail(damagedDatabase ? damagedDatabaseFailure() : startFailure()));
       this.#exited(entry, running, code, signal);
     });
 
@@ -979,8 +991,18 @@ export class LocalServers {
     this.#options.log.warn(`A server on this computer stopped (code ${code ?? "none"}, signal ${signal ?? "none"}).`);
     const serverId = this.#registry.find(entry.id)?.serverId;
     if (serverId)
-      this.#background(this.#options.remoteServers.detachLocalServer(serverId, false).pipe(toLocalServerFailure));
+      this.#background(
+        this.#options.remoteServers
+          .detachLocalServer(serverId, false, this.#damagedDatabases.has(entry.id))
+          .pipe(toLocalServerFailure),
+      );
     this.#scheduleRestart(entry);
+  }
+
+  #clearDamagedDatabase(entry: StoredLocalServer): Effect.Effect<void, LocalServerFailure> {
+    const serverId = this.#registry.find(entry.id)?.serverId;
+    if (!this.#damagedDatabases.delete(entry.id) || !serverId) return Effect.void;
+    return this.#options.remoteServers.detachLocalServer(serverId, false).pipe(toLocalServerFailure);
   }
 
   #startInBackground(entry: StoredLocalServer): void {
@@ -990,7 +1012,13 @@ export class LocalServers {
   }
 
   #scheduleRestart(entry: StoredLocalServer): void {
-    if (this.#stopped || this.#deleting.has(entry.id) || this.#restartPending.has(entry.id)) return;
+    if (
+      this.#stopped ||
+      this.#deleting.has(entry.id) ||
+      this.#restartPending.has(entry.id) ||
+      this.#damagedDatabases.has(entry.id)
+    )
+      return;
     const now = Date.now();
     const exits = (this.#exits.get(entry.id) ?? []).filter((time) => now - time < RESTART_WINDOW_MS);
     exits.push(now);
@@ -1071,7 +1099,9 @@ export class LocalServers {
     if (only && this.#running.has(entry.id)) return;
     const serverId = this.#registry.find(entry.id)?.serverId;
     if (serverId)
-      yield* this.#options.remoteServers.detachLocalServer(serverId, false).pipe(Effect.catch(() => Effect.void));
+      yield* this.#options.remoteServers
+        .detachLocalServer(serverId, false, this.#damagedDatabases.has(entry.id))
+        .pipe(Effect.catch(() => Effect.void));
   });
 
   readonly #forget = Effect.fn("LocalServers.forget")(
@@ -1081,6 +1111,7 @@ export class LocalServers {
       const serverId = this.#registry.find(entry.id)?.serverId ?? null;
       yield* this.#registry.remove(entry.id, serverId).pipe(toLocalServerFailure);
       this.#exits.delete(entry.id);
+      this.#damagedDatabases.delete(entry.id);
       this.#ready.delete(entry.id);
       if (serverId) yield* this.#options.remoteServers.detachLocalServer(serverId, true).pipe(toLocalServerFailure);
       this.#announce();

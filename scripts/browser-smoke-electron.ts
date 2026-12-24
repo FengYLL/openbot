@@ -213,9 +213,10 @@ const server = createServer((request, response) => {
   if (url.pathname === "/select-options-change") {
     const labels = (url.searchParams.get("labels") ?? "").split(",");
     const multiple = url.searchParams.has("multiple");
+    const listBox = url.searchParams.has("list-box");
     response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(`<label>Color <select id="color"${multiple ? ' multiple size="6"' : ""}>${labels
-      .map((label, index) => `<option value="${index === 0 ? "" : label.toLowerCase()}">${label}</option>`)
+    response.end(`<label>Color <select id="color"${multiple ? " multiple" : ""}${multiple || listBox ? ' size="6"' : ""}>${labels
+      .map((label, index) => `<option value="${index === 0 ? "" : label.toLowerCase() || "none"}">${label}</option>`)
       .join("")}</select></label>
       <script>
         const select = document.querySelector('#color');
@@ -3693,12 +3694,18 @@ async function runSelectOptionChanges(browser: BrowserHost, origin: string): Pro
     { reaction: "mark-value", labels: shared, values: ["red"], selected: "Red", error: null },
     { reaction: "reset", labels: distinct, values: ["red"], selected: "Blue", error: "expected 0, got 2" },
     { reaction: "remove", labels: distinct, values: ["red", "blue"], selected: "Red,Blue", error: null },
+    { reaction: "keep", labels: "Choose,Red,,Blue", values: ["none"], selected: "", error: null, listBox: true },
   ];
   const outcomes: DynamicRecord[] = [];
   let failed = false;
   try {
-    for (const { reaction, labels, values, selected, error } of cases) {
-      const query = new URLSearchParams({ reaction, labels, ...(values.length > 1 ? { multiple: "" } : {}) });
+    for (const { reaction, labels, values, selected, error, listBox } of cases) {
+      const query = new URLSearchParams({
+        reaction,
+        labels,
+        ...(values.length > 1 ? { multiple: "" } : {}),
+        ...(listBox ? { "list-box": "" } : {}),
+      });
       const { tab, contents } = await openTabWithContents(
         browser,
         `${origin}/select-options-change?${query}`,

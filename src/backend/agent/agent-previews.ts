@@ -5,9 +5,10 @@ import {
   isAgentAnswer,
   withDashboardPageLinkTitles,
 } from "@openbot/contracts/ipc";
-import { type AgentStore, previewText } from "../agent-store";
+import type { AgentStore } from "../agent-store";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { agentNamesById, requestPreview } from "./delivery-content";
+import { isPreviewOf } from "./preview-text";
 import { isNoUpdateAnswer } from "./routine-quiet-runs";
 
 const PREVIEW_SOURCE_MESSAGES = 50;
@@ -37,7 +38,7 @@ export function refreshRenamedAgentPreviews(
     const madePreview = (message: ConversationMessage) =>
       isPreviewMessage(message) &&
       mentionsAgent(message.text, renamed.id) &&
-      [previousNames, SAVED_NAMES].some((shown) => previewText(messagePreview(message, shown)) === preview);
+      [previousNames, SAVED_NAMES].some((shown) => isPreviewOf(preview, messagePreview(message, shown)));
     const loaded = conversation.loadedSnapshot(id);
     const source =
       (loaded?.threadId === threadId ? loaded?.messages.findLast(madePreview) : undefined) ??

@@ -252,6 +252,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "Impossible de modifier le point régulier. Réessayez.",
   "agentSettings.runtime.workspaceNote":
     "« Espace de travail uniquement » limite les écritures à l’espace de travail de cet agent, au dossier partagé et aux dossiers temporaires. La lecture et le réseau restent disponibles.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "« Espace de travail uniquement » limite les écritures à l’espace de travail de cet agent, au dossier partagé et aux dossiers temporaires. La lecture reste disponible, mais les commandes ne peuvent pas se connecter directement à d’autres ordinateurs, par exemple avec ssh ou à une base de données. Pour ces connexions, choisissez « Accès complet ».",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Une commande qui doit écrire à l’extérieur, ou utiliser le GPU sur un Mac, vous demande d’abord. Si vous acceptez, seule cette commande s’exécute hors du bac à sable.",
   "agentSettings.runtime.workspaceEnforcedClaude":

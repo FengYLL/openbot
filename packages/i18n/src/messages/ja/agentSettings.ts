@@ -246,6 +246,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "定期確認を変更できませんでした。もう一度お試しください。",
   "agentSettings.runtime.workspaceNote":
     "「ワークスペースのみ」は、書き込みをこのエージェントのワークスペース、共有フォルダー、一時フォルダーに制限します。読み取りとネットワークは引き続き使用できます。",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "「ワークスペースのみ」は、書き込みをこのエージェントのワークスペース、共有フォルダー、一時フォルダーに制限します。読み取りは引き続き使用できますが、コマンドは ssh やデータベースなどで他のコンピューターに直接接続できません。これらの接続には「フルアクセス」を選んでください。",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "外部に書き込む必要があるコマンドや、Mac で GPU を使うコマンドは、先に確認します。許可すると、そのコマンドだけがサンドボックスの外で実行されます。",
   "agentSettings.runtime.workspaceEnforcedClaude":

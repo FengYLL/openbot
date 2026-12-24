@@ -107,6 +107,11 @@ export const messages = {
   "conversation.threads.toSide": "Otwórz obok czatu",
   "conversation.threads.toChat": "Otwórz w czacie",
   "conversation.threads.archive": "Archiwizuj",
+  "conversation.threads.archiveFinished.title": "Archiwizuj zakończone wątki",
+  "conversation.threads.archiveFinished.day": "Starsze niż 1 dzień",
+  "conversation.threads.archiveFinished.threeDays": "Starsze niż 3 dni",
+  "conversation.threads.archiveFinished.week": "Starsze niż 1 tydzień",
+  "conversation.threads.archiveFinished.all": "Wszystkie zakończone",
   "conversation.threads.archiveCard.done": {
     one: "Zarchiwizowano {count} wątek",
     few: "Zarchiwizowano {count} wątki",

@@ -44,6 +44,32 @@ export const isAgentTaskActive = (task: AgentTask): boolean => task.state === "r
 
 export const taskNeedsYou = (task: AgentTask) => task.state === "idle" && task.outcome !== null;
 
+export const THREAD_ARCHIVE_DAYS = [1, 3, 7, 0] as const;
+export type ThreadArchiveDays = (typeof THREAD_ARCHIVE_DAYS)[number];
+
+export function finishedThreads(
+  tasks: readonly AgentTask[],
+  unreadCount: (task: AgentTask) => number | undefined,
+): AgentTask[] {
+  return tasks.filter(
+    (task) =>
+      task.state === "idle" &&
+      task.outcome !== "failed" &&
+      !task.awaitedReplies?.length &&
+      !task.liveMeeting &&
+      !task.routineId &&
+      unreadCount(task) === 0,
+  );
+}
+
+export function threadsOlderThan<Thread extends { updatedAt: string }>(
+  threads: readonly Thread[],
+  days: ThreadArchiveDays,
+  now: number = Date.now(),
+): Thread[] {
+  return threads.filter((thread) => Date.parse(thread.updatedAt) <= now - days * 86_400_000);
+}
+
 const taskWaits = (task: AgentTask) => task.state === "queued" || (task.state === "idle" && task.outcome === null);
 
 const newestFirst = (a: AgentTask, b: AgentTask) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);

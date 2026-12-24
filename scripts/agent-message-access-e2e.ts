@@ -7,10 +7,12 @@ import { serializeChatTagReference } from "@openbot/contracts/chat-tag-reference
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_PROVIDERS,
+  AGENT_RUNTIME_TEXT_LIMIT,
   CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
   type ConversationMessage,
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
+import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -361,6 +363,87 @@ async function checkPreviewOutsideSnapshot() {
     database.listAgents().find((agent) => agent.id === agentId)?.preview === request &&
       store.get(agentId)?.preview === request,
   );
+}
+
+async function checkLongReplyPreviews() {
+  const newAgent = (name: string) =>
+    runCauseEffect(
+      store.createAgent({ name, description: "Writes long replies.", avatarSeed: name.toLowerCase(), avatarHue: null }),
+    );
+  const { id: agentId } = await newAgent("Writer");
+  const editor = await newAgent("Editor");
+  const threadId = store.ensureThreadIdNow(agentId);
+  const saved = () => database.listAgents().find((agent) => agent.id === agentId)?.preview ?? "";
+  const shown = async (reply: string) => {
+    await runCauseEffect(store.updatePreview(agentId, reply));
+    assert.ok(saved().length <= AGENT_RUNTIME_TEXT_LIMIT);
+    return markdownPreviewText(saved());
+  };
+  const path = "C:\\Users\\someone\\OpenBot\\Agents\\writer\\workspace\\projects\\website\\docs\\AGENTS.md";
+  const intro =
+    "I updated the instructions so the agent runs the checks before each commit and says which check failed.";
+  const link = `[AGENTS.md](${path})`;
+  const arabic = "حدّثت تعليمات الوكيل حتى يشغّل كل الفحوصات قبل كل حفظ ويذكر الفحص الذي فشل. راجع الملف الجديد";
+  pass(
+    "A long reply shows its link, code and bold text without Markdown",
+    (await shown(`${intro} See ${link} for the rule, then run \`bun test\`.`)) ===
+      `${intro} See AGENTS.md for the rule, then run bun test.` &&
+      (await shown(`${arabic} ${link} من فضلك.`)) === `${arabic} AGENTS.md من فضلك.` &&
+      (await shown(`${intro} ${intro.slice(0, 60)} **${intro}**`)) ===
+        `${intro} ${intro.slice(0, 60)} ${intro}`.slice(0, 180) &&
+      (await shown(`See [the page](https://example.com/${"a".repeat(1_200)}) and approve it.`)) ===
+        "See the page and approve it.",
+  );
+  const literal = "Use `<Button>`, `__init__`, `**/*.ts`, `[a](b)` and `$a$ $b$` with https://example.com/a_b_c now.";
+  const literalText = literal.replaceAll("`", "");
+  pass(
+    "Code in a long reply keeps its characters",
+    (await shown(`${literal} ${link} is ready.`)) === `${literalText} AGENTS.md is ready.` &&
+      (await shown(
+        `Use \`https://example.com/users/<id>\`, \`https://*.example.com/*\` and \`www.<name>.com\`. ${intro} ${link}`,
+      )) ===
+        `Use https://example.com/users/<id>, https://*.example.com/* and www.<name>.com. ${intro} ${link}`.slice(
+          0,
+          180,
+        ) &&
+      (await shown(`\`1. one\` is the first line. ${intro} ${link}`)) ===
+        `1. one is the first line. ${intro} AGENTS.md`,
+  );
+  await shown(literal);
+  pass("A short reply is saved as written", saved() === literal);
+  await shown(`![The new page](https://example.com/${"a".repeat(200)}.png)`);
+  pass("A reply with only an image shows the image name", saved() === "The new page");
+
+  const tag = serializeChatTagReference("agent", editor.name, editor.id);
+  const message = (index: number, text: string): ConversationMessage => ({
+    id: `long-reply-${index}`,
+    author: "assistant",
+    text,
+    createdAt: new Date(index * 1000).toISOString(),
+    status: "completed",
+  });
+  const long = message(1, `${tag} ran all the checks. See ${link} for the rule.`);
+  const later = message(2, "The work is complete.");
+  database.persistConversationChanges({
+    agentId,
+    threadId,
+    activeTurnId: null,
+    changedMessages: [long, later],
+    eventType: "conversation.updated",
+  });
+  const saveAsOlderVersion = (text: string) => runCauseEffect(store.updatePreview(agentId, text.slice(0, 180)));
+  await saveAsOlderVersion(long.text);
+  assert.ok(saved().includes("[AGENTS.md]("));
+  await runCauseEffect(agents.updateAgent({ agentId: editor.id, name: "Checker" }));
+  pass(
+    "A rename updates a preview from an older version",
+    markdownPreviewText(saved()) === "@Checker ran all the checks. See AGENTS.md for the rule.",
+  );
+  await saveAsOlderVersion(long.text.replace(editor.name, "Checker"));
+  await Effect.runPromise(
+    agents.deleteConversationMessage({ agentId, messageId: long.id }, { memberId: null, deleteAny: true }),
+  );
+  pass("A deleted message removes its preview from an older version", saved() === later.text);
 }
 
 async function checkDeletedPreviews() {
@@ -1175,6 +1258,7 @@ try {
   await checkTeammateThreads();
   await checkStudioToolsAfterHelpers();
   await checkDeletedPreviews();
+  await checkLongReplyPreviews();
   await checkPreviewOutsideSnapshot();
   await import("./openbot-mcp-remote-e2e");
   const { checkOpenBotMcp } = await import("./openbot-mcp-e2e");

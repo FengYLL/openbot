@@ -754,6 +754,7 @@ export const messages = {
   "marketplace.skills.github.openName": "Открыть {repository} на GitHub",
   "marketplace.skills.status.notAdded": "Не добавлен",
   "marketplace.skills.status.on": "Включён: {agents}",
+  "marketplace.skills.status.newAgents": "У новых агентов",
   "marketplace.skills.agentCount": {
     one: "Агентов: {count}",
     few: "Агентов: {count}",
@@ -780,6 +781,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Добавить агентам",
   "marketplace.skills.onOf": "Включён у {have} из {total}",
   "marketplace.skills.chooseAgents": "«{name}» есть у: {agents}. Выбрать агентов",
+  "marketplace.skills.newAgents.choice": "Добавлять и новым агентам",
+  "marketplace.skills.newAgents.title": "Новые агенты",
+  "marketplace.skills.newAgents.description": "Агенты, созданные позже, получат этот навык",
+  "marketplace.skills.newAgents.inline": "новые агенты",
+  "marketplace.skills.newAgents.removeName": "Удалить «{name}» у новых агентов",
   "marketplace.skills.dialog.list": "Агенты с навыком «{name}»",
   "marketplace.skills.dialog.search": {
     one: "Поиск среди {count} агента",
@@ -860,6 +866,8 @@ export const messages = {
     many: "{name} удалено у {count} агентов.",
     other: "{name} удалено у {count} агента.",
   },
+  "marketplace.notice.newAgentsOn": "Навык «{name}» добавляется каждому новому агенту.",
+  "marketplace.notice.newAgentsOff": "Навык «{name}» больше не добавляется новым агентам.",
   "marketplace.error.skillPartial": "{name} не изменился у этих агентов: {agents}. {reason}",
   "marketplace.error.openLink": "Ссылка не открылась.",
   "marketplace.error.copyLink": "Ссылку не удалось скопировать.",

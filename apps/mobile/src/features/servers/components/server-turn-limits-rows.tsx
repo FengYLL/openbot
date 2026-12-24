@@ -47,7 +47,22 @@ const AGENT_TASK_LIMIT_CHOICES: readonly AgentTaskLimitChoice[] = [
   HOST_AGENT_TASK_LIMIT_MAX,
 ];
 
-const AGENT_LIMIT_CHOICES: readonly AgentLimitChoice[] = ["default", 25, 50, 150, 200, 300, 400, HOST_AGENT_LIMIT_MAX];
+const AGENT_LIMIT_CHOICES: readonly AgentLimitChoice[] = [
+  "default",
+  1,
+  2,
+  3,
+  5,
+  10,
+  15,
+  25,
+  50,
+  150,
+  200,
+  300,
+  400,
+  HOST_AGENT_LIMIT_MAX,
+];
 
 function useServerTurnLimits(serverId: string) {
   const { t, errorMessage, format } = useText();

@@ -24,6 +24,7 @@ import {
   isAgentThreadRequests,
   withAgentThreadRequests,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
+import { AGENT_THREADS_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -31,11 +32,13 @@ import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routi
 import { runTeamEffect } from "@openbot/team-client";
 import {
   agentTaskControl,
+  archiveAgentThreads,
   branchAgentThread,
   cancelQueuedMessage,
   deleteAgentThread,
   listAgentTasks,
   listAgentThreadBranches,
+  listAgentThreadReads,
   listArchivedAgentTasks,
   markAgentThreadRead,
   readAgentTask,
@@ -141,9 +144,11 @@ function webAgentTasksPort(
     stopRoutineRun: (input) => run((host) => stopRoutineRun(host, input)),
     stopTask: (input) => run((host) => agentTaskControl(host, "stop", input)),
     closeTask: (input) => run((host) => agentTaskControl(host, "close", input)),
+    archiveTasks: (input) => run((host) => archiveAgentThreads(host, input)),
     reopenTask: (input) => run((host) => agentTaskControl(host, "reopen", input)),
     renameTask: (input) => run((host) => renameAgentThread(host, input)),
     deleteTask: (input) => run((host) => deleteAgentThread(host, input)),
+    listTaskReads: (agentId) => run((host) => listAgentThreadReads(host, agentId)),
     markTaskRead: (input) => run((host) => markAgentThreadRead(host, input)),
     branchTask: (input) => run((host) => branchAgentThread(host, input)),
     runQueuedMessageAsTask: (input) => run((host) => runQueuedMessageAsAgentTask(host, input)),
@@ -185,6 +190,7 @@ export function createWebAgentThreads(options: {
     pageable: () => workspace.state.capabilities.includes(AGENT_THREAD_PAGES_CAPABILITY),
     aroundReadable: () => workspace.state.capabilities.includes(MESSAGE_PINS_CAPABILITY),
     archivedPageable: () => workspace.state.capabilities.includes(AGENT_ARCHIVED_THREADS_CAPABILITY),
+    archivable: () => workspace.state.capabilities.includes(AGENT_THREADS_ARCHIVE_CAPABILITY),
     queuesListed: queued,
     reloadKey: () => null,
   });

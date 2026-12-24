@@ -9,6 +9,7 @@ import {
   type TelegramInlineKeyboard,
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingAnswerFile } from "../messaging-threads";
@@ -32,7 +33,9 @@ import {
   TelegramCallError,
   type TelegramGateway,
 } from "../messaging-types";
+import type { SavedMessagingFiles } from "../saved-files";
 import { type TelegramChatState, TelegramChats } from "./telegram-chats";
+import { TelegramFileCopies } from "./telegram-file-copies";
 import { escapeHtml, hasTelegramMention, telegramChunks, telegramHtml, telegramPlainText } from "./telegram-render";
 import { TelegramTransport } from "./telegram-transport";
 import {
@@ -42,10 +45,20 @@ import {
   telegramThreadKey,
 } from "./telegram-updates";
 
+const logger = createOpenBotLogger("telegram");
+
 const RATE_LIMIT_RETRIES = 3;
 const RATE_LIMIT_WAIT_LIMIT_S = 60;
 const RATE_LIMIT_NOTICE_S = 5;
 const TOO_LARGE: MessagingUploadSkip = { reason: "too_large", limitBytes: TELEGRAM_FILE_BYTES_LIMIT };
+const COPY_TOO_LARGE = `not saved: larger than the ${TELEGRAM_FILE_BYTES_LIMIT / 1024 ** 2} MB limit for Telegram files`;
+const COPY_OFFLINE = "not saved: OpenBot cannot reach its Telegram service now; try again in a few minutes";
+const COPY_NOT_LINKED = "not saved: this Telegram chat is not linked to this OpenBot server now";
+const COPY_UNFINISHED = "not saved: the download did not finish; try again in a few minutes";
+const COPY_UNWRITABLE =
+  "not saved: OpenBot could not write the file on its computer; tell the user to check the free disk space there";
+const COPY_FAILED =
+  "not saved: Telegram did not give the file; try again, and when it fails again, ask the sender to send it again";
 
 const REACTIONS: Record<StatusReaction, string> = {
   received: "👀",
@@ -68,6 +81,7 @@ class TelegramAdapter implements MessagingAdapter {
   readonly #botId: string;
   readonly #chatId: string;
   readonly #state: TelegramChatState;
+  readonly #copies: TelegramFileCopies | null;
   readonly #rateLimited: (retryAt: string) => void;
   readonly #chatMoved: (migratedTo: string | null) => void;
 
@@ -75,6 +89,7 @@ class TelegramAdapter implements MessagingAdapter {
     ingress: MessagingIngress,
     credentials: TelegramCredentials,
     state: TelegramChatState,
+    copies: TelegramFileCopies | null,
     options: MessagingDriverOptions,
   ) {
     this.#ingress = ingress;
@@ -82,6 +97,7 @@ class TelegramAdapter implements MessagingAdapter {
     this.#botId = credentials.botId;
     this.#chatId = credentials.chatId;
     this.#state = state;
+    this.#copies = copies;
     this.#rateLimited = options.rateLimited;
     this.#chatMoved = (migratedTo) => options.chatMoved?.(migratedTo);
   }
@@ -273,7 +289,42 @@ class TelegramAdapter implements MessagingAdapter {
     limit: number,
     filter?: HistoryFilter,
   ): Effect.Effect<RecentMessages, MessagingAdapterError> {
-    return Effect.sync(() => ({ messages: this.#state.recent(threadKey, limit, filter) }));
+    return Effect.sync(() => {
+      const copies = this.#copies;
+      const messages = this.#state.recent(threadKey, limit, filter);
+      return { messages: copies ? messages.map((message) => withDownloadNotes(message, copies)) : messages };
+    });
+  }
+
+  readonly messageWithFiles = Effect.fnUntraced(function* (this: TelegramAdapter, messageId: string) {
+    const copies = this.#copies;
+    const message = copies ? yield* copies.message(messageId) : null;
+    if (!copies || !message?.files) return message;
+    const files = yield* Effect.forEach(message.files, (file) =>
+      copies.has(file) ? Effect.succeed(file) : this.#saveCopy(copies, messageId, file),
+    );
+    return { ...message, files };
+  });
+
+  #saveCopy(
+    copies: TelegramFileCopies,
+    messageId: string,
+    { path: _path, ...file }: InboundFile,
+  ): Effect.Effect<InboundFile> {
+    if (file.size > TELEGRAM_FILE_BYTES_LIMIT) return Effect.succeed({ ...file, note: COPY_TOO_LARGE });
+    return copies
+      .save(messageId, file, (destination) => this.download(file, destination, TELEGRAM_FILE_BYTES_LIMIT))
+      .pipe(
+        Effect.map((path) => ({ ...file, path })),
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            logger.warn("A Telegram file could not be saved.", {
+              cause: failure.cause instanceof Error ? failure.cause.name : "unknown",
+            });
+            return { ...file, note: copyFailure(failure.cause) };
+          }),
+        ),
+      );
   }
 
   readonly download = Effect.fnUntraced(function* (
@@ -428,6 +479,38 @@ function uploadSkip(cause: unknown): MessagingUploadSkip {
   return { reason: "no_answer" };
 }
 
+function withDownloadNotes(message: ContextEntry, copies: TelegramFileCopies): ContextEntry {
+  if (!message.files) return message;
+  const note = `not downloaded: to get it, call openbot.messaging_history with filesOf "${message.id}"`;
+  return {
+    ...message,
+    files: message.files.map((file) => {
+      if (copies.has(file)) return file;
+      const { path: _path, ...missing } = file;
+      return { ...missing, note: file.size > TELEGRAM_FILE_BYTES_LIMIT ? COPY_TOO_LARGE : note };
+    }),
+  };
+}
+
+function copyFailure(cause: unknown): string {
+  if (cause instanceof Error && cause.message === "file_too_large") return COPY_TOO_LARGE;
+  switch (uploadSkip(cause).reason) {
+    case "too_large":
+      return COPY_TOO_LARGE;
+    case "offline":
+      return COPY_OFFLINE;
+    case "not_linked":
+    case "chat_moved":
+      return COPY_NOT_LINKED;
+    case "unreadable":
+      return COPY_UNWRITABLE;
+    case "no_answer":
+      return COPY_UNFINISHED;
+    default:
+      return COPY_FAILED;
+  }
+}
+
 function notModified(failure: MessagingAdapterError): boolean {
   const error = failure.cause;
   return error instanceof TelegramCallError && error.errorCode === 400 && /not modified/iu.test(error.message);
@@ -441,6 +524,7 @@ function unparsable(failure: MessagingAdapterError): boolean {
 export interface TelegramDriverOptions {
   ingress?: MessagingIngress;
   history?: MessagingHistoryStore;
+  files?: SavedMessagingFiles;
 }
 
 export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDriver {
@@ -455,13 +539,14 @@ export function telegramDriver(options: TelegramDriverOptions = {}): MessagingDr
     createAdapter(credentials, driverOptions) {
       if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
       const chat = state(credentials);
-      if (options.history)
-        chat.state.attach({
-          connectionId: driverOptions.connectionId,
-          chatId: chat.values.chatId,
-          store: options.history,
-        });
-      return new TelegramAdapter(options.ingress, chat.values, chat.state, driverOptions);
+      const archive = options.history && {
+        connectionId: driverOptions.connectionId,
+        chatId: chat.values.chatId,
+        store: options.history,
+      };
+      if (archive) chat.state.attach(archive);
+      const copies = archive && options.files ? new TelegramFileCopies({ ...archive, files: options.files }) : null;
+      return new TelegramAdapter(options.ingress, chat.values, chat.state, copies, driverOptions);
     },
     createTransport(credentials, identity) {
       if (!options.ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
