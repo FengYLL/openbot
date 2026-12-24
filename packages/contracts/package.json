@@ -74,6 +74,7 @@
     "./markdown-tables": "./src/markdown-tables.ts",
     "./markdown-wrapper-tags": "./src/markdown-wrapper-tags.ts",
     "./coordinator-text": "./src/coordinator-text.ts",
+    "./search-text": "./src/search-text.ts",
     "./selection-instruction": "./src/selection-instruction.ts",
     "./speech-language": "./src/speech-language.ts",
     "./speech-models": "./src/speech-models.ts",

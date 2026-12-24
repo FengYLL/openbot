@@ -8,6 +8,7 @@ import type {
   RoutineCalendarRoutine,
 } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { foldSearchText } from "@openbot/contracts/search-text";
 import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 
@@ -115,8 +116,13 @@ export function mobileSearchSources(filter: MobileSearchFilter, query: string) {
   };
 }
 
-function matches(query: string, values: readonly (string | undefined)[]): boolean {
-  return !query || values.some((value) => value !== undefined && normalizeMobileSearchQuery(value).includes(query));
+function matches(foldedQuery: string, values: readonly (string | undefined)[]): boolean {
+  return (
+    !foldedQuery ||
+    values.some(
+      (value) => value !== undefined && foldSearchText(normalizeMobileSearchQuery(value)).includes(foldedQuery),
+    )
+  );
 }
 
 function searchableMessageText(message: ConversationMessage): string {
@@ -174,19 +180,20 @@ export function mobileSearchView({
   files: MobileRemoteSearch<ConversationFileSearchResult>;
 }): MobileSearchView {
   const normalized = normalizeMobileSearchQuery(query);
+  const folded = foldSearchText(normalized);
   const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
   const channelsById = new Map(channels.map((channel) => [channel.id, channel]));
 
   const agentResults = agents
-    .filter((agent) => matches(normalized, [agent.name, agent.title, agent.description, agent.preview]))
+    .filter((agent) => matches(folded, [agent.name, agent.title, agent.description, agent.preview]))
     .map((agent) => ({ agent, rank: agentMentionRank(agent, normalized) ?? Number.MAX_VALUE }))
     .sort((left, right) => left.rank - right.rank)
     .map(({ agent }): MobileSearchResult => ({ kind: "agent", id: `agent:${agent.id}`, agent }));
   const channelResults = channels
-    .filter((channel) => matches(normalized, [channel.name, channel.title]))
+    .filter((channel) => matches(folded, [channel.name, channel.title]))
     .map((channel): MobileSearchResult => ({ kind: "channel", id: `channel:${channel.id}`, channel }));
   const settingResults = settings
-    .filter((setting) => matches(normalized, [setting.title, setting.detail]))
+    .filter((setting) => matches(folded, [setting.title, setting.detail]))
     .map((setting): MobileSearchResult => ({ kind: "setting", id: `setting:${setting.id}`, setting }));
   const routineOwner = (owner: RoutineCalendarOwner) => {
     if (owner.kind === "agent") {
@@ -198,7 +205,7 @@ export function mobileSearchView({
   };
   const routineResults = routines.items.flatMap((routine): MobileSearchResult[] => {
     const owner = routineOwner(routine.owner);
-    if (!owner || !matches(normalized, [routine.name, owner.name])) return [];
+    if (!owner || !matches(folded, [routine.name, owner.name])) return [];
     return [{ kind: "routine", id: `routine:${routine.id}`, routine, owner }];
   });
   const messageResults =
@@ -308,18 +315,51 @@ export interface MobileSearchMatchPart {
   match: boolean;
 }
 
+interface MatchRange {
+  start: number;
+  end: number;
+}
+
+function exactMatchRanges(text: string, needle: string): MatchRange[] {
+  const lowered = text.toLocaleLowerCase();
+  if (lowered.length !== text.length) return [];
+  const ranges: MatchRange[] = [];
+  for (let at = lowered.indexOf(needle); at >= 0; at = lowered.indexOf(needle, at + needle.length)) {
+    ranges.push({ start: at, end: at + needle.length });
+  }
+  return ranges;
+}
+
+function foldedMatchRanges(text: string, needle: string): MatchRange[] {
+  const letters: MatchRange[] = [];
+  let folded = "";
+  for (const { 0: letter, index } of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+    const plain = foldSearchText(letter);
+    folded += plain;
+    for (let unit = 0; unit < plain.length; unit++) letters.push({ start: index, end: index + letter.length });
+  }
+  const ranges: MatchRange[] = [];
+  let cursor = 0;
+  for (let at = folded.indexOf(needle); at >= 0; at = folded.indexOf(needle, at + needle.length)) {
+    const start = letters[at]?.start ?? text.length;
+    const end = letters[at + needle.length - 1]?.end ?? text.length;
+    if (start < cursor) continue;
+    ranges.push({ start, end });
+    cursor = end;
+  }
+  return ranges;
+}
+
 export function mobileSearchMatchParts(text: string, query: string): MobileSearchMatchPart[] {
   const needle = normalizeMobileSearchQuery(query);
-  const lowered = text.toLocaleLowerCase();
-  if (!needle || lowered.length !== text.length) return [{ text, match: false }];
+  if (!needle) return [{ text, match: false }];
+  const exact = exactMatchRanges(text, needle);
   const parts: MobileSearchMatchPart[] = [];
   let cursor = 0;
-  let index = lowered.indexOf(needle);
-  while (index >= 0) {
-    if (index > cursor) parts.push({ text: text.slice(cursor, index), match: false });
-    parts.push({ text: text.slice(index, index + needle.length), match: true });
-    cursor = index + needle.length;
-    index = lowered.indexOf(needle, cursor);
+  for (const { start, end } of exact.length > 0 ? exact : foldedMatchRanges(text, foldSearchText(needle))) {
+    if (start > cursor) parts.push({ text: text.slice(cursor, start), match: false });
+    parts.push({ text: text.slice(start, end), match: true });
+    cursor = end;
   }
   if (cursor < text.length) parts.push({ text: text.slice(cursor), match: false });
   return parts;

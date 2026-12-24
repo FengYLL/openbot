@@ -1,3 +1,5 @@
+import { plainSearchLetters } from "./search-text";
+
 export interface MentionableAgent {
   name: string;
   title: string;
@@ -5,7 +7,7 @@ export interface MentionableAgent {
 }
 
 function foldMentionText(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  return plainSearchLetters(text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase());
 }
 
 export function agentMentionRank(agent: MentionableAgent, query: string): number | null {

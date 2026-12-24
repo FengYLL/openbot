@@ -1,4 +1,5 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import { foldSearchText } from "@openbot/contracts/search-text";
 import { isAgentTaskOpen, taskNeedsYou } from "@openbot/team-client/agent-tasks";
 import { type Href, router, useFocusEffect } from "expo-router";
 import { useNavigation } from "expo-router/react-navigation";
@@ -176,12 +177,10 @@ export interface HomeSearch {
 function matchTargets(agents: readonly MobileAgent[], query: string): MobileAgent[] | null {
   const trimmed = query.trimStart();
   if (!trimmed.startsWith("@")) return null;
-  const needle = trimmed.slice(1).trim().toLocaleLowerCase();
+  const needle = foldSearchText(trimmed.slice(1).trim());
   return agents.filter(
     (agent) =>
-      !needle ||
-      agent.name.toLocaleLowerCase().startsWith(needle) ||
-      agent.title.trim().toLocaleLowerCase().startsWith(needle),
+      !needle || foldSearchText(agent.name).startsWith(needle) || foldSearchText(agent.title.trim()).startsWith(needle),
   );
 }
 
@@ -1124,10 +1123,10 @@ function SearchTasks({ query, onLeave }: { query?: string; onLeave: () => void }
   const { t } = useText();
   const serverId = useMobileWorkspaceSelector((current) => current.activeServer.id);
   const { agents, tasks } = useServerTasks(serverId);
-  const needle = query?.toLocaleLowerCase();
+  const needle = query ? foldSearchText(query) : "";
   const shown = newestFirst(
     tasks.filter((task) =>
-      needle ? task.title.toLocaleLowerCase().includes(needle) : isAgentTaskOpen(task) && taskNeedsYou(task),
+      needle ? foldSearchText(task.title).includes(needle) : isAgentTaskOpen(task) && taskNeedsYou(task),
     ),
   ).slice(0, SEARCH_TASK_LIMIT);
   if (shown.length === 0) return null;
