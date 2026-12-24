@@ -41,6 +41,7 @@ interface BrowserLiveViewProps {
   focus?: boolean;
   onFocused?: (() => void) | undefined;
   site?: string | undefined;
+  viewport?: { width: number; height: number } | undefined;
   onFrameSize?: (size: { width: number; height: number }) => void;
   onPersonPress?: (() => void) | undefined;
   onPersonLeave?: (() => void) | undefined;
@@ -168,8 +169,14 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   const [startAttempt, setStartAttempt] = createSignal(0);
 
   createEffect(
-    () => ({ tabId: props.tabId, open: props.active, needed: viewNeeded(), attempt: startAttempt() }),
-    ({ tabId, open, needed }) => {
+    () => ({
+      tabId: props.tabId,
+      open: props.active,
+      needed: viewNeeded(),
+      attempt: startAttempt(),
+      viewport: props.viewport,
+    }),
+    ({ tabId, open, needed, viewport }) => {
       if (!open) pausedTabId = undefined;
       if (!open || !needed) return;
       abandonStream();
@@ -177,7 +184,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
       pausedTabId = undefined;
       liveViewOwners.set(runtime, owner);
       const start = ++latestStart;
-      void runtime.startLiveView(tabId).catch((error: unknown) => {
+      void runtime.startLiveView(viewport ? { tabId, viewport } : { tabId }).catch((error: unknown) => {
         if (start !== latestStart) return;
         setState(() => ({
           live: false,

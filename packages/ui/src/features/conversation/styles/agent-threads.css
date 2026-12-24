@@ -381,6 +381,10 @@
   gap: 8px;
 }
 
+.agent-threads-menu-list .agent-threads-menu-item[data-stays] {
+  opacity: 0.35;
+}
+
 .agent-threads-menu .agent-threads-menu-list .agent-threads-menu-item[aria-current] {
   background: var(--ui-menu-item-hover);
 }

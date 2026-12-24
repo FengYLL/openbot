@@ -1,10 +1,49 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.1",
     "date": "2026-12-24",
     "notices": [
-      "Aggiorna alla versione 0.96.0 il server a cui ti sei unito per usare le nuove funzioni del server e le correzioni."
+      "Aggiorna alla versione 0.96.1 il server a cui ti sei unito per usare le nuove funzioni del server e le correzioni.",
+      "Accedi di nuovo a Mistral su ogni Mac che esegue agenti Mistral. Dopo, gli agenti con “Limitato al workspace” restano connessi."
     ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Usa i thread in un canale. Seleziona “Nuovo thread” nel menu del canale. Gli agenti possono lavorare in più thread contemporaneamente, e ogni thread conserva i propri messaggi.",
+          "Vedi cosa conservano i tuoi agenti nelle loro tabelle. Apri Tabelle condivise da Altro nella barra a sinistra per cercare, ordinare e filtrare i record, oppure per esportarli come file CSV.",
+          "Scegli un modello per ogni routine di un agente. Apri la routine e usa “Modello”.",
+          "Avvia una conversazione vocale in un thread. Il pulsante vocale si trova nella casella dei messaggi di un thread, dopo il primo messaggio.",
+          "Esegui un passaggio di un agente del workflow nel suo thread. Seleziona il passaggio e fai clic su “Esegui in un thread separato”. Poi puoi scrivere all’agente nella chat principale mentre il passaggio lavora.",
+          "Elimina i file scaricati di un provider su un server a cui ti sei unito, per liberare spazio su disco. Disattiva il provider in Impostazioni server › Provider, poi seleziona “Elimina”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Le chat lunghe e i canali molto attivi sono più veloci. OpenBot usa anche meno memoria.",
+          "Muse ora si chiama Muse Code, il nome che usa Meta. Quando lo colleghi, OpenBot mostra quale piano o chiave Meta ti serve.",
+          "Una conversazione vocale della chat principale termina quando apri un thread al suo posto. Prima, OpenBot continuava a inviare le tue parole alla chat principale."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "La finestra di OpenBot non si blocca e non si ricarica più di continuo. Questo poteva accadere dalla versione 0.93.0.",
+          "Su un Mac, OpenBot non smette più di rispondere quando un agente seleziona un’opzione in un elenco su un sito web.",
+          "Quando un messaggio non viene inviato, il pulsante X riporta il suo testo e i suoi file nella casella dei messaggi. Prima venivano eliminati.",
+          "Un agente trova anche le parti più vecchie di una chat lunga. Prima, poteva dire che non avevi mai parlato di un argomento.",
+          "Un server si ricollega circa un minuto dopo che la sua connessione internet è tornata. Prima, poteva richiedere 10 minuti.",
+          "In una chiamata vocale live con Gemini, senti la risposta completa quando l’agente termina il lavoro. Prima potevi sentire solo una risposta incompleta.",
+          "Il proprietario può scegliere chi può controllare il computer di ogni server. Apri Impostazioni server › Desktop remoto."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",

@@ -268,6 +268,8 @@ export const messages = {
     "Claude non può usare una sandbox su questo computer, quindi Solo workspace non funziona con Claude. Scegli Accesso completo o un altro provider nelle impostazioni dell'agente.",
   "error.agent.claudeSandboxBlocked":
     "Solo workspace richiede la sandbox di Claude, che Claude non riesce ad avviare su questo computer, quindi i comandi dell'agente non riescono. Scegli Accesso completo o un altro provider nelle impostazioni dell'agente.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Un comando non è riuscito a connettersi a un altro computer. Con Solo workspace, la sandbox di Claude non permette ai comandi di connettersi direttamente ad altri computer, per esempio con ssh o a un database. Per permettere queste connessioni, scegli Accesso completo o un altro provider nelle impostazioni dell'agente.",
   "error.agent.claudeModelRestricted": "La tua organizzazione non consente {requested}, quindi Claude usa {effective}.",
   "error.agent.claudeSkillsBlocked":
     "Le impostazioni di Claude della tua organizzazione non permettono a questo agente di usare le sue skill su questo computer. L'agente può comunque chattare e usare gli altri strumenti.",

@@ -10,7 +10,8 @@ import {
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { sidebarMessageTime } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { ThreadArchiveMenu } from "./ThreadArchiveMenu";
 import {
   ThreadStatusMark,
   ThreadStatusText,
@@ -21,6 +22,8 @@ import {
 import { ThreadTabMenuItems } from "./ThreadTabMenuItems";
 import { ThreadTitle } from "./ThreadTitle";
 import type { ThreadHeaderProps, ThreadRowMode, ThreadStem } from "./thread-types";
+
+type OpenThreadActions = (id: string, clientX: number, clientY: number) => void;
 
 export function ThreadStemMark(props: { stem: ThreadStem }) {
   return (
@@ -33,19 +36,54 @@ export function ThreadStemMark(props: { stem: ThreadStem }) {
   );
 }
 
-function ThreadMenuList(props: ThreadHeaderProps) {
+function ThreadMenuList(
+  props: ThreadHeaderProps & { preview: ReadonlySet<string> | null; onActions: OpenThreadActions },
+) {
   const { format } = useText();
   const fades = createScrollFades();
+  let list: HTMLDivElement | undefined;
   onSettled(() => fades.stop);
+  const stays = (id: string) => (props.preview !== null && !props.preview.has(id) ? "" : undefined);
+  createEffect(
+    () => props.preview,
+    (preview) => {
+      if (!preview || !list) return;
+      const row =
+        list.querySelectorAll<HTMLElement>(".agent-threads-menu-item")[
+          untrack(() => props.threads).findIndex((thread) => preview.has(thread.id))
+        ];
+      if (!row) return;
+      const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      list.scrollTop += offset - row.offsetHeight * 2;
+    },
+  );
   const current = (id: string) => (id === props.activeId ? "true" : undefined);
   return (
-    <div class={["agent-threads-menu-list", fades.classes()]} ref={fades.bind} onScroll={fades.measure}>
+    <div
+      class={["agent-threads-menu-list", fades.classes()]}
+      ref={(element) => {
+        list = element;
+        fades.bind(element);
+      }}
+      onScroll={fades.measure}
+    >
       <For each={props.threads}>
         {(thread) => (
           <DropdownMenu.Item
             class="agent-threads-menu-item"
             aria-current={current(thread.id)}
+            data-stays={stays(thread.id)}
             onSelectAfterClose={() => props.onOpen(thread.id)}
+            onContextMenu={(event: MouseEvent) => {
+              event.preventDefault();
+              props.onActions(thread.id, event.clientX, event.clientY);
+            }}
+            onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
+              if (!isContextMenuKey(event)) return;
+              event.preventDefault();
+              const bounds = event.currentTarget.getBoundingClientRect();
+              props.onActions(thread.id, bounds.left, bounds.bottom);
+            }}
           >
             <Show when={thread.stem}>{(stem) => <ThreadStemMark stem={stem()} />}</Show>
             <ThreadTitle class="agent-threads-menu-title" title={thread.title} naming={thread.naming} />
@@ -148,19 +186,29 @@ function ThreadMenuTrigger(
 
 export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
   const { t, format } = useText();
+  const hasArchived = () => props.archived.length > 0 || props.olderArchived !== undefined;
   let archivedMenu: HTMLDivElement | undefined;
   let actionsAnchor: HTMLElement | undefined;
   const [listOpen, setListOpen] = createSignal(false);
   const [actionsId, setActionsId] = createSignal("");
-  const openActions = (clientX: number, clientY: number) => {
-    setListOpen(false);
-    setActionsId(props.activeId);
+  const [preview, setPreview] = createSignal<ReadonlySet<string> | null>(null);
+  const changeListOpen = (open: boolean) => {
+    setListOpen(open);
+    if (!open) setPreview(null);
+  };
+  const openRowActions: OpenThreadActions = (id, clientX, clientY) => {
+    if (props.onArchive || props.onDelete || props.chatLinks || props.tabs.some((thread) => thread.id === id))
+      openActions(id, clientX, clientY);
+  };
+  const openActions: OpenThreadActions = (id, clientX, clientY) => {
+    changeListOpen(false);
+    setActionsId(id);
     actionsAnchor?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
   };
   return (
     <>
-      <DropdownMenu.Root open={listOpen()} onOpenChange={setListOpen} placement="bottom-start" gutter={4}>
-        <ThreadMenuTrigger {...props} onActions={openActions} />
+      <DropdownMenu.Root open={listOpen()} onOpenChange={changeListOpen} placement="bottom-start" gutter={4}>
+        <ThreadMenuTrigger {...props} onActions={(x, y) => openActions(props.activeId, x, y)} />
         <DropdownMenu.Portal>
           <DropdownMenu.Content class="agent-threads-menu">
             <DropdownMenu.Item disabled={!props.canStartNew} onSelectAfterClose={props.onNew}>
@@ -169,10 +217,15 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
             </DropdownMenu.Item>
             <Show when={props.threads.length > 0}>
               <DropdownMenu.Separator />
-              <ThreadMenuList {...props} />
+              <ThreadMenuList {...props} preview={preview()} onActions={openRowActions} />
             </Show>
-            <Show when={props.archived.length > 0 || props.olderArchived}>
+            <Show when={(props.threads.length > 0 && props.archiveFinished) || hasArchived()}>
               <DropdownMenu.Separator />
+            </Show>
+            <Show when={props.threads.length > 0 && props.archiveFinished}>
+              {(archive) => <ThreadArchiveMenu archive={archive()} onPreview={setPreview} />}
+            </Show>
+            <Show when={hasArchived()}>
               <DropdownMenu.Sub>
                 <DropdownMenu.SubTrigger>
                   <Archive class="agent-context-icon size-4" aria-hidden="true" />

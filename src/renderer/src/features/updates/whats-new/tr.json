@@ -1,10 +1,49 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.1",
     "date": "2026-12-24",
     "notices": [
-      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.96.0 sürümüne güncelleyin."
+      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.96.1 sürümüne güncelleyin.",
+      "Mistral ajanlarını çalıştıran her Mac’te Mistral’da bir kez daha oturum açın. Bundan sonra “Sadece çalışma alanı” seçili ajanlar oturumda kalır."
     ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir kanalda mesaj dizileri kullanın. Kanal menüsünden “Yeni mesaj dizisi” seçeneğini seçin. Ajanlar aynı anda birkaç mesaj dizisinde çalışabilir ve her mesaj dizisi kendi mesajlarını tutar.",
+          "Ajanlarınızın tablolarında sakladıklarını görün. Kayıtları aramak, sıralamak ve filtrelemek ya da CSV dosyası olarak dışa aktarmak için sol gezinme çubuğunda “Daha fazla” bölümünden “Tablo listesi”ni açın.",
+          "Bir ajanın her rutini için model seçin. Rutini açın ve “Model” seçeneğini kullanın.",
+          "Bir mesaj dizisinde sesli konuşma başlatın. Ses düğmesi, mesaj dizisinin ilk mesajından sonra o dizinin mesaj kutusunda bulunur.",
+          "Bir iş akışı ajanının adımını kendi mesaj dizisinde çalıştırın. Adımı seçin ve “Ayrı bir dizide çalıştır” seçeneğine tıklayın. Adım çalışırken ajana ana sohbetinde yazabilirsiniz.",
+          "Disk alanı açmak için katıldığınız sunucuda bir sağlayıcının indirilen dosyalarını silin. Sunucunun ayarları › Model sağlayıcıları bölümünde sağlayıcıyı kapatın, sonra “Sil” seçeneğini seçin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Uzun sohbetler ve yoğun kanallar artık daha hızlı. OpenBot ayrıca daha az bellek kullanır.",
+          "Muse artık Muse Code adıyla anılır; Meta’nın kullandığı ad budur. Bağladığınızda OpenBot, ihtiyacınız olan Meta planını veya anahtarını gösterir.",
+          "Ana sohbetteki sesli konuşma, yerine bir mesaj dizisi açtığınızda sona erer. Önceden OpenBot, sözlerinizi ana sohbete göndermeye devam ediyordu."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot penceresi artık tekrar tekrar durup yeniden yüklenmiyor. Bu sorun 0.93.0 sürümünden beri oluşabiliyordu.",
+          "Bir Mac’te, bir ajan web sitesindeki bir listede seçenek seçtiğinde OpenBot artık yanıt vermeyi durdurmuyor.",
+          "Bir mesaj gönderilmediğinde X düğmesi metnini ve dosyalarını yeniden mesaj kutusuna taşır. Önceden bunlar silinirdi.",
+          "Ajan, uzun bir sohbetin daha eski bölümlerini de bulur. Önceden, bir konuyu hiç konuşmadığınızı söyleyebiliyordu.",
+          "Bir sunucu, interneti geri geldikten yaklaşık bir dakika sonra yeniden bağlanır. Önceden bu 10 dakika sürebiliyordu.",
+          "Gemini ile canlı sesli aramada, ajan işi bitirdiğinde tam yanıtı duyarsınız. Önceden yalnızca yarım kalmış bir yanıt duyabiliyordunuz.",
+          "Sahip, her sunucunun bilgisayarını kimlerin kontrol edebileceğini seçebilir. Sunucunun ayarları › Uzaktan masaüstü bölümünü açın."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",

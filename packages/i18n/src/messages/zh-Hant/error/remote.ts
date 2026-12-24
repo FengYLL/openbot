@@ -10,6 +10,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "找不到遠端控制會話。",
   "error.remote.controlNotAllowed": "此電腦的所有者不允許你的角色控制它。",
   "error.remote.controlDeclined": "此電腦前的人沒有允許遠端控制。",
+  "error.remote.controlAskUnavailable": "此伺服器沒有可用於詢問的視窗，因此無法在遠端控制前詢問。",
+  "error.remote.controlAskLocalOnly": "只有此電腦前的人可以關閉此詢問。",
   "error.remote.testRuntimeUpdate": "請更新 macOS 遠端桌面執行環境後再執行此測試。",
   "error.remote.testOtherSessions": "開始測試之前，請先結束其他遠端桌面會話。",
   "error.remote.testPermissions": "開始測試之前，請先檢查主機上的權限和圖形介面會話。",
@@ -224,6 +226,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot 無法載入該伺服器。請重試。",
   "error.remote.localServerNotStarted":
     "這台電腦上的伺服器沒有啟動。請重試。如果仍未啟動，請在這台電腦上重新啟動 OpenBot。",
+  "error.remote.localServerDatabaseDamaged":
+    "此伺服器的資料已損壞，因此伺服器無法啟動。OpenBot 沒有更改或刪除這些資料。你的其他伺服器仍可正常使用。請選擇 幫助 > 回饋問題 取得幫助。",
   "error.remote.restoreConflict": "部分伺服器檔案已丟失或更改。OpenBot 無法安全地恢復此伺服器。",
   "error.remote.localServerShared": "另一個帳號正在使用這個本機工作區。OpenBot 無法透過目前帳號刪除它。",
   "error.remote.localServerCleanupPending": "OpenBot 未能移動所有伺服器檔案。下次啟動時將重試。",

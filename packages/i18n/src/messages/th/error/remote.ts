@@ -9,6 +9,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "ไม่พบเซสชันการควบคุมระยะไกล",
   "error.remote.controlNotAllowed": "เจ้าของคอมพิวเตอร์นี้ไม่อนุญาตให้บทบาทของคุณควบคุมคอมพิวเตอร์นี้",
   "error.remote.controlDeclined": "ผู้ใช้ที่คอมพิวเตอร์นี้ไม่อนุญาตการควบคุมระยะไกล",
+  "error.remote.controlAskUnavailable": "เซิร์ฟเวอร์นี้ไม่มีหน้าต่างสำหรับถาม จึงถามก่อนการควบคุมระยะไกลไม่ได้",
+  "error.remote.controlAskLocalOnly": "มีเพียงผู้ใช้ที่คอมพิวเตอร์นี้เท่านั้นที่ปิดคำถามนี้ได้",
   "error.remote.testRuntimeUpdate": "อัปเดตรันไทม์รีโมตเดสก์ท็อปของ macOS เพื่อเรียกใช้การทดสอบนี้",
   "error.remote.testOtherSessions": "สิ้นสุดเซสชันรีโมตเดสก์ท็อปอื่นก่อนเริ่มการทดสอบ",
   "error.remote.testPermissions": "ตรวจสอบสิทธิ์และเซสชัน GUI บนโฮสต์ก่อนเริ่มการทดสอบ",
@@ -223,6 +225,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot โหลดเซิร์ฟเวอร์ไม่สำเร็จ ลองอีกครั้ง",
   "error.remote.localServerNotStarted":
     "เซิร์ฟเวอร์ในคอมพิวเตอร์นี้ไม่เริ่มทำงาน ลองอีกครั้ง หากยังไม่เริ่ม ให้รีสตาร์ต OpenBot ในคอมพิวเตอร์นี้",
+  "error.remote.localServerDatabaseDamaged":
+    "ข้อมูลของเซิร์ฟเวอร์นี้เสียหาย เซิร์ฟเวอร์จึงเริ่มทำงานไม่ได้ OpenBot ไม่ได้เปลี่ยนหรือลบข้อมูล เซิร์ฟเวอร์อื่นของคุณยังทำงานได้ เลือก ช่วยเหลือ > รายงานปัญหา เพื่อขอความช่วยเหลือ",
   "error.remote.restoreConflict": "ไฟล์เซิร์ฟเวอร์บางไฟล์หายไปหรือมีการเปลี่ยนแปลง OpenBot จึงกู้คืนเซิร์ฟเวอร์อย่างปลอดภัยไม่ได้",
   "error.remote.localServerShared": "บัญชีอื่นใช้พื้นที่ทำงานในเครื่องนี้อยู่ OpenBot จึงไม่สามารถลบพื้นที่ทำงานนี้จากบัญชีนี้ได้",
   "error.remote.localServerCleanupPending": "OpenBot ย้ายไฟล์เซิร์ฟเวอร์บางไฟล์ไม่ได้ จะลองอีกครั้งเมื่อเริ่มครั้งถัดไป",

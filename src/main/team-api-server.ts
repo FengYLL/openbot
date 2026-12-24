@@ -87,6 +87,7 @@ import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protoco
 import { AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-events-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
+import { AGENT_THREADS_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_VOICES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-events-v1";
@@ -367,6 +368,7 @@ import {
   type HostAppearanceEvent,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
+import { HOST_REMOTE_CONTROL_POLICY_CAPABILITY } from "@openbot/contracts/team-protocol/host-remote-control-policy-v1";
 import { HOST_SHARED_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
@@ -700,6 +702,7 @@ import {
   routeAgentThreadReads,
   routeAgentThreadReplies,
   routeAgentThreads,
+  routeAgentThreadsArchive,
   routeAgentThreadUnread,
 } from "./team-api/route-agent-threads";
 import { routeAgentUsageLimit } from "./team-api/route-agent-usage-limit";
@@ -755,6 +758,7 @@ import { routeHostAgentLimit } from "./team-api/route-host-agent-limit";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
+import { routeHostRemoteControlPolicy } from "./team-api/route-host-remote-control-policy";
 import { routeHostRestart } from "./team-api/route-host-restart";
 import { routeHostSharedInstructions } from "./team-api/route-host-shared-instructions";
 import { routeHostSignalHome } from "./team-api/route-host-signal-home";
@@ -2093,6 +2097,7 @@ export class TeamApiServer {
       if ((await routeAgentThreadBranches(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentThreadPages(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentArchivedThreads(context, this.#options.agentTasks, hidden)) === "handled") return;
+      if ((await routeAgentThreadsArchive(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeSkillsAdmin(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeSkillLibrary(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeGithubSkills(context, this.#options.admin)) === "handled") return;
@@ -2115,6 +2120,7 @@ export class TeamApiServer {
       if ((await routeHostRestart(context, this.#options.admin)) === "handled") return;
       if ((await routeHostPersonality(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSharedInstructions(context, this.#options.admin)) === "handled") return;
+      if ((await routeHostRemoteControlPolicy(context, this.#options.admin)) === "handled") return;
       if ((await routeHostKeyRotation(context, this.#options.admin)) === "handled") return;
       if ((await routeLocalServers(context, this.#options.admin)) === "handled") return;
       if ((await routeAgentMemoryLimit(context, this.#options.admin)) === "handled") return;
@@ -4365,6 +4371,7 @@ export class TeamApiServer {
         if (capability === AGENT_THREAD_BRANCHES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_PAGES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_ARCHIVED_THREADS_CAPABILITY) return this.#options.agentTasks !== undefined;
+        if (capability === AGENT_THREADS_ARCHIVE_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_HOST_SETTINGS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_BACKUP_MODELS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
@@ -4446,6 +4453,8 @@ export class TeamApiServer {
         if (capability === HOST_PERSONALITY_CAPABILITY) return this.#options.admin?.personality !== undefined;
         if (capability === HOST_SHARED_INSTRUCTIONS_CAPABILITY)
           return this.#options.admin?.sharedInstructions !== undefined;
+        if (capability === HOST_REMOTE_CONTROL_POLICY_CAPABILITY)
+          return this.#options.admin?.remoteControlPolicy !== undefined;
         if (capability === HOST_KEY_ROTATION_CAPABILITY) return this.#options.admin?.hostKey !== undefined;
         if (capability === LOCAL_SERVERS_CAPABILITY) return this.#options.admin?.localServers !== undefined;
         if (capability === AGENT_MEMORY_LIMIT_CAPABILITY) return this.#options.admin?.memoryLimit !== undefined;

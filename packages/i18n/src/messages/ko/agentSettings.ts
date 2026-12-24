@@ -234,6 +234,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "정기 확인을 변경할 수 없습니다. 다시 시도하세요.",
   "agentSettings.runtime.workspaceNote":
     "워크스페이스만 선택하면 쓰기가 이 에이전트의 워크스페이스, 공유 폴더, 임시 폴더로 제한돼요. 읽기와 네트워크는 계속 사용할 수 있어요.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "워크스페이스만 선택하면 쓰기가 이 에이전트의 워크스페이스, 공유 폴더, 임시 폴더로 제한돼요. 읽기는 계속 사용할 수 있지만, 명령은 ssh나 데이터베이스처럼 다른 컴퓨터에 직접 연결할 수 없어요. 이런 연결에는 전체 접근 권한을 선택하세요.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "밖에 써야 하거나 Mac에서 GPU가 필요한 명령은 먼저 물어봐요. 허용하면 그 명령 하나만 샌드박스 밖에서 실행돼요.",
   "agentSettings.runtime.workspaceEnforcedClaude":

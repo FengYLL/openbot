@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "جلسة التحكم عن بُعد غير موجودة.",
   "error.remote.controlNotAllowed": "لا يسمح مالك هذا الحاسوب لدورك بالتحكم فيه.",
   "error.remote.controlDeclined": "لم يسمح الشخص الموجود عند هذا الحاسوب بالتحكم عن بُعد.",
+  "error.remote.controlAskUnavailable":
+    "لا يحتوي هذا الخادم على نافذة للسؤال فيها، لذلك لا يمكنه السؤال قبل التحكم عن بُعد.",
+  "error.remote.controlAskLocalOnly": "لا يمكن إيقاف هذا السؤال إلا من قبل الشخص الموجود عند هذا الحاسوب.",
   "error.remote.testRuntimeUpdate": "حدّث بيئة تشغيل سطح المكتب البعيد على macOS لإجراء هذا الاختبار.",
   "error.remote.testOtherSessions": "أنهِ جلسات سطح المكتب البعيد الأخرى قبل بدء الاختبار.",
   "error.remote.testPermissions": "تحقق من الأذونات ومن جلسة الواجهة الرسومية على المضيف قبل بدء الاختبار.",
@@ -233,6 +236,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "تعذّر على OpenBot تحميل الخادم. حاول مرة أخرى.",
   "error.remote.localServerNotStarted":
     "لم يبدأ الخادم على هذا الحاسوب. حاول مرة أخرى. إذا لم يبدأ، فأعد تشغيل OpenBot على هذا الحاسوب.",
+  "error.remote.localServerDatabaseDamaged":
+    "بيانات هذا الخادم تالفة، لذلك لا يمكن تشغيل الخادم. لم يغيّر OpenBot البيانات ولم يحذفها. لا تزال خوادمك الأخرى تعمل. اختر المساعدة > الإبلاغ عن مشكلة للحصول على المساعدة.",
   "error.remote.restoreConflict": "بعض ملفات الخادم مفقودة أو تغيّرت. لا يمكن لـ OpenBot استعادة الخادم بأمان.",
   "error.remote.localServerShared": "يستخدم حساب آخر مساحة العمل المحلية هذه. لا يمكن لـ OpenBot حذفها من هذا الحساب.",
   "error.remote.localServerCleanupPending":

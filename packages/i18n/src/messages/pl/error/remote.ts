@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Nie znaleziono sesji zdalnego sterowania.",
   "error.remote.controlNotAllowed": "Właściciel tego komputera nie pozwala twojej roli na sterowanie nim.",
   "error.remote.controlDeclined": "Osoba przy tym komputerze nie zezwoliła na zdalne sterowanie.",
+  "error.remote.controlAskUnavailable":
+    "Ten serwer nie ma okna, w którym może zapytać, więc nie może pytać przed zdalnym sterowaniem.",
+  "error.remote.controlAskLocalOnly": "Tylko osoba przy tym komputerze może wyłączyć to pytanie.",
   "error.remote.testRuntimeUpdate": "Zaktualizuj środowisko zdalnego pulpitu macOS, aby uruchomić ten test.",
   "error.remote.testOtherSessions": "Zakończ inne sesje zdalnego pulpitu, zanim rozpoczniesz test.",
   "error.remote.testPermissions": "Przed rozpoczęciem testu sprawdź uprawnienia i sesję GUI na hoście.",
@@ -244,6 +247,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "Nie udało się wczytać serwera. Spróbuj ponownie.",
   "error.remote.localServerNotStarted":
     "Serwer na tym komputerze się nie uruchomił. Spróbuj ponownie. Jeśli nadal się nie uruchamia, uruchom ponownie OpenBot na tym komputerze.",
+  "error.remote.localServerDatabaseDamaged":
+    "Dane tego serwera są uszkodzone, więc serwer nie może się uruchomić. OpenBot nie zmienił ani nie usunął danych. Pozostałe serwery nadal działają. Wybierz Pomoc > Zgłoś problem, aby uzyskać pomoc.",
   "error.remote.restoreConflict":
     "Brakuje niektórych plików serwera lub ich zawartość się zmieniła. OpenBot nie może bezpiecznie przywrócić serwera.",
   "error.remote.localServerShared":

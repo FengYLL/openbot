@@ -50,7 +50,9 @@ import type {
   AnswerWhatsAppRequestInput,
   ApplyAgentImportInput,
   ApplyInstanceTransferInput,
+  ArchiveAgentTasksInput,
   ArchivedAgentMemory,
+  ArchivedAgentTaskIds,
   AskSideQuestionInput,
   AvatarColor,
   AvatarHue,
@@ -962,6 +964,7 @@ export interface MobileWorkspaceContextValue {
   canUseFollowUpControls: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
+  canArchiveThreads: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
   canReadThreadUnread: (serverId: string) => boolean;
@@ -1041,6 +1044,7 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<QueuedMessageReceipt>;
   stopRoutineRun: (input: StopRoutineRunInput, serverId: string) => Promise<void>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
+  archiveAgentThreads: (input: ArchiveAgentTasksInput, serverId: string) => Promise<ArchivedAgentTaskIds>;
   renameAgentThread: (input: AgentTaskInput & { title: string }, serverId: string) => Promise<void>;
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
   branchAgentThread: (input: BranchAgentTaskInput, serverId: string) => Promise<AgentTask>;
@@ -1146,6 +1150,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canUseFollowUpControls"
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
+  | "canArchiveThreads"
   | "canEditThreads"
   | "canReadThreads"
   | "canReadThreadUnread"

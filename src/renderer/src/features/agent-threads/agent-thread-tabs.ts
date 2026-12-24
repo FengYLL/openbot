@@ -257,6 +257,19 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     else close(agentId, id);
   }
 
+  async function archiveFinished(agentId: string, ids: readonly string[]): Promise<void> {
+    const archivedIds = await tasks.archiveTasks(agentId, ids);
+    if (archivedIds.length === 0 || !scopeIsCurrent()) return;
+    const { t } = currentText();
+    toast(t("conversation.threads.archiveCard.done", { count: archivedIds.length }), {
+      duration: TOAST_DURATION,
+      action: {
+        label: t("conversation.threads.deleteUndo.action"),
+        onClick: () => void tasks.reopenTasks(agentId, archivedIds),
+      },
+    });
+  }
+
   function setReopeningThread(agentId: string, id: string, shownReopening: boolean): void {
     setReopening((current) => {
       if (current.has(id) === shownReopening) return current;
@@ -670,6 +683,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     closeSide,
     moveSide,
     archive,
+    archiveFinished,
     restore,
     openRoutine,
     rename,

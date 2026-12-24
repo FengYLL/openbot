@@ -235,6 +235,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "Gagal mengubah pemeriksaan. Coba lagi.",
   "agentSettings.runtime.workspaceNote":
     "Hanya ruang kerja membatasi penulisan ke ruang kerja agen ini, folder bersama, dan folder sementara. Akses baca dan jaringan tetap tersedia.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Hanya ruang kerja membatasi penulisan ke ruang kerja agen ini, folder bersama, dan folder sementara. Akses baca tetap tersedia, tetapi perintah tidak dapat terhubung langsung ke komputer lain, misalnya dengan ssh atau ke basis data. Untuk koneksi ini, pilih Akses penuh.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Perintah yang perlu menulis di luar area tersebut, atau yang memerlukan GPU di Mac, akan meminta izin terlebih dahulu. Jika Anda setuju, hanya perintah itu yang berjalan di luar sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":

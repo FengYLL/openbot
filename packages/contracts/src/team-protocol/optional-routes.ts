@@ -44,6 +44,7 @@ import { AGENT_THREAD_READS_CODECS } from "./agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_CODECS } from "./agent-thread-replies-v1";
 import { AGENT_THREAD_REQUESTS_CODECS } from "./agent-thread-requests-v1";
 import { AGENT_THREAD_UNREAD_CODECS } from "./agent-thread-unread-v1";
+import { AGENT_THREADS_ARCHIVE_CODECS } from "./agent-threads-archive-v1";
 import { AGENT_THREADS_CODECS } from "./agent-threads-v1";
 import { AGENT_UPDATE_CODECS } from "./agent-update-v1";
 import { AGENT_USAGE_LIMIT_CODECS } from "./agent-usage-limit-v1";
@@ -116,6 +117,7 @@ import { HOST_KEY_ROTATION_CODECS } from "./host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_CODECS } from "./host-member-update-v1";
 import { HOST_PERSONALITY_CODECS } from "./host-personality-v1";
 import { HOST_RELEASE_CODECS } from "./host-release-v1";
+import { HOST_REMOTE_CONTROL_POLICY_CODECS } from "./host-remote-control-policy-v1";
 import { HOST_RESTART_CODECS } from "./host-restart-v1";
 import { HOST_SHARED_INSTRUCTIONS_CODECS } from "./host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CODECS } from "./host-signal-home-v1";
@@ -314,6 +316,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...FOLLOW_UP_CONTROLS_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
+  ...HOST_REMOTE_CONTROL_POLICY_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
   ...LOCAL_SERVERS_CODECS,
   ...AGENT_MEMORY_LIMIT_CODECS,
@@ -405,6 +408,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PROVIDER_ACCOUNT_CODE_CODECS,
   ...GITHUB_SKILLS_CODECS,
   ...AGENT_ARCHIVED_THREADS_CODECS,
+  ...AGENT_THREADS_ARCHIVE_CODECS,
   ...AGENT_THREAD_QUEUE_CODECS,
   ...AGENT_THREAD_REQUESTS_CODECS,
   ...AGENT_ACTIVE_QUEUES_CODECS,

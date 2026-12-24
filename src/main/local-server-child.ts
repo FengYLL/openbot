@@ -26,6 +26,7 @@ const LOCAL_SERVER_CONCURRENT_FILES = 2;
 const LOCAL_SERVER_REQUEST_HEADERS = ["Content-Type", "Idempotency-Key", HOSTED_SITE_RELEASE_ON_FAILURE_HEADER];
 
 export const LOCAL_SERVER_CONTROL_FD = 3;
+export const LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE = 65;
 
 export function openLocalServerControl(
   platform: NodeJS.Platform,

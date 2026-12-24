@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Não encontramos a sessão de controle remoto.",
   "error.remote.controlNotAllowed": "O proprietário deste computador não permite que sua função o controle.",
   "error.remote.controlDeclined": "A pessoa neste computador não permitiu o controle remoto.",
+  "error.remote.controlAskUnavailable":
+    "Este servidor não tem uma janela para perguntar, então não pode perguntar antes do controle remoto.",
+  "error.remote.controlAskLocalOnly": "Só a pessoa neste computador pode desativar esta pergunta.",
   "error.remote.testRuntimeUpdate": "Atualize o runtime da área de trabalho remota do macOS para executar este teste.",
   "error.remote.testOtherSessions": "Encerre as outras sessões da área de trabalho remota antes de iniciar um teste.",
   "error.remote.testPermissions": "Verifique as permissões e a sessão gráfica no anfitrião antes de iniciar o teste.",
@@ -255,6 +258,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "O OpenBot não conseguiu carregar o servidor. Tente novamente.",
   "error.remote.localServerNotStarted":
     "O servidor neste computador não iniciou. Tente novamente. Se ele não iniciar, reinicie o OpenBot neste computador.",
+  "error.remote.localServerDatabaseDamaged":
+    "Os dados deste servidor estão danificados, então o servidor não pode iniciar. O OpenBot não alterou nem excluiu os dados. Seus outros servidores continuam funcionando. Escolha Ajuda > Relatar um problema para obter ajuda.",
   "error.remote.restoreConflict":
     "Alguns arquivos do servidor estão ausentes ou foram alterados. O OpenBot não pode restaurar o servidor com segurança.",
   "error.remote.localServerShared":

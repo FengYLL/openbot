@@ -214,6 +214,7 @@ import { decodeRemoteDesktopSession } from "./remote-device-decoding";
 import { acceptEmpty, decodeComputerActivityReply, decodeVoid, type ResponseDecoder } from "./remote-host-decoding";
 import { type RemotePicture, RemotePictureCache } from "./remote-picture-cache";
 import { type RemoteRequestInit, RemoteServerClient } from "./remote-server-client";
+import { DAMAGED_LOCAL_DATABASE_REFERENCE } from "./remote-server-connection-status";
 import { RemoteServerConnections } from "./remote-server-connections";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 import { RemoteEventRefresh } from "./remote-server-event-refresh";
@@ -1717,6 +1718,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       serverId: string,
       forget: boolean,
+      damagedDatabase = false,
     ): Effect.fn.Return<void, RemoteWorkflowError> {
       const current = this.#store.find(serverId);
       if (!current) return;
@@ -1729,6 +1731,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         const encryptedToken = yield* remoteDecode(() => this.#store.sealToken(""));
         yield* this.#store.attachLocal({ ...current, apiUrl: STOPPED_LOCAL_SERVER_URL, encryptedToken });
         this.#connections.setState(serverId, "offline");
+        if (damagedDatabase)
+          this.#connections.reportUnreachable(
+            serverId,
+            DAMAGED_LOCAL_DATABASE_REFERENCE,
+            sourceText("error.remote.localServerDatabaseDamaged"),
+          );
         this.#events.suspendReconnect(serverId);
       }
       this.#emitChanged();

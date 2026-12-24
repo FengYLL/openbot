@@ -1484,6 +1484,7 @@
     "tr",
     "zh"
   ],
+  "error.backend.browserTargetNoMatch": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "error.backend.browserTypingFocusMoved": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "error.backend.browserTypingFocusMovedWhileTyping": [
     "de",
@@ -1515,7 +1516,6 @@
     "tr",
     "zh"
   ],
-  "error.backend.browserTargetNoMatch": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "error.backend.googleItemsWithheld": [
     "ar",
     "de",

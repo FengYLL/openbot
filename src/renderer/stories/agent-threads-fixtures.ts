@@ -263,6 +263,31 @@ export const UNREAD_OPTIONS: MockOpenBotOptions = {
   taskUnread: { pricing: 1, competitors: 1, "pricing-orphan": 2 },
 };
 
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+export const FINISHED_THREADS_OPTIONS: MockOpenBotOptions = {
+  tasks: {
+    [AGENT_ID]: [
+      thread("scan", "Competitor scan", daysAgo(0), { state: "running", outcome: null, activeTurnId: "turn-scan" }),
+      thread("copy", "Pricing page copy", daysAgo(0.01)),
+      thread("notes", "Release notes draft", daysAgo(0.02), { outcome: "failed", error: "Usage limit reached." }),
+      thread("faq", "FAQ answers", daysAgo(0.03)),
+      thread("press", "Press kit", daysAgo(1.1)),
+      thread("survey", "Customer survey summary", daysAgo(1.2)),
+      thread("roadmap", "Q4 roadmap notes", daysAgo(2)),
+      thread("invoices", "Match November invoices to bank payments", daysAgo(3)),
+      thread("changelog", "Changelog wording", daysAgo(4)),
+      thread("hiring", "Job post for a support engineer", daysAgo(5)),
+      thread("webinar", "Webinar outline", daysAgo(6)),
+      thread("churn", "Why three customers left in October", daysAgo(8)),
+      thread("logo", "Logo sizes for the partner page", daysAgo(9)),
+      thread("docs", "Rewrite the install guide", daysAgo(11)),
+      thread("deck", "Investor deck, second draft", daysAgo(38)),
+    ],
+  },
+  taskUnread: { copy: 1 },
+};
+
 const NAMING = thread(
   "naming",
   "ok so for the pricing page I need two headline options, keep them under eight words please",

@@ -12,7 +12,9 @@ export function ThreadTabMenuItems(props: {
 }) {
   const { t } = useText();
   const tabs = () => props.header.tabs;
-  const target = () => tabs().find((thread) => thread.id === props.threadId);
+  const tab = () => tabs().find((thread) => thread.id === props.threadId);
+  const target = () => tab() ?? props.header.threads.find((thread) => thread.id === props.threadId);
+  const hasTab = () => tab() !== undefined || props.threadId === MAIN_THREAD_ID;
   const index = () => tabs().findIndex((thread) => thread.id === props.threadId);
   const isSide = () => target()?.kind === "side";
   const busy = () => {
@@ -20,7 +22,7 @@ export function ThreadTabMenuItems(props: {
     return thread ? threadBusy(thread) : false;
   };
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
-  const canMoveToSide = () => isSide() && props.header.onMoveToSide !== undefined;
+  const canMoveToSide = () => tab() !== undefined && isSide() && props.header.onMoveToSide !== undefined;
   const canRemove = () => isSide() && (props.header.onArchive !== undefined || canDelete());
   const canRestore = () => target()?.kind === "archived" && props.header.onArchive !== undefined;
   const linkTarget = () => {
@@ -58,20 +60,24 @@ export function ThreadTabMenuItems(props: {
               links={link().links}
               onCopy={(form) => link().links.copy(link().agentId, link().threadId, form)}
             />
-            <ContextMenu.Separator />
+            <Show when={hasTab()}>
+              <ContextMenu.Separator />
+            </Show>
           </>
         )}
       </Show>
-      <TabCloseMenu
-        nested={hasOtherActions()}
-        onClose={() => props.header.onClose(props.threadId)}
-        onCloseOthers={() => props.header.onCloseOthers(props.threadId)}
-        onCloseLeft={() => props.header.onCloseToTheLeft(props.threadId)}
-        onCloseRight={() => props.header.onCloseToTheRight(props.threadId)}
-        hasOthers={tabs().some((thread) => thread.id !== props.threadId)}
-        hasLeft={index() > 0}
-        hasRight={index() < tabs().length - 1}
-      />
+      <Show when={hasTab()}>
+        <TabCloseMenu
+          nested={hasOtherActions()}
+          onClose={() => props.header.onClose(props.threadId)}
+          onCloseOthers={() => props.header.onCloseOthers(props.threadId)}
+          onCloseLeft={() => props.header.onCloseToTheLeft(props.threadId)}
+          onCloseRight={() => props.header.onCloseToTheRight(props.threadId)}
+          hasOthers={tabs().some((thread) => thread.id !== props.threadId)}
+          hasLeft={index() > 0}
+          hasRight={index() < tabs().length - 1}
+        />
+      </Show>
       <Show when={canRestore()}>
         <ContextMenu.Separator />
         <ContextMenu.Item onSelect={() => props.header.onRestore(props.threadId)}>
@@ -80,7 +86,9 @@ export function ThreadTabMenuItems(props: {
         </ContextMenu.Item>
       </Show>
       <Show when={canRemove()}>
-        <ContextMenu.Separator />
+        <Show when={hasTab() || linkTarget() !== undefined}>
+          <ContextMenu.Separator />
+        </Show>
         <Show when={props.header.onArchive}>
           {(archive) => (
             <ContextMenu.Item disabled={busy()} onSelect={() => archive()(props.threadId)}>

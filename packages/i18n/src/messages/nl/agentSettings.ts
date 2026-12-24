@@ -243,6 +243,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "Kan de check-in niet wijzigen. Probeer het opnieuw.",
   "agentSettings.runtime.workspaceNote":
     "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen en netwerk blijven beschikbaar.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen blijft beschikbaar, maar opdrachten kunnen niet direct verbinden met andere computers, bijvoorbeeld met ssh of met een database. Kies voor deze verbindingen Volledige toegang.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Een opdracht die buiten moet schrijven, of op een Mac de GPU nodig heeft, vraagt het je eerst. Als je akkoord gaat, draait alleen die opdracht buiten de sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":

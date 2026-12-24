@@ -147,6 +147,7 @@ import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
   claudeExcludedWriteMessage,
   claudeHomeSkillPlugin,
+  claudeSandboxBlockedConnection,
   claudeWorkspaceHooks,
   claudeWorkspaceSandbox,
   claudeWorkspaceSkillPlugin,
@@ -493,6 +494,7 @@ interface ActiveTurn {
   retryStartedAt: number;
   retryAttempts: number;
   sandboxBlockedWarned: boolean;
+  sandboxConnectionWarned: boolean;
   unprompted: boolean;
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
   messageIds: Set<string>;
@@ -3613,6 +3615,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       retryStartedAt: 0,
       retryAttempts: 0,
       sandboxBlockedWarned: false,
+      sandboxConnectionWarned: false,
       unprompted,
       prompt: null,
       messageIds: new Set<string>(),
@@ -4350,6 +4353,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           this.emit("notification", {
             method: "warning",
             params: { threadId: runtime.id, turnId: turn.id, message: sourceText("error.agent.claudeSandboxBlocked") },
+          });
+        }
+        if (
+          call.name === "Bash" &&
+          runtime.config.workspaceOnly &&
+          !turn.sandboxConnectionWarned &&
+          claudeSandboxBlockedConnection(text)
+        ) {
+          turn.sandboxConnectionWarned = true;
+          queryLogger.warn("The Claude sandbox blocked a direct connection of the agent's command.");
+          this.emit("notification", {
+            method: "warning",
+            params: {
+              threadId: runtime.id,
+              turnId: turn.id,
+              message: sourceText("error.agent.claudeSandboxConnectionBlocked"),
+            },
           });
         }
       }

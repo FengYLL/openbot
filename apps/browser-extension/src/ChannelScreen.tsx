@@ -1,4 +1,4 @@
-import type { ChannelMessage, ChannelSummary } from "@openbot/contracts/ipc";
+import type { AttachmentSummary, ChannelMessage, ChannelSummary } from "@openbot/contracts/ipc";
 import { ArrowLeft } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { ChannelActivityIndicator, type ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
@@ -11,6 +11,7 @@ import { createEffect, createMemo, For, onSettled, Show } from "solid-js";
 import { avatarAgent, bubbleColors, composerAgents, lookProfile } from "./agent-look";
 import { ChatComposer } from "./ChatComposer";
 import { stickToBottom } from "./stick-to-bottom";
+import { UserMessageText } from "./UserMessageText";
 import { isChatMessage, type OpenChannel, type Workspace } from "./workspace";
 
 export function ChannelScreen(props: {
@@ -71,6 +72,11 @@ function ChannelView(props: {
   function openLink(url: string) {
     const safe = safeBrowserUrl(url);
     if (safe) window.open(safe, "_blank", "noopener");
+  }
+  function openAttachment(attachment: AttachmentSummary) {
+    const url = props.workspace.media.url(attachment.id);
+    if (url) window.open(url, "_blank", "noopener");
+    else void props.workspace.media.save(attachment).catch(() => undefined);
   }
 
   createEffect(
@@ -142,18 +148,28 @@ function ChannelView(props: {
                         <AttachmentCards
                           attachments={files()}
                           mediaSource={props.workspace.media}
-                          onPreview={(attachment) => {
-                            const url = props.workspace.media.url(attachment.id);
-                            if (url) window.open(url, "_blank", "noopener");
-                            else void props.workspace.media.save(attachment).catch(() => undefined);
-                          }}
+                          onPreview={openAttachment}
                           onAction={(attachment) => void props.workspace.media.save(attachment).catch(() => undefined)}
                         />
                       </div>
                     )}
                   </Show>
                   <Show when={entry().message.text.trim()}>
-                    <Show when={!mine(entry())} fallback={<div class="ch-bubble ch-user">{entry().message.text}</div>}>
+                    <Show
+                      when={!mine(entry())}
+                      fallback={
+                        <div class="ch-bubble ch-user">
+                          <UserMessageText
+                            body={entry().message.text}
+                            agents={agents()}
+                            attachments={entry().message.attachments}
+                            onSelectAgent={(agentId) => props.onOpenAgent(agentId)}
+                            onOpenLink={openLink}
+                            onOpenAttachment={openAttachment}
+                          />
+                        </div>
+                      }
+                    >
                       <div class="ch-bubble ch-agent message-markdown">
                         <MarkdownMessageText
                           body={entry().message.text}

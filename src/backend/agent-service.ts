@@ -47,7 +47,9 @@ import type {
   AgentTaskWindow,
   AgentUsageLimitReturn,
   AgentWaitsSnapshot,
+  ArchiveAgentTasksInput,
   ArchivedAgentMemory,
+  ArchivedAgentTaskIds,
   ArchivedAgentTasksPage,
   AskSideQuestionInput,
   AttachmentDataInput,
@@ -10375,6 +10377,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
     this.#drain.scheduleDrain(task.agentId);
   }).bind(this);
+
+  archiveTasks(input: ArchiveAgentTasksInput): ArchivedAgentTaskIds {
+    const archived = this.#tasks.archiveIdle(input.agentId, input.taskIds);
+    if (archived.length === 0) throw new Error(sourceText("error.backend.archiveThreadsInUse"));
+    return { taskIds: archived.map((task) => task.taskId) };
+  }
 
   reopenTask(input: AgentTaskInput): void {
     this.#tasks.restore(this.#tasks.require(input.agentId, input.taskId));

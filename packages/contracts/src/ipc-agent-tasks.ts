@@ -164,6 +164,15 @@ export interface ArchivedAgentTasksPage {
   hasMore: boolean;
 }
 
+export interface ArchiveAgentTasksInput {
+  agentId: string;
+  taskIds: string[];
+}
+
+export interface ArchivedAgentTaskIds {
+  taskIds: string[];
+}
+
 export interface ReadAgentTaskPageInput extends AgentTaskInput {
   beforeMessageId: string;
   limit: number;
@@ -292,6 +301,10 @@ export function isArchivedAgentTasksPage(value: unknown): value is ArchivedAgent
     value.tasks.every((task) => isAgentTask(task) && task.state === "closed") &&
     typeof value.hasMore === "boolean"
   );
+}
+
+export function isArchivedAgentTaskIds(value: unknown): value is ArchivedAgentTaskIds {
+  return isDynamicRecord(value) && Array.isArray(value.taskIds) && value.taskIds.every(isIdentifier);
 }
 
 export function isAgentTasksSnapshot(value: unknown): value is AgentTasksSnapshot {

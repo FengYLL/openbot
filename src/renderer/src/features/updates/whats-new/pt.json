@@ -1,10 +1,49 @@
 [
   {
-    "version": "0.96.0",
+    "version": "0.96.1",
     "date": "2026-12-24",
     "notices": [
-      "Atualize o servidor em que você entrou para a versão 0.96.0 para usar os novos recursos e correções do servidor."
+      "Atualize o servidor em que você entrou para a versão 0.96.1 para usar os novos recursos e correções do servidor.",
+      "Faça login no Mistral mais uma vez em cada Mac que executa agentes do Mistral. Depois disso, os agentes com acesso “Espaço de trabalho” continuam conectados."
     ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Use tópicos em um canal. Selecione “Novo tópico” no menu do canal. Os agentes podem trabalhar em vários tópicos ao mesmo tempo, e cada tópico mantém as próprias mensagens.",
+          "Veja o que seus agentes guardam em suas tabelas. Abra Tabelas em Mais na barra da esquerda para pesquisar, ordenar e filtrar os registros, ou para exportá-los como um arquivo CSV.",
+          "Escolha um modelo para cada rotina de um agente. Abra a rotina e use “Modelo”.",
+          "Inicie uma conversa por voz em um tópico. O botão de voz fica na caixa de mensagem de um tópico depois da primeira mensagem.",
+          "Execute uma etapa de agente de fluxo de trabalho em um tópico próprio. Selecione a etapa e clique em “Executar em um tópico separado”. Depois, você pode escrever ao agente no chat principal enquanto a etapa é executada.",
+          "Exclua os arquivos baixados de um provedor em um servidor em que você entrou para liberar espaço em disco. Desative o provedor em Configurações de servidor › Provedores e selecione “Excluir”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Chats longos e canais movimentados estão mais rápidos. O OpenBot também usa menos memória.",
+          "O Muse agora se chama Muse Code, o nome que a Meta usa. Ao conectá-lo, o OpenBot mostra qual plano ou chave da Meta você precisa.",
+          "Uma conversa por voz do chat principal termina quando você abre um tópico no lugar dela. Antes, o OpenBot continuava a enviar suas palavras ao chat principal."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A janela do OpenBot não para e não recarrega mais várias vezes. Isso podia acontecer desde a versão 0.93.0.",
+          "Em um Mac, o OpenBot não para mais de responder quando um agente seleciona uma opção em uma lista de um site.",
+          "Quando uma mensagem não é enviada, o botão X devolve o texto e os arquivos para a caixa de mensagem. Antes, eles eram excluídos.",
+          "Um agente também encontra partes antigas de um chat longo. Antes, ele podia dizer que você nunca tinha falado sobre um assunto.",
+          "Um servidor volta a se conectar cerca de um minuto depois que a internet dele volta. Antes, isso podia levar 10 minutos.",
+          "Em uma chamada de voz ao vivo com o Gemini, você ouve a resposta completa quando o agente termina o trabalho. Antes, você podia ouvir apenas uma resposta inacabada.",
+          "O proprietário pode escolher quem pode controlar o computador de cada servidor. Abra Configurações de servidor › Desktop remoto."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "date": "2026-12-24",
+    "notices": [],
     "groups": [
       {
         "type": "added",

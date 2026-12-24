@@ -255,6 +255,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "Não foi possível alterar a verificação. Tente novamente.",
   "agentSettings.runtime.workspaceNote":
     "Somente o espaço de trabalho limita as gravações ao espaço de trabalho deste agente, à pasta compartilhada e às pastas temporárias. A leitura e a rede continuam disponíveis.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Somente o espaço de trabalho limita a gravação ao espaço de trabalho deste agente, à pasta compartilhada e às pastas temporárias. A leitura continua disponível, mas os comandos não podem se conectar diretamente a outros computadores, por exemplo com ssh ou a um banco de dados. Para essas conexões, escolha Acesso completo.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Um comando que precise gravar fora desses locais, ou usar a GPU em um Mac, pede sua aprovação. Se você aprovar, só esse comando roda fora da sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":

@@ -1,5 +1,5 @@
 import type { AgentApproval, AgentContextState, AgentEvent, AgentTask } from "@openbot/contracts/ipc";
-import { isAgentTaskActive, routineRunDetails, taskApproval } from "@openbot/team-client/agent-tasks";
+import { finishedThreads, isAgentTaskActive, routineRunDetails, taskApproval } from "@openbot/team-client/agent-tasks";
 import type { ChatLinkCopy } from "@openbot/ui/features/chat-links/chat-link-copy";
 import type { AgentThreadOlderMessages } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import {
@@ -138,6 +138,13 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       onCloseToTheRight: (id) => tabs.closeToTheRight(agentId, id),
       onMove: (id, index) => tabs.move(agentId, id, index),
       onArchive: readOnly ? undefined : (id) => void tabs.archive(agentId, id),
+      archiveFinished:
+        !readOnly && tasks.canArchiveTasks()
+          ? {
+              threads: finishedThreads(list, tasks.knownUnreadCount).filter((task) => !tabs.hidden().has(task.id)),
+              onArchive: (ids) => void tabs.archiveFinished(agentId, ids),
+            }
+          : undefined,
       onRestore: (id) => {
         const task = list.find((entry) => entry.id === id);
         if (task?.routineId) void openRoutine(task);

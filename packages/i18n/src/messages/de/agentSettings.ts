@@ -256,6 +256,8 @@ export const messages = {
   "agentSettings.checkIn.failed": "Check-in konnte nicht geändert werden. Versuche es erneut.",
   "agentSettings.runtime.workspaceNote":
     "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen und Netzwerkzugriff bleiben verfügbar.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen bleibt verfügbar, aber Befehle können sich nicht direkt mit anderen Computern verbinden, zum Beispiel per ssh oder mit einer Datenbank. Wähle für diese Verbindungen „Voller Zugriff“.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Ein Befehl, der außerhalb schreiben muss oder auf einem Mac die GPU braucht, fragt dich zuerst. Wenn du zustimmst, läuft nur dieser Befehl außerhalb der Sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":

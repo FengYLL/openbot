@@ -45,6 +45,7 @@ interface AgentTasksState {
   snapshots: Record<string, AgentTasksSnapshot>;
   conversations: Record<string, ConversationSnapshot>;
   unread: Record<string, Record<string, number>>;
+  unreadFailed: Record<string, boolean>;
   history: Record<string, TaskHistory>;
   archived: Record<string, ArchivedPages>;
 }
@@ -107,6 +108,7 @@ export interface AgentTasksOptions {
   pageable: () => boolean;
   aroundReadable: () => boolean;
   archivedPageable: () => boolean;
+  archivable: () => boolean;
   queuesListed: () => boolean;
   reloadKey: () => unknown;
 }
@@ -126,6 +128,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     pageable,
     aroundReadable,
     archivedPageable,
+    archivable,
     queuesListed,
   } = options;
   const scopeIsCurrent = createScopeGuard();
@@ -133,6 +136,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     snapshots: {},
     conversations: {},
     unread: {},
+    unreadFailed: {},
     history: {},
     archived: {},
   });
@@ -693,13 +697,23 @@ export function createAgentTasks(options: AgentTasksOptions) {
               marking.has(read.taskId) ? (previous[read.taskId] ?? 0) : read.unreadCount,
             ]),
           );
+          current.unreadFailed[agentId] = false;
         });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!scopeIsCurrent() || unreadRequests.get(agentId) !== request) return;
+        setState((current) => {
+          current.unreadFailed[agentId] = true;
+        });
+      });
   }
 
   function unreadCount(task: AgentTask): number {
     return task.state === "closed" || !isAgentTaskListed(task) ? 0 : (state.unread[task.agentId]?.[task.id] ?? 0);
+  }
+
+  function knownUnreadCount(task: AgentTask): number | undefined {
+    return state.unreadFailed[task.agentId] ? undefined : state.unread[task.agentId]?.[task.id];
   }
 
   const unreadTotals = createMemo(() => {
@@ -898,6 +912,18 @@ export function createAgentTasks(options: AgentTasksOptions) {
       "conversation.threads.error.archive",
     );
     return done !== null;
+  }
+
+  const canArchiveTasks = (): boolean => archivable() && port().archiveTasks !== undefined;
+
+  async function archiveTasks(agentId: string, taskIds: readonly string[]): Promise<string[]> {
+    const archive = port().archiveTasks;
+    if (!archive || taskIds.length === 0) return [];
+    const done = await runAction(
+      () => archive({ agentId, taskIds: [...taskIds] }),
+      "conversation.threads.error.archive",
+    );
+    return done?.taskIds ?? [];
   }
 
   async function reopenTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {
@@ -1118,6 +1144,8 @@ export function createAgentTasks(options: AgentTasksOptions) {
     steerQueuedMessage,
     reorderQueue,
     closeTask,
+    canArchiveTasks,
+    archiveTasks,
     reopenTask,
     reopenTasks,
     renameTask,
@@ -1129,6 +1157,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     taskHasMessage,
     loadMessage,
     unreadCount,
+    knownUnreadCount,
     unreadTotals,
     loadUnread,
   };

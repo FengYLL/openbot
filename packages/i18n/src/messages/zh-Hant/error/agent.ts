@@ -223,6 +223,8 @@ export const messages = {
     "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeSandboxBlocked":
     "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他供應商。",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "有命令無法連線到另一台電腦。在「僅工作區」下，Claude 沙盒不允許命令直接連線其他電腦，例如透過 ssh 或連線資料庫。要允許這些連線，請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeModelRestricted": "你的組織不允許使用 {requested}，因此 Claude 使用 {effective}。",
   "error.agent.claudeSkillsBlocked":
     "你所在組織的 Claude 設定不允許此智慧體在這台電腦上使用其技能。智慧體仍可聊天並使用其他工具。",

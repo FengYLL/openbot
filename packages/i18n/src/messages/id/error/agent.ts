@@ -257,6 +257,8 @@ export const messages = {
     "Claude tidak dapat menggunakan sandbox di komputer ini sehingga izin Hanya ruang kerja tidak berfungsi untuk Claude. Pilih Akses penuh atau penyedia lain di pengaturan agen.",
   "error.agent.claudeSandboxBlocked":
     "Izin Hanya ruang kerja memerlukan sandbox Claude. Claude tidak dapat memulainya di komputer ini sehingga perintah agen gagal. Pilih Akses penuh atau penyedia lain di pengaturan agen.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Perintah tidak dapat terhubung ke komputer lain. Dengan izin Hanya ruang kerja, sandbox Claude tidak mengizinkan perintah terhubung langsung ke komputer lain, misalnya dengan ssh atau ke basis data. Untuk mengizinkan koneksi ini, pilih Akses penuh atau penyedia lain di pengaturan agen.",
   "error.agent.claudeModelRestricted":
     "Organisasi Anda tidak mengizinkan {requested}. Claude menggunakan {effective} sebagai gantinya.",
   "error.agent.claudeSkillsBlocked":

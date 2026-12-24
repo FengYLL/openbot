@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Сеанс удалённого управления не найден.",
   "error.remote.controlNotAllowed": "Владелец этого компьютера не разрешает вашей роли управлять им.",
   "error.remote.controlDeclined": "Человек за этим компьютером не разрешил удалённое управление.",
+  "error.remote.controlAskUnavailable":
+    "У этого сервера нет окна для вопроса, поэтому он не может спрашивать перед удалённым управлением.",
+  "error.remote.controlAskLocalOnly": "Отключить этот вопрос может только человек за этим компьютером.",
   "error.remote.testRuntimeUpdate":
     "Обновите среду выполнения удалённого рабочего стола для macOS, чтобы запустить эту проверку.",
   "error.remote.testOtherSessions": "Завершите другие сеансы удалённого рабочего стола, прежде чем начинать проверку.",
@@ -248,6 +251,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "Не удалось загрузить сервер. Повторите попытку.",
   "error.remote.localServerNotStarted":
     "Сервер на этом компьютере не запустился. Повторите попытку. Если он не запустится, перезапустите OpenBot на этом компьютере.",
+  "error.remote.localServerDatabaseDamaged":
+    "Данные этого сервера повреждены, поэтому сервер не может запуститься. OpenBot не изменял и не удалял данные. Другие ваши серверы продолжают работать. Выберите Справка > Сообщить о проблеме, чтобы получить помощь.",
   "error.remote.restoreConflict":
     "Некоторые файлы сервера отсутствуют или изменены. OpenBot не может безопасно восстановить сервер.",
   "error.remote.localServerShared":

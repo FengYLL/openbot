@@ -4278,6 +4278,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         });
         emitTasks(input.agentId);
       },
+      archiveTasks: async ({ agentId, taskIds }) => {
+        const now = new Date().toISOString();
+        const idle = (tasks.get(agentId) ?? []).filter((task) => taskIds.includes(task.id) && task.state === "idle");
+        for (const task of idle) Object.assign(task, { state: "closed", closedAt: now });
+        emitTasks(agentId);
+        return { taskIds: idle.map((task) => task.id) };
+      },
       reopenTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
         Object.assign(task, { state: "idle", closedAt: null, updatedAt: new Date().toISOString() });

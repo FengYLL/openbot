@@ -655,7 +655,7 @@ index cda5ec4233ce017b026e3d0ab1f96854d6d10ef9..a8ee99b8b89a0d97c20bb1a752a32855
  interface MenuSubTriggerCommonProps<T extends HTMLElement = HTMLElement> {
    id: string;
 diff --git a/dist/menu-sub-trigger/CUZ7UcrE.js b/dist/menu-sub-trigger/CUZ7UcrE.js
-index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d339c8e559 100644
+index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..87e55589c50cabc8df9091cdabc6581ec534206c 100644
 --- a/dist/menu-sub-trigger/CUZ7UcrE.js
 +++ b/dist/menu-sub-trigger/CUZ7UcrE.js
 @@ -127,9 +127,9 @@ function Menu(props) {
@@ -670,6 +670,15 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d3
  	const { DomCollectionProvider } = createDomCollection({
  		items,
  		onItemsChange: setItems
+@@ -187,7 +187,7 @@ function Menu(props) {
+ 		focusContent();
+ 	};
+ 	const onTriggerLeave = (e) => {
+-		if (isPointerMovingToSubmenu(e)) e.preventDefault();
++		return isPointerMovingToSubmenu(e);
+ 	};
+ 	createHideOutside({
+ 		disabled: () => !(parentMenuContext == null && disclosureState.isOpen() && rootContext.isModal()),
 @@ -502,8 +502,8 @@ function MenuTrigger(props) {
  		return tagName() === "a" && context.triggerRef()?.getAttribute("href") != null;
  	});
@@ -707,7 +716,17 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d3
  		if (!context.isOpen() && !mergedProps.disabled) context.open(true);
  	};
  	const onPointerMove = (e) => {
-@@ -1161,6 +1169,12 @@ function MenuSubTrigger(props) {
+@@ -1151,8 +1159,7 @@ function MenuSubTrigger(props) {
+ 			}, 300);
+ 			parentMenuContext?.setPointerGraceTimeoutId(pointerGraceTimeoutId);
+ 		} else {
+-			parentMenuContext?.onTriggerLeave(e);
+-			if (e.defaultPrevented) return;
++			if (parentMenuContext?.onTriggerLeave(e)) return;
+ 			parentMenuContext?.setPointerGraceIntent(null);
+ 		}
+ 		parentMenuContext?.onItemLeave(e);
+@@ -1161,6 +1168,12 @@ function MenuSubTrigger(props) {
  		callHandler(e, mergedProps.onKeyDown);
  		if (e.repeat) return;
  		if (mergedProps.disabled) return;
@@ -720,7 +739,7 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d3
  		if (SUB_OPEN_KEYS.open(direction(), rootContext.orientation()).includes(e.key)) {
  			e.stopPropagation();
  			e.preventDefault();
-@@ -1187,7 +1201,7 @@ function MenuSubTrigger(props) {
+@@ -1187,7 +1200,7 @@ function MenuSubTrigger(props) {
  	createEffect(() => context.parentMenuContext()?.pointerGraceTimeoutId(), (pointerGraceTimer) => {
  		return () => {
  			window.clearTimeout(pointerGraceTimer);
@@ -730,7 +749,7 @@ index 2304a4c0cedafe7d0b501e14a6097c19cc1de6ab..f8bd2afe1c58928eee6e60233ae4d0d3
  	});
  	createEffect(() => mergedProps.id, (id) => context.registerTriggerId(id));
 diff --git a/dist/menu-sub-trigger/Cj4RVVP4.jsx b/dist/menu-sub-trigger/Cj4RVVP4.jsx
-index b0a38568346e4997cc03f97803f316dd5cdebae1..e79a445f22c509e1520588ebd2b35dbe4dd704f5 100644
+index b0a38568346e4997cc03f97803f316dd5cdebae1..bc5d733598e6005a1fc4f79d616189f5eced15b5 100644
 --- a/dist/menu-sub-trigger/Cj4RVVP4.jsx
 +++ b/dist/menu-sub-trigger/Cj4RVVP4.jsx
 @@ -127,9 +127,9 @@ function Menu(props) {
@@ -745,6 +764,15 @@ index b0a38568346e4997cc03f97803f316dd5cdebae1..e79a445f22c509e1520588ebd2b35dbe
  	const { DomCollectionProvider } = createDomCollection({
  		items,
  		onItemsChange: setItems
+@@ -187,7 +187,7 @@ function Menu(props) {
+ 		focusContent();
+ 	};
+ 	const onTriggerLeave = (e) => {
+-		if (isPointerMovingToSubmenu(e)) e.preventDefault();
++		return isPointerMovingToSubmenu(e);
+ 	};
+ 	createHideOutside({
+ 		disabled: () => !(parentMenuContext == null && disclosureState.isOpen() && rootContext.isModal()),
 @@ -440,8 +440,8 @@ function MenuTrigger(props) {
  		return tagName() === "a" && context.triggerRef()?.getAttribute("href") != null;
  	});
@@ -782,7 +810,17 @@ index b0a38568346e4997cc03f97803f316dd5cdebae1..e79a445f22c509e1520588ebd2b35dbe
  		if (!context.isOpen() && !mergedProps.disabled) context.open(true);
  	};
  	const onPointerMove = (e) => {
-@@ -972,6 +980,12 @@ function MenuSubTrigger(props) {
+@@ -962,8 +970,7 @@ function MenuSubTrigger(props) {
+ 			}, 300);
+ 			parentMenuContext?.setPointerGraceTimeoutId(pointerGraceTimeoutId);
+ 		} else {
+-			parentMenuContext?.onTriggerLeave(e);
+-			if (e.defaultPrevented) return;
++			if (parentMenuContext?.onTriggerLeave(e)) return;
+ 			parentMenuContext?.setPointerGraceIntent(null);
+ 		}
+ 		parentMenuContext?.onItemLeave(e);
+@@ -972,6 +979,12 @@ function MenuSubTrigger(props) {
  		callHandler(e, mergedProps.onKeyDown);
  		if (e.repeat) return;
  		if (mergedProps.disabled) return;
@@ -795,7 +833,7 @@ index b0a38568346e4997cc03f97803f316dd5cdebae1..e79a445f22c509e1520588ebd2b35dbe
  		if (SUB_OPEN_KEYS.open(direction(), rootContext.orientation()).includes(e.key)) {
  			e.stopPropagation();
  			e.preventDefault();
-@@ -998,7 +1012,7 @@ function MenuSubTrigger(props) {
+@@ -998,7 +1011,7 @@ function MenuSubTrigger(props) {
  	createEffect(() => context.parentMenuContext()?.pointerGraceTimeoutId(), (pointerGraceTimer) => {
  		return () => {
  			window.clearTimeout(pointerGraceTimer);

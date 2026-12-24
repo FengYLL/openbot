@@ -1,4 +1,6 @@
-import type { ClientAgentSummary } from "@openbot/contracts/ipc";
+import type { AttachmentSummary, ClientAgentSummary } from "@openbot/contracts/ipc";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { ArrowLeft, Button, Check, ChevronDown, Plus, Settings } from "@openbot/ui";
 import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubble";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
@@ -13,6 +15,7 @@ import { avatarAgent, bubbleColors, composerAgents, lookProfile } from "./agent-
 import { ChatComposer } from "./ChatComposer";
 import { createMenuPresence } from "./menu-presence";
 import { stickToBottom } from "./stick-to-bottom";
+import { UserMessageText } from "./UserMessageText";
 import { isChatMessage, type OpenChat, queuedMessageAction, queuedUserDelivery, type Workspace } from "./workspace";
 
 const SLIDE_MS = 340;
@@ -72,17 +75,33 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
     if (approvals().length > 0) return false;
     if (props.chat.activeTurnId === null && !props.chat.sending) return false;
     const last = props.chat.messages.at(-1);
-    return !(last && last.author !== "user" && last.status === "streaming");
+    return !(last && last.author !== "user" && last.status === "streaming" && isChatMessage(last));
   };
   const profile = createMemo(() => lookProfile(props.agent, state()));
   const activityLabel = createMemo(() => {
     void props.chat.activeTurnId;
     return nextAgentActivityLabel();
   });
+  const progressDetail = createMemo(() => {
+    const turnId = props.chat.activeTurnId;
+    if (turnId === null || prompts().length > 0) return null;
+    for (let index = props.chat.messages.length - 1; index >= 0; index -= 1) {
+      const message = props.chat.messages[index];
+      if (message?.turnId !== turnId || message.itemType !== "commentary") continue;
+      const detail = markdownPreviewText(markdownPreviewSource(cleanAgentMessageText(message.text)));
+      if (detail) return detail;
+    }
+    return null;
+  });
   const mentionAgents = createMemo(() => composerAgents(state().agents, state()));
   function openLink(url: string) {
     const safe = safeBrowserUrl(url);
     if (safe) window.open(safe, "_blank", "noopener");
+  }
+  function openAttachment(attachment: AttachmentSummary) {
+    const url = props.workspace.media.url(attachment.id);
+    if (url) window.open(url, "_blank", "noopener");
+    else void props.workspace.media.save(attachment).catch(() => undefined);
   }
 
   createEffect(
@@ -232,11 +251,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
                       <AttachmentCards
                         attachments={files()}
                         mediaSource={props.workspace.media}
-                        onPreview={(attachment) => {
-                          const url = props.workspace.media.url(attachment.id);
-                          if (url) window.open(url, "_blank", "noopener");
-                          else void props.workspace.media.save(attachment).catch(() => undefined);
-                        }}
+                        onPreview={openAttachment}
                         onAction={(attachment) => void props.workspace.media.save(attachment).catch(() => undefined)}
                       />
                     </div>
@@ -245,7 +260,18 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
                 <Show when={message().text.trim()}>
                   <Show
                     when={message().author !== "user"}
-                    fallback={<div class="ch-bubble ch-user">{message().text}</div>}
+                    fallback={
+                      <div class="ch-bubble ch-user">
+                        <UserMessageText
+                          body={message().text}
+                          agents={mentionAgents()}
+                          attachments={message().attachments}
+                          onSelectAgent={(agentId) => props.onOpen(agentId, null)}
+                          onOpenLink={openLink}
+                          onOpenAttachment={openAttachment}
+                        />
+                      </div>
+                    }
                   >
                     <div class="ch-bubble ch-agent message-markdown">
                       <MarkdownMessageText
@@ -284,7 +310,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
           </For>
         </Show>
         <Show when={answering()}>
-          <AgentActivityIndicator agent={profile()} label={activityLabel()} />
+          <AgentActivityIndicator agent={profile()} label={activityLabel()} detail={progressDetail()} />
         </Show>
         <For each={prompts()} keyed={(prompt) => String(prompt.requestId)}>
           {(prompt) => (

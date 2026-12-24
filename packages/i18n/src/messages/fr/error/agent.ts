@@ -269,6 +269,8 @@ export const messages = {
     "Claude ne peut pas utiliser de bac à sable sur cet ordinateur, donc « Espace de travail uniquement » ne fonctionne pas avec lui. Choisissez « Accès complet » ou un autre fournisseur dans les réglages de l’agent.",
   "error.agent.claudeSandboxBlocked":
     "« Espace de travail uniquement » nécessite le bac à sable de Claude, que Claude ne peut pas démarrer sur cet ordinateur : les commandes de l’agent échouent. Choisissez « Accès complet » ou un autre fournisseur dans les réglages de l’agent.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Une commande n’a pas pu se connecter à un autre ordinateur. Avec « Espace de travail uniquement », le bac à sable de Claude ne laisse pas les commandes se connecter directement à d’autres ordinateurs, par exemple avec ssh ou à une base de données. Pour autoriser ces connexions, choisissez « Accès complet » ou un autre fournisseur dans les réglages de l’agent.",
   "error.agent.claudeModelRestricted":
     "Votre organisation n’autorise pas {requested}, donc Claude utilise {effective}.",
   "error.agent.claudeSkillsBlocked":

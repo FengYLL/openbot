@@ -11,6 +11,7 @@ import { useServerThreadReads } from "@/features/chat/components/use-agent-threa
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { ThreadAgentAvatar } from "@/features/servers/components/thread-agent-avatar";
 import { ThreadAgentHeading } from "@/features/servers/components/thread-agent-heading";
+import { ThreadArchiveHeader } from "@/features/servers/components/thread-archive-header";
 import { THREAD_ROW_EDGE, ThreadListRow } from "@/features/servers/components/thread-list-row";
 import {
   agentThreadItems,
@@ -22,6 +23,7 @@ import {
 import { useHeldThreads } from "@/features/servers/model/use-held-threads";
 import { useServerTasks } from "@/features/servers/model/use-server-tasks";
 import { useThreadActions } from "@/features/servers/model/use-thread-actions";
+import { useThreadArchive } from "@/features/servers/model/use-thread-archive";
 import { useThreadsLoading } from "@/features/servers/model/use-threads-loading";
 import { useHeldOrder, useOrderVisit } from "@/features/workspace/components/use-held-order";
 import { useThreadWaits } from "@/features/workspace/components/use-live-workspace";
@@ -77,6 +79,7 @@ export function ServerTasksScreen() {
   const threadActions = useThreadActions(serverId);
   const serverReads = useServerThreadReads(serverId, tasks);
   const threadReads = serverReads.reads;
+  const threadArchive = useThreadArchive(serverId, agentId, tasks, serverReads);
   const agentById = useMemo(() => new Map(agents.map((item) => [item.id, item])), [agents]);
   const agent = agentId ? agentById.get(agentId) : undefined;
   const title = agent ? t("mobile.server.threads.agentTitle", { name: agent.name }) : t("mobile.app.route.threads");
@@ -259,7 +262,14 @@ export function ServerTasksScreen() {
 
   return (
     <>
-      {isAndroid ? (
+      {threadArchive && online ? (
+        <ThreadArchiveHeader
+          finished={threadArchive.finished}
+          canStart={canStart}
+          onNew={newTask}
+          onArchive={threadArchive.archive}
+        />
+      ) : isAndroid ? (
         <AndroidHeaderButton
           placement="right"
           glass

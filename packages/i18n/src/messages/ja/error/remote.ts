@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "リモート操作のセッションが見つかりません。",
   "error.remote.controlNotAllowed": "このコンピューターのオーナーは、あなたのロールによる操作を許可していません。",
   "error.remote.controlDeclined": "このコンピューターの前にいるユーザーがリモート操作を許可しませんでした。",
+  "error.remote.controlAskUnavailable":
+    "このサーバーには確認を表示するウィンドウがないため、リモート操作の前に確認できません。",
+  "error.remote.controlAskLocalOnly": "この確認をオフにできるのは、このコンピューターの前にいるユーザーだけです。",
   "error.remote.testRuntimeUpdate":
     "このテストを実行するには、macOS のリモートデスクトップのランタイムを更新してください。",
   "error.remote.testOtherSessions": "テストを開始する前に、ほかのリモートデスクトップのセッションを終了してください。",
@@ -250,6 +253,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot はサーバーを読み込めませんでした。もう一度お試しください。",
   "error.remote.localServerNotStarted":
     "このコンピューターのサーバーが起動しませんでした。もう一度お試しください。起動しない場合は、このコンピューターで OpenBot を再起動してください。",
+  "error.remote.localServerDatabaseDamaged":
+    "このサーバーのデータが破損しているため、サーバーを起動できません。OpenBot はデータを変更も削除もしていません。ほかのサーバーは引き続き使えます。ヘルプ > 問題を報告 を選んでサポートを受けてください。",
   "error.remote.restoreConflict":
     "一部のサーバーファイルが存在しないか、変更されています。OpenBot はサーバーを安全に復元できません。",
   "error.remote.localServerShared":

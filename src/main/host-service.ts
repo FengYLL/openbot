@@ -32,6 +32,7 @@ import type {
   MarkDirectReadInput,
   RemoteControlAccess,
   RemoteControlPolicy,
+  RemoteControlPolicySettings,
   RemoteDesktopDisplay,
   RemoteDesktopIceServer,
   RemoteDesktopSetupAction,
@@ -52,6 +53,7 @@ import {
   DEFAULT_REMOTE_CONTROL_POLICY,
   graphAgentIds,
   isAvatarColor,
+  remoteControlAskRefused,
   type ServerAuditName,
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   type WorkflowGraph,
@@ -621,6 +623,14 @@ export class HostService extends EventEmitter<HostEvents> {
         ...(options.handOverRemoteHostKey && options.registerRemoteHost
           ? { hostKey: { rotate: () => this.#rotateIdentityKeyForOwner() } }
           : {}),
+        ...(options.remoteControlPolicy === undefined
+          ? {}
+          : {
+              remoteControlPolicy: {
+                get: () => this.getRemoteControlPolicy(),
+                set: (policy: RemoteControlPolicy) => this.setRemoteControlPolicy(policy),
+              },
+            }),
       },
       skills: options.skills,
       sidebarLayout: options.sidebarLayout,
@@ -756,8 +766,9 @@ export class HostService extends EventEmitter<HostEvents> {
     };
   }
 
-  getRemoteControlPolicy(): RemoteControlPolicy {
-    return this.#options.remoteControlPolicy?.get() ?? { ...DEFAULT_REMOTE_CONTROL_POLICY };
+  getRemoteControlPolicy(): RemoteControlPolicySettings {
+    const policy = this.#options.remoteControlPolicy?.get() ?? DEFAULT_REMOTE_CONTROL_POLICY;
+    return { ...policy, askAvailable: this.#options.askRemoteControl !== undefined };
   }
 
   remoteControlAccess(): RemoteControlAccess {
@@ -767,11 +778,15 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly setRemoteControlPolicy = Effect.fn("HostService.setRemoteControlPolicy")(function* (
     this: HostService,
     policy: RemoteControlPolicy,
-  ): Effect.fn.Return<RemoteControlPolicy, RemoteWorkflowError> {
+  ): Effect.fn.Return<RemoteControlPolicySettings, RemoteWorkflowError> {
     const store = this.#options.remoteControlPolicy;
     if (!store)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.controlUnavailable")) });
-    return yield* store.set(policy).pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })));
+    const current = this.getRemoteControlPolicy();
+    if (remoteControlAskRefused(current, policy))
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.controlAskUnavailable")) });
+    const saved = yield* store.set(policy).pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })));
+    return { ...saved, askAvailable: current.askAvailable };
   }).bind(this);
 
   readonly stopRemoteControl = Effect.fn("HostService.stopRemoteControl")(
