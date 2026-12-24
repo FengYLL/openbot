@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,6 +7,7 @@ import { Effect, Result } from "effect";
 import { withStartModels } from "../src/backend/acp-client";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
+import type { CustomAgentConfig } from "../src/backend/custom-acp-agents-client";
 import { decodeModelListResponse } from "../src/backend/protocol";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, startThread, stopClients } from "./provider-fakes/host";
@@ -19,8 +20,18 @@ interface SessionEntry {
   allowed: boolean;
 }
 
+interface CustomAgentReport {
+  modelListError: string | null;
+  models: string[];
+  threadError: string | null;
+  trusted: string[];
+}
+
 interface Report {
   passed: boolean;
+  customAgent?: CustomAgentReport;
+  customAgentOwnData?: CustomAgentReport;
+  customAgentOwnHome?: CustomAgentReport;
   modelListError?: string | null;
   models?: string[];
   threadError?: string | null;
@@ -39,6 +50,47 @@ const previousDataHome = process.env.CURSOR_DATA_DIR;
 
 function errorText(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
+}
+
+async function runCustomAgent(
+  id: string,
+  executable: string,
+  env: CustomAgentConfig["env"],
+  projects: string,
+): Promise<CustomAgentReport> {
+  const folder = join(root, "Agents", id);
+  await mkdir(folder, { recursive: true });
+  const config: CustomAgentConfig = { id, name: "Cursor", command: executable, args: ["acp"], env, usagePrompt: null };
+  const driver = requireProviderDriver("acp");
+  const cli = await Effect.runPromise(driver.resolveCli());
+  const client = driver.createClient(cli, 10_000, { ...NO_PROVIDER_CREDENTIALS, customAgents: () => [config] });
+  clients.push(client);
+  let modelListError: string | null = null;
+  client.on("diagnostic", (message, origin) => {
+    if (!origin?.stderr) modelListError = message;
+  });
+  client.start();
+  const listed = await Effect.runPromise(client.request("model/list", withStartModels({}), decodeModelListResponse));
+  const threadError = await startThread(client, { cwd: folder, model: `${id}/auto` }).then(
+    () => null,
+    (error: unknown) => errorText(error),
+  );
+  return {
+    modelListError,
+    models: listed.data.map((model) => model.model ?? ""),
+    threadError,
+    trusted: existsSync(projects) ? readdirSync(projects) : [],
+  };
+}
+
+function checkCustomAgent(id: string, result: CustomAgentReport): void {
+  assert.equal(result.modelListError, null, `${id} lists its models.`);
+  assert.deepEqual(result.models, [`${id}/auto`], `OpenBot shows the models of ${id}.`);
+  assert.equal(result.threadError, null, `${id} opens a chat in its own folder.`);
+  assert.ok(
+    result.trusted.some((name) => name.endsWith(`-Agents-${id}`)),
+    `OpenBot trusts the folder of ${id} in the Cursor data that ${id} reads.`,
+  );
 }
 
 function marker(folder: string): string {
@@ -90,6 +142,28 @@ try {
     report.sessions.every((entry) => entry.allowed),
     "Cursor refused no session for an untrusted folder.",
   );
+
+  report.customAgent = await runCustomAgent("registry", executable, [], join(dataHome, "projects"));
+  checkCustomAgent("registry", report.customAgent);
+
+  const ownData = join(root, "own-data");
+  report.customAgentOwnData = await runCustomAgent(
+    "own-data",
+    executable,
+    [{ name: "CURSOR_DATA_DIR", value: ownData }],
+    join(ownData, "projects"),
+  );
+  checkCustomAgent("own-data", report.customAgentOwnData);
+
+  delete process.env.CURSOR_DATA_DIR;
+  const ownHome = join(root, "own-home");
+  report.customAgentOwnHome = await runCustomAgent(
+    "own-home",
+    executable,
+    [{ name: process.platform === "win32" ? "USERPROFILE" : "HOME", value: ownHome }],
+    join(ownHome, ".cursor", "projects"),
+  );
+  checkCustomAgent("own-home", report.customAgentOwnHome);
 
   report.passed = true;
 } finally {

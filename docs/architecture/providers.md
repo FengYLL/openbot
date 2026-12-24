@@ -2130,9 +2130,11 @@ it does not trust. `--trust` trusts only the folder that the process starts in, 
 process cannot write the marker that it saves. So before it opens a session, `AcpAgentClient` calls
 the flavor's `trustFolder` (`trustCursorFolder`), which writes the CLI's own
 `<data home>/projects/<slug of the real path>/.workspace-trusted` marker for the agent folder. The
-model list and private prompts use an empty temporary folder (`cursorDiscoveryFolder`) that gets
+model list and private prompts use an empty temporary folder (`discoveryFolder`) that gets
 the same marker, so OpenBot never trusts the folder that it runs in. The agent already works in its
-folder, and earlier CLIs trusted every folder.
+folder, and earlier CLIs trusted every folder. A custom agent that runs `cursor-agent`, such as Cursor
+from the ACP registry, has the same `trustFolder`. The data home comes from the environment of the
+agent process, because a custom agent can set its own `CURSOR_DATA_DIR` or home folder.
 
 The CLI holds one sign-in for each computer user: `auth.json` in a fixed folder, or the login
 Keychain on macOS, and `CURSOR_CONFIG_DIR` moves only its settings. So a Cursor account after the
