@@ -23,7 +23,7 @@ const PROVIDER_CANNOT_RUN_KEYS: ReadonlySet<string> = new Set([
   "error.agent.noStartingModelInSettings",
 ]);
 
-export function newAgentRefusal(
+export function providerRefusal(
   cause: unknown,
   signedOutProvider: AgentProviderId | null,
 ): AgentSettingsRefused | null {
