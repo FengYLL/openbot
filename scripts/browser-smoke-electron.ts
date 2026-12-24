@@ -4190,6 +4190,7 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
     await firstPhone.stop();
     await nextFrame([desktop], "the live view that stays when the second one closes");
     await expectWidth(desktop, (width) => width > phoneLimit, "large picture when the smaller live view closes");
+    const desktopWidth = desktop.seen.width;
     const phone = await watch();
     await desktop.stop();
     await nextFrame([phone], "the smaller live view when the larger one closes");
@@ -4204,7 +4205,7 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
     await reopened.stop();
     const report = {
       sharedWidths,
-      desktopWidth: desktop.seen.width,
+      desktopWidth,
       framesAfterStop: later.seen.frames - stopped,
       ended: [desktop, firstPhone, phone, later, reopened].map((view) => view.seen.ended),
     };
