@@ -5,6 +5,7 @@ export const messages = {
   "channel.retry.backupModel": "Modello di riserva",
   "channel.parallel.label": "Agenti contemporaneamente",
   "channel.parallel.default": "{count} (predefinito)",
+  "channel.handoffs.label": "Passaggi per richiesta",
   "channel.retry.when": "Nessuna risposta dall’agente",
   "channel.retry.wait": "Aspetta il mio intervento",
   "channel.retry.backup": "Riprova, poi usa un modello di riserva",
@@ -34,10 +35,18 @@ export const messages = {
   "channel.stoppedTask.label": "Attività fermata per {name}",
   "channel.stoppedTask.reassignLabel": "Riassegna l’attività interrotta di {name}",
   "channel.stoppedTask.cancel": "Annulla attività",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} si sono passati questa attività troppe volte. È stata interrotta per evitare un ciclo.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "I membri si sono passati questa attività troppe volte. È stata interrotta per evitare un ciclo.",
+  "channel.stoppedTask.handoffs": {
+    one: "Fermata dopo {count} passaggio",
+    many: "Fermata dopo {count} di passaggi",
+    other: "Fermata dopo {count} passaggi",
+  },
+  "channel.stoppedTask.continueLonger": "Continua più a lungo",
+  "channel.stoppedTask.handoffMenu": "Passaggi prima che questo canale si fermi",
+  "channel.stoppedTask.handoffsNow": {
+    one: "Ora questo canale si ferma dopo {count} passaggio.",
+    many: "Ora questo canale si ferma dopo {count} di passaggi.",
+    other: "Ora questo canale si ferma dopo {count} passaggi.",
+  },
   "channel.conversation.noMembers": "Per cominciare, aggiungi degli agenti dalle impostazioni del canale.",
   "channel.conversation.waitFull": "In attesa - {name} inizia quando termina un'attività in corso",
   "channel.conversation.waitPlace": "In attesa - {name} inizia quando si libera un posto. Al lavoro ora: {working}",
@@ -48,6 +57,11 @@ export const messages = {
   "channel.conversation.waitLimitReset": "In attesa - {name} ha raggiunto il limite di utilizzo fino a {reset}",
   "channel.conversation.askSomeoneElse": "Chiedi a un altro",
   "channel.conversation.waitWork": "In attesa - {name} inizia quando termina il lavoro in corso",
+  "channel.conversation.waitStart": "In attesa - {name} non ha ancora iniziato",
+  "channel.conversation.waitRestart": "In attesa - {name} inizia dopo il riavvio",
+  "channel.conversation.waitServerBusy":
+    "In attesa - {name} inizia quando questo computer può eseguire un altro thread",
+  "channel.conversation.waitOneTurn": "In attesa - il provider di {name} esegue un turno alla volta",
   "channel.conversation.waitingCount": {
     one: "{count} in attesa",
     many: "{count} in attesa",
@@ -60,6 +74,10 @@ export const messages = {
   "channel.conversation.waitReasonFolder": "{holder} usa prima la cartella {folder}",
   "channel.conversation.waitReasonBrowser": "{holder} usa prima il browser",
   "channel.conversation.waitReasonWork": "Inizia quando termina il lavoro in corso",
+  "channel.conversation.waitReasonStart": "Non ha ancora iniziato",
+  "channel.conversation.waitReasonRestart": "Inizia dopo il riavvio",
+  "channel.conversation.waitReasonServerBusy": "Inizia quando questo computer può eseguire un altro thread",
+  "channel.conversation.waitReasonOneTurn": "Il suo provider esegue un turno alla volta",
   "channel.conversation.waitReasonLimit": "Ha raggiunto il limite di utilizzo",
   "channel.conversation.waitReasonLimitReset": "Ha raggiunto il limite di utilizzo fino a {reset}",
   "channel.conversation.workingNow": "Al lavoro ora: {names}",
@@ -100,6 +118,8 @@ export const messages = {
   "channel.settings.compact.description":
     "I membri conservano un breve riepilogo della sessione del canale e usano meno token.",
   "channel.settings.compact.failed": "Impossibile compattare il contesto del canale.",
+  "channel.settings.compact.started":
+    "La compattazione è iniziata. I membri accorciano il contesto del canale in background.",
   "channel.settings.deleteHistory.title": "Elimina cronologia",
   "channel.settings.deleteHistory.description":
     "I messaggi vengono eliminati e i membri li dimenticano. La configurazione del canale resta.",

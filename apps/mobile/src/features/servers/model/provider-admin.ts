@@ -31,6 +31,7 @@ import {
   isLocalOnlyProvider,
   loopbackCallback,
   MANAGED_RUNTIME_PROVIDERS,
+  type ManagedProviderId,
   type PromptCacheTtl,
   type PromptCacheTtlSetting,
   type PromptSuggestionsSetting,
@@ -43,6 +44,7 @@ import {
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
   type ProviderModelVisibility,
+  type ProviderRuntimeDownload,
   type ProviderRuntimeSnapshot,
   type ProviderRuntimeStatus,
   type ProviderUsageResetOutcome,
@@ -50,6 +52,7 @@ import {
   type SaveCustomAgentInput,
   type SaveCustomProviderInput,
   type SignInRelayStatus,
+  type UnreadableCustomProvider,
   type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
@@ -59,11 +62,18 @@ import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { BACKGROUND_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
-import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
+import {
+  CLAUDE_API_KEY_ACCOUNT_ID,
+  CLAUDE_API_KEY_CAPABILITY,
+} from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-agents-v1";
+import {
+  CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY,
+  CUSTOM_PROVIDER_ALL_MODELS_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-all-models-v1";
 import {
   CUSTOM_PROVIDER_EDIT_CAPABILITY,
   CUSTOM_PROVIDER_EDIT_ROUTES,
@@ -72,6 +82,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_UNREADABLE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-v1";
@@ -90,6 +101,7 @@ import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protoc
 import { providerAccountRelay } from "@openbot/contracts/team-protocol/provider-account-relays";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDER_DEFAULT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-default-v1";
+import { PROVIDER_DOWNLOAD_CAPABILITY } from "@openbot/contracts/team-protocol/provider-download-v1";
 import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-environment-v1";
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
@@ -148,9 +160,13 @@ import {
   listCustomAgents,
   listCustomProviders,
   listProviderAccountsWithModels,
+  listUnreadableCustomProviders,
+  measureProviderDownload,
   providerAccountCodeLoginStatus,
   providerUsageResets,
   removeProviderAccount,
+  removeProviderDownload,
+  removeUnreadableCustomProvider,
   renameProviderAccount,
   resetProviderUsage,
   saveCustomAgent,
@@ -244,6 +260,7 @@ const SIGN_OUT_PROVIDERS: readonly AgentProviderId[] = [
   "copilot",
   "mistral",
   "antigravity",
+  "muse",
 ];
 
 export function providerSignOutOffered(row: ProviderRow): boolean {
@@ -261,6 +278,16 @@ export function providerAccountsAreKeys(provider: AgentProviderId): boolean {
 
 export function isProviderKeyAccount(provider: AgentProviderId, accountId: string): boolean {
   return providerAccountsAreKeys(provider) && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
+}
+
+export function isPlanlessAccount(
+  provider: AgentProviderId,
+  account: { readonly id: string; readonly usesApiKey?: boolean | undefined },
+): boolean {
+  return (
+    account.id === CLAUDE_API_KEY_ACCOUNT_ID ||
+    (usesAccountKey(provider, account) && agentProviderDescriptor(provider).keyAccountsHavePlan !== true)
+  );
 }
 
 export function usesAccountKey(
@@ -431,11 +458,14 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
     : has(PROVIDERS_V5_CAPABILITY)
       ? PROVIDERS_V5_ROUTES
       : PROVIDERS_ADMIN_ROUTES;
-  const customRoutes = has(CUSTOM_PROVIDER_EDIT_CAPABILITY)
-    ? CUSTOM_PROVIDER_EDIT_ROUTES
-    : has(CUSTOM_PROVIDER_HARNESS_CAPABILITY)
-      ? CUSTOM_PROVIDER_HARNESS_ROUTES
-      : PROVIDERS_ADMIN_ROUTES;
+  const customEditRoutes = has(CUSTOM_PROVIDER_ALL_MODELS_CAPABILITY)
+    ? CUSTOM_PROVIDER_ALL_MODELS_ROUTES
+    : has(CUSTOM_PROVIDER_EDIT_CAPABILITY)
+      ? CUSTOM_PROVIDER_EDIT_ROUTES
+      : null;
+  const customRoutes =
+    customEditRoutes ??
+    (has(CUSTOM_PROVIDER_HARNESS_CAPABILITY) ? CUSTOM_PROVIDER_HARNESS_ROUTES : PROVIDERS_ADMIN_ROUTES);
   const accountRelay = providerAccountRelay(has);
   const ignore = () => undefined;
   return {
@@ -479,13 +509,19 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
     listCustom: (): Promise<CustomProviderSummary[]> => runTeamRequest(listCustomProviders(request, customRoutes)),
     saveCustom: (input: SaveCustomProviderInput): Promise<CustomProviderResult> =>
       runTeamRequest(saveCustomProvider(request, input, customRoutes)),
-    updateCustom:
-      customRoutes === CUSTOM_PROVIDER_EDIT_ROUTES
-        ? (input: UpdateCustomProviderInput): Promise<CustomProviderResult> =>
-            runTeamRequest(updateCustomProvider(request, input, CUSTOM_PROVIDER_EDIT_ROUTES))
-        : null,
+    updateCustom: customEditRoutes
+      ? (input: UpdateCustomProviderInput): Promise<CustomProviderResult> =>
+          runTeamRequest(updateCustomProvider(request, input, customEditRoutes, "keep"))
+      : null,
     deleteCustom: (id: string): Promise<CustomProviderResult> =>
       runTeamRequest(deleteCustomProvider(request, { id }, customRoutes)),
+    unreadableCustom: has(CUSTOM_PROVIDER_UNREADABLE_CAPABILITY)
+      ? {
+          list: (): Promise<UnreadableCustomProvider[]> => runTeamRequest(listUnreadableCustomProviders(request)),
+          remove: (key: string): Promise<UnreadableCustomProvider[]> =>
+            runTeamRequest(removeUnreadableCustomProvider(request, { key })),
+        }
+      : null,
     accounts: has(PROVIDER_ACCOUNTS_CAPABILITY)
       ? {
           list: (): Promise<HostProviderAccounts> =>
@@ -640,6 +676,14 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
       ? {
           set: (provider: AgentProviderId, on: boolean): Promise<AgentProviderId[]> =>
             runTeamRequest(setProviderUse(request, provider, on)),
+        }
+      : null,
+    providerDownload: has(PROVIDER_DOWNLOAD_CAPABILITY)
+      ? {
+          measure: (provider: ManagedProviderId): Promise<ProviderRuntimeDownload> =>
+            runTeamRequest(measureProviderDownload(request, provider)),
+          remove: (provider: ManagedProviderId): Promise<void> =>
+            runTeamRequest(removeProviderDownload(request, provider)),
         }
       : null,
     defaultProvider: has(PROVIDER_DEFAULT_CAPABILITY)

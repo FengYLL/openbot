@@ -1,4 +1,4 @@
-import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
+import { isChatVisualMimeType, PAGE_FILE_LIMIT } from "@openbot/contracts/chat-visual";
 import { describe, expect, it } from "vitest";
 import { attachmentCorsHeaders, attachmentDocumentHeaders, chatVisualResponse } from "./chat-visual-protocol";
 
@@ -14,7 +14,7 @@ describe("visual reply pages", () => {
   });
 
   it("does not serve a page above the limit", () => {
-    expect(chatVisualResponse(new Uint8Array(CHAT_VISUAL_PAGE_LIMIT + 1)).status).toBe(404);
+    expect(chatVisualResponse(new Uint8Array(PAGE_FILE_LIMIT + 1)).status).toBe(404);
   });
 
   it("accepts only HTML", () => {

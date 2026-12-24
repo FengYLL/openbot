@@ -9,6 +9,7 @@ export const messages = {
   "routine.kind.monthly": "매월",
   "routine.kind.yearly": "매년",
   "routine.kind.custom": "사용자 지정",
+  "routine.kind.interval": "일정 간격",
 
   "routine.feed.calendarName": "OpenBot 루틴",
   "routine.feed.eventAgent": "에이전트: {name}",
@@ -102,6 +103,8 @@ export const messages = {
   "routine.picker.cronExpression": "Cron 표현식",
   "routine.picker.lateMonthDay": "{day}일이 없는 달에는 건너뛰어요.",
   "routine.picker.cronHint": "필드 5개: 분, 시, 일, 월, 요일.",
+  "routine.picker.intervalFirstRun": "첫 실행: {start}",
+  "routine.picker.intervalStarted": "시작: {start}",
 
   "routine.history.title": "기록",
   "routine.history.empty": "아직 실행 기록이 없어요.",
@@ -118,6 +121,7 @@ export const messages = {
   "routine.history.skipped": { other: "{count}회 건너뜀: 예정 시간에 실행되지 않음" },
   "routine.history.skippedMore": { other: "{count}회 넘게 건너뜀: 예정 시간에 실행되지 않음" },
   "routine.history.ranLate": "{time}에 늦게 실행됨",
+  "routine.history.nothingNew": "새 소식 없음",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "웹훅 요청을 불러올 수 없어요.",
 
@@ -125,6 +129,7 @@ export const messages = {
   "routine.card.ran": { other: "루틴 {count}개 실행함" },
   "routine.card.settings": "루틴 설정",
   "routine.card.stopped": { other: "{count}개 중지됨" },
+  "routine.card.showEarlier": { other: "이전 실행 {count}개 보기" },
   "routine.card.progressLabel": "종료된 루틴",
   "routine.card.actions": "{name} 추가 작업",
   "routine.runStatus.queued": "대기 중",
@@ -278,6 +283,7 @@ export const messages = {
   "routine.trigger.monthlyDescription": "정해진 날짜에 매월",
   "routine.trigger.yearlyDescription": "정해진 날짜에 매년",
   "routine.trigger.customDescription": "cron 일정에 따라",
+  "routine.trigger.intervalDescription": "정해진 간격으로",
   "routine.trigger.webhookDescription": "이 웹훅이 요청을 받을 때",
 
   "routine.webhook.url": "엔드포인트",
@@ -359,6 +365,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "이 채널이 할 일을 설명해 주세요.",
   "routine.settings.instructionNoUpdateHint":
     "보고할 내용이 없을 때 조용히 있으려면 에이전트에게 [[no-update]]로 답하도록 요청하세요.",
+  "routine.settings.model.agent": "에이전트와 동일 ({model}, {effort})",
+  "routine.settings.model.own": "다른 모델",
+  "routine.settings.model.saveFailed": "루틴은 저장됐지만 모델은 저장되지 않았어요. 다시 시도해 주세요.",
   "routine.settings.limitPolicy": "계정이 한도에 도달했을 때",
   "routine.settings.limitPolicy.wait": "초기화될 때까지 기다렸다가 실행",
   "routine.settings.limitPolicy.skip": "이번 실행 건너뛰기",

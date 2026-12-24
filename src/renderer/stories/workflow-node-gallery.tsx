@@ -1,3 +1,4 @@
+import type { WorkflowStepStartWait } from "@openbot/contracts/ipc";
 import {
   BoardProvider,
   createBoard,
@@ -28,6 +29,7 @@ export function NodeGallery(props: {
   fields?: Record<string, WfnFields>;
   answer?: (id: string) => string | undefined;
   progress?: (id: string) => WorkflowAgentProgress | undefined;
+  startWait?: Record<string, WorkflowStepStartWait>;
   children: JSX.Element;
 }) {
   const [run, setRun] = createStore<{ status: Record<string, WfnRunStatus> }>({
@@ -72,6 +74,8 @@ export function NodeGallery(props: {
     fields: untrack(() => props.fields),
     locked: untrack(() => props.locked),
     status: (id) => run.status[id],
+    waiting: (id) => props.startWait?.[id] !== undefined,
+    startWait: (id) => props.startWait?.[id],
     progress: (id) => props.progress?.(id),
     error: (id) => props.errors?.[id],
     retry: runStep,

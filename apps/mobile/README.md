@@ -44,6 +44,15 @@ screen swipe back of a chat waits for a gesture handler pan in the top screen to
 starts anywhere in the chat, and a swipe to the right on a message bubble still replies. Without
 the patch, no rule sets which of the two recognizers gets the swipe. Remove the patch when a
 release sets this failure requirement.
+The same patch tells UIKit to check the allowed orientations when the phone stays upright during
+a screen change. This lets the user open the agent browser in portrait and then turn the phone.
+Remove this part when the library refreshes the allowed orientations even if the current
+orientation is already allowed.
+
+The patch also sets `prefersEdgeAttachedInCompactHeight` on iPhone form sheets that allow
+landscape. This keeps the browser tabs and help sheets attached to the bottom when the phone
+turns sideways. Remove this part when the native stack exposes this UIKit option.
+
 If a row or pinned avatar is tapped during the native return transition, the app retains that
 tap until the list is focused and `transitionEnd` fires. It then invokes the original Link
 handler once, without a fixed delay.
@@ -331,7 +340,68 @@ chat on screen is not marked as read. A refresh sends no connection analytics.
   and continue. Wait before you open the app: a run with the app in the foreground does nothing.
   On Android, `adb shell cmd jobscheduler run -f run.openbot.mobile <job id>` starts the job.
 
+## Android digital assistant
+
+In OpenBot, go to Settings > Digital assistant. Tap the picture to select an agent. Tap
+Set as default assistant and select OpenBot in Android. To change the default again, tap
+Open Android settings and select another assistant or None.
+
+Use the Android assistant button or gesture to open a panel over the current app. The
+button and gesture depend on the phone and its navigation settings. The bar uses your
+agent’s color in light and dark mode. Type a message or tap the waveform to start
+a voice conversation. If the server is offline, the panel queues messages in the same
+outbox as the chat. Tap Open chat for the full conversation. To return to the previous
+app, press Back or tap outside the panel. Closing the panel ends a call that you started
+there. Turn off Show over other apps to open the full chat directly.
+
+Offer a screenshot is off by default. To use it, turn it on and allow screen access in
+the Android digital assistant settings. Android requires **Use screen and app data** for
+screenshots. OpenBot ignores the separate app data. When you open the panel, Android
+can supply one image of the previous screen. Tap **Ask about this screen** to attach the
+image. If the panel already shows a reply, tap the attachment icon.
+Tap the preview to enlarge it. Remove it or tap Send to share it in the chat. A voice call
+does not send the image. Protected apps can block capture. Turning off the panel or signing
+out turns off Offer a screenshot.
+
+Start voice automatically is off by default. It applies to the selected agent on this phone.
+Changing the agent turns it off. A voice start needs an unlocked phone, an unlocked app,
+an online server and permission to chat. An existing call takes priority. OpenBot does not
+listen for a wake word. The first call waits for microphone access. If you select Immediately
+in App lock, you must unlock OpenBot after you leave it, even if you open the panel at once.
+
+Android binds the voice interaction service in `modules/shortcuts/android`. Only a system
+gesture can issue a single-use voice request. The app checks that OpenBot is still the active
+assistant when it consumes the request. A public `ACTION_ASSIST` intent alone can open the
+app without starting the microphone. The Android service needs a new native build.
+The panel uses a private translucent Android activity. A navigation sheet needs the main
+app window and cannot show the previous app behind it. The panel shares the app session
+and outbox. It does not need permission to draw over other apps.
+
+To check the flow on a test emulator, use the English `cache.seedSession` light workload
+and turn on gesture navigation. Select OpenBot as the default in Android. Open Settings >
+Digital assistant in OpenBot. Turn on Show over other apps, turn off Offer a screenshot
+and select None for the agent. With the device session open,
+run `bun scripts/mobile-assistant-e2e.ts <agent-device-command> <screen-height-in-pixels>`
+from the repository root. Use the command bound to that test emulator. To test the
+screenshot preview on a test account, turn on Use screen and app data in Android and add
+`--screenshot`. Turn that permission off after the test. The test changes
+the selection and checks the panel, screenshot and voice switches. It uses the corner swipe
+over Settings, Home and the agent list. It leaves Agent 2
+selected with voice off. The report is in `.openbot-build/mobile-assistant-e2e/report.json`.
+
+To check voice in the panel, use a test emulator with an online server. Select OpenBot as the
+default assistant, an agent, a speech model and a reply voice, and turn off Start voice
+automatically. Then run
+`bun scripts/mobile-assistant-voice-e2e.ts <agent-device-command> <adb-serial>`. It fails when voice
+opens an Android permission window although the app has microphone access: that window pauses the
+panel and ends the call. The report is in `.openbot-build/mobile-assistant-voice-e2e/report.json`.
+
 ## iOS shortcuts
+
+Go to Settings > Shortcuts in OpenBot and select an agent. Say “Siri, talk to my agent in
+OpenBot” or open Shortcuts and select OpenBot. On an iPhone with an Action Button, go to
+Settings > Action Button > Shortcut and select Talk to Agent under OpenBot. To remove the
+shortcut from the button, select another action there. Siri stays the system assistant.
 
 The Shortcuts app of iOS 26 and later has four OpenBot shortcuts: List Agents, Send Message, Open
 Agent and Talk to Agent. An older iOS has none: their cards need `SnippetIntent`.
@@ -357,7 +427,7 @@ start, and iOS suspends the app soon after the intent returns.
   to Agent does. The message button of an agent runs the hidden intent Message Agent: it asks for
   the text and sends it to that agent as Send Message does, and the app does not open.
 - The waveform button of the "Ask your agent" Home Screen widget (`OpenBotAgentActions`) runs Talk
-  with Agent for the agent of Settings > Shortcuts, so the app does not open. A widget button runs
+  with Agent for the agent of Settings > Shortcuts. A widget button runs
   its intent in the widget extension, but iOS runs an `AudioRecordingIntent` or a
   `LiveActivityIntent` in the app when the app has an intent with the same name. So
   `plugins/with-widget-intents.js` adds a copy of Talk with Agent that does nothing
@@ -369,8 +439,9 @@ start, and iOS suspends the app soon after the intent returns.
 - Open Agent opens the app on the chat of the agent of Settings > Shortcuts. With no agent, it opens
   Settings > Shortcuts. It uses the same `ShortcutBridge` path as the card buttons.
 - Talk to Agent starts a voice conversation with the agent of Settings > Shortcuts. The user can
-  put it on the Action Button. The app does not open: only the Live Activity shows the
-  conversation. The intents are `AudioRecordingIntent`s that run in the background only. They ask
+  put it on the Action Button. If OpenBot needs microphone access or Live Activities are off,
+  the call starts in the app. With microphone access and Live Activities on, the Live Activity
+  shows the call in the background. The `AudioRecordingIntent`s ask
   JavaScript through `ShortcutBridge.send` (`src/features/shortcuts/shortcut-voice-call.tsx`), which
   starts the call with the chosen recognition and reply voice, and answers when the microphone
   listens. GPT live voice is not used here: its session starts on the web view connection, which
@@ -404,8 +475,9 @@ start, and iOS suspends the app soon after the intent returns.
   background, it deactivates the session, sets it as mixable and activates it again. Each session
   change and failure goes to the device log (subsystem `run.openbot.mobile`, categories `VoiceAudio`
   and `VoiceIntent`).
-- When the call cannot start, the intent shows a short message and the app does not open: the app
-  lock is on, no agent is chosen, no voice is set up, or the microphone does not listen in time.
+- If the app is locked, the shortcut opens OpenBot. If no agent is selected, it opens Settings >
+  Shortcuts. If the background call has no reply voice or the microphone does not start in time,
+  the shortcut shows an error.
 - Send Message sends to the agent of Settings > Shortcuts with the sender of the share extension
   (`plugins/share-extension/ShareSender.swift` and the page `share-sender.html`, which the plugin
   also adds to the app target). A hidden web view with the Team client connects to the agent's
@@ -508,7 +580,8 @@ change.
   Interrupt by speaking on and an echo canceller on the phone, the conversation uses the call audio
   mode, replies play as voice communication, and the microphone that waits for an interruption uses
   `VOICE_COMMUNICATION` with `AcousticEchoCanceler` and `NoiseSuppressor`.
-- **Interrupt by speaking** (Settings > Voice, on by default). While a reply plays, and only when
+- **Interrupt by speaking** (Settings > Voice, on by default). While a reply plays, or while the agent
+  works after a spoken progress update (the bar then shows Thinking), and only when
   `conversationDuplex` is true (echo canceller or headphones), a `monitor` capture runs. After a
   grace of 800 ms, 400 ms of the user's voice in 500 ms pauses the reply (`onInterruption`), and
   the next capture starts with the audio from just before the interruption. JavaScript then waits
@@ -533,7 +606,7 @@ src/
     search/             search model, controls, results, and screen
     servers/            server drawer and joining a server
     settings/           account settings screen
-    shortcuts/          iOS shortcuts: the data that the native intents read, and Settings > Shortcuts
+    shortcuts/          iOS shortcuts, Android digital assistant and their agent selection
     workspace/          remote directory, WebRTC transport, live events, and workspace state
   shared/
     components/         UI used by more than one feature
@@ -667,69 +740,17 @@ uses the same control channel. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_ME
 `--agents=` and `--channels=` to choose the chats and `--baseline=<earlier report>` to compare.
 It writes `.openbot-build/mobile-chat-perf/<label>.json`.
 
-### Workspace cache: start and background
+### Workspace cache
 
-`scripts/mobile-workspace-cache-perf-e2e.ts` measures the encrypted workspace cache
-(`src/features/workspace/model/workspace-cache.ts`) in a Release build through
-`src/features/screen-metrics/workspace-cache-perf-probe.ts`. Build the app with
-`EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1`, `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`
-and `EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL_AT_BOOT=1`, then run
-`bun scripts/mobile-workspace-cache-perf-e2e.ts --control=<port> --relaunch=<command>`. On Android,
-run `adb reverse tcp:<port> tcp:<port>` first.
-
-The probe signs the app in to an account service that does not answer (`http://127.0.0.1:9`) and
-writes a cached workspace of 60 agents, 30 chats and 12 channels with 50 messages each. Use a
-simulator or emulator that is signed out: the probe does not replace a real session.
-
-- Cold start (`--cold-boots`): the script starts the app again and reads the times of the cache
-  marks in `src/features/screen-metrics/perf-marks.ts`. `cacheWaitMs` is the time that the start
-  path waits for the cache. `startToAgentsMs` and `startToPagesMs` go from the first workspace
-  render until the saved agents and chats are in the stores.
-- Background: the time of a full write and of a write after one chat changed (`light` and `heavy`
-  data), and the longest frame during each write.
-- Read: the time to read the saved workspace and all its chats with a new cache object.
-
-It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--baseline=<earlier
-report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
+`scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
 cache files against the code of `main` and of the first released format.
 
 ### Routine schedule
 
-`scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through
-`src/features/screen-metrics/routines-perf-probe.ts`. It has the same switch and control channel as
-the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
-`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, open the agent list, then run
-`bun scripts/mobile-routines-perf-e2e.ts --control=<port> --label=<name>`.
-
-- For each added latency in `--latencies=` (default `0,150,400` ms), it opens the screen `--runs=`
-  times (default 3) with an empty cache, and one time with the cache. The latency is added before
-  each team request, so a slow network costs as much as its round trips.
-- The report has the time until the routines show, the time until all loaded weeks arrive, the
-  number of team requests, and the blocked frame time and the longest frame while the screen loads.
-
-For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
-The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
-to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
-
-### Many routines
-
-`scripts/mobile-routines-lag-perf-e2e.ts` measures how the number of routines on a server changes the
-app. It uses the same switch and control channel as the probes above, and
-`src/features/screen-metrics/drawer-perf-probe.tsx` for the side menu. Start `bun run dev`, build the
-app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
-`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, pair it, then run
-`bun scripts/mobile-routines-lag-perf-e2e.ts --control=<port> --routines=40 --active=on --schedule=interval --relaunch=<command>`.
-
-- Before it measures, it deletes all agent routines of the dev app over its debug port and makes
-  `--routines` new ones. `--active=on` turns them on. `--schedule=interval` runs them every 3 to 15
-  minutes, from 90 minutes after the start, so they start no agent turn during the run. Without it
-  they run daily. `--skip-setup` keeps the routines.
-- It starts the app again and records the blocked frames of the start, of 5 idle seconds, of 5 side
-  menu opens with an empty routine cache, of 3 Schedule page opens, of 5 chat opens and of an event
-  storm. For the side menu, it records the JavaScript and the UI thread frames and the team requests.
-
-It writes `.openbot-build/mobile-routines-lag/<label>.json`. The Android emulator draws about 30
-frames each second, so compare the side menu with the idle time of the same run.
+To compare a full day with the released route on a built local host, use
+`bun scripts/routine-calendar-pages-e2e.ts <development-connection-file> 2026-12-21T23:00Z 2026-12-22T23:00Z Europe/Warsaw`.
+Use a local development member connection. Keep that file private. The script reads every page
+for the day and writes counts and timings to `.openbot-build/routine-calendar-pages/`.
 
 ## EAS
 
@@ -771,6 +792,44 @@ See [OpenPanel configuration](#openpanel-product-analytics) for the required ana
 To upload, open Apple's Transporter app, sign in, add the `.ipa`, and select **Deliver**.
 After Apple processes the build, select it in App Store Connect under **TestFlight** and assign
 it to a tester group. Upload is manual; the command does not run EAS Submit.
+
+### Mobile release pipeline
+
+`Release mobile` (`.github/workflows/release-mobile.yml`) is one graph for both stores. Start it with
+`bun run mobile:release` (2), with the `mobile-release-version` skill, or with:
+
+```bash
+bun run mobile:release:build -- -f platform=both -f expect_version=<version>
+```
+
+`Release iOS to TestFlight` and `Release Android to Google Play` start the same graph for one platform.
+
+1. **Prechecks.** Nothing is compiled and no build number is used until all of them pass.
+   - *Version*: `app.json`, the notes, and that no store has this version already.
+   - *Source*: lint, types and the mobile Vitest files.
+   - *Connection and chat protocol*: the phone E2E scripts that need no phone.
+   - *Bundles*: the JavaScript of the app and of the widgets, for each platform.
+   - *Stores*: the Google Play key and tracks, the App Store Connect key, and a dry run of the EAS
+     build (`scripts/mobile-eas-dry-run.ts`). The dry run gets the real credentials, runs the
+     prebuild, installs the pods, compares the runtime versions, and stops directly before the
+     compile. For iOS it also compares the entitlements of each target with its provisioning profile.
+2. **Builds.** iOS and Android at the same time. Wear OS starts after the phone build: its versionCode
+   is the phone versionCode plus `100000000`, so it must read the number after EAS increments it.
+3. **Uploads.** The signed files are saved for 7 days, so `gh run rerun <run-id> --failed` sends them
+   again with no new build.
+4. **Store check.** `On TestFlight` waits until Apple finished the processing, `On Google Play` until the
+   track has the build, and `On Wear OS` the same for the watch. A green run means that testers can get
+   all builds. Wear OS goes to Google Play after `On Google Play` is green: the two jobs would
+   otherwise open Play edits at the same time.
+
+The builds use a compiler cache (ccache, `.github/actions/mobile-compiler-cache`). It holds C, C++ and
+Objective-C objects only; Swift, Kotlin and JavaScript always compile again. The key is the content of
+the source and the compiler, so an old object cannot reach a release. GitHub removes an entry that
+nobody read for 7 days, so a build after a longer time compiles everything again.
+
+The pipeline does not start the app. Before you submit a build for review or promote it, test it by
+hand from TestFlight and the Play internal track: sign-in with an email code and with a QR code, chat
+speed and streaming, and voice mode.
 
 ### GitHub Actions TestFlight release
 
@@ -815,11 +874,11 @@ From `apps/mobile`, run `bun run ios:release:testflight`.
 This dispatches a release of remote `main`, including no local or uncommitted changes. The command
 returns after dispatch; follow the run in GitHub Actions under **Release iOS to TestFlight**.
 You can also select **Run workflow** on `main` in GitHub. The workflow does not run on pushes,
-pull requests, or desktop release tags. Concurrent iOS releases are serialized; GitHub can replace
-an older pending run with a newer request, so avoid dispatching the same release repeatedly.
+pull requests, or desktop release tags. All mobile releases share one queue, and
+each dispatch in it runs. Cancel a duplicate by hand: it makes a second release with new build numbers.
 
-The workflow checks source before building. EAS increments the remote iOS build number; a failed
-build can consume a number. The marketing version stays in `app.json` and is not changed by dispatch.
+The [prechecks](#mobile-release-pipeline) use no build number. EAS increments the remote iOS build
+number when the build starts; a failed build can consume a number. The marketing version stays in `app.json` and is not changed by dispatch.
 To release a new marketing version, run `bun run mobile:release:patch`, `mobile:release:minor` or
 `mobile:release:major` first. It moves the notes in `apps/mobile/changelog.d` into
 `apps/mobile/CHANGELOG.md`, which the Mobile tab of the public `/changelog` page shows, and sets the
@@ -850,7 +909,7 @@ skipped by hand, or as in review again.
 one menu for each step. Press a digit; Enter selects the first choice, and 0 goes back.
 
 1. Prepare a new version (`prepare-release.ts --mobile`).
-2. Build and send to TestFlight or Google Play (dispatches `release-ios.yml` or `release-android.yml` on `main`).
+2. Build and send to TestFlight or Google Play (dispatches `release-mobile.yml` on `main`).
 3. Mark a version as available in a store, with its flags and the skip of older versions.
 4. Mark a version as skipped, or in review again.
 5. Write the Discord highlights.
@@ -861,11 +920,11 @@ commits (the pre-commit hook runs), pushes, opens the pull request with the rele
 and goes back to your branch. It can also turn on auto-merge. The menu never merges by itself.
 
 The signed `.ipa` is saved as a GitHub Actions artifact for seven days before upload. If upload
-fails, download that artifact and retry with Transporter to avoid rebuilding. Re-running the full
-workflow creates a new build number.
+fails, re-run only the failed jobs: the upload job uses the saved file. Re-running all jobs creates
+a new build number.
 
-A successful workflow means Apple accepted the upload. Fastlane does not wait for Apple processing
-or assign tester groups. Configure automatic distribution for an internal group in App Store Connect,
+A successful workflow means that Apple finished the processing and TestFlight has the build. It does
+not assign tester groups. Configure automatic distribution for an internal group in App Store Connect,
 or assign the processed build manually. External testing can require Beta App Review. This workflow
 does not submit the app for public App Store release.
 
@@ -919,9 +978,15 @@ EAS increments the remote Android `versionCode`; a failed build can consume a nu
 use the same marketing version in `app.json` and the same notes in `apps/mobile/CHANGELOG.md`. Run
 `bun run mobile:release:published android` when testers can install the build from Google Play.
 The signed `.aab` is saved as a GitHub Actions artifact for seven days before upload. If upload fails,
-upload that artifact in Play Console to avoid rebuilding.
+re-run only the failed jobs.
 
-A successful workflow means Google Play accepted the bundle on the selected track. Fastlane does not
+The bundle has no Android Auto: Google Play permits its templated messaging category only on the
+internal and closed testing tracks, and refuses a production release that has it. To give testers
+Android Auto, select `android_auto`. The workflow then uses the `production-android-auto` profile.
+Never promote such a build to production; build the release again without `android_auto`. See
+[Android Auto](../../docs/architecture/car-play.md#android-auto).
+
+A successful workflow means that the selected Google Play track has the bundle. Fastlane does not
 upload store metadata, screenshots or release notes. Write the release notes in Play Console.
 
 Each Android form factor with its own bundle has its own versionCode range of 100000000 codes, so
@@ -957,6 +1022,14 @@ file on GitHub.
 The file is the universal APK that Google Play makes from the store bundle. Google Play signs it
 with the app signing key, so it has the signature of the app on Google Play: a user can change
 between the two without removing the app, and no second key or second build is necessary.
+
+The file has v2 and v3 signatures and no v1 signature. Google's `bundletool` adds v1 only when the
+minimum Android version is below 7 (API 24), and React Native sets it to API 24. Some Huawei phones
+refuse the file and say that the package does not contain any certificates (#36591). A Huawei phone
+with HarmonyOS 4.2 did this with the APK of another project, until that project added v1. We did not
+test our APK on a Huawei phone. `/download/android` sends these users to `openbot.run/app` in the
+phone browser. `apksigner verify` does not show the missing v1 signature; add
+`--min-sdk-version 23` to see it.
 
 The APK is not public after the build. It becomes public when the version is marked as available.
 
@@ -1108,6 +1181,8 @@ store build:
 - `modules/`, `plugins/`, `certs/`, `assets/sounds`, and the assets that `app.json` names.
 - A native dependency, and a file in the root `patches/` folder.
 - The share extension code (`src/features/share/extension/share-sender.ts`).
+- The names that iOS shows for the widgets and shortcuts, and their translations
+  (`plugins/native-names.json`). See [docs/i18n.md](../../docs/i18n.md#names-that-ios-shows).
 
 `mobile:release:patch` changes `version`, so it starts a new runtime version. An update goes only to
 the store version that `app.json` has now.

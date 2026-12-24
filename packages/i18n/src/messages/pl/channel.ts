@@ -5,6 +5,7 @@ export const messages = {
   "channel.retry.backupModel": "Model zapasowy",
   "channel.parallel.label": "Agenci jednocześnie",
   "channel.parallel.default": "{count} (domyślnie)",
+  "channel.handoffs.label": "Przekazania na prośbę",
   "channel.retry.when": "Brak odpowiedzi agenta",
   "channel.retry.wait": "Czekaj na mnie",
   "channel.retry.backup": "Ponów, potem użyj modelu zapasowego",
@@ -34,10 +35,20 @@ export const messages = {
   "channel.stoppedTask.label": "Zatrzymane zadanie: {name}",
   "channel.stoppedTask.reassignLabel": "Przydziel ponownie zatrzymane zadanie: {name}",
   "channel.stoppedTask.cancel": "Anuluj zadanie",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Członkowie przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
+  "channel.stoppedTask.handoffs": {
+    one: "Zatrzymano po {count} przekazaniu",
+    few: "Zatrzymano po {count} przekazaniach",
+    many: "Zatrzymano po {count} przekazaniach",
+    other: "Zatrzymano po {count} przekazania",
+  },
+  "channel.stoppedTask.continueLonger": "Kontynuuj dłużej",
+  "channel.stoppedTask.handoffMenu": "Przekazania, zanim ten kanał się zatrzyma",
+  "channel.stoppedTask.handoffsNow": {
+    one: "Ten kanał zatrzymuje się teraz po {count} przekazaniu.",
+    few: "Ten kanał zatrzymuje się teraz po {count} przekazaniach.",
+    many: "Ten kanał zatrzymuje się teraz po {count} przekazaniach.",
+    other: "Ten kanał zatrzymuje się teraz po {count} przekazania.",
+  },
   "channel.conversation.noMembers": "Dodaj agentów w ustawieniach kanału, aby rozpocząć pracę.",
   "channel.conversation.waitFull": "Oczekiwanie – {name} zacznie, gdy skończy się trwające zadanie",
   "channel.conversation.waitPlace": "Oczekiwanie – {name} zacznie, gdy zwolni się miejsce. Teraz pracują: {working}",
@@ -48,6 +59,11 @@ export const messages = {
   "channel.conversation.waitLimitReset": "Oczekiwanie – {name} osiągnął limit użycia do {reset}",
   "channel.conversation.askSomeoneElse": "Zapytaj kogoś innego",
   "channel.conversation.waitWork": "Oczekiwanie – {name} zacznie, gdy skończy bieżącą pracę",
+  "channel.conversation.waitStart": "Oczekiwanie – {name} jeszcze nie zaczyna pracy",
+  "channel.conversation.waitRestart": "Oczekiwanie – {name} zacznie po ponownym uruchomieniu",
+  "channel.conversation.waitServerBusy":
+    "Oczekiwanie – {name} zacznie, gdy ten komputer będzie mógł uruchomić kolejny wątek",
+  "channel.conversation.waitOneTurn": "Oczekiwanie – dostawca agenta {name} wykonuje jedną turę naraz",
   "channel.conversation.waitingCount": {
     one: "{count} czeka",
     few: "{count} czekają",
@@ -61,6 +77,10 @@ export const messages = {
   "channel.conversation.waitReasonFolder": "Najpierw {holder} używa folderu {folder}",
   "channel.conversation.waitReasonBrowser": "Najpierw {holder} używa przeglądarki",
   "channel.conversation.waitReasonWork": "Zacznie, gdy skończy bieżącą pracę",
+  "channel.conversation.waitReasonStart": "Jeszcze nie zaczyna pracy",
+  "channel.conversation.waitReasonRestart": "Zacznie po ponownym uruchomieniu",
+  "channel.conversation.waitReasonServerBusy": "Zacznie, gdy ten komputer będzie mógł uruchomić kolejny wątek",
+  "channel.conversation.waitReasonOneTurn": "Jego dostawca wykonuje jedną turę naraz",
   "channel.conversation.waitReasonLimit": "Osiągnął limit użycia",
   "channel.conversation.waitReasonLimitReset": "Osiągnął limit użycia do {reset}",
   "channel.conversation.workingNow": "Teraz pracują: {names}",
@@ -102,6 +122,7 @@ export const messages = {
   "channel.settings.compact.description":
     "Członkowie zachowują krótkie podsumowanie sesji kanału i zużywają mniej tokenów.",
   "channel.settings.compact.failed": "Nie udało się skompaktować kontekstu kanału.",
+  "channel.settings.compact.started": "Kompaktowanie się rozpoczęło. Członkowie skracają kontekst kanału w tle.",
   "channel.settings.deleteHistory.title": "Usuń historię",
   "channel.settings.deleteHistory.description":
     "Wiadomości znikają, a członkowie o nich zapominają. Konfiguracja kanału zostaje.",

@@ -51,10 +51,11 @@ export function spawnWithProviderTemp<Child extends StreamedProcess>(
 }
 
 export const sweepProviderTemp = Effect.fn("ProviderTemp.sweep")(function* (root: string) {
+  const leftovers: string[] = [];
   for (const provider of yield* listFolder(root)) {
-    for (const run of yield* listFolder(join(root, provider)))
-      yield* Effect.forkDetach(removeDirectory(join(root, provider, run)));
+    for (const run of yield* listFolder(join(root, provider))) leftovers.push(join(root, provider, run));
   }
+  yield* Effect.forkDetach(Effect.forEach(leftovers, removeDirectory, { discard: true }));
 });
 
 function listFolder(path: string): Effect.Effect<string[]> {

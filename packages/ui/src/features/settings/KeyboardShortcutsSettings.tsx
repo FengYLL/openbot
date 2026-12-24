@@ -44,7 +44,12 @@ export interface KeyboardShortcutsSettingsProps {
   onResetAll: () => void;
   screenAsk?: GlobalShortcutSettings | undefined;
   readSelection?: GlobalShortcutSettings | undefined;
-  readSelectionControls?: JSX.Element;
+}
+
+export interface ReadSelectionSettingsProps extends Omit<KeyboardShortcutsSettingsProps, "onChange" | "onResetAll"> {
+  readSelection: GlobalShortcutSettings;
+  onChange: (key: ShortcutChord | null) => void;
+  children?: JSX.Element;
 }
 
 interface GlobalShortcutSettings {
@@ -54,9 +59,9 @@ interface GlobalShortcutSettings {
   onRecordingChange?: (recording: boolean) => void;
 }
 
-interface ShortcutRowProps
-  extends Omit<KeyboardShortcutsSettingsProps, "onChange" | "onResetAll" | "readSelectionControls"> {
+interface ShortcutRowProps extends Omit<KeyboardShortcutsSettingsProps, "onChange" | "onResetAll"> {
   command: ShortcutCommand;
+  shortcutOnly?: boolean;
   onChange: (key: ShortcutChord | null) => void;
 }
 
@@ -269,7 +274,7 @@ export function ScreenShortcutRecorder(props: RecorderProps): JSX.Element {
 function ShortcutRow(props: ShortcutRowProps): JSX.Element {
   const { t } = useText();
   const { title, problem, control } = createShortcutRecorder(props, props.command);
-  const globalControl = () => shortcutControl(props.command, props);
+  const globalControl = () => (props.shortcutOnly ? undefined : shortcutControl(props.command, props));
   const switchSize = () => (props.command === "readSelection" ? "default" : "sm");
   return (
     <Item data-settings-row={SHORTCUT_TITLES[props.command]} class="settings-modal-row">
@@ -334,15 +339,37 @@ function FixedShortcutCaps(props: { fixed: FixedShortcut; environment: ShortcutE
   );
 }
 
+export function ReadSelectionSettings(props: ReadSelectionSettingsProps): JSX.Element {
+  return (
+    <>
+      <ItemGroup class="settings-modal-card read-selection-settings">
+        <ShortcutRow
+          command="readSelection"
+          environment={props.environment}
+          overrides={props.overrides}
+          screenAsk={props.screenAsk}
+          readSelection={props.readSelection}
+          onChange={(key) => props.onChange(key)}
+        />
+      </ItemGroup>
+      <Show when={props.readSelection.enabled}>{props.children}</Show>
+    </>
+  );
+}
+
 export function KeyboardShortcutsSettings(props: KeyboardShortcutsSettingsProps): JSX.Element {
   const { t } = useText();
-  const visible = (command: ShortcutCommand) => !globalShortcutCommand(command) || !!shortcutControl(command, props);
+  const visible = (command: ShortcutCommand) =>
+    command === "readSelection"
+      ? !!props.readSelection?.enabled
+      : !globalShortcutCommand(command) || !!shortcutControl(command, props);
   const changed = () =>
     ALL_SHORTCUT_COMMANDS.some((command) => visible(command) && props.overrides[command] !== undefined);
 
   const row = (command: ShortcutCommand) => (
     <ShortcutRow
       command={command}
+      shortcutOnly={command === "readSelection"}
       environment={props.environment}
       overrides={props.overrides}
       screenAsk={props.screenAsk}
@@ -363,16 +390,8 @@ export function KeyboardShortcutsSettings(props: KeyboardShortcutsSettingsProps)
           </Show>
         }
       >
-        <Show when={props.readSelection}>
-          <ItemGroup class="settings-modal-card keyboard-selection-settings">
-            {row("readSelection")}
-            <Show when={props.readSelection?.enabled}>{props.readSelectionControls}</Show>
-          </ItemGroup>
-        </Show>
         <ItemGroup class="settings-modal-card">
-          <For each={ALL_SHORTCUT_COMMANDS}>
-            {(command) => <Show when={command !== "readSelection" && visible(command)}>{row(command)}</Show>}
-          </For>
+          <For each={ALL_SHORTCUT_COMMANDS}>{(command) => <Show when={visible(command)}>{row(command)}</Show>}</For>
         </ItemGroup>
       </SettingsSection>
 

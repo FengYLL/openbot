@@ -10,7 +10,7 @@ import type {
   DraftAttachment,
   LocalBrowserSecretResponse,
 } from "@openbot/contracts/ipc";
-import { SCREEN_ASK_FILE } from "@openbot/contracts/ipc";
+import { AGENT_DOCK_LIMITS, SCREEN_ASK_FILE } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ArrowUp,
@@ -26,6 +26,7 @@ import {
   PinOff,
   Plus,
   Scan,
+  Square,
   X,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
@@ -39,6 +40,7 @@ import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
 import { chatBubbleColor } from "../conversation/BackdropBubbles";
 import { UsageLimitAskCard } from "../conversation/BackupModels";
+import { CardAgent } from "../conversation/CardAgent";
 import { ComposerEditor, type ComposerPasteResult, type ComposerSelection } from "../conversation/ComposerEditor";
 import { ApprovalCard, BrowserTakeoverCard } from "../conversation/ConversationPrompts";
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
@@ -53,7 +55,7 @@ import type { SidebarWaitReason } from "../sidebar/sidebar-types";
 import type { AgentDockSeat } from "./AgentDock";
 import { type AgentDockThreadChoices, AgentDockThreadMenu } from "./AgentDockThreadMenu";
 
-const VISIBLE_MESSAGES = 60;
+const VISIBLE_MESSAGES = AGENT_DOCK_LIMITS.messages + AGENT_DOCK_LIMITS.notes;
 const STICK_TO_END_PX = 80;
 const THUMB_INSET_PX = 6;
 const THUMB_MIN_PX = 24;
@@ -285,6 +287,10 @@ export function AgentDockChat(props: {
     return current ? `${current.agentId}:${current.resetsAt ?? ""}:${current.attempt}` : undefined;
   };
   const answering = () => Boolean(approval() || prompt() || takeover() || usageLimit());
+  const askingAgent = (id: string) => {
+    const seated = agentSeat()?.agent;
+    return id === seated?.id ? seated : props.agents.find((agent) => agent.id === id);
+  };
   const waitReason = () => (answering() ? null : props.chat.wait);
   const respond = (current: AgentApproval, decision: "accept" | "decline") =>
     props.answers ? props.answers.approval(current, decision) : Promise.resolve(false);
@@ -535,6 +541,8 @@ export function AgentDockChat(props: {
                               <div class="agent-dock-markdown message-markdown">
                                 <MarkdownMessageText
                                   body={message.body}
+                                  agentText={message.author === "agent"}
+                                  cut={message.streaming}
                                   agents={props.agents}
                                   attachments={message.attachments}
                                   onSelectAgent={(agentId) => props.onSelectAgent?.(agentId)}
@@ -576,18 +584,20 @@ export function AgentDockChat(props: {
               {(_key) => (
                 <Show when={usageLimit()}>
                   {(current) => (
-                    <div class="agent-dock-card">
-                      <UsageLimitAskCard
-                        provider={current().provider}
-                        model={usageLimitModel(current())}
-                        agentName={usageLimitAgent(current())}
-                        resetsAt={current().resetsAt}
-                        options={current().options}
-                        rememberable={current().rememberable}
-                        onSend={(option, remember) => sendOnBackup(current(), option, remember)}
-                        onWait={() => props.answers?.usageLimitWait(current())}
-                      />
-                    </div>
+                    <CardAgent agent={askingAgent(current().agentId)}>
+                      <div class="agent-dock-card">
+                        <UsageLimitAskCard
+                          provider={current().provider}
+                          model={usageLimitModel(current())}
+                          agentName={usageLimitAgent(current())}
+                          resetsAt={current().resetsAt}
+                          options={current().options}
+                          rememberable={current().rememberable}
+                          onSend={(option, remember) => sendOnBackup(current(), option, remember)}
+                          onWait={() => props.answers?.usageLimitWait(current())}
+                        />
+                      </div>
+                    </CardAgent>
                   )}
                 </Show>
               )}
@@ -596,23 +606,25 @@ export function AgentDockChat(props: {
               {(_key) => (
                 <Show when={takeover()}>
                   {(current) => (
-                    <div class="agent-dock-card">
-                      <BrowserTakeoverCard
-                        request={current().request}
-                        agentName={current().agentName}
-                        tab={takeoverTab(current())}
-                        preview={null}
-                        previewStatus="idle"
-                        onOpen={() => props.onOpenTakeover(current())}
-                        onComplete={
-                          props.answers?.takeoverDone?.(current()) === false
-                            ? undefined
-                            : () => respondTakeover(current(), "complete")
-                        }
-                        onCancel={() => respondTakeover(current(), "cancel")}
-                        browserSecret={takeoverSecret(current())}
-                      />
-                    </div>
+                    <CardAgent agent={askingAgent(current().request.agentId)}>
+                      <div class="agent-dock-card">
+                        <BrowserTakeoverCard
+                          request={current().request}
+                          agentName={current().agentName}
+                          tab={takeoverTab(current())}
+                          preview={null}
+                          previewStatus="idle"
+                          onOpen={() => props.onOpenTakeover(current())}
+                          onComplete={
+                            props.answers?.takeoverDone?.(current()) === false
+                              ? undefined
+                              : () => respondTakeover(current(), "complete")
+                          }
+                          onCancel={() => respondTakeover(current(), "cancel")}
+                          browserSecret={takeoverSecret(current())}
+                        />
+                      </div>
+                    </CardAgent>
                   )}
                 </Show>
               )}
@@ -621,13 +633,15 @@ export function AgentDockChat(props: {
               {(_key) => (
                 <Show when={prompt()}>
                   {(current) => (
-                    <div class="agent-dock-card">
-                      <QuestionPromptBubble
-                        questions={current().questions}
-                        onSubmit={(answers) => answerPrompt(current(), answers)}
-                        onOpenLink={(url) => props.onOpenLink?.(url)}
-                      />
-                    </div>
+                    <CardAgent agent={askingAgent(current().agentId)}>
+                      <div class="agent-dock-card">
+                        <QuestionPromptBubble
+                          questions={current().questions}
+                          onSubmit={(answers) => answerPrompt(current(), answers)}
+                          onOpenLink={(url) => props.onOpenLink?.(url)}
+                        />
+                      </div>
+                    </CardAgent>
                   )}
                 </Show>
               )}
@@ -636,14 +650,16 @@ export function AgentDockChat(props: {
               {(_key) => (
                 <Show when={approval()}>
                   {(current) => (
-                    <div class="agent-dock-card">
-                      <ApprovalCard
-                        approval={current().approval}
-                        onApprove={() => respond(current().approval, "accept")}
-                        onReject={() => respond(current().approval, "decline")}
-                        media={props.answers?.media}
-                      />
-                    </div>
+                    <CardAgent agent={askingAgent(current().approval.agentId)}>
+                      <div class="agent-dock-card">
+                        <ApprovalCard
+                          approval={current().approval}
+                          onApprove={() => respond(current().approval, "accept")}
+                          onReject={() => respond(current().approval, "decline")}
+                          media={props.answers?.media}
+                        />
+                      </div>
+                    </CardAgent>
                   )}
                 </Show>
               )}
@@ -701,10 +717,15 @@ export function AgentDockChat(props: {
 
 export function AgentDockComposer(props: {
   actions?: JSX.Element;
+  files?: JSX.Element;
+  hasFiles?: boolean;
+  keepActionsDuringVoice?: boolean;
   chatId: string;
   agents: ComposerAgent[];
   draft: string;
   placeholder: string;
+  suggestion?: string | null | undefined;
+  onDismissSuggestion?: (() => void) | undefined;
   focusRequest: number;
   sending: boolean;
   disabled?: boolean;
@@ -717,6 +738,7 @@ export function AgentDockComposer(props: {
     text?: string,
   ) => Promise<ComposerPasteResult | undefined>;
   onDropFiles?: (files: File[]) => void;
+  stop?: { label: string; onStop: () => void } | undefined;
   onDraftChange: (value: string) => void;
   onSend: () => void;
 }) {
@@ -726,23 +748,49 @@ export function AgentDockComposer(props: {
   const recording = () => voicePhase() === "recording";
   const transcribing = () => voicePhase() === "transcribing";
   const disabled = () => props.disabled || transcribing();
+  const voiceDownloading = () => voicePhase() === "preparing" && (props.voice?.modelProgress ?? null) !== null;
+  const hasContent = () => !!props.draft.trim() || !!props.hasFiles;
   function submit(): void {
-    if (recording()) props.voice?.onSend();
-    else if (!transcribing()) props.onSend();
+    if (recording()) {
+      props.voice?.onSend();
+      return;
+    }
+    if (transcribing()) return;
+    if (voiceDownloading() && !props.sending && hasContent()) props.voice?.onCancel();
+    props.onSend();
   }
   function sendButton() {
     const label = () => (recording() ? t("composer.send.voice") : t("agent.dock.send"));
+    const stop = () => (recording() || transcribing() || hasContent() ? undefined : props.stop);
     return (
-      <Button
-        type="submit"
-        variant="ghost"
-        class="voice-button"
-        aria-label={label()}
-        title={label()}
-        disabled={!recording() && (props.sending || transcribing() || !props.draft.trim())}
+      <Show
+        when={stop()}
+        fallback={
+          <Button
+            type="submit"
+            variant="ghost"
+            class="voice-button"
+            aria-label={label()}
+            title={label()}
+            disabled={!recording() && (props.sending || transcribing() || !hasContent())}
+          >
+            <ArrowUp aria-hidden="true" />
+          </Button>
+        }
       >
-        <ArrowUp aria-hidden="true" />
-      </Button>
+        {(action) => (
+          <Button
+            type="button"
+            variant="ghost"
+            class="voice-button composer-stop-button"
+            aria-label={action().label}
+            title={action().label}
+            onClick={() => action().onStop()}
+          >
+            <Square aria-hidden="true" />
+          </Button>
+        )}
+      </Show>
     );
   }
 
@@ -764,16 +812,20 @@ export function AgentDockComposer(props: {
           const files = [...(event.dataTransfer?.files ?? [])];
           if (files.length === 0) return;
           event.preventDefault();
+          if (!props.onDropFiles) return;
           event.stopPropagation();
-          if (!transcribing()) props.onDropFiles?.(files);
+          if (!transcribing()) props.onDropFiles(files);
         }}
       >
+        {props.files}
         <div class="composer-input-label" ref={draftRows.label}>
           <ComposerEditor
             agentId={undefined}
             agents={props.agents}
             value={props.draft}
             placeholder={props.placeholder}
+            suggestion={props.suggestion}
+            onDismissSuggestion={props.onDismissSuggestion}
             ariaLabel={props.placeholder}
             disabled={disabled()}
             sendShortcut={props.sendShortcut}
@@ -786,7 +838,7 @@ export function AgentDockComposer(props: {
           />
         </div>
         <div class="composer-primary-actions">
-          <Show when={voicePhase() === "idle"}>{props.actions}</Show>
+          <Show when={props.keepActionsDuringVoice || voicePhase() === "idle"}>{props.actions}</Show>
           <Show when={props.voice} fallback={sendButton()}>
             {(voice) => (
               <ComposerVoiceControls

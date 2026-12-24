@@ -5,7 +5,8 @@ import type { ClientSideConnection, ContentBlock, InitializeResponse } from "@ag
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { type DynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect } from "effect";
+import { createOpenBotLogger } from "@openbot/logging";
+import { Effect, Option, Schema } from "effect";
 import { parse as parseToml } from "smol-toml";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import { isMethodNotFound } from "./acp-configuration";
@@ -24,7 +25,9 @@ import {
 } from "./process-confinement";
 import type { ProcessLaunch } from "./process-launch";
 import { type AccountRateLimitsReadResult, getRecord, getString, isRecord } from "./protocol";
-import { providerCall } from "./provider-client-effects";
+import { providerCall, providerFailure } from "./provider-client-effects";
+
+const logger = createOpenBotLogger("grok-client");
 
 export class GrokAgentClient extends AcpAgentClient {
   constructor(
@@ -43,6 +46,13 @@ export class GrokAgentClient extends AcpAgentClient {
     launchProcess?: ProcessLaunch,
   ) {
     let usedDiscoveryCwd: string | null = null;
+    let loggedUsageKind: string | null = null;
+    const accountUsageRateLimits = (usage: GrokAccountUsage): AccountRateLimitsReadResult => {
+      if (usage.kind === "planUsage") return grokPlanRateLimits(usage);
+      if (usage.kind !== loggedUsageKind) logger.info("Grok reports no plan usage.", { kind: usage.kind });
+      loggedUsageKind = usage.kind;
+      return noPlanRateLimits();
+    };
     const discoveryCwd =
       discoveryFolder &&
       (() => {
@@ -114,8 +124,15 @@ export class GrokAgentClient extends AcpAgentClient {
           Effect.catch((failure) => (isMethodNotFound(failure.cause) ? Effect.succeed(false) : Effect.fail(failure))),
           Effect.flatMap((team) =>
             team
-              ? Effect.succeed(teamManagedRateLimits())
-              : providerCall(() => connection.extMethod("_x.ai/billing", {})).pipe(Effect.map(grokRateLimits)),
+              ? Effect.succeed(noPlanRateLimits())
+              : providerCall(() => connection.extMethod("_x.ai/billing", {})).pipe(
+                  Effect.map(grokRateLimits),
+                  Effect.catch((failure) =>
+                    isMethodNotFound(failure.cause)
+                      ? readGrokAccountUsage(connection).pipe(Effect.map(accountUsageRateLimits))
+                      : Effect.fail(failure),
+                  ),
+                ),
           ),
         ),
       steer,
@@ -254,8 +271,70 @@ function isGrokTeamAccount(value: unknown): boolean {
   return Boolean(getString(value, "teamName")?.trim());
 }
 
-function teamManagedRateLimits(): AccountRateLimitsReadResult {
+function noPlanRateLimits(): AccountRateLimitsReadResult {
   return { rateLimits: null, rateLimitsByLimitId: null };
+}
+
+const WEEKLY_WINDOW_MINS = 10_080;
+const MONTHLY_WINDOW_MINS = 43_200;
+
+const GrokPlanUsage = Schema.Struct({
+  kind: Schema.Literal("planUsage"),
+  usedPercent: Schema.Finite,
+  period: Schema.optional(Schema.NullOr(Schema.String)),
+  resetsAtMs: Schema.optional(Schema.NullOr(Schema.Finite)),
+  onDemand: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        mode: Schema.String,
+        usedCents: Schema.optional(Schema.NullOr(Schema.Finite)),
+        limitCents: Schema.optional(Schema.NullOr(Schema.Finite)),
+      }),
+    ),
+  ),
+  partialFailure: Schema.optional(Schema.NullOr(Schema.String)),
+});
+type GrokPlanUsage = typeof GrokPlanUsage.Type;
+
+const GrokAccountUsage = Schema.Union([
+  GrokPlanUsage,
+  Schema.Struct({ kind: Schema.Literals(["managedByTeam", "apiKey", "modelEndpoint", "noBillingData"]) }),
+]);
+type GrokAccountUsage = typeof GrokAccountUsage.Type;
+
+const decodeGrokAccountUsage = Schema.decodeUnknownOption(GrokAccountUsage);
+
+const readGrokAccountUsage = Effect.fn("Grok.readAccountUsage")(function* (connection: ClientSideConnection) {
+  const usage = decodeGrokAccountUsage(yield* providerCall(() => connection.extMethod("_x.ai/account/usage", {})));
+  if (Option.isNone(usage)) return yield* providerFailure(new Error("Grok gave an unknown account usage answer."));
+  return usage.value;
+});
+
+function grokPlanRateLimits(usage: GrokPlanUsage): AccountRateLimitsReadResult {
+  return {
+    rateLimits: {
+      limitId: "grok",
+      primary: null,
+      secondary: {
+        usedPercent: Math.max(0, Math.min(100, usage.usedPercent)),
+        windowDurationMins: grokPeriodMins(usage.period),
+        resetsAt: usage.resetsAtMs ? usage.resetsAtMs / 1_000 : null,
+      },
+      credits: usage.partialFailure ? undefined : { available: grokPaysAsYouGo(usage.onDemand) },
+    },
+    rateLimitsByLimitId: null,
+  };
+}
+
+function grokPeriodMins(period: GrokPlanUsage["period"]): number | null {
+  if (period === "weekly") return WEEKLY_WINDOW_MINS;
+  return period === "monthly" ? MONTHLY_WINDOW_MINS : null;
+}
+
+function grokPaysAsYouGo(onDemand: GrokPlanUsage["onDemand"]): boolean {
+  if (!onDemand) return false;
+  if (onDemand.mode === "unlimited" || onDemand.mode === "noPersonalLimit") return true;
+  return (onDemand.usedCents ?? 0) < (onDemand.limitCents ?? 0);
 }
 
 function grokRateLimits(value: unknown): AccountRateLimitsReadResult {
@@ -275,7 +354,7 @@ function grokRateLimits(value: unknown): AccountRateLimitsReadResult {
       primary: null,
       secondary: {
         usedPercent,
-        windowDurationMins: Number.isFinite(durationMins) ? durationMins : weekly ? 10_080 : null,
+        windowDurationMins: Number.isFinite(durationMins) ? durationMins : weekly ? WEEKLY_WINDOW_MINS : null,
         resetsAt: Number.isFinite(end) ? end / 1_000 : null,
       },
     },

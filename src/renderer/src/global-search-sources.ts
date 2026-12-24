@@ -207,6 +207,19 @@ export function useGlobalSearchSources(open: () => boolean, proactivity: () => b
           });
         }
         if (
+          serverCanAdminister(server, "agent-skill-limit-v1") &&
+          (server.kind === "local" || server.state === "online")
+        ) {
+          list.push({
+            id: "server:skill-limit",
+            label: t("server.settings.skillLimit"),
+            detail: server.name,
+            group: "settings",
+            icon: BookMarked,
+            run: () => openServerSettings(server.id, globalSearchOpener(), "memory"),
+          });
+        }
+        if (
           serverCanAdminister(server, "skill-learning-v1") &&
           (server.kind === "local" || server.state === "online")
         ) {

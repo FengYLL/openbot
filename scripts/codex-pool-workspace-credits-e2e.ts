@@ -16,6 +16,8 @@ const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const turnLog = join(root, "codex-turns.jsonl");
 const emptyAccountFile = join(root, "empty-account");
+const usedPercentFile = join(root, "used-percent.json");
+const RESETS_AT = Math.floor(Date.now() / 1000) + 5 * 24 * 60 * 60;
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -28,6 +30,11 @@ const { ProviderAccountStore } = await import("../src/backend/agent/provider-acc
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+
+const USAGE_READ_PAUSE_MS = 5 * 60_000;
+const systemNow = Date.now;
+let clockOffsetMs = 0;
+Date.now = () => systemNow() + clockOffsetMs;
 
 const MARK = "CREDITS-OUT";
 const CREDITS_TEXT = "Your workspace is out of credits. Add credits to continue.";
@@ -56,12 +63,20 @@ const emptyAccount = () => {
     return "";
   }
 };
+const weeklyWindow = () => {
+  try {
+    const usedPercent = JSON.parse(readFileSync(${JSON.stringify(usedPercentFile)}, "utf8"))[account];
+    return { usedPercent, windowDurationMins: 10080, resetsAt: ${RESETS_AT} };
+  } catch {
+    return null;
+  }
+};
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: account + "@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
+    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: weeklyWindow() }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: ${JSON.stringify(CATALOG)} } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
@@ -160,10 +175,14 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 30_000): Promise<T> {
+async function waitFor<T>(
+  label: string,
+  read: () => T | null | undefined | false | Promise<T | null | undefined | false>,
+  timeoutMs = 30_000,
+): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const value = read();
+    const value = await read();
     if (value) return value;
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((done) => setTimeout(done, 25));
@@ -260,6 +279,75 @@ const showsCreditsText = (result: CaseResult) =>
 
 try {
   await runCauseEffect(agents.initialize());
+
+  const withRoom = () => agents.getRuntimeSnapshot().agentsWithPoolRoom ?? [];
+  const announced = () => {
+    const last = events.findLast((event) => event.type === "runtime-snapshot");
+    return last?.type === "runtime-snapshot" ? (last.snapshot.agentsWithPoolRoom ?? []) : [];
+  };
+  const readUsage = async (defaultUsed: number, secondUsed: number) => {
+    writeFileSync(usedPercentFile, JSON.stringify({ default: defaultUsed, second: secondUsed }));
+    clockOffsetMs += USAGE_READ_PAUSE_MS;
+    await waitFor(`usage ${defaultUsed}% and ${secondUsed}%`, async () => {
+      const { limits } = await runCauseEffect(agents.getUsage());
+      const used = (accountId: string | undefined) =>
+        limits.find((limit) => limit.id === "codex" && limit.accountId === accountId)?.secondary?.usedPercent;
+      return used(undefined) === defaultUsed && used(second.id) === secondUsed;
+    });
+  };
+  const place = async (name: string, pinnedAccountId: string | null) => {
+    const agentId = await create(name);
+    await runCauseEffect(store.updateAgent({ agentId, providerAccountId: null, pinnedAccountId }));
+    return agentId;
+  };
+  await runCauseEffect(accounts.setPool("codex", { leftOut: [] }));
+  const idlePooled = await place("IdlePooled", null);
+  const idlePinned = await place("IdlePinned", DEFAULT_PROVIDER_ACCOUNT_ID);
+  await readUsage(100, 10);
+  pass(
+    "An idle pooled agent on a spent account is announced as an agent with room in the pool, and does not move",
+    withRoom().includes(idlePooled) &&
+      announced().includes(idlePooled) &&
+      accountOf(idlePooled) === DEFAULT_PROVIDER_ACCOUNT_ID,
+    { withRoom: withRoom(), announced: announced(), account: accountOf(idlePooled) },
+  );
+  pass("An agent pinned to the spent account has no room", !withRoom().includes(idlePinned), withRoom());
+  await readUsage(100, 97);
+  pass("An account near its limit still has room", announced().includes(idlePooled), announced());
+  await readUsage(100, 100);
+  pass(
+    "When all pooled accounts are spent, no agent has room and clients get the change",
+    withRoom().length === 0 && announced().length === 0,
+    { withRoom: withRoom(), announced: announced() },
+  );
+  await readUsage(100, 10);
+  await runCauseEffect(agents.sendMessage({ agentId: idlePooled, text: "Please check the build." }));
+  await waitFor("the pooled message to end", () => idle(idlePooled) && accountOf(idlePooled) === second.id);
+  pass(
+    "The next message runs on the account with room, and the agent stays in the list",
+    withRoom().includes(idlePooled),
+    {
+      withRoom: withRoom(),
+      account: accountOf(idlePooled),
+    },
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: idlePinned, text: "Please check the build." }));
+  await waitFor("the pinned message to end", () => idle(idlePinned));
+  pass(
+    "The message of the pinned agent stays on the pinned account",
+    accountOf(idlePinned) === DEFAULT_PROVIDER_ACCOUNT_ID,
+    accountOf(idlePinned),
+  );
+  const snapshots = () => events.filter((event) => event.type === "runtime-snapshot").length;
+  const before = snapshots();
+  await readUsage(100, 11);
+  pass("A usage reading that changes nothing sends no snapshot", snapshots() === before, {
+    before,
+    after: snapshots(),
+  });
+  await runCauseEffect(agents.setProviderAccountPool("codex", false, []));
+  pass("With the pool off, no agent is in the list and clients get the change", announced().length === 0, announced());
+  await readUsage(0, 0);
 
   const alone = await create("Alone");
   const aloneResult = await runEmptyWorkspaceTurn("Pool off", alone);

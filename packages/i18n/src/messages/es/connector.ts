@@ -4,7 +4,7 @@ import type { messages as source } from "../en/connector";
 export const messages = {
   "connector.github.title": "GitHub",
   "connector.github.description":
-    "Todos los agentes de este equipo pueden usar tus repositorios, incidencias y solicitudes de incorporación de GitHub, además de gh y git.",
+    "Los agentes de este equipo pueden usar tus repositorios, incidencias y solicitudes de incorporación de GitHub, además de gh y git.",
   "connector.github.connect": "Conectar GitHub",
   "connector.github.pendingTitle": "Escribe este código en GitHub",
   "connector.github.pendingDescription": "GitHub se abrió en tu navegador. Escribe allí el código para conectarte.",
@@ -17,6 +17,8 @@ export const messages = {
   "connector.github.repositoriesTitle": "Repositorios",
   "connector.github.repositoriesDescription":
     "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub de OpenBot.",
+  "connector.github.agentsNote":
+    "Incluye las herramientas de GitHub, gh y git. Un agente aún puede encontrar un inicio de sesión de GitHub guardado en el equipo donde se ejecuta.",
   "connector.github.chooseRepositories": "Elegir repositorios",
   "connector.github.repositoriesLoading": "Leyendo los repositorios de GitHub",
   "connector.github.repositoriesFailed": "OpenBot no pudo leer los repositorios de GitHub.",
@@ -52,8 +54,8 @@ export const messages = {
   "connector.github.failedTitle": "GitHub no se conectó",
   "connector.github.cancelConnecting": "Cancelar la conexión a GitHub",
   "connector.github.connectedSummary": {
-    one: "{count} repositorio · todos los agentes de este equipo",
-    other: "{count} repositorios · todos los agentes de este equipo",
+    one: "{count} repositorio",
+    other: "{count} repositorios",
   },
   "connector.github.done": "Listo",
   "connector.github.later": "Más tarde",
@@ -65,11 +67,7 @@ export const messages = {
   "connector.github.disconnectEffectKept":
     "Los chats, los archivos y la memoria de los agentes se conservan en este equipo.",
   "connector.github.descriptionHost":
-    "Todos los agentes de {host} pueden usar tus repositorios, incidencias y solicitudes de incorporación de GitHub, además de gh y git.",
-  "connector.github.connectedSummaryHost": {
-    one: "{count} repositorio · todos los agentes de {host}",
-    other: "{count} repositorios · todos los agentes de {host}",
-  },
+    "Los agentes de {host} pueden usar tus repositorios, incidencias y solicitudes de incorporación de GitHub, además de gh y git.",
   "connector.github.disconnectConfirmDescriptionHost":
     "Al desconectar, se elimina de {host} el inicio de sesión de @{login}.",
   "connector.github.disconnectEffectKeptHost":
@@ -104,6 +102,10 @@ export const messages = {
     other: "{count} espacios de trabajo requieren atención",
   },
   "connector.slack.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.slack.noAgentTitle": {
+    one: "{count} espacio de trabajo sin agente",
+    other: "{count} espacios de trabajo sin agente",
+  },
   "connector.slack.connect": "Conectar Slack",
   "connector.slack.addAgent": "Añadir agente",
   "connector.slack.actionFailed": "Slack no aceptó el cambio",
@@ -140,6 +142,8 @@ export const messages = {
   "connector.slack.connectStepReturn": "Este cuadro de diálogo continúa cuando Slack termina",
   "connector.slack.connectInSlack": "Conectar en Slack",
   "connector.slack.connectWaiting": "Esperando a Slack. Termina la instalación en tu navegador.",
+  "connector.slack.connectFailed":
+    "La conexión con Slack no se completó. Selecciona el botón de abajo para intentarlo de nuevo.",
   "connector.slack.agentStepTitle": "Añadir el Orquestador de Slack",
   "connector.slack.agentStepDescription":
     "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
@@ -184,6 +188,10 @@ export const messages = {
     other: "{count} servidores de Discord requieren atención",
   },
   "connector.discord.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.discord.noAgentTitle": {
+    one: "{count} servidor de Discord sin agente",
+    other: "{count} servidores de Discord sin agente",
+  },
   "connector.discord.connect": "Conectar Discord",
   "connector.discord.addAgent": "Añadir agente",
   "connector.discord.actionFailed": "Discord no aceptó el cambio",
@@ -217,6 +225,8 @@ export const messages = {
   "connector.discord.connectStepReturn": "Este cuadro de diálogo continúa cuando Discord termina",
   "connector.discord.connectInDiscord": "Conectar en Discord",
   "connector.discord.connectWaiting": "Esperando a Discord. Termina la autorización en tu navegador.",
+  "connector.discord.connectFailed":
+    "La conexión con Discord no se completó. Selecciona el botón de abajo para intentarlo de nuevo.",
   "connector.discord.agentStepTitle": "Añadir el Orquestador de Discord",
   "connector.discord.agentStepDescription":
     "Este nuevo agente responde a todo lo que las personas envían a @OpenBot en {workspace}.",
@@ -282,6 +292,10 @@ export const messages = {
     other: "{count} chats requieren atención",
   },
   "connector.telegram.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} chat sin agente",
+    other: "{count} chats sin agente",
+  },
   "connector.telegram.connect": "Conectar Telegram",
   "connector.telegram.addAgent": "Añadir agente",
   "connector.telegram.actionFailed": "Telegram no aceptó el cambio",
@@ -324,10 +338,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Vincular un chat de Telegram",
   "connector.telegram.connectDescription":
     "Añade el bot de OpenBot a un grupo o abre un chat directo con él. Un solo bot atiende todos tus chats.",
-  "connector.telegram.connectStepBrowser": "Telegram se abre en tu navegador",
+  "connector.telegram.connectStepBrowser": "Tu navegador abre el enlace de Telegram",
   "connector.telegram.connectStepPick": "Selecciona el grupo o pulsa Iniciar en el chat directo",
   "connector.telegram.connectStepReturn": "Este cuadro de diálogo continúa cuando el chat esté vinculado",
   "connector.telegram.connectWaiting": "Esperando a Telegram. Selecciona el chat en Telegram.",
+  "connector.telegram.qrLabel": "Código QR del enlace de Telegram",
+  "connector.telegram.linkScan": "¿Telegram no se abrió? Escanea este código con la app de Telegram en tu teléfono.",
+  "connector.telegram.copyLink": "Copiar enlace",
+  "connector.telegram.openAgain": "Abrir de nuevo",
+  "connector.telegram.linkExpired": "El enlace caducó. Selecciona un botón de abajo para obtener un enlace nuevo.",
   "connector.telegram.agentStepTitle": "Añadir el Orquestador de Telegram",
   "connector.telegram.agentStepDescription":
     "Este nuevo agente responde a los mensajes para OpenBot en {chat} y en cada chat que vincules más adelante.",
@@ -355,6 +374,7 @@ export const messages = {
     "Vincula un número de WhatsApp a este servidor. El Orquestador de WhatsApp consulta al agente adecuado y responde.",
   "connector.whatsapp.statusConnected": "Conectado",
   "connector.whatsapp.statusAttention": "Requiere atención",
+  "connector.whatsapp.statusReconnecting": "Reconectando",
   "connector.whatsapp.summaryConnected": {
     one: "{count} número · Responde el Orquestador de WhatsApp",
     other: "{count} números · Responde el Orquestador de WhatsApp",
@@ -363,11 +383,16 @@ export const messages = {
     one: "{count} número · Aún no responde ningún agente",
     other: "{count} números · Aún no responde ningún agente",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot se vuelve a conectar a WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} número requiere atención",
     other: "{count} números requieren atención",
   },
   "connector.whatsapp.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} número sin agente",
+    other: "{count} números sin agente",
+  },
   "connector.whatsapp.connect": "Vincular WhatsApp",
   "connector.whatsapp.addAgent": "Añadir agente",
   "connector.whatsapp.actionFailed": "WhatsApp no aceptó el cambio",
@@ -383,6 +408,8 @@ export const messages = {
     "WhatsApp quitó este servidor de los dispositivos vinculados. Vuelve a vincular el número.",
   "connector.whatsapp.helpError":
     "OpenBot no puede acceder a WhatsApp en este número. Vuelve a conectar o desconecta el número.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot perdió la conexión con WhatsApp y vuelve a conectarse solo. Las publicaciones de los agentes esperan unos minutos.",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot no puede leer las claves guardadas de este número. Vuelve a vincular el número.",
   "connector.whatsapp.retryAt": "WhatsApp pidió a OpenBot que esperara. Lo intentará de nuevo a las {time}.",
@@ -458,6 +485,8 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp rechazó la vinculación. Espera unos minutos y vuelve a intentarlo.",
   "connector.whatsapp.failedBusy": "Hay otra vinculación en curso. Espera a que termine y vuelve a intentarlo.",
   "connector.whatsapp.failedUnavailable": "OpenBot no puede acceder a WhatsApp. Comprueba la conexión a internet.",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp no aceptó la conexión de OpenBot. Espera unos minutos y vuelve a intentarlo.",
   "connector.whatsapp.tryAgain": "Reintentar",
   "connector.whatsapp.agentStepTitle": "Añadir el Orquestador de WhatsApp",
   "connector.whatsapp.agentStepDescription":

@@ -19,12 +19,13 @@ import {
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   decodeVoiceServerWav,
-  OPENAI_VOICES,
+  joinSpeechAudio,
   shortVoiceServerModel,
   transcriptWithoutPromptEcho,
   VOICE_SERVER_VOICE_PATHS,
   voiceServerHost,
   voiceServerModelLists,
+  voiceServerSpeechInputs,
   voiceServerVoiceNames,
   voiceTranscriptionPrompt,
 } from "@openbot/contracts/voice-server";
@@ -190,26 +191,41 @@ export class VoiceServerService extends EventEmitter<VoiceServerEvents> {
     const { server } = this.#preferences.get();
     const routes = server?.routes;
     if (!server || !routes?.speech || !routes.speechModel || !routes.voice) return yield* routeOff();
-    const body = JSON.stringify({
-      model: routes.speechModel,
-      input: text,
-      voice: routes.voice,
-      response_format: "wav",
-    });
-    return yield* exchange(
-      this.#fetch,
-      { address: server.address, apiKey: this.#apiKeys.get() },
-      "audio/speech",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body },
-      SPEECH_TIMEOUT_MS,
-      (response, host) =>
-        readBody(response, host, SPEECH_BODY_LIMIT).pipe(
-          Effect.flatMap((wav) => {
-            const audio = decodeVoiceServerWav(wav);
-            return audio ? Effect.succeed(audio) : Effect.fail(invalidAudio(host));
-          }),
-        ),
-    ).pipe(Effect.mapError((failure) => new VoiceOperationError({ cause: new Error(failure.message) })));
+    const model = routes.speechModel;
+    const voice = routes.voice;
+    const request = (input: string) =>
+      exchange(
+        this.#fetch,
+        { address: server.address, apiKey: this.#apiKeys.get() },
+        "audio/speech",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model, input, voice, response_format: "wav" }),
+        },
+        SPEECH_TIMEOUT_MS,
+        (response, host) =>
+          readBody(response, host, SPEECH_BODY_LIMIT).pipe(
+            Effect.flatMap((wav) => {
+              const audio = decodeVoiceServerWav(wav);
+              return audio ? Effect.succeed(audio) : Effect.fail(invalidAudio(host));
+            }),
+          ),
+        (status) =>
+          status === 404
+            ? sourceText("error.voice.server.speechModelUnsupported", {
+                host: voiceServerHost(server.address),
+                model: shortVoiceServerModel(model),
+              })
+            : null,
+      );
+    return yield* Effect.forEach(voiceServerSpeechInputs(model, text), request).pipe(
+      Effect.flatMap((parts) => {
+        const audio = joinSpeechAudio(parts);
+        return audio ? Effect.succeed(audio) : Effect.fail(invalidAudio(voiceServerHost(server.address)));
+      }),
+      Effect.mapError((failure) => new VoiceOperationError({ cause: new Error(failure.message) })),
+    );
   }).bind(this);
 
   #keyFor(connection: VoiceServerConnection): string | null {
@@ -375,15 +391,21 @@ function listModels(fetcher: typeof fetch, target: ServerTarget): Effect.Effect<
     const body = yield* exchange(fetcher, target, "models", { method: "GET" }, PROBE_TIMEOUT_MS, (response, host) =>
       readJson(response, host, LIST_BODY_LIMIT),
     );
+    const host = voiceServerHost(target.address);
     const lists = voiceServerModelLists(body);
     if (!lists)
       return yield* new VoiceServerFailure({
         field: "address",
-        message: sourceText("error.provider.discoveryInvalid", { host: voiceServerHost(target.address) }),
+        message: sourceText("error.provider.discoveryInvalid", { host }),
       });
-    const { transcription, speech } = lists;
-    const voices = speech.length > 0 ? yield* listVoices(fetcher, target) : [];
-    return { transcription, speech, voices };
+    const { transcription, speech, other } = lists;
+    if (transcription.length + speech.length + other.length === 0)
+      return yield* new VoiceServerFailure({
+        field: "address",
+        message: sourceText("error.voice.server.noModels", { host }),
+      });
+    const voices = speech.length + other.length > 0 ? yield* listVoices(fetcher, target) : [];
+    return { transcription, speech, other, voices };
   });
 }
 
@@ -400,6 +422,6 @@ function listVoices(fetcher: typeof fetch, target: ServerTarget): Effect.Effect<
       const voices = yield* attempt(path);
       if (voices.length > 0) return voices;
     }
-    return [...OPENAI_VOICES];
+    return [];
   });
 }

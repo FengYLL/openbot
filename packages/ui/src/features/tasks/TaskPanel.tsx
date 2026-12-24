@@ -1,6 +1,6 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
-import { Archive, ArchiveRestore, Button, MessageSquare, X } from "@openbot/ui";
+import { Archive, ArchiveRestore, Button, MessageCircleQuestionMark, MessageSquare, X } from "@openbot/ui";
 import { AgentTaskMark, type AgentTaskWait } from "@openbot/ui/features/conversation/AgentTasks";
 import { UiBlockCard } from "@openbot/ui/features/conversation/ui-blocks/UiBlockCard";
 import { useText } from "@openbot/ui/text";
@@ -15,6 +15,7 @@ interface TaskPanelProps {
   onRestore: () => void;
   onOpenInChat?: (() => void) | undefined;
   onClose: () => void;
+  onDropFiles?: ((transfer: DataTransfer | null) => void) | undefined;
   children: JSX.Element;
 }
 
@@ -22,7 +23,18 @@ export function TaskPanel(props: TaskPanelProps) {
   const { t } = useText();
   const title = () => props.task?.title ?? props.title;
   return (
-    <aside class="browser-panel tasks-panel" aria-label={t("conversation.tasks.panel.label", { title: title() })}>
+    <aside
+      class="browser-panel tasks-panel"
+      aria-label={t("conversation.tasks.panel.label", { title: title() })}
+      onDragOver={(event) => {
+        if (props.onDropFiles && event.dataTransfer?.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (!props.onDropFiles || !event.dataTransfer?.types.includes("Files")) return;
+        event.preventDefault();
+        props.onDropFiles(event.dataTransfer);
+      }}
+    >
       <header class="file-preview-header">
         <Show when={props.task}>{(task) => <AgentTaskMark task={task()} wait={props.wait} />}</Show>
         <h2 title={title()}>{title()}</h2>
@@ -95,6 +107,7 @@ export function TaskAnswerCard(props: { agentName: string; onAnswer?: (() => voi
     <UiBlockCard
       class="tasks-panel-answer"
       status="pending"
+      icon={<MessageCircleQuestionMark />}
       title={t("conversation.tasks.panel.answerTitle", { name: props.agentName })}
       waiting
       waitingLabel={t("conversation.tasks.state.waitingAnswer")}

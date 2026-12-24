@@ -87,6 +87,7 @@ export class TeamRelay {
   #selected = false;
   #closed = false;
   #received = 0;
+  #records = 0;
   #unacknowledged = 0;
   #outstanding = 0;
   #drain: { promise: Promise<void>; resolve: () => void; timer: ClientTimer } | null = null;
@@ -119,6 +120,11 @@ export class TeamRelay {
 
   get open(): boolean {
     return this.#selected && !this.#closed;
+  }
+
+  ping(): number {
+    this.#write(Uint8Array.of(PING));
+    return this.#records;
   }
 
   close(): void {
@@ -180,6 +186,7 @@ export class TeamRelay {
     const record = this.#session.rx.next().decrypt(new Uint8Array(data));
     const header = record[0];
     if (header === undefined) return this.#fail();
+    this.#records += 1;
     this.#lastReceived = performance.now();
     if (header === PING || header === PONG) {
       if (!this.open || record.length !== 1) return this.#fail();

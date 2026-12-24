@@ -34,7 +34,7 @@ and state which default you set aside. Do not argue by citing this file.
   it, and CI refuses a minimum that is less than 60 days old. Decided by the developer on 2026-11-17
   (plan 011).
 - **Keep the renderer-to-main trust boundary:** Electron sandboxing, context isolation, navigation
-  policy, IPC sender validation, and their tests. Coding agents already have `danger-full-access`.
+  policy, IPC sender validation, and their tests. Coding agents already have full access by default.
 - **Redact secrets** on every log, export, and send path, including diagnostics and analytics.
   Exception: an agent's chat-app post (`redactPostText`) masks known key formats and a saved secret
   only as a whole token, not inside a word, an email address or a domain, and not labeled passwords
@@ -101,6 +101,9 @@ adding a module or moving ownership between workspaces.
   joined server (`src/main/remote-picture-cache.ts`,
   `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
   pictures while the host is offline. Sign-out, server removal and the end of access delete it.
+  It also keeps one drawing of the last OpenBot window for the start animation
+  (`src/renderer/src/features/window/startup-window-store.ts`): positions and sizes, the server ID and
+  small agent and server pictures, with no text. Sign-out and server removal delete it.
   The Home Screen and Lock Screen widgets of the phone (`apps/mobile/src/features/widgets/`) keep a
   copy of the agents and their pictures and states, the requests they wait on, the start of their
   last reply, and the names and times of the next routine runs, in the App Group on iOS and in the
@@ -116,6 +119,8 @@ adding a module or moving ownership between workspaces.
   with the refresh command of each widget, and their pictures in `custom-widgets/`, and is the source of truth. With the app lock on, the widgets keep no widget data. Sign-out and
   session expiry delete it, server removal removes the data of that server, and widget removal
   removes that widget. Decided by the developer on 2026-12-15.
+  Android also keeps the choice of each placed widget (server ID and widget ID) in the app storage.
+  Sign-out, server removal and widget removal delete it.
 - Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
   sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
   of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.
@@ -260,6 +265,8 @@ as a routine completion or PR step.
    Use `bun run test:changed` by default: it runs, on one worker, only the desktop and mobile test
    files that import a file you changed since `origin/main`. Use `bun run test:related -- <source>`
    for the tests of named source files, and `bun run test:desktop -- <path>` for one test file.
+   Tests, E2E scripts and builds wait for a free [work slot](docs/development-checks.md#work-slots)
+   that all worktrees share. A wait is normal: do not start the command again.
 3. To check types, run one project for the code you changed, one at a time:
    `bun run typecheck:node` (`src/main`, `src/backend`, `src/preload`, `scripts`),
    `bun run typecheck:renderer` (`src/renderer`, `packages/ui`), or the `typecheck` script of the
@@ -378,6 +385,10 @@ Decided by the developer on 2026-12-19.
 
 ### Local processes
 
+- Search the repository with `rg -n -j1 <pattern> <paths>`, not `grep -r`. It skips the files that
+  git ignores and uses about 10 times less CPU. Add `--hidden` for folders such as `.github`. When
+  `rg` is not available, use `git grep -n`. Use `grep` for files that git ignores, such as logs, and
+  name the narrowest folder.
 - `bun run dev:seed --dry-run` is read-only.
 - Never kill by process pattern, such as `pkill -f electron` or `pkill -f bun`. `bun run dev:stop`
   stops only this worktree's stack; name another one with `--pid=<supervisor pid>` or `--all`.
@@ -441,6 +452,10 @@ risks since the last release.
   `scripts/*-e2e.ts` or `scripts/*-smoke.ts`) that drives the real app, process or service. At the
   end, it writes a verifiable and repeatable artifact, such as a JSON report or a screenshot under
   `.openbot-build/`.
+- Commit a new E2E script only for a protected area or a core flow that no script covers. The
+  protected areas are user data, money, access, secret redaction and released wire contracts. For
+  all other changes, add a case to an existing script. If no script fits, do a one-time check and put
+  its result in the PR, but do not commit the check.
 - CI runs only the crucial paths: the static checks, the vitest files of the protected areas, the
   Team API wire contract, one smoke test for each surface, provider conformance, and the core
   account service tests ([check coverage](docs/development-checks.md#check-coverage)). Do not add

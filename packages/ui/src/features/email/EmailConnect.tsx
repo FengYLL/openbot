@@ -36,6 +36,7 @@ interface ConnectDraft {
   smtp: ServerDraft;
 }
 
+const CONNECT_ERROR_KEYS = { ...EMAIL_ERROR_KEYS, "app-password": "error.email.appPasswordRefused" } as const;
 const SECURITY_OPTIONS: EmailSecurity[] = [...EMAIL_SECURITY];
 const DEFAULT_IMAP: ServerDraft = { host: "", port: "993", security: "tls" };
 const DEFAULT_SMTP: ServerDraft = { host: "", port: "465", security: "tls" };
@@ -195,7 +196,7 @@ export function ConnectAccount(props: {
       props.onDone?.();
       return;
     }
-    setError(code === "duplicate" ? t("email.connect.taken", { address: typed }) : t(EMAIL_ERROR_KEYS[code]));
+    setError(code === "duplicate" ? t("email.connect.taken", { address: typed }) : t(CONNECT_ERROR_KEYS[code]));
   };
 
   return (

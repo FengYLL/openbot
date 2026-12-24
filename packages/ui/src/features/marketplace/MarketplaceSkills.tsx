@@ -1,6 +1,7 @@
 import {
   githubSkillUrl,
   type InstalledSkill,
+  isGithubSkillId,
   type MarketplaceSkillSort,
   type MarketplaceSkillSummary,
   SKILL_CATEGORIES,
@@ -31,7 +32,7 @@ import { createEffect, createMemo, createStore, For, Match, onCleanup, Show, Swi
 import { DialogAgents, type DialogSkill } from "./MarketplaceAgentsDialog";
 import { useInstalls } from "./MarketplaceCards";
 import { ListingPanel, MenuCheck, MissingNotice, SkillMark } from "./MarketplaceParts";
-import { UnusedLibrarySkills } from "./MarketplaceSkillLibrary";
+import { libraryEntry, UnusedLibrarySkills } from "./MarketplaceSkillLibrary";
 import { createGithubRead, GithubTrustNote, githubLinkOf, githubListings } from "./marketplace-github";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
@@ -40,8 +41,11 @@ import {
   agentsWith,
   bySort,
   matches,
+  newAgentOnlyIds,
+  onNewAgents,
   outdated,
   type SortKey,
+  skillIdName,
   userSkills,
   useSkillWords,
 } from "./marketplace-skill-state";
@@ -82,7 +86,10 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
   const model = () => scope.model;
   const state = () => scope.nav.state;
   const seen = new Map<string, MarketplaceSkillSummary>();
-  const [read, setRead] = createStore<{ listings: Record<string, MarketplaceSkillSummary> }>({ listings: {} });
+  const [read, setRead] = createStore<{
+    listings: Record<string, MarketplaceSkillSummary>;
+    unlisted: Record<string, true>;
+  }>({ listings: {}, unlisted: {} });
   const listings = createMemo(() => {
     for (const listing of Object.values(read.listings)) seen.set(listing.id, listing);
     for (const listing of scope.skills.items()) seen.set(listing.id, listing);
@@ -90,6 +97,7 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
     return new Map(seen);
   });
   const listingOf = (skillId: string) => listings().get(skillId);
+  const iconOf = (skillId: string) => listingOf(skillId)?.iconUrl ?? libraryEntry(model(), skillId)?.iconUrl;
   const fromSource = (skillId: string) => {
     const source = state().skillSource;
     if (source === null) return true;
@@ -97,19 +105,47 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
     return listing !== undefined && (listing.verified === true) === (source === "verified");
   };
   const owned = (skillId: string) => agentsWith(model(), skillId).length > 0;
-  const all = createMemo(() => userSkills(model(), scope.skills.items()));
+  const newAgentOnly = createMemo(() => newAgentOnlyIds(model()));
+  const newAgentRow = (skillId: string): InstalledSkill[] => {
+    const known = listingOf(skillId) ?? libraryEntry(model(), skillId);
+    if (!known && !isGithubSkillId(skillId) && !read.unlisted[skillId]) return [];
+    return [
+      {
+        skillId,
+        slug: skillId,
+        name: known?.name ?? skillIdName(skillId),
+        ...(known ? { description: known.description } : {}),
+        installedVersion: 1,
+        availableVersion: 1,
+        state: "installed",
+        enabled: true,
+        origin: libraryEntry(model(), skillId) ? "local" : "marketplace",
+      },
+    ];
+  };
+  const all = createMemo(() =>
+    [...userSkills(model(), scope.skills.items()), ...newAgentOnly().flatMap(newAgentRow)].sort((left, right) =>
+      left.name.localeCompare(right.name),
+    ),
+  );
   const asked = new Set<string>();
   createEffect(
-    () => all().filter((skill) => skill.origin !== "local" && !asked.has(skill.skillId) && !listingOf(skill.skillId)),
+    () =>
+      [
+        ...new Set([
+          ...all().flatMap((skill) => (skill.origin === "local" ? [] : [skill.skillId])),
+          ...newAgentOnly().filter((skillId) => !libraryEntry(model(), skillId)),
+        ]),
+      ].filter((skillId) => !asked.has(skillId) && !listingOf(skillId)),
     (missing) => {
-      for (const skill of missing) {
-        asked.add(skill.skillId);
+      for (const skillId of missing) {
+        asked.add(skillId);
         void model()
-          .skillListing(skill.skillId)
+          .skillListing(skillId)
           .then((listing) => {
-            if (!listing) return;
             setRead((draft) => {
-              draft.listings[listing.id] = listing;
+              if (listing) draft.listings[listing.id] = listing;
+              else draft.unlisted[skillId] = true;
             });
           });
       }
@@ -120,7 +156,7 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
       (skill) => fromSource(skill.skillId) && matches(state().query, `${skill.name} ${skill.description ?? ""}`),
     ),
   );
-  const available = createMemo(() => items().filter((skill) => !owned(skill.id)));
+  const available = createMemo(() => items().filter((skill) => !owned(skill.id) && !onNewAgents(model(), skill.id)));
   const byCategory = createMemo(() => {
     const groups = new Map<SkillCategory, MarketplaceSkillSummary[]>();
     for (const skill of available()) {
@@ -141,7 +177,7 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
     const listing = listingOf(skillId);
     scope.nav.go(listing ? { kind: "skill", listing } : { kind: "localSkill", skillId });
   };
-  return { listingOf, all, mine, available, byCategory, sortKey, open };
+  return { listingOf, iconOf, all, mine, available, byCategory, sortKey, open };
 }
 type SkillRows = ReturnType<typeof createSkillRows>;
 
@@ -217,18 +253,23 @@ function LibraryRow(props: {
 }
 
 function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: readonly InstalledSkill[] }) {
+  const { t } = useText();
   const words = useSkillWords(() => props.scope.model);
   const version = (skillId: string) => props.rows.listingOf(skillId)?.version;
+  const restingLine = (skill: InstalledSkill) =>
+    agentsWith(props.scope.model, skill.skillId).length === 0
+      ? t("marketplace.skills.status.newAgents")
+      : words.restingLine(skill);
   return (
     <ul class="marketplace-app-list marketplace-skill-list">
       <For each={props.skills} keyed={(skill) => skill.skillId}>
         {(skill) => (
           <LibraryRow
             name={skill().name}
-            iconUrl={props.rows.listingOf(skill().skillId)?.iconUrl}
+            iconUrl={props.rows.iconOf(skill().skillId)}
             verified={props.rows.listingOf(skill().skillId)?.verified === true}
             line={words.stateOn(skill().skillId, version(skill().skillId))}
-            fallback={words.restingLine(skill())}
+            fallback={restingLine(skill())}
             onOpen={() => props.rows.open(skill().skillId)}
           >
             <UpdateButton
@@ -241,7 +282,7 @@ function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: read
               skill={{
                 id: skill().skillId,
                 name: skill().name,
-                iconUrl: props.rows.listingOf(skill().skillId)?.iconUrl,
+                iconUrl: props.rows.iconOf(skill().skillId),
               }}
             />
           </LibraryRow>
@@ -521,7 +562,7 @@ function SkillCatalog(props: { scope: MarketplaceScope; rows: SkillRows; noMatch
   const rows = props.rows;
   const searching = () => nav().state.query.trim() !== "";
   const showYours = () =>
-    model().agents().length > 0 && (rows.mine().length > 0 || (!searching() && rows.all().length === 0));
+    rows.mine().length > 0 || (model().agents().length > 0 && !searching() && rows.all().length === 0);
   const seeAll = (group: SkillGroup) => nav().go({ kind: "skillGroup", group });
   const more = (skills: readonly MarketplaceSkillSummary[]) =>
     skills.length > GROUP_LIMIT || props.scope.skills.hasMore();
@@ -546,7 +587,11 @@ function SkillCatalog(props: { scope: MarketplaceScope; rows: SkillRows; noMatch
         </section>
       </Show>
       <Show when={nav().state.skillSource === null}>
-        <UnusedLibrarySkills model={model()} query={nav().state.query} />
+        <UnusedLibrarySkills
+          model={model()}
+          query={nav().state.query}
+          onOpen={(skillId) => nav().go({ kind: "localSkill", skillId })}
+        />
       </Show>
       <ListingPanel
         listing={props.scope.skills}

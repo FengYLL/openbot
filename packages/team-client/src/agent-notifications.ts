@@ -22,6 +22,7 @@ export interface AgentNotificationContent {
 export interface AgentNotificationChannel {
   id: string;
   name: string;
+  sideThreadId?: string;
 }
 
 export function notificationForUsageLimit(

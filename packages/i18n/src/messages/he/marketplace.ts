@@ -112,6 +112,8 @@ export const messages = {
   "marketplace.app.reconnect": "חיבור מחדש",
   "marketplace.app.connectNamed": "חיבור {name}",
   "marketplace.app.reconnectNamed": "חיבור מחדש של {name}",
+  "marketplace.app.addAgent": "הוספת סוכן",
+  "marketplace.app.addAgentNamed": "הוספת סוכן ל-{name}",
   "marketplace.app.connected": "מחובר",
   "marketplace.app.attention": "דורש תשומת לב",
   "marketplace.app.partialTitle": "{name} אינו שלם",
@@ -321,7 +323,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "מסור את קובץ התשלום: פרט מסכים, רכיבים וסגנונות.",
   "marketplace.plugin.figma.prompt.audit": "בדוק בקובץ הזה חוסר עקביות ברווחים ובשימוש בצבעים.",
   "marketplace.plugin.figma.prompt.assets": "חלץ את סמלי השיווק ברזולוציה 2x עבור חבילת האפליקציה.",
-  "marketplace.plugin.paper.tagline": "קנבס עיצוב על בסיס HTML ו-CSS",
+  "marketplace.plugin.paper.tagline": "משתמש ב-Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper מאפשר לסוכנים לקרוא ולכתוב את קובץ העיצוב הפתוח ב-Paper Desktop: לבדוק לוחות עבודה, בחירות, סגנונות מחושבים, JSX ואסימונים, וליצור או לשנות מסגרות, טקסט וסגנונות. יש להתקין את Paper Desktop, לפתוח אותו פעם אחת ולפתוח קובץ לפני ההתחלה. OpenBot מפעיל את ה-CLI של Paper ש-Paper Desktop מתקין. Paper לא צריך מפתח. כלי כתיבה משנים את הקובץ הפתוח, לכן יש לבדוק כל כתיבה לפני האישור.",
   "marketplace.plugin.paper.app":
@@ -329,6 +331,13 @@ export const messages = {
   "marketplace.plugin.paper.prompt.implement": "ממש את מסגרת Paper שנבחרה בבסיס הקוד הזה, לפי מוסכמות הקוד שלנו.",
   "marketplace.plugin.paper.prompt.codeToDesign": "השתמש בסגנונות במאגר הזה ועצב ב-Paper דף הגדרות.",
   "marketplace.plugin.paper.prompt.tokens": "פרט את אסימוני העיצוב בקובץ Paper הפתוח והשווה אותם לערכת הנושא שלנו.",
+  "marketplace.plugin.paperCloud.tagline": "בלי Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper מאפשר לסוכנים לקרוא ולכתוב את קובצי העיצוב שלך ב-Paper: לבדוק לוחות עבודה, בחירות, סגנונות מחושבים, JSX ואסימונים, וליצור או לשנות מסגרות, טקסט וסגנונות. יש להתחבר עם חשבון Paper. OpenBot מתחבר לשרת ה-MCP המרוחק של Paper, כך שאין צורך ב-Paper Desktop, גם כשהסוכנים פועלים על שרת. Paper מגדיר את השרת הזה כגישה מוקדמת. כלי כתיבה משנים את הקובץ שלך, לכן יש לבדוק כל כתיבה לפני האישור.",
+  "marketplace.plugin.paperCloud.app":
+    "קורא וכותב את קובצי ה-Paper שלך, דרך שרת ה-MCP המרוחק של Paper. כל משתמש מתחבר עם חשבון Paper משלו.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "פרט את אסימוני העיצוב בקובץ ה-Paper שלי והשווה אותם לערכת הנושא שלנו.",
   "marketplace.plugin.higgsfield.tagline": "תמונות, סרטונים ואודיו מבוססי AI",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield מאפשר לסוכנים ליצור תמונות, סרטונים, דמויות ואודיו עם מודלים של Higgsfield כמו Seedance, Kling, Veo ו-MiniMax Hailuo, לבדוק את יתרת הקרדיטים ולעיין בספריית הנכסים. התוצאות נשמרות בנכסי Higgsfield של המשתמש. כל משתמש מתחבר לחשבון Higgsfield שלו דרך הדפדפן. כל יצירה משתמשת בקרדיטים של החשבון הזה בתעריף רגיל, גם בתוכנית ללא הגבלה.",
@@ -458,7 +467,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.recall": "מה ההערות שלי אומרות על ההחלטות בפרויקט הזה?",
   "marketplace.plugin.obsidian.prompt.save": "שמור את ההחלטה הזו כהערה חדשה בכספת שלי.",
   "marketplace.plugin.obsidian.prompt.log": "הוסף סיכום של עבודת היום להערה Work log שלי.",
-  "marketplace.plugin.obsidian.hint.apiKey": "ב-Obsidian, יש לפתוח Settings > Local REST API ולהעתיק את מפתח ה-API.",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    'ב-Obsidian, יש לפתוח הגדרות > תוספים קהילתיים > עיון, ואז להתקין ולהפעיל את "Local REST API with MCP" מאת Adam Coddington. יש להעתיק את מפתח ה-API מהגדרות התוסף.',
   "marketplace.plugin.resend.tagline": "אימייל טרנזקציוני",
   "marketplace.plugin.resend.description":
     "Resend מאפשר לסוכנים לשלוח אימייל טרנזקציוני ולבדוק מסירה דרך API אחד. מפתח API מלוח הבקרה של Resend מועבר לשרת המקומי כמשתנה סביבה אחד.",
@@ -690,6 +700,7 @@ export const messages = {
   "marketplace.skills.github.openName": "פתיחת {repository} ב-GitHub",
   "marketplace.skills.status.notAdded": "לא נוספה",
   "marketplace.skills.status.on": "פעילה אצל {agents}",
+  "marketplace.skills.status.newAgents": "אצל סוכנים חדשים",
   "marketplace.skills.agentCount": { one: "סוכן אחד", two: "שני סוכנים", other: "{count} סוכנים" },
   "marketplace.skills.allAgents": "כל הסוכנים",
   "marketplace.skills.agentsTitle": "סוכנים · {total}",
@@ -710,6 +721,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "הוספה לסוכנים",
   "marketplace.skills.onOf": "פעילה ב-{have} מתוך {total}",
   "marketplace.skills.chooseAgents": "{name} פעילה אצל {agents}. בחירת סוכנים",
+  "marketplace.skills.newAgents.choice": "הוספה גם לסוכנים חדשים",
+  "marketplace.skills.newAgents.title": "סוכנים חדשים",
+  "marketplace.skills.newAgents.description": "סוכנים שייווצרו בהמשך יקבלו את המיומנות הזו",
+  "marketplace.skills.newAgents.inline": "סוכנים חדשים",
+  "marketplace.skills.newAgents.removeName": "הסרת {name} מסוכנים חדשים",
   "marketplace.skills.dialog.list": "סוכנים עם {name}",
   "marketplace.skills.dialog.search": {
     one: "חיפוש בסוכן אחד",
@@ -770,6 +786,8 @@ export const messages = {
     two: "{name} הוסרה משני סוכנים.",
     other: "{name} הוסרה מ-{count} סוכנים.",
   },
+  "marketplace.notice.newAgentsOn": "{name} נוספת לכל סוכן חדש.",
+  "marketplace.notice.newAgentsOff": "{name} כבר לא נוספת לסוכנים חדשים.",
   "marketplace.error.skillPartial": "{name} לא השתנתה אצל הסוכנים האלה: {agents}. {reason}",
 
   "marketplace.error.openLink": "לא ניתן לפתוח את הקישור.",

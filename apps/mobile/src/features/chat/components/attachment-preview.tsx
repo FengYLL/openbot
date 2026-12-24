@@ -23,6 +23,7 @@ import { inShareSheetTurn } from "@/shared/lib/share-sheet-turn";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { FileText } from "@/shared/ui/icons";
+import { showsAsImage } from "../model/attachment-groups";
 import { noteChatMediaWritten } from "../model/chat-media-folder";
 import { createImageDimensionCache } from "../model/image-dimension-cache";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
@@ -60,10 +61,6 @@ function knownDimensions(attachment: AttachmentSummary): ImageDimensions | null 
 
 export function thumbhashPlaceholder(attachment: Pick<AttachmentSummary, "thumbhash">) {
   return attachment.thumbhash ? { thumbhash: attachment.thumbhash } : undefined;
-}
-
-export function showsAsImage(attachment: Pick<AttachmentSummary, "kind" | "previewKind">): boolean {
-  return attachment.kind === "image" || attachment.previewKind === "image";
 }
 
 export function savesToPhotos(attachment: Pick<AttachmentSummary, "kind">): boolean {
@@ -734,6 +731,21 @@ export function showFileFailure(error: unknown, title: string, text: Pick<Mobile
     title,
     error instanceof Error ? text.sourceText(error.message) : text.t("mobile.chat.tryAgain"),
   );
+}
+
+export async function shareDownloadedAttachment(name: string, download: (uri: string) => Promise<RemoteFileUpload>) {
+  const folder = newShareFolder();
+  try {
+    const target = shareCopy(folder, name);
+    const data = await download(target.uri);
+    await shareLocalAttachment({
+      name: data.name || name,
+      mimeType: data.mimeType,
+      ...(data.file?.ref === target.uri ? { uri: target.uri } : { base64: data.base64 }),
+    });
+  } finally {
+    if (folder.exists) folder.delete();
+  }
 }
 
 export async function shareLocalAttachment(file: { name: string; mimeType: string; base64?: string; uri?: string }) {

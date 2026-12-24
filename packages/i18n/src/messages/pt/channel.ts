@@ -5,6 +5,7 @@ export const messages = {
   "channel.retry.backupModel": "Modelo de reserva",
   "channel.parallel.label": "Agentes ao mesmo tempo",
   "channel.parallel.default": "{count} (padrão)",
+  "channel.handoffs.label": "Repasses por pedido",
   "channel.retry.when": "Sem resposta do agente",
   "channel.retry.wait": "Aguardar minha ação",
   "channel.retry.backup": "Tentar de novo e usar o modelo reserva",
@@ -34,10 +35,13 @@ export const messages = {
   "channel.stoppedTask.label": "Tarefa interrompida de {name}",
   "channel.stoppedTask.reassignLabel": "Atribuir de novo a tarefa interrompida de {name}",
   "channel.stoppedTask.cancel": "Cancelar tarefa",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Os membros passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
+  "channel.stoppedTask.handoffs": { one: "Parou após {count} repasse", other: "Parou após {count} repasses" },
+  "channel.stoppedTask.continueLonger": "Continuar por mais tempo",
+  "channel.stoppedTask.handoffMenu": "Repasses antes de este canal parar",
+  "channel.stoppedTask.handoffsNow": {
+    one: "Este canal agora para após {count} repasse.",
+    other: "Este canal agora para após {count} repasses.",
+  },
   "channel.conversation.noMembers": "Para começar o trabalho, adicione agentes nas configurações do canal.",
   "channel.conversation.waitFull": "Aguardando - {name} começa quando uma tarefa em andamento terminar",
   "channel.conversation.waitPlace":
@@ -49,6 +53,11 @@ export const messages = {
   "channel.conversation.waitLimitReset": "Aguardando - {name} atingiu o limite de uso até {reset}",
   "channel.conversation.askSomeoneElse": "Perguntar a outro",
   "channel.conversation.waitWork": "Aguardando - {name} começa quando o trabalho atual terminar",
+  "channel.conversation.waitStart": "Aguardando - {name} ainda não começou",
+  "channel.conversation.waitRestart": "Aguardando - {name} começa depois de reiniciar",
+  "channel.conversation.waitServerBusy":
+    "Aguardando - {name} começa quando este computador puder executar outro tópico",
+  "channel.conversation.waitOneTurn": "Aguardando - o provedor de {name} executa um turno por vez",
   "channel.conversation.waitingCount": { one: "{count} aguardando", other: "{count} aguardando" },
   "channel.conversation.waitReasonHere": "Termina outra tarefa primeiro",
   "channel.conversation.waitReasonElsewhere": "Está trabalhando em {channel}",
@@ -57,6 +66,10 @@ export const messages = {
   "channel.conversation.waitReasonFolder": "{holder} usa a pasta {folder} primeiro",
   "channel.conversation.waitReasonBrowser": "{holder} usa o navegador primeiro",
   "channel.conversation.waitReasonWork": "Começa quando o trabalho atual terminar",
+  "channel.conversation.waitReasonStart": "Ainda não começou",
+  "channel.conversation.waitReasonRestart": "Começa depois de reiniciar",
+  "channel.conversation.waitReasonServerBusy": "Começa quando este computador puder executar outro tópico",
+  "channel.conversation.waitReasonOneTurn": "O provedor executa um turno por vez",
   "channel.conversation.waitReasonLimit": "Atingiu o limite de uso",
   "channel.conversation.waitReasonLimitReset": "Atingiu o limite de uso até {reset}",
   "channel.conversation.workingNow": "Trabalhando agora: {names}",
@@ -95,6 +108,8 @@ export const messages = {
   "channel.settings.compact.title": "Compactar contexto",
   "channel.settings.compact.description": "Os membros mantêm um resumo curto da sessão do canal e usam menos tokens.",
   "channel.settings.compact.failed": "Não foi possível compactar o contexto do canal.",
+  "channel.settings.compact.started":
+    "A compactação começou. Os membros encurtam o contexto do canal em segundo plano.",
   "channel.settings.deleteHistory.title": "Excluir histórico",
   "channel.settings.deleteHistory.description":
     "As mensagens são excluídas e os membros as esquecem. A configuração do canal continua.",

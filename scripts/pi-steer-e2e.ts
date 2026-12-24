@@ -6,7 +6,15 @@ import { Effect } from "effect";
 import { steerNoteFor } from "../src/backend/agent/queue-controls";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { type AppServerNotification, getRecord, getString, isRecord, type ThreadItem } from "../src/backend/protocol";
+import {
+  type AppServerNotification,
+  type AppServerRequest,
+  getArray,
+  getRecord,
+  getString,
+  isRecord,
+  type ThreadItem,
+} from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, startThread, stopClients } from "./provider-fakes/host";
 
@@ -19,6 +27,15 @@ interface LogEntry {
   streamingBehavior?: string;
   images?: number;
   steering?: string;
+  cancelled?: boolean;
+}
+
+interface StoppedQuestions {
+  stopError: string | null;
+  status: string | null;
+  shown: number;
+  cancelled: number;
+  abortSentFirst: boolean;
 }
 
 interface Report {
@@ -29,6 +46,8 @@ interface Report {
   timedOut?: { refused: string; queueCleared: boolean; status: string | null; reply: string };
   wrongTurn?: { refused: string; steers: number };
   afterTurn?: { refused: string; steers: number; prompts: number };
+  stopWithRefusedClear?: { stopError: string | null; aborts: number; status: string | null };
+  stopWithQuestion?: Record<string, StoppedQuestions>;
   failure?: string;
 }
 
@@ -75,7 +94,7 @@ interface RunningTurn {
   done: Promise<{ reply: string; status: string | null; error: string | null }>;
 }
 
-async function startWork(client: AgentClient, thread: string, log: string): Promise<RunningTurn> {
+async function startWork(client: AgentClient, thread: string, log: string, text = "work"): Promise<RunningTurn> {
   let reply = "";
   let error: string | null = null;
   let completed = false;
@@ -102,7 +121,7 @@ async function startWork(client: AgentClient, thread: string, log: string): Prom
   const response = await runCauseEffect(
     client.request(
       "turn/start",
-      { threadId: thread, input: [{ type: "text", text: "work", text_elements: [] }] },
+      { threadId: thread, input: [{ type: "text", text, text_elements: [] }] },
       (value) => value,
     ),
   );
@@ -131,6 +150,48 @@ function steer(
       (value) => getString(value, "turnId"),
     ),
   );
+}
+
+function stop(client: AgentClient, thread: string, turnId: string): Promise<string | null> {
+  return runCauseEffect(client.request("turn/interrupt", { threadId: thread, turnId }, (value) => value)).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+}
+
+async function stopWithQuestions(
+  client: AgentClient,
+  thread: string,
+  log: string,
+  questions: number,
+): Promise<StoppedQuestions> {
+  const before = (await readJsonl<LogEntry>(log)).length;
+  const firstShown = Promise.withResolvers<void>();
+  let shown = 0;
+  const show = (request: AppServerRequest) => {
+    shown += 1;
+    if (shown === 1) firstShown.resolve();
+    else {
+      const id = getString(getArray(request.params, "questions")[0], "id");
+      client.respond(request.id, { answers: id ? { [id]: { answers: ["Cancel"] } } : {} });
+    }
+  };
+  client.on("request", show);
+  const turn = await startWork(client, thread, log, `ask ${questions}`);
+  await firstShown.promise;
+  const stopError = await stop(client, thread, turn.id);
+  const { status } = await turn.done;
+  client.off("request", show);
+  const events = (await readJsonl<LogEntry>(log)).slice(before);
+  return {
+    stopError,
+    status,
+    shown,
+    cancelled: events.filter((entry) => entry.event === "dialog_answer" && entry.cancelled).length,
+    abortSentFirst:
+      events.findIndex((entry) => entry.event === "abort") <
+      events.findIndex((entry) => entry.event === "dialog_answer"),
+  };
 }
 
 async function refusal(operation: Promise<string | null>): Promise<string> {
@@ -237,6 +298,31 @@ try {
     steers: (await count(log, "steer")) - steers,
     prompts: (await count(log, "prompt")) - prompts,
   };
+
+  const stopped = await startWork(client, thread, log);
+  assert.equal(await steer(client, thread, stopped.id, "hold and refuse the clear"), stopped.id);
+  const clearsBeforeStop = await count(log, "clear_queue");
+  const abortsBeforeStop = await count(log, "abort");
+  const stopError = await stop(client, thread, stopped.id);
+  assert.equal(await count(log, "clear_queue"), clearsBeforeStop + 1);
+  const aborts = (await count(log, "abort")) - abortsBeforeStop;
+  assert.equal(aborts, 1, `A refused queue clear must not keep Pi from the abort. Stop answered: ${stopError}`);
+  assert.equal(stopError, null);
+  const stoppedFinished = await stopped.done;
+  assert.equal(stoppedFinished.status, "interrupted");
+  report.stopWithRefusedClear = { stopError, aborts, status: stoppedFinished.status };
+
+  report.stopWithQuestion = {
+    open: await stopWithQuestions(client, thread, log, 1),
+    asksAgain: await stopWithQuestions(client, thread, log, 3),
+    asksWithoutEnd: await stopWithQuestions(client, thread, log, 500),
+  };
+  const ended = { stopError: null, status: "interrupted", abortSentFirst: true };
+  assert.deepEqual(report.stopWithQuestion, {
+    open: { ...ended, shown: 1, cancelled: 1 },
+    asksAgain: { ...ended, shown: 1, cancelled: 3 },
+    asksWithoutEnd: { ...ended, shown: 2, cancelled: 101 },
+  });
 
   report.passed = true;
 } catch (error) {

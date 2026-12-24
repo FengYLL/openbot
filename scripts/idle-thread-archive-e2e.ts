@@ -4,10 +4,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { finishedThreads, threadsOlderThan } from "@openbot/team-client/agent-tasks";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { AgentStore } from "../src/backend/agent-store";
 import { AgentTasks, AgentThreadLimitError, IDLE_THREAD_ARCHIVE_MS } from "../src/backend/agent-tasks/agent-tasks";
+import { archiveThreadsCardSpec } from "../src/backend/agent-tasks/archive-threads-card";
 import { type AgentThreadRecord, AgentThreadStore } from "../src/backend/agent-threads/agent-thread-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
@@ -191,6 +193,89 @@ try {
     assert.ok(open.every(isOpen), "No thread that waits for the user is archived.");
     threadsWaitingForUser.clear();
     return { open: openOrdinary(agent.id) };
+  });
+
+  await step(
+    "An agent archives its finished threads after approval, also user and routine threads (#20455)",
+    async () => {
+      archivedByHook.length = 0;
+      const agent = await newAgent("Tidy");
+      const other = await newAgent("Neighbour");
+      const byUser = tasks.create(agent.id, "Fix the *login* [redirect]", "user");
+      const byAgent = tasks.create(agent.id, "Compare tools", "agent");
+      const routine = tasks.routineThread(agent.id, "morning-brief", "Morning brief");
+      const running = tasks.create(agent.id, "Still running", "user");
+      const waiting = tasks.create(agent.id, "Waits for the user", "user");
+      const background = tasks.create(agent.id, "Background shell", "user");
+      const archived = tasks.create(agent.id, "Archived before", "user");
+      const foreign = tasks.create(other.id, "Thread of another agent", "user");
+      assert.ok(routine);
+      tasks.close(archived);
+      busyThreads.add(running.threadId);
+      threadsWaitingForUser.add(waiting.threadId);
+      backgroundThreads.add(background.threadId);
+      const asked = [byUser, byAgent, routine, running, waiting, background, archived, foreign, byUser];
+      const ids = [...asked.map((task) => task.taskId), "main", "unknown"];
+
+      const shown = tasks.idleThreads(agent.id, ids);
+      const finished = [byUser, byAgent, routine].map((task) => task.taskId);
+      assert.deepEqual(shown.map((task) => task.taskId).sort(), [...finished].sort(), "Only finished threads show.");
+      assert.ok([byUser, byAgent, routine].every(isOpen), "The card alone archives nothing.");
+      const card = archiveThreadsCardSpec(shown);
+      assert.ok(card?.type === "confirm");
+      assert.equal(card.title, "Archive 3 finished threads?");
+      assert.ok(card.preview?.includes("- Fix the \\*login\\* \\[redirect\\]"), "A title shows as plain text.");
+
+      busyThreads.add(byUser.threadId);
+      const done = tasks.archiveIdle(agent.id, finished);
+      assert.deepEqual(done.map((task) => task.taskId).sort(), [byAgent.taskId, routine.taskId].sort());
+      assert.equal(isOpen(byUser), true, "A thread that started again after the card stays open.");
+      assert.equal(isOpen(byAgent), false);
+      assert.equal(isOpen(routine), false);
+      assert.ok([running, waiting, background, foreign].every(isOpen), "Other threads stay open.");
+      assert.deepEqual([...archivedByHook].sort(), done.map((task) => task.taskId).sort());
+      assert.deepEqual(tasks.archiveIdle(agent.id, finished), [], "A second approval archives nothing.");
+
+      for (const task of done) tasks.restore(threads.task(task.taskId) ?? task);
+      assert.ok([byAgent, routine].every(isOpen), "Undo opens the threads again.");
+      busyThreads.clear();
+      threadsWaitingForUser.clear();
+      backgroundThreads.clear();
+      return { shown: shown.length, archived: done.length };
+    },
+  );
+
+  await step("The user archives finished threads by age, and Undo opens them again (#21328)", async () => {
+    archivedByHook.length = 0;
+    const agent = await newAgent("Gardener");
+    const today = tasks.create(agent.id, "Asked today", "user");
+    const twoDays = tasks.create(agent.id, "Two days quiet", "user");
+    const tenDays = tasks.create(agent.id, "Ten days quiet", "agent");
+    const unread = tasks.create(agent.id, "Unread reply", "user");
+    const running = tasks.create(agent.id, "Runs again", "user");
+    const routine = tasks.routineThread(agent.id, "weekly-report", "Weekly report");
+    assert.ok(routine);
+    lastActivity(twoDays, now - 2 * DAY_MS);
+    for (const task of [tenDays, unread, running, routine]) lastActivity(task, now - 10 * DAY_MS);
+    const shown = finishedThreads(tasks.snapshot(agent.id).tasks, (task) => (task.id === unread.taskId ? 1 : 0));
+    const ids = (days: 0 | 1 | 3 | 7) =>
+      threadsOlderThan(shown, days, now + 1_000)
+        .map((task) => task.id)
+        .sort();
+    const sorted = (...expected: AgentThreadRecord[]) => expected.map((task) => task.taskId).sort();
+    assert.deepEqual(ids(7), sorted(tenDays, running), "Unread and routine threads are not offered.");
+    assert.deepEqual(ids(3), sorted(tenDays, running));
+    assert.deepEqual(ids(1), sorted(twoDays, tenDays, running));
+    assert.deepEqual(ids(0), sorted(today, twoDays, tenDays, running));
+
+    busyThreads.add(running.threadId);
+    const done = tasks.archiveIdle(agent.id, ids(1));
+    assert.deepEqual(sorted(...done), sorted(twoDays, tenDays));
+    assert.ok([today, unread, running, routine].every(isOpen), "A thread that runs again is not stopped.");
+    for (const task of done) tasks.restore(threads.task(task.taskId) ?? task);
+    assert.ok([twoDays, tenDays].every(isOpen), "Undo opens the threads again.");
+    busyThreads.clear();
+    return { offered: ids(0).length, archived: done.length };
   });
 
   report.passed = true;

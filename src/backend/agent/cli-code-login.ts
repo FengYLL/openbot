@@ -6,8 +6,9 @@ import { Deferred, Effect, Fiber, Option, Schema } from "effect";
 import { googleSignInPageWithChooser } from "../acp-sign-in";
 import { shellQuote } from "../automation-command";
 import { cliSpawnTarget } from "../cli";
+import { ProviderSignInError } from "../provider-client-effects";
 import { stopProcessTree } from "../windows-process-tree";
-import { orNewSavedSignIn, waitForSuccessfulProcess, watchSavedSignIn } from "./provider-status";
+import { orNewSavedSignIn, type SignInFailureText, waitForSignInProcess, watchSavedSignIn } from "./provider-status";
 
 export type CliCodePrompt =
   | { flow: "device"; userCode: string; verificationUrl: string; verificationUrlComplete: string | null }
@@ -34,6 +35,7 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   closeInput?: boolean;
   pipedInput?: boolean;
   savedSignIn?: Effect.Effect<string | null>;
+  failureText?: SignInFailureText | undefined;
   platform?: NodeJS.Platform;
 }) {
   const platform = options.platform ?? process.platform;
@@ -64,15 +66,22 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   child.stdin?.on("error", () => undefined);
   if (options.closeInput && options.flow !== "paste") child.stdin?.end();
   let submitted = false;
+  const { failureText } = options;
+  const failureTextAfterCode: SignInFailureText | undefined =
+    failureText && ((output, exitErrors) => (submitted ? failureText(output, exitErrors) : null));
   const prompt = Deferred.makeUnsafe<CliCodePrompt | null, CliCodeLoginFailed>();
   const done = yield* Effect.forkScoped(
-    orNewSavedSignIn(waitForSuccessfulProcess(child, options.timeoutMs), watch, undefined).pipe(
+    orNewSavedSignIn(
+      waitForSignInProcess(child, { timeoutMs: options.timeoutMs, failureText: failureTextAfterCode }),
+      watch,
+      undefined,
+    ).pipe(
       Effect.mapError(
         (failure) =>
           new CliCodeLoginFailed({
             cause:
-              submitted && child.exitCode !== null
-                ? new Error(sourceText("error.provider.codeLoginRefused"))
+              submitted && child.exitCode !== null && !(failure.cause instanceof ProviderSignInError)
+                ? new Error(sourceText("error.provider.codeLoginNotFinished"))
                 : failure.cause,
           }),
       ),

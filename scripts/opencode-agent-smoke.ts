@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { visibleDynamicTools } from "../src/backend/agent/tool-catalog";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { getArray, getRecord, getString, isRecord } from "../src/backend/protocol";
+import { getArray, getRecord, getString, isRecord, TEXT_ONLY_MODEL_IMAGE_NOTE } from "../src/backend/protocol";
 import {
   codeModeCatalog,
   type Json,
@@ -20,10 +20,20 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-agent-smoke
 const NL = "\n";
 const SUBAGENT_MARKER = "SMOKE-SUBAGENT";
 const ANSWER = "Blue, please.";
+const BUILT_IN_TEXT_MODEL = "opencode/big-pickle";
+const REFUSED_IMAGE = "Cannot read image";
+const PICTURE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
 interface StepReport {
   tool: string;
   result: string;
+}
+
+interface PictureReport {
+  model: string;
+  result: string;
+  pictures: number;
 }
 
 interface Report {
@@ -36,6 +46,7 @@ interface Report {
   subagentRequests: number;
   file?: string;
   userRules?: { tools: string[]; skills: string[]; catalog: ReturnType<typeof codeModeCatalog>; defaults: Json };
+  pictures?: PictureReport[];
   error?: string;
 }
 
@@ -84,13 +95,13 @@ function answerHost(client: AgentClient): void {
   });
 }
 
-async function startAgentThread(client: AgentClient): Promise<string> {
+async function startAgentThread(client: AgentClient, model = OPENCODE_MODEL): Promise<string> {
   const response = await runCauseEffect(
     client.request(
       "thread/start",
       {
         cwd: workspace,
-        model: OPENCODE_MODEL,
+        model,
         developerInstructions: "You are Ada, a careful assistant in an end-to-end smoke test.",
         dynamicTools: visibleDynamicTools("opencode"),
       },
@@ -100,6 +111,51 @@ async function startAgentThread(client: AgentClient): Promise<string> {
   const id = getString(getRecord(response, "thread"), "id");
   if (!id) throw new Error("thread/start answers no thread id.");
   return id;
+}
+
+async function showPicture(client: AgentClient, model: string): Promise<PictureReport> {
+  const before = harness.requests.length;
+  const thread = await startAgentThread(client, model);
+  const turn = await runTurn(client, thread, { text: "Look at a.png.", timeoutMs: 120_000 });
+  assert.equal(turn.error, null, `The turn on ${model} failed: ${turn.error}`);
+  const answered = harness.requests.slice(before).find((request) => request.toolResults > 0);
+  assert.ok(answered, `${model} got no tool result.`);
+  return {
+    model,
+    result: lastToolResult(answered),
+    pictures: JSON.stringify(answered.body).split('"type":"image_url"').length - 1,
+  };
+}
+
+async function checkPictures(): Promise<PictureReport[]> {
+  await writeFile(join(workspace, "opencode.json"), `{}${NL}`);
+  await harness.writeGlobalConfig({
+    provider: { opencode: { options: { baseURL: harness.modelUrl, apiKey: "smoke" } } },
+  });
+  harness.script = (request) =>
+    request.toolResults > 0 || !request.tools.includes("execute")
+      ? { text: "OK" }
+      : {
+          tool: "execute",
+          arguments: {
+            code: 'return await tools.openbot.tool_call({ name: "openbot.read_image", arguments: { path: "a.png" } });',
+          },
+        };
+  const client = harness.createClient();
+  client.on("request", (request) =>
+    client.respond(request.id, {
+      success: true,
+      contentItems: [
+        { type: "inputText", text: ANSWER },
+        { type: "inputImage", imageUrl: PICTURE },
+      ],
+    }),
+  );
+  client.start();
+  const textOnly = await showPicture(client, BUILT_IN_TEXT_MODEL);
+  const seeing = await showPicture(client, OPENCODE_MODEL);
+  await runCauseEffect(client.stop());
+  return [textOnly, seeing];
 }
 
 try {
@@ -212,6 +268,15 @@ try {
     !lastToolResult(userRequest).includes("tools.opencode.list_mcp_resources"),
     "The catalog lists list_mcp_resources again.",
   );
+  await runCauseEffect(userClient.stop());
+
+  const [textOnly, seeing] = await checkPictures();
+  assert.ok(textOnly && seeing);
+  report.pictures = [textOnly, seeing];
+  assert.ok(!textOnly.result.includes(REFUSED_IMAGE), `A text-only model gets an image error: ${textOnly.result}`);
+  assert.ok(textOnly.result.includes(ANSWER) && textOnly.result.includes(TEXT_ONLY_MODEL_IMAGE_NOTE));
+  assert.equal(textOnly.pictures, 0);
+  assert.equal(seeing.pictures, 1, "A model that reads images still gets the picture.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -31,6 +31,8 @@ export interface SigninChallengeSummary {
 interface VerifyRow {
   email: string;
   code_hash: string;
+  source_ip_hash: string;
+  created_at: number;
   expires_at: number;
   failed_attempts: number;
   max_attempts: number;
@@ -42,6 +44,18 @@ interface LocatedChallenge {
   row: VerifyRow | null;
   source: ChallengeSource;
   mainRow: VerifyRow | null | undefined;
+}
+
+interface CodeToUse {
+  idHash: string;
+  source: ChallengeSource;
+  mainRow: VerifyRow | null | undefined;
+}
+
+interface EarlierCode {
+  idHash: string;
+  expiresAt: number;
+  source: ChallengeSource;
 }
 
 export interface SigninChallengeInput {
@@ -56,7 +70,7 @@ export interface SigninChallengeInput {
 
 export type SigninVerifyResult =
   | { status: "consumed"; email: string }
-  | { status: "invalid" | "expired" | "too_many_attempts" };
+  | { status: "invalid" | "expired" | "earlier_code_expired" | "too_many_attempts" };
 
 const SIGNIN_D1_MODES: ReadonlySet<string> = new Set<SigninD1Mode>(["shadow", "compare", "write"]);
 const DEFAULT_COMPARE_SAMPLE = 100;
@@ -64,6 +78,7 @@ const SIGNIN_D1_CALL_LIMIT = "1500 millis";
 const SIGNIN_D1_PAUSE_MS = 10_000;
 const COUNT_FLUSH_MS = 60_000;
 const COUNT_RETENTION_MS = 60 * 24 * 60 * 60_000;
+export const EXPIRED_CHALLENGE_KEEP_MS = 24 * 60 * 60_000;
 const CHALLENGE_PRUNE_CHUNK = 1_000;
 const CHALLENGE_PRUNE_CHUNKS_PER_RUN = 10;
 const STABLE_COLUMNS = ["email", "code_hash", "source_ip_hash", "created_at", "expires_at", "max_attempts"] as const;
@@ -97,9 +112,11 @@ const MAIN_FIND_SQL = `SELECT email, created_at, expires_at, consumed_at, delive
          FROM email_login_challenges WHERE id_hash = ?`;
 const SIGNIN_FIND_SQL = `SELECT email, created_at, expires_at, consumed_at, delivery_state
 FROM email_login_challenges WHERE id_hash = ? AND shadow = 0`;
-const MAIN_VERIFY_SQL = `SELECT email, code_hash, expires_at, failed_attempts, max_attempts, consumed_at, delivery_state
+const MAIN_VERIFY_SQL = `SELECT email, code_hash, source_ip_hash, created_at, expires_at, failed_attempts, max_attempts,
+           consumed_at, delivery_state
          FROM email_login_challenges WHERE id_hash = ?`;
-const SIGNIN_VERIFY_SQL = `SELECT email, code_hash, expires_at, failed_attempts, max_attempts, consumed_at, delivery_state
+const SIGNIN_VERIFY_SQL = `SELECT email, code_hash, source_ip_hash, created_at, expires_at, failed_attempts, max_attempts,
+  consumed_at, delivery_state
 FROM email_login_challenges WHERE id_hash = ? AND shadow = 0`;
 const MAIN_CREATE_SQL = `INSERT INTO email_login_challenges(
           id_hash, email, code_hash, source_ip_hash, created_at, expires_at, max_attempts, delivery_state
@@ -129,6 +146,13 @@ const MAIN_CONSUME_SQL = `UPDATE email_login_challenges SET consumed_at = ?
 const SIGNIN_CONSUME_SQL = `UPDATE email_login_challenges SET consumed_at = ?
 WHERE id_hash = ? AND shadow = ? AND delivery_state != 'failed' AND consumed_at IS NULL
   AND expires_at > ? AND failed_attempts < max_attempts`;
+const EARLIER_CODE_WHERE = `email = ? AND source_ip_hash = ? AND created_at <= ? AND code_hash = ?
+  AND delivery_state != 'failed' AND consumed_at IS NULL AND failed_attempts < max_attempts
+ORDER BY created_at DESC LIMIT 1`;
+const MAIN_EARLIER_SQL = `SELECT id_hash, expires_at FROM email_login_challenges WHERE ${EARLIER_CODE_WHERE}`;
+const SIGNIN_EARLIER_SQL = `SELECT id_hash, expires_at FROM email_login_challenges WHERE shadow = 0 AND ${EARLIER_CODE_WHERE}`;
+const KEEP_FOR_OWN_REQUEST_SQL = `UPDATE email_login_challenges SET source_ip_hash = id_hash
+WHERE email = ? AND source_ip_hash = ? AND created_at <= ? AND consumed_at IS NULL AND expires_at > ?`;
 const MAIN_GUARD_SQL = "UPDATE email_login_challenges SET consumed_at = ? WHERE id_hash = ? AND consumed_at IS NULL";
 const MAIN_RATE_SQL = `INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1)
          ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1
@@ -235,7 +259,11 @@ export const pruneSigninD1 = Effect.fn("SigninD1.prune")(function* (
   let deleted = 0;
   for (let chunk = 0; chunk < CHALLENGE_PRUNE_CHUNKS_PER_RUN; chunk += 1) {
     const result = yield* Effect.tryPromise({
-      try: () => database.prepare(SIGNIN_PRUNE_CHALLENGES_SQL).bind(now, CHALLENGE_PRUNE_CHUNK).run(),
+      try: () =>
+        database
+          .prepare(SIGNIN_PRUNE_CHALLENGES_SQL)
+          .bind(now - EXPIRED_CHALLENGE_KEEP_MS, CHALLENGE_PRUNE_CHUNK)
+          .run(),
       catch: () => new SigninStoreError({}),
     });
     const changes = result.meta.changes ?? 0;
@@ -586,6 +614,53 @@ export class SigninStore {
     return result.meta.changes !== 1;
   }).bind(this);
 
+  readonly #useOnce = Effect.fn("SigninStore.useOnce")(function* (
+    this: SigninStore,
+    code: CodeToUse,
+    now: number,
+  ): Effect.fn.Return<boolean, SigninStoreError> {
+    if (!(yield* this.#consume(code.source, code.idHash, now))) return false;
+    if (code.source === "main" || !(yield* this.#mainCopyIsSpent(code.idHash, code.mainRow, now))) return true;
+    countSignin("guard.refused");
+    return false;
+  }).bind(this);
+
+  readonly #earlierCode = Effect.fn("SigninStore.earlierCode")(function* (
+    this: SigninStore,
+    named: VerifyRow,
+    codeHash: string,
+  ): Effect.fn.Return<EarlierCode | null, SigninStoreError> {
+    const read = (database: D1Database, sql: string) =>
+      database
+        .prepare(sql)
+        .bind(named.email, named.source_ip_hash, named.created_at, codeHash)
+        .first<{ id_hash: string; expires_at: number }>();
+    if (this.#mode === "compare" || this.#mode === "write") {
+      const signin = yield* this.#signinCall("earlier", (database) => read(database, SIGNIN_EARLIER_SQL));
+      if (!signin.ok) yield* this.#fallback("earlier");
+      else if (signin.value) {
+        return { idHash: signin.value.id_hash, expiresAt: signin.value.expires_at, source: "signin" };
+      }
+    }
+    const main = yield* mainCall(() => read(this.#main, MAIN_EARLIER_SQL));
+    return main ? { idHash: main.id_hash, expiresAt: main.expires_at, source: "main" } : null;
+  }).bind(this);
+
+  readonly #keepForOwnRequest = Effect.fn("SigninStore.keepForOwnRequest")(function* (
+    this: SigninStore,
+    named: VerifyRow,
+    now: number,
+  ): Effect.fn.Return<void> {
+    const keep = (database: D1Database) =>
+      database.prepare(KEEP_FOR_OWN_REQUEST_SQL).bind(named.email, named.source_ip_hash, named.created_at, now).run();
+    const main = mainCall(() => keep(this.#main)).pipe(
+      Effect.catch(() => Effect.sync(() => console.warn("Earlier sign-in codes stay open for other requests."))),
+    );
+    if (this.#mode === "off") return yield* Effect.asVoid(main);
+    const signin = this.#mode === "shadow" ? this.#mirror("own_request", keep) : this.#signinCall("own_request", keep);
+    yield* Effect.all([main, signin], { concurrency: 2, discard: true });
+  }).bind(this);
+
   readonly verifyChallenge = Effect.fn("SigninStore.verifyChallenge")(
     function* (
       this: SigninStore,
@@ -595,15 +670,20 @@ export class SigninStore {
       if (!row || row.delivery_state === "failed" || row.consumed_at !== null) return INVALID;
       if (row.expires_at <= input.now) return { status: "expired" };
       if (row.failed_attempts >= row.max_attempts) return { status: "too_many_attempts" };
+      const codesToUse: CodeToUse[] = [{ idHash: input.idHash, source, mainRow }];
       if (!codeHashesEqual(row.code_hash, input.codeHash)) {
-        const changes = yield* this.#failedAttempt(source, input.idHash);
-        return changes > 0 && row.failed_attempts + 1 >= row.max_attempts ? { status: "too_many_attempts" } : INVALID;
+        const earlier = yield* this.#earlierCode(row, input.codeHash);
+        if (!earlier || earlier.expiresAt <= input.now) {
+          const changes = yield* this.#failedAttempt(source, input.idHash);
+          if (changes > 0 && row.failed_attempts + 1 >= row.max_attempts) return { status: "too_many_attempts" };
+          return earlier ? { status: "earlier_code_expired" } : INVALID;
+        }
+        codesToUse.push({ idHash: earlier.idHash, source: earlier.source, mainRow: undefined });
       }
-      if (!(yield* this.#consume(source, input.idHash, input.now))) return INVALID;
-      if (source === "signin" && (yield* this.#mainCopyIsSpent(input.idHash, mainRow, input.now))) {
-        countSignin("guard.refused");
-        return INVALID;
+      for (const code of codesToUse) {
+        if (!(yield* this.#useOnce(code, input.now))) return INVALID;
       }
+      yield* this.#keepForOwnRequest(row, input.now);
       return { status: "consumed", email: row.email };
     },
     (operation, _input) => operation.pipe(Effect.ensuring(this.#flushLater())),

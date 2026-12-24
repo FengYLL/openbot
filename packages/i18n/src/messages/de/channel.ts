@@ -5,6 +5,7 @@ export const messages = {
   "channel.retry.backupModel": "Ersatzmodell",
   "channel.parallel.label": "Agenten gleichzeitig",
   "channel.parallel.default": "{count} (Standard)",
+  "channel.handoffs.label": "Übergaben pro Anfrage",
   "channel.retry.when": "Keine Antwort vom Agenten",
   "channel.retry.wait": "Auf mich warten",
   "channel.retry.backup": "Erneut versuchen, dann Ersatzmodell nutzen",
@@ -34,10 +35,13 @@ export const messages = {
   "channel.stoppedTask.label": "Gestoppte Aufgabe für {name}",
   "channel.stoppedTask.reassignLabel": "Gestoppte Aufgabe von {name} neu zuweisen",
   "channel.stoppedTask.cancel": "Aufgabe abbrechen",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} haben diese Aufgabe zu oft untereinander weitergegeben. Sie wurde gestoppt, um eine Schleife zu verhindern.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Die Mitglieder haben diese Aufgabe zu oft untereinander weitergegeben. Sie wurde gestoppt, um eine Schleife zu verhindern.",
+  "channel.stoppedTask.handoffs": { one: "Nach {count} Übergabe gestoppt", other: "Nach {count} Übergaben gestoppt" },
+  "channel.stoppedTask.continueLonger": "Länger weiter",
+  "channel.stoppedTask.handoffMenu": "Übergaben, bevor dieser Kanal stoppt",
+  "channel.stoppedTask.handoffsNow": {
+    one: "Dieser Kanal stoppt jetzt nach {count} Übergabe.",
+    other: "Dieser Kanal stoppt jetzt nach {count} Übergaben.",
+  },
   "channel.conversation.noMembers": "Füge in den Kanaleinstellungen Agenten hinzu, um mit der Arbeit zu beginnen.",
   "channel.conversation.waitFull": "Wartet – {name} beginnt, wenn eine laufende Aufgabe endet",
   "channel.conversation.waitPlace": "Wartet – {name} beginnt, wenn ein Platz frei ist. Arbeiten gerade: {working}",
@@ -48,6 +52,11 @@ export const messages = {
   "channel.conversation.waitLimitReset": "Wartet – {name} hat sein Nutzungslimit bis {reset} erreicht",
   "channel.conversation.askSomeoneElse": "Jemand anderen fragen",
   "channel.conversation.waitWork": "Wartet – {name} beginnt, wenn die aktuelle Arbeit endet",
+  "channel.conversation.waitStart": "Wartet – {name} hat noch nicht begonnen",
+  "channel.conversation.waitRestart": "Wartet – {name} beginnt nach dem Neustart",
+  "channel.conversation.waitServerBusy":
+    "Wartet – {name} beginnt, wenn dieser Computer einen weiteren Thread ausführen kann",
+  "channel.conversation.waitOneTurn": "Wartet – der Anbieter von {name} führt immer nur einen Durchlauf aus",
   "channel.conversation.waitingCount": { one: "{count} wartet", other: "{count} warten" },
   "channel.conversation.waitReasonHere": "Beendet zuerst eine andere Aufgabe",
   "channel.conversation.waitReasonElsewhere": "Arbeitet in {channel}",
@@ -56,6 +65,10 @@ export const messages = {
   "channel.conversation.waitReasonFolder": "{holder} verwendet zuerst den Ordner {folder}",
   "channel.conversation.waitReasonBrowser": "{holder} verwendet zuerst den Browser",
   "channel.conversation.waitReasonWork": "Beginnt, wenn die aktuelle Arbeit endet",
+  "channel.conversation.waitReasonStart": "Hat noch nicht begonnen",
+  "channel.conversation.waitReasonRestart": "Beginnt nach dem Neustart",
+  "channel.conversation.waitReasonServerBusy": "Beginnt, wenn dieser Computer einen weiteren Thread ausführen kann",
+  "channel.conversation.waitReasonOneTurn": "Der Anbieter führt immer nur einen Durchlauf aus",
   "channel.conversation.waitReasonLimit": "Hat das Nutzungslimit erreicht",
   "channel.conversation.waitReasonLimitReset": "Hat das Nutzungslimit bis {reset} erreicht",
   "channel.conversation.workingNow": "Arbeiten gerade: {names}",
@@ -95,6 +108,8 @@ export const messages = {
   "channel.settings.compact.description":
     "Die Mitglieder behalten eine kurze Zusammenfassung ihrer Kanalsitzung und verbrauchen weniger Tokens.",
   "channel.settings.compact.failed": "Der Kanalkontext konnte nicht komprimiert werden.",
+  "channel.settings.compact.started":
+    "Die Komprimierung hat begonnen. Die Mitglieder verkürzen ihren Kanalkontext im Hintergrund.",
   "channel.settings.deleteHistory.title": "Verlauf löschen",
   "channel.settings.deleteHistory.description":
     "Die Nachrichten werden gelöscht, und die Mitglieder vergessen sie. Die Kanaleinrichtung bleibt.",

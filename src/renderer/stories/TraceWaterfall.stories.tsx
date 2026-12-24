@@ -1,6 +1,15 @@
-import { type AgentStep, AgentStepsDisclosure } from "@openbot/ui/features/conversation/AgentSteps";
+import {
+  type AgentStep,
+  AgentStepsDisclosure,
+  createAgentStepsControl,
+  MessageAgentSteps,
+} from "@openbot/ui/features/conversation/AgentSteps";
 import { ChatMessageRow } from "@openbot/ui/features/conversation/ChatMessageRow";
-import { MessageActions, MessageMenuItems } from "@openbot/ui/features/conversation/MessageRendering";
+import {
+  MessageActions,
+  MessageFailedSteps,
+  MessageMenuItems,
+} from "@openbot/ui/features/conversation/MessageRendering";
 import { type TraceSpan, TraceWaterfall } from "@openbot/ui/features/conversation/TraceWaterfall";
 import { createMemo, createSignal, onSettled } from "solid-js";
 import { fn } from "storybook/test";
@@ -278,7 +287,7 @@ export const FromStepsRow: Story = {
         steps={STEPS}
         defaultOpen={false}
         trace={{ spans: () => FINISHED, keyboard: "mac" }}
-        facts={{ durationMs: TURN_LENGTH, failed: FINISHED.filter((span) => span.failed).length }}
+        facts={{ durationMs: TURN_LENGTH, failed: FINISHED.filter((span) => span.failed).length, closesTurn: true }}
       />
     </div>
   ),
@@ -287,6 +296,8 @@ export const FromStepsRow: Story = {
 function ChannelAnswer(props: { id: string; agent: number; body: string; first: boolean }) {
   const agent = STORY_AGENTS[props.agent];
   const message = { id: props.id, author: "agent" as const, body: props.body, time: "09:31", kind: "text" as const };
+  const control = createAgentStepsControl(() => false);
+  const facts = { durationMs: TURN_LENGTH, failed: FINISHED.filter((span) => span.failed).length, closesTurn: true };
   return (
     <div class="virtual-chat-list-static">
       <div class="virtual-chat-row" data-grouped={props.first ? undefined : "sender"}>
@@ -309,17 +320,24 @@ function ChannelAnswer(props: { id: string; agent: number; body: string; first: 
               onReact={fn()}
               onReply={fn()}
               menu={() => (
-                <MessageMenuItems message={message} reactions={false} onReact={fn()} onReply={fn()} onCopy={fn()} />
+                <MessageMenuItems
+                  message={message}
+                  reactions={false}
+                  onReact={fn()}
+                  onReply={fn()}
+                  onCopy={fn()}
+                  steps={{ onOpenTrace: control.openTrace, facts }}
+                />
               )}
             />
           }
+          failedSteps={<MessageFailedSteps steps={{ onOpenTrace: control.openTrace, facts }} />}
           steps={
-            <AgentStepsDisclosure
+            <MessageAgentSteps
               steps={STEPS}
-              defaultOpen={false}
+              control={control}
               list={false}
               trace={{ spans: () => FINISHED, keyboard: "mac" }}
-              facts={{ durationMs: TURN_LENGTH, failed: FINISHED.filter((span) => span.failed).length }}
             />
           }
           onSelectAgent={fn()}

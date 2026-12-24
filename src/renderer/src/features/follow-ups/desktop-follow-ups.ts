@@ -1,7 +1,7 @@
 import { useText } from "@openbot/ui/text";
 import { onSettled } from "solid-js";
 import { useAuth } from "../account/account-context";
-import { serverHasAssistance, serverHasFollowUps } from "../servers/server-capabilities";
+import { serverHasAssistance, serverHasFollowUpControls, serverHasFollowUps } from "../servers/server-capabilities";
 import { useServerSelection } from "../servers/server-selection";
 import { useServerSwitch } from "../servers/server-switch";
 import { useServers } from "../servers/servers-context";
@@ -17,6 +17,10 @@ export function createDesktopFollowUps() {
   const { setPendingMessageSelection } = useServerSwitch();
   const { selectServer } = useServerSelection();
   const settings = useSettings();
+  async function showServer(serverId: string) {
+    if (activeServer()?.id !== serverId && !(await selectServer(serverId, false)))
+      throw new Error(t("error.agent.followUpsRead"));
+  }
   const followUps = createFollowUps({
     servers,
     supported: serverHasFollowUps,
@@ -25,6 +29,10 @@ export function createDesktopFollowUps() {
       change
         ? window.openbot.agent.changeProactiveAssistance(change, id)
         : window.openbot.agent.proactiveAssistance(id),
+    hasControls: serverHasFollowUpControls,
+    controls: (id, change) =>
+      change ? window.openbot.agent.changeFollowUpControls(change, id) : window.openbot.agent.followUpControls(id),
+    activeServerId: () => activeServer()?.id,
     account: () => auth.signedInAccount() ?? null,
     save: auth.setFollowUpPreferences,
     syncPreferences: async (id, preferences) => {
@@ -41,12 +49,15 @@ export function createDesktopFollowUps() {
       }),
     openMessage: async (serverId, agentId, messageId) => {
       const accountId = auth.signedInAccount()?.id ?? null;
-      if (activeServer()?.id !== serverId && !(await selectServer(serverId, false)))
-        throw new Error(t("error.agent.followUpsRead"));
+      await showServer(serverId);
       if (activeServer()?.id !== serverId || accountId !== (auth.signedInAccount()?.id ?? null))
         throw new Error(t("error.agent.followUpsRead"));
       windowPage.showAgents();
       setPendingMessageSelection({ serverId, accountId, agentId, messageId });
+    },
+    openApps: async (serverId) => {
+      await showServer(serverId);
+      settings.setSkillsMarketplaceOpen(true);
     },
     openSettings: () => settings.openAppSettings(null, "proactivity"),
   });

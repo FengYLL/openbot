@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "אם המתג כבר פועל, יש להסיר את OpenBot מ״נגישות״ עם − ולהוסיף אותו שוב.",
   "computerUse.permission.accessibility.pane": "Accessibility",
+  "computerUse.permission.accessibility.newName":
+    "ב-macOS 27, העמוד „Accessibility” נקרא „עקיפת הגנות המערכת והיישומים”.",
   "computerUse.error.check": "OpenBot לא הצליח לבדוק את שליטה במחשב.",
   "computerUse.error.openSettings": "OpenBot לא הצליח לפתוח את System Settings.",
   "computerUse.error.startDriver": "OpenBot לא הצליח להפעיל את מנהל ההתקן של שליטה במחשב.",

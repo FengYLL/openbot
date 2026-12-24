@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import {
   BROWSER_VIEW_DIALOG_QUERY,
+  BROWSER_VIEW_FILE_CHOOSER_QUERY,
   type BrowserViewDialog,
+  type BrowserViewFileChooser,
   decodeBrowserViewHostMessage,
   encodeBrowserViewInput,
 } from "@openbot/contracts/team-protocol/browser-view-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import {
@@ -20,10 +24,12 @@ import {
   webContents,
 } from "electron";
 import { z } from "zod";
+import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
 import { BrowserViewGateway } from "../src/main/browser-view-gateway";
+import { browserPageRefusalText } from "../src/main/team-api/browser-page-refusal";
 import {
   argument,
   destroyFixture,
@@ -36,6 +42,7 @@ import {
 } from "./browser-electron-fixture";
 
 const { fixtureRoot, reportPath } = fixturePaths();
+const pagePreload = argument("page-preload");
 const runId = argument("run-id");
 
 const { cases, phase, recordCases, currentPhase } = fixtureProgress(runId);
@@ -52,13 +59,58 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>start</title>
 <button id="secret" onclick="document.title = 'secret:' + confirm('Use password=hunter2 here?')">Secret</button>
 <button id="later" onclick="setTimeout(() => { document.title = 'later:' + confirm('Later?') })">Later</button>
 <button id="prompt" onclick="document.title = 'prompt:' + prompt('Name?')">Prompt</button>
+<button id="prompt-loop" onclick="let name = null; let tries = 0; try { while (!name) { name = prompt('Name?'); tries += 1; } } finally { document.title = 'prompt-loop:' + tries; }">Prompt loop</button>
+<button id="prompt-alert-loop" onclick="let name = null; let tries = 0; try { while (!name) { name = prompt('Name?'); tries += 1; if (!name) { alert('Name is required'); const until = performance.now() + 400; while (performance.now() < until) {} } } } finally { document.title = 'prompt-alert-loop:' + tries; }">Prompt alert loop</button>
+<button id="prompt-fetch-loop" onclick="let tries = 0; (async () => { let ok = false; while (!ok) { prompt('Password?'); tries += 1; ok = (await fetch('/check')).ok; } })().catch(() => { document.title = 'prompt-fetch-loop:' + tries; })">Prompt fetch loop</button>
+<button id="prompt-optional" onclick="const note = prompt('Note (optional)') || ''; fetch('/status?note=' + note, { method: 'POST' }).then(() => { document.title = 'status:contacted'; })">Mark as contacted</button>
 <form action="/done" onsubmit="return confirm('Send the form?')"><button id="submit">Send</button></form>`;
+
+const FILES_PAGE = `<!doctype html><meta charset="utf-8"><title>start</title>
+<button id="upload" style="width: 200px; height: 60px" onclick="document.getElementById('file').click()">Upload</button>
+<input id="file" type="file" multiple accept="image/*,.txt" hidden
+  oncancel="document.title = 'cancelled'"
+  onchange="Promise.all([...this.files].map(async (file) => file.name + '=' + await file.text())).then((files) => { document.title = 'files:' + files.join(','); })">`;
+
+const UNSAVED_PAGE = `<!doctype html><meta charset="utf-8"><title>unsaved</title>
+<input id="note"><a id="leave" href="/done">Leave</a><a id="jump" href="#below">Jump</a><p id="below">Below</p>
+<script>window.guard = (event) => event.preventDefault(); addEventListener("beforeunload", guard);</script>`;
+
+const SIGN_IN_PASSWORD = "Fixture-pass-41";
+const SIGN_IN_PAGE = `<!doctype html><meta charset="utf-8"><title>sign-in</title>
+<form onsubmit="return false"><input id="user" autocomplete="username" value="fixture">
+<input id="pw" type="password" autocomplete="current-password">
+<button id="go" type="button" onclick="alert('Wrong password ' + document.getElementById('pw').value); document.title = 'refused'">Sign in</button></form>`;
+
+let passwordChecks = 0;
+let gateLoads = 0;
+let statusSaves = 0;
 
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
+  if (request.url === "/sign-in") response.end(SIGN_IN_PAGE);
+  else if (request.url === "/check") {
+    passwordChecks += 1;
+    response.statusCode = 403;
+    response.end();
+  } else if (request.url === "/status?note=" && request.method === "POST") {
+    statusSaves += 1;
+    response.end();
+  } else if (request.url === "/framed")
+    response.end('<!doctype html><meta charset="utf-8"><title>framed</title><iframe src="/inner"></iframe>');
+  else if (request.url === "/inner")
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>inner</title><button onclick="document.title = 'inner:' + prompt('Name?')">Ask in frame</button><button onclick="let tries = 0; try { while (tries < 1000 && prompt('Name?') === null) tries += 1; } finally { document.title = 'inner-loop:' + tries; }">Ask again in frame</button>`,
+    );
+  else if (request.url === "/gate") {
+    gateLoads += 1;
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>gate</title><script>if (prompt('Password?') !== 'secret') location.reload();</script>`,
+    );
+  } else if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
   else if (request.url === "/greet")
     response.end("<!doctype html><title>start</title><script>alert('Welcome'); document.title = 'greeted'</script>");
+  else if (request.url?.startsWith("/unsaved")) response.end(UNSAVED_PAGE);
+  else if (request.url?.startsWith("/files")) response.end(FILES_PAGE);
   else response.end(PAGE);
 });
 
@@ -104,7 +156,7 @@ async function main(): Promise<void> {
     await app.whenReady();
     phase("electron-ready");
     window = hiddenFixtureWindow();
-    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"));
+    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"), { pagePreload });
     const host = browser;
 
     const call = (
@@ -150,8 +202,8 @@ async function main(): Promise<void> {
       call("click", { tabId, target: { kind: "css", selector } }, turnId);
     const answer = (tabId: string, dialogId: string, accept: boolean, turnId = TURN_ID) =>
       call("handle_dialog", { tabId, dialogId, accept }, turnId);
-    const open = async (): Promise<{ tabId: string; contents: WebContents }> => {
-      const tab = await runCauseEffect(host.open(`${origin}/page-${++sequence}`, THREAD_ID, "fixture-agent"));
+    const open = async (path = `/page-${++sequence}`): Promise<{ tabId: string; contents: WebContents }> => {
+      const tab = await runCauseEffect(host.open(`${origin}${path}`, THREAD_ID, "fixture-agent"));
       const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
       assert(contents, "Missing fixture contents.");
       return { tabId: tab.id, contents };
@@ -221,8 +273,15 @@ async function main(): Promise<void> {
       const prompt = await click(tabId, "#prompt");
       assert.equal(prompt.success, true, text(prompt));
       assert.equal(JSON.parse(text(prompt)).dialog, undefined, "The agent got a prompt dialog.");
-      assert.match(text(prompt), /prompt\(\) is not supported/);
-      recordCases("prompt-not-claimed");
+      assert.doesNotMatch(text(prompt), /prompt\(\) is not supported/);
+      assert.match(text(prompt), /page got Cancel and may have continued.*Check the page before you report the result/);
+      assert.equal(await title(contents), "prompt:null");
+      assert.equal(
+        await contents.executeJavaScript("prompt.toString()"),
+        "function prompt() { [native code] }",
+        "The page can see that OpenBot replaced prompt.",
+      );
+      recordCases("prompt-not-claimed", "prompt-cancels-with-agent-note");
 
       const submit = agentDialog(await click(tabId, "#submit"));
       const submitted = await answer(tabId, submit.id, true);
@@ -236,6 +295,103 @@ async function main(): Promise<void> {
       assert.equal(greeted.success, true, text(greeted));
       assert.equal(await title(contents), "greeted");
       recordCases("dialog-during-navigation-returned");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const loop = await click(tabId, "#prompt-loop");
+      assert.equal(loop.success, true, text(loop));
+      assert.match(text(loop), /cannot show this pop-up/);
+      assert.equal(await title(contents), "prompt-loop:3");
+      const after = await call("snapshot", { tabId, image: "never" });
+      assert.equal(after.success, true, text(after));
+      recordCases("prompt-retry-loop-ends");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      let result = await click(tabId, "#prompt-alert-loop");
+      let alerts = 0;
+      while (JSON.parse(text(result)).dialog !== undefined) {
+        alerts += 1;
+        assert.ok(alerts <= 3, "The prompt and alert loop did not end.");
+        const required = agentDialog(result);
+        assert.equal(required.message, "Name is required");
+        result = await answer(tabId, required.id, true);
+      }
+      assert.equal(alerts, 3);
+      assert.equal(await title(contents), "prompt-alert-loop:3");
+      recordCases("prompt-alert-loop-ends");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const checksBefore = passwordChecks;
+      assert.equal((await click(tabId, "#prompt-fetch-loop")).success, true);
+      await waitUntil(async () => (await title(contents)).startsWith("prompt-fetch-loop:"));
+      assert.equal(await title(contents), "prompt-fetch-loop:3");
+      assert.equal(passwordChecks - checksBefore, 3);
+      recordCases("prompt-async-retry-loop-ends");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const framed = await call("navigate", { tabId, url: `${origin}/framed` });
+      assert.equal(framed.success, true, text(framed));
+      const innerReady = async () => {
+        const inner = contents.mainFrame.frames[0];
+        if (!inner?.url.endsWith("/inner")) return false;
+        return (await inner.executeJavaScript("document.readyState")) === "complete";
+      };
+      await waitUntil(innerReady);
+      const inner = contents.mainFrame.frames[0];
+      assert.ok(inner, "Missing the inner frame.");
+      assert.equal(await inner.executeJavaScript("prompt.toString()"), "function prompt() { [native code] }");
+      assert.equal(
+        await inner.executeJavaScript(
+          "(() => { try { return String(prompt('Name?')); } catch (error) { return error.message; } })()",
+        ),
+        "prompt() is not supported.",
+        "A frame got a prompt answer with no user input.",
+      );
+      recordCases("prompt-in-loaded-frame-throws-with-no-input");
+      const asked = await call("click", { tabId, target: { kind: "role", role: "button", name: "Ask in frame" } });
+      assert.equal(asked.success, true, text(asked));
+      assert.equal(await inner.executeJavaScript("document.title"), "inner:null");
+      assert.match(text(asked), /cannot show this pop-up/);
+      recordCases("prompt-in-loaded-frame-cancels");
+      const askedAgain = await call("click", {
+        tabId,
+        target: { kind: "role", role: "button", name: "Ask again in frame" },
+      });
+      assert.equal(askedAgain.success, true, text(askedAgain));
+      assert.equal(await inner.executeJavaScript("document.title"), "inner-loop:3");
+      recordCases("prompt-retry-loop-in-loaded-frame-ends");
+    }
+
+    {
+      const { tabId } = await open();
+      const loadsBefore = gateLoads;
+      const gate = await call("navigate", { tabId, url: `${origin}/gate` });
+      assert.equal(gate.success, true, text(gate));
+      const gateSnapshot = await call("snapshot", { tabId, image: "never" });
+      assert.equal(gateSnapshot.success, true, text(gateSnapshot));
+      assert.equal(gateLoads - loadsBefore, 1, "A prompt() while the page loads made it reload again.");
+      assert.match(`${text(gate)}\n${text(gateSnapshot)}`, /cannot show this pop-up/);
+      assert.match(`${text(gate)}\n${text(gateSnapshot)}`, /its action did not finish/);
+      recordCases("prompt-at-load-reload-gate-stops");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const savesBefore = statusSaves;
+      const optional = await click(tabId, "#prompt-optional");
+      assert.equal(optional.success, true, text(optional));
+      await waitUntil(async () => (await title(contents)) === "status:contacted");
+      assert.equal(statusSaves - savesBefore, 1);
+      assert.match(text(optional), /may have continued without the text/);
+      assert.doesNotMatch(text(optional), /did not finish/);
+      recordCases("prompt-optional-note-save-not-reported-as-failed");
     }
 
     {
@@ -294,6 +450,40 @@ async function main(): Promise<void> {
       assert.match(text(snapshot), /Session expired/);
       assert(!text(snapshot).includes("hunter2"), "The alert text kept a secret.");
       recordCases("page-alert-reported-to-agent");
+    }
+
+    {
+      const { tabId, contents } = await open("/sign-in");
+      const box = nextBox();
+      const secret = await runCauseEffect(
+        host.prepareSecret({
+          namespace: "openbot_browser",
+          tool: "submit_secret",
+          arguments: {
+            tabId,
+            method: "password",
+            targets: [{ kind: "css", selector: "#pw" }],
+            submission: "click",
+            submitTarget: { kind: "css", selector: "#go" },
+          },
+          ownerAgentId: "fixture-agent",
+          threadId: THREAD_ID,
+          turnId: TURN_ID,
+          callId: `dialogs-${++sequence}`,
+        }),
+      );
+      assert.equal(await runCauseEffect(secret.submit(SIGN_IN_PASSWORD, false)), "submitted");
+      assert.equal(await title(contents), "refused");
+      assert.equal((await box).aborted, true, "Electron's box stayed open after the sign-in alert.");
+      recordCases("secure-submit-alert-accepted");
+      const alert = secret.pageAlert();
+      assert.match(alert ?? "", /Wrong password/);
+      assert(!alert?.includes(SIGN_IN_PASSWORD), "The sign-in alert text kept the password.");
+      recordCases("secure-submit-alert-returned-without-secret");
+      const snapshot = await call("snapshot", { tabId, image: "never" });
+      assert.equal(snapshot.success, true, text(snapshot));
+      assert(!text(snapshot).includes(SIGN_IN_PASSWORD), "The snapshot kept the password.");
+      recordCases("secure-submit-tab-usable-after-alert");
     }
 
     {
@@ -377,9 +567,30 @@ async function main(): Promise<void> {
 
     {
       const { tabId, contents } = await open();
+      const drafts = new Map<string, { path: string; name: string; size: number }>();
+      for (const name of ["one.txt", "two.txt"]) {
+        const path = join(fixtureRoot, `draft-${name}`);
+        await writeFile(path, name);
+        drafts.set(name, { path, name, size: name.length });
+      }
+      const uploads = new BrowserUploads({
+        browser: host,
+        attachments: { openSources: () => Effect.succeed([]) },
+        isStopping: () => false,
+        hasTakeover: () => false,
+      });
+      const discarded: string[] = [];
       const gateway = new BrowserViewGateway({
         browser: host,
         authenticate: (token) => (token === VIEW_TOKEN ? { id: VIEW_MEMBER } : null),
+        uploadFiles: (uploadTabId, attachmentIds, assign) =>
+          Effect.gen(function* () {
+            const files = attachmentIds.map((id) => drafts.get(id));
+            if (!files.every((file) => file !== undefined))
+              return yield* Effect.fail({ cause: new Error("Missing draft.") });
+            yield* uploads.assignPersonFiles(uploadTabId, files, assign);
+          }),
+        discardFiles: (attachmentIds) => Effect.sync(() => void discarded.push(...attachmentIds)),
       });
       const viewServer = createServer();
       viewServer.on("upgrade", (request, socket, head) => {
@@ -468,11 +679,202 @@ async function main(): Promise<void> {
         assert.equal((await alertBox).aborted, true, "Electron's box stayed open after the person answered.");
         recordCases("view-person-alert-in-agent-tab-shown");
         socket.close();
+
+        const files = await runCauseEffect(host.open(`${origin}/files`, THREAD_ID, "fixture-agent"));
+        const filesPage = webContents.getAllWebContents().find((item) => item.getURL() === files.url);
+        assert(filesPage, "Missing file page contents.");
+        const watchFiles = async (query: string) => {
+          const filesSession = gateway.createSession({
+            memberId: VIEW_MEMBER,
+            teamSessionId: "fixture-session",
+            tabId: files.id,
+          });
+          const view = new WebSocket(`ws://127.0.0.1:${viewAddress.port}${filesSession.streamPath}${query}`, [
+            `openbot-token.${VIEW_TOKEN}`,
+          ]);
+          view.binaryType = "arraybuffer";
+          const reports: Array<{ chooser: BrowserViewFileChooser | null; failed: boolean }> = [];
+          let drawn = false;
+          view.addEventListener("message", (message) => {
+            if (typeof message.data !== "string") {
+              drawn = true;
+              return;
+            }
+            const hostMessage = decodeBrowserViewHostMessage(message.data);
+            if (hostMessage?.type === "fileChooser")
+              reports.push({ chooser: hostMessage.chooser, failed: hostMessage.failed });
+          });
+          await waitUntil(async () => drawn);
+          const press = async () => {
+            const at: { x: number; y: number } = await filesPage.executeJavaScript(
+              "(() => { const r = document.getElementById('upload').getBoundingClientRect(); return { x: (r.x + r.width / 2) / innerWidth, y: (r.y + r.height / 2) / innerHeight }; })()",
+            );
+            for (const action of ["down", "up"] as const)
+              view.send(
+                encodeBrowserViewInput({
+                  type: "pointer",
+                  action,
+                  ...at,
+                  button: "left",
+                  clickCount: 1,
+                  deltaX: 0,
+                  deltaY: 0,
+                  modifiers: 0,
+                }),
+              );
+          };
+          const chooser = async (): Promise<BrowserViewFileChooser> => {
+            const before = reports.length;
+            await press();
+            await waitUntil(async () => reports.length > before);
+            const shown = reports.at(-1)?.chooser;
+            assert(shown, "The view got no file chooser after the person's click.");
+            return shown;
+          };
+          const reply = async (id: string, attachmentIds: string[]) => {
+            view.send(encodeBrowserViewInput({ type: "files", id, attachmentIds }));
+            await waitUntil(async () => reports.at(-1)?.chooser === null);
+            return reports.at(-1)?.failed;
+          };
+          return { view, reports, press, chooser, reply };
+        };
+
+        const person = await watchFiles(`?${BROWSER_VIEW_FILE_CHOOSER_QUERY}=1`);
+        const picked = await person.chooser();
+        assert.equal(picked.multiple, true);
+        assert.equal(picked.accept, "image/*,.txt");
+        recordCases("view-shows-file-chooser");
+        assert.equal(await person.reply(picked.id, ["one.txt", "two.txt"]), false);
+        await waitUntil(async () => (await title(filesPage)) === "files:one.txt=one.txt,two.txt=two.txt");
+        recordCases("view-files-reach-the-page");
+        assert.equal(await person.reply((await person.chooser()).id, []), false);
+        await waitUntil(async () => (await title(filesPage)) === "cancelled");
+        recordCases("view-file-chooser-cancelled");
+        await filesPage.executeJavaScript("document.title = 'again'");
+        assert.equal(await person.reply((await person.chooser()).id, ["missing.txt"]), true);
+        await waitUntil(async () => (await title(filesPage)) === "cancelled");
+        recordCases("view-file-upload-failure-reported");
+        await filesPage.executeJavaScript(`document.getElementById("upload").onclick = () => {
+          const input = document.createElement("input");
+          input.type = "file";
+          input.onchange = () => { document.title = "unattached:" + input.files[0].name; };
+          input.click();
+        }; undefined`);
+        const unattached = await person.chooser();
+        assert.equal(unattached.multiple, false);
+        await filesPage.debugger.sendCommand("HeapProfiler.collectGarbage");
+        assert.equal(await person.reply(unattached.id, ["one.txt"]), false, "The page's unattached input was lost.");
+        await waitUntil(async () => (await title(filesPage)) === "unattached:one.txt");
+        recordCases("view-files-reach-an-unattached-input");
+        const current = await person.chooser();
+        person.view.send(encodeBrowserViewInput({ type: "files", id: unattached.id, attachmentIds: ["two.txt"] }));
+        assert.equal(await person.reply(current.id, ["one.txt"]), false, "A late answer broke the next request.");
+        assert.deepEqual(discarded, ["two.txt"]);
+        recordCases("view-late-files-are-discarded");
+        await person.chooser();
+        await filesPage.loadURL(`${origin}/files-next`);
+        await waitUntil(async () => person.reports.at(-1)?.chooser === null);
+        recordCases("view-file-chooser-closed-by-navigation");
+        person.view.close();
+        await waitUntil(async () => person.view.readyState === WebSocket.CLOSED);
+
+        const released = await watchFiles("");
+        await filesPage.executeJavaScript(
+          "document.getElementById('upload').addEventListener('click', () => { document.title = 'pressed'; })",
+        );
+        await released.press();
+        await waitUntil(async () => (await title(filesPage)) === "pressed");
+        await filesPage.executeJavaScript("new Promise((resolve) => setTimeout(resolve, 300))");
+        assert.equal(released.reports.length, 0, "A view that cannot pick files got a file chooser.");
+        recordCases("view-without-file-support-gets-no-chooser");
+        released.view.close();
       } finally {
         await runCauseEffect(gateway.stop());
         viewServer.closeAllConnections();
         await new Promise<void>((resolve) => viewServer.close(() => resolve()));
       }
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const url = `${origin}/unsaved`;
+      const other = `${origin}/done`;
+      const note = /stayed open: the link, download or form that this action started did not open/;
+      const refusal = /stayed open and the navigation did not start/;
+      const stays = async () => {
+        assert.equal(contents.getURL(), url);
+        assert.equal(await contents.executeJavaScript("document.getElementById('note').value"), "draft");
+      };
+      const typeDraft = () =>
+        call("type", { tabId, target: { kind: "css", selector: "#note" }, text: "draft", mode: "replace" });
+      const allText = (result: DynamicToolResult) =>
+        result.contentItems.map((item) => (item.type === "inputText" ? item.text : "")).join("\n");
+      const ownNote = (result: DynamicToolResult) =>
+        result.contentItems.some((item) => item.type === "inputText" && item.text.startsWith("The page warns"));
+      const refusedAtOnce = async <A>(run: () => Promise<A>): Promise<A> => {
+        const startedAt = Date.now();
+        const result = await run();
+        assert(Date.now() - startedAt < 5_000, "The refusal waited for a time limit.");
+        await stays();
+        return result;
+      };
+
+      assert.equal((await call("navigate", { tabId, url: other })).success, true);
+      assert.equal((await call("navigate", { tabId, url })).success, true);
+      const typed = await typeDraft();
+      assert.equal(typed.success, true, text(typed));
+      assert.doesNotMatch(allText(typed), note);
+      for (const target of [{ direction: "reload" }, { direction: "back" }, { url: other }])
+        failure(await refusedAtOnce(() => call("navigate", { tabId, ...target })), refusal);
+      const history = allText(await call("snapshot", { tabId }));
+      assert.match(history, refusal);
+      assert.doesNotMatch(history, /close the tab to discard/, "The agent got the text for a person.");
+      recordCases("agent-navigation-refused-by-unsaved-page");
+
+      const clicked = await refusedAtOnce(() => click(tabId, "#leave"));
+      assert.equal(clicked.success, true, text(clicked));
+      assert.match(allText(clicked), note);
+      const shown = await refusedAtOnce(() =>
+        call("click", { tabId, target: { kind: "css", selector: "#leave" }, snapshot: true }),
+      );
+      assert.equal(ownNote(shown), true, "The click with a snapshot got no note.");
+      const script = await refusedAtOnce(() =>
+        call("run_script", { tabId, script: 'await click(css("#leave")); await hover(css("#note"));' }),
+      );
+      assert.equal(ownNote(script), true, "The script got no note.");
+      assert.match(allText(await click(tabId, "#leave")), note);
+      const read = await call("run_script", { tabId, script: "return await evaluate(() => document.title);" });
+      assert.equal(read.success, true, text(read));
+      assert.equal(ownNote(read), false, "A script that only reads the page got the note of an earlier click.");
+      recordCases("agent-click-refused-by-unsaved-page");
+
+      assert.doesNotMatch(allText(await call("hover", { tabId, target: { kind: "css", selector: "#note" } })), note);
+      const kept = sourceText("error.backend.browserPageKeptOpen");
+      assert.equal(browserPageRefusalText(kept), kept);
+      for (const run of [
+        () => host.reload(tabId),
+        () => host.navigate(tabId, "back"),
+        () => host.loadUrl(tabId, other),
+      ])
+        await refusedAtOnce(() =>
+          assert.rejects(runCauseEffect(run()), (error: unknown) => error instanceof Error && error.message === kept),
+        );
+      recordCases("person-navigation-refused-by-unsaved-page");
+
+      const jumped = await click(tabId, "#jump");
+      assert.equal(contents.getURL(), `${url}#below`);
+      assert.doesNotMatch(allText(jumped), note);
+      await contents.executeJavaScript("removeEventListener('beforeunload', guard)");
+      const left = await click(tabId, "#leave");
+      assert.equal(contents.getURL(), other);
+      assert.doesNotMatch(allText(left), note);
+      recordCases("saved-page-leaves-without-a-note");
+
+      assert.equal((await call("navigate", { tabId, url })).success, true);
+      await typeDraft();
+      assert.equal((await call("close_tab", { tabId })).success, true);
+      assert.equal(contents.isDestroyed(), true);
+      recordCases("unsaved-page-closes");
     }
 
     {

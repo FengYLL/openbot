@@ -18,7 +18,18 @@ import {
   Spinner,
   Text,
 } from "@openbot/ui";
-import { createEffect, createSignal, createStore, createUniqueId, For, Match, Show, Switch, untrack } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  createStore,
+  createUniqueId,
+  For,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import { useText } from "../../text";
 import { DiscordTile, SlackTile } from "./brand-marks";
 import {
@@ -34,8 +45,7 @@ import {
   ChannelPage,
   type ChannelState,
   type ChannelText,
-  channelRowKind,
-  pausedChannelState,
+  messagingChannelState,
 } from "./ChannelParts";
 import {
   type IntegrationPageSlots,
@@ -49,6 +59,10 @@ import {
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 
 export type SlackIntegrationAgent = ChannelAgent;
+
+export type WorkspaceConnectResult = "connected" | "alreadyConnected" | "failed" | "notOpened";
+
+const CONNECT_LIMIT_MS = 10 * 60_000;
 
 export type SlackOrchestratorChoice = ChannelOrchestratorChoice;
 
@@ -67,7 +81,7 @@ export interface SlackIntegrationPanelProps extends IntegrationPageSlots, Messag
   connections: MessagingConnection[];
   busy: boolean;
   models?: SlackOrchestratorModels | undefined;
-  onConnectWorkspace: () => void;
+  onConnectWorkspace: () => Promise<WorkspaceConnectResult>;
   onDisconnectWorkspace: (workspaceId: string) => void;
   onDisconnectAll: () => void;
   onReconnect: (workspaceId: string) => void;
@@ -106,6 +120,7 @@ const SLACK_TEXT = {
   summaryNoAgent: "connector.slack.summaryNoAgent",
   attentionTitle: "connector.slack.attentionTitle",
   attentionDescription: "connector.slack.attentionDescription",
+  noAgentTitle: "connector.slack.noAgentTitle",
   connect: "connector.slack.connect",
   addAgent: "connector.slack.addAgent",
   workspaceTitle: "connector.slack.workspaceTitle",
@@ -131,6 +146,7 @@ const SLACK_TEXT = {
   connectStepReturn: "connector.slack.connectStepReturn",
   connectInApp: "connector.slack.connectInSlack",
   connectWaiting: "connector.slack.connectWaiting",
+  connectFailed: "connector.slack.connectFailed",
   agentStepTitle: "connector.slack.agentStepTitle",
   agentStepDescription: "connector.slack.agentStepDescription",
   orchestratorName: "connector.slack.orchestratorName",
@@ -167,6 +183,7 @@ const DISCORD_TEXT = {
   summaryNoAgent: "connector.discord.summaryNoAgent",
   attentionTitle: "connector.discord.attentionTitle",
   attentionDescription: "connector.discord.attentionDescription",
+  noAgentTitle: "connector.discord.noAgentTitle",
   connect: "connector.discord.connect",
   addAgent: "connector.discord.addAgent",
   workspaceTitle: "connector.discord.workspaceTitle",
@@ -192,6 +209,7 @@ const DISCORD_TEXT = {
   connectStepReturn: "connector.discord.connectStepReturn",
   connectInApp: "connector.discord.connectInDiscord",
   connectWaiting: "connector.discord.connectWaiting",
+  connectFailed: "connector.discord.connectFailed",
   agentStepTitle: "connector.discord.agentStepTitle",
   agentStepDescription: "connector.discord.agentStepDescription",
   orchestratorName: "connector.discord.orchestratorName",
@@ -256,14 +274,13 @@ export function slackIntegrationState(
   platform: WorkspacePlatform = "slack",
   loadError?: string | null,
 ): ChannelState {
-  if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0 };
+  if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0, missingAgent: 0 };
   const text = messagingPlatformText(platform);
-  const attention = connections.filter(
-    (connection) => channelRowKind(connection) === "attention" || !slackOrchestrator(connection, agents),
-  ).length;
-  if (attention > 0) return { status: "attention", label: text.statusAttention, attention };
-  if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
-  return pausedChannelState(connections) ?? { status: "connected", label: text.statusConnected, attention };
+  const missingAgent = connections.filter((connection) => !slackOrchestrator(connection, agents)).length;
+  return messagingChannelState(connections, missingAgent, {
+    attention: text.statusAttention,
+    connected: text.statusConnected,
+  });
 }
 
 type DialogTarget = { kind: "new"; before: ReadonlySet<string> } | { kind: "existing"; workspaceId: string };
@@ -275,20 +292,27 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
     kind: "new",
     before: new Set(props.connections.map((connection) => connection.workspaceId)),
   });
+  const needsAgent = () => props.connections.find((connection) => !slackOrchestrator(connection, props.agents)) ?? null;
+  const addAgentTarget = (): DialogTarget | null => {
+    const connection = needsAgent();
+    return connection ? { kind: "existing", workspaceId: connection.workspaceId } : null;
+  };
   const [target, setTarget] = createSignal<DialogTarget | null>(
-    untrack(() => (props.setup === true && state().status === "idle" ? newTarget() : null)),
+    untrack(() => {
+      if (props.setup !== true) return null;
+      return state().status === "idle" ? newTarget() : addAgentTarget();
+    }),
   );
   const [disconnecting, setDisconnecting] = createSignal<MessagingConnection | null>(null);
   const [choosingRoles, setChoosingRoles] = createSignal<MessagingConnection | null>(null);
   const text = () => messagingPlatformText(props.platform);
   const avatar = () => ORCHESTRATOR_AVATAR[props.platform ?? "slack"];
   const access = () => (props.platform === "discord" ? props.access : undefined);
-  const needsAgent = () => props.connections.find((connection) => !slackOrchestrator(connection, props.agents)) ?? null;
   const atLimit = () => props.connections.length >= MESSAGING_LIMITS.connections;
   const openNew = () => setTarget(newTarget());
   const openAddAgent = () => {
-    const connection = needsAgent();
-    if (connection) setTarget({ kind: "existing", workspaceId: connection.workspaceId });
+    const next = addAgentTarget();
+    if (next) setTarget(next);
   };
   const dialogConnection = () => {
     const current = target();
@@ -346,17 +370,10 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
       loadError={props.loadError}
       onRetry={props.onRetry}
       onConnect={openNew}
-      headerAction={
-        <Show when={orchestrators().length > 0 && needsAgent()}>
-          <Button type="button" size="sm" disabled={props.busy} onClick={openAddAgent}>
-            {t(text().addAgent)}
-          </Button>
-        </Show>
-      }
+      onAddAgent={openAddAgent}
       disconnectAllSummary={disconnectAllSummary()}
       onDisconnectAll={props.onDisconnectAll}
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
       sections={
         <>
@@ -695,17 +712,27 @@ export function SlackConnectDialog(props: {
   agents: readonly { id: string }[];
   busy: boolean;
   models?: SlackOrchestratorModels | undefined;
-  onConnectWorkspace: () => void;
+  onConnectWorkspace: () => Promise<WorkspaceConnectResult>;
   onAddOrchestrator: (workspaceId: string, choice: SlackOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
   const { t } = useText();
   const text = () => messagingPlatformText(props.platform);
   const [waiting, setWaiting] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
   const [choice, setChoice] = createSignal<SlackOrchestratorChoice | null>(null);
+  let attempt = 0;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const endAttempt = () => {
+    clearTimeout(limit);
+    attempt += 1;
+  };
+  onCleanup(endAttempt);
   createEffect(
     () => props.open,
     (open) => {
+      endAttempt();
+      setFailed(false);
       if (!open) return;
       setWaiting(false);
       setChoice(props.models?.initial ?? null);
@@ -715,6 +742,36 @@ export function SlackConnectDialog(props: {
     const connection = props.connection;
     if (!connection) return 0;
     return slackOrchestrator(connection, props.agents) ? 2 : 1;
+  };
+  createEffect(step, (current) => {
+    if (current === 0) return;
+    endAttempt();
+    setFailed(false);
+  });
+  const showWaiting = () => {
+    setFailed(false);
+    setWaiting(true);
+  };
+  const showFailed = () => {
+    setFailed(true);
+    setWaiting(false);
+  };
+  const connect = () => {
+    endAttempt();
+    const current = attempt;
+    showWaiting();
+    limit = setTimeout(showFailed, CONNECT_LIMIT_MS);
+    void props.onConnectWorkspace().then((result) => {
+      if (current !== attempt) return;
+      if (result === "connected") {
+        showWaiting();
+        return;
+      }
+      clearTimeout(limit);
+      if (result === "alreadyConnected") props.onClose();
+      else if (result === "failed") showFailed();
+      else setWaiting(false);
+    });
   };
   const link = (): WizardLink => (step() === 2 ? "connected" : "connecting");
   const workspace = () => props.connection?.workspaceName ?? "";
@@ -748,15 +805,7 @@ export function SlackConnectDialog(props: {
       footer={
         <Switch>
           <Match when={step() === 0}>
-            <Button
-              type="button"
-              size="sm"
-              loading={props.busy}
-              onClick={() => {
-                setWaiting(true);
-                props.onConnectWorkspace();
-              }}
-            >
+            <Button type="button" size="sm" loading={props.busy} onClick={connect}>
               <ExternalLink size={14} aria-hidden="true" />
               {t(text().connectInApp)}
             </Button>
@@ -784,6 +833,11 @@ export function SlackConnectDialog(props: {
       <Switch>
         <Match when={step() === 0}>
           <ChannelConnectChecklist text={text()} waiting={waiting()} />
+          <Show when={failed()}>
+            <Text as="p" variant="caption" tone="danger" role="alert">
+              {t(text().connectFailed)}
+            </Text>
+          </Show>
         </Match>
         <Match when={step() === 1}>
           <ChannelOrchestratorStep

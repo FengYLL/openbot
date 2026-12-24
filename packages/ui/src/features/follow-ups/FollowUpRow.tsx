@@ -8,6 +8,7 @@ import {
   followUpDueText,
   followUpInstant,
   followUpLocalDate,
+  followUpSnoozeText,
   snoozeChoices,
   snoozeLabel,
   snoozeUntil,
@@ -34,11 +35,11 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, For, Show, untrack } from "solid-js";
-import type { FollowUpControls } from "./FollowUpSettingsForm";
+import type { FollowUpRowControls } from "./FollowUpSettingsForm";
 
 const aria = (value: boolean) => (value ? "true" : "false");
 
-interface RowProps extends FollowUpControls {
+interface RowProps extends FollowUpRowControls {
   close?: (() => void) | undefined;
   serverName: string;
   showServer: boolean;
@@ -195,7 +196,7 @@ export function FollowUpRow(props: RowProps) {
                     {(time) => (
                       <time datetime={time()}>
                         <AlarmClock aria-hidden="true" />
-                        {t("followUps.snoozed", { time: props.date(time()) })}
+                        {followUpSnoozeText(time(), props.snapshot.settings.timezone, t, format)}
                       </time>
                     )}
                   </Show>

@@ -49,7 +49,13 @@ try {
     assert.ok(script);
     const asset = await fetch(new URL(script, url));
     assert.match(asset.headers.get("content-type") ?? "", /javascript/);
+    assert.equal(asset.headers.get("cache-control"), "public, max-age=31536000, immutable");
     await check(asset, script, 200);
+  }
+  for (const path of ["/app-assets/assets/app-missing.css", "/app-assets/assets/app-missing.js"]) {
+    const missing = await fetch(new URL(path, url));
+    assert.equal(missing.headers.get("cache-control"), "no-store", path);
+    await check(missing, path, 404);
   }
   await check(await fetch(new URL("/api/browser/live", url)), "/api/browser/live", 404);
 } finally {

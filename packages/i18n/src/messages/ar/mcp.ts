@@ -9,7 +9,7 @@ export const messages = {
   "mcp.connect.getKey": "الحصول على مفتاح",
   "mcp.connect.useKey": "استخدام مفتاح API بدلًا من ذلك",
   "mcp.connect.useSignIn": "تسجيل الدخول بدلًا من ذلك",
-  "mcp.connect.keyDescription": "الصق بيانات اعتماد من حسابك في {name}. يتصل OpenBot بها ويحتفظ بها على {host}.",
+  "mcp.connect.keyDescription": "الصق بيانات اعتماد {name}. يتصل OpenBot بها ويحتفظ بها على {host}.",
   "mcp.connect.thisComputer": "هذا الحاسوب",
   "mcp.connect.noCredentialDescription":
     "لا يطلب {name} أي بيانات اعتماد. يتصل OpenBot مرة واحدة لمعرفة الأدوات التي يقدمها.",
@@ -52,7 +52,7 @@ export const messages = {
   "mcp.status.noAnswer": "لا إجابة",
   "mcp.status.didNotStart": "لم يبدأ",
   "mcp.status.unreachable": "يتعذّر الوصول",
-  "mcp.server.providerLimitNote": "Claude وCodex فقط: لا يُمنح الخادم الذي له دليل عمل للمزوّدين الآخرين.",
+  "mcp.server.providerLimitNote": "لا يحصل بعض المزوّدين على هذا الخادم، لأنه لا يمكنهم تشغيله في دليل عمل.",
   "mcp.server.runtimeDownloading":
     "جارٍ تنزيل بيئة التشغيل التي يبدأ بها خادم STDIO. قد لا يبدأ أي خادم حتى ينتهي التنزيل.",
   "mcp.server.runtimeDownloadingProgress":
@@ -90,7 +90,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "إزالة متغير التمرير {position}",
   "mcp.panel.workingDirectory": "دليل العمل",
   "mcp.panel.workingDirectoryDescription":
-    "يبدأ وكلاء Claude وCodex واختبار الاتصال الخادمَ هنا. اتركه فارغًا لمنح هذا الخادم لكل مزوّد: لا يمكن للمزوّدين الآخرين تعيين دليل، لذا يتخطّون الخادم الذي يحدد دليلًا.",
+    "يبدأ الوكلاء واختبار الاتصال الخادمَ هنا. اتركه فارغًا لمنح هذا الخادم لكل مزوّد: لا يمكن لبعض المزوّدين تعيين دليل، لذا يتخطّون الخادم الذي يحدد دليلًا.",
   "mcp.panel.endpointTitle": "نقطة النهاية",
   "mcp.panel.endpointDescription": "يمكن لكل مزوّد استخدام خادم MCP عبر HTTP.",
   "mcp.panel.serverUrl": "URL الخادم",
@@ -107,10 +107,23 @@ export const messages = {
   "mcp.panel.notTested": "لم يتم الاختبار بعد.",
   "mcp.panel.signIn": "تسجيل الدخول",
   "mcp.panel.signOut": "تسجيل الخروج",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot مسجّل الدخول بالفعل إلى {name}. لتسجيل الدخول مرة أخرى، اختر «تسجيل الخروج» ثم «تسجيل الدخول».",
   "mcp.panel.cancelSignIn": "إلغاء تسجيل الدخول",
   "mcp.panel.useAddress": "استخدم هذا العنوان",
   "mcp.panel.signInTo": "تسجيل الدخول إلى {name}",
   "mcp.panel.noSignInNeeded": "لا يحتاج {name} إلى تسجيل الدخول. إنه يعمل كما هو.",
+  "mcp.panel.signInAppNeeded":
+    "لا يستطيع خادم تسجيل الدخول تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+  "mcp.panel.signInAppNeededTools": {
+    zero: "يستجيب الخادم ولا توجد لديه أدوات. لا يستطيع خادم تسجيل الدخول الخاص به تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+    one: "يستجيب الخادم ولديه أداة واحدة. لا يستطيع خادم تسجيل الدخول الخاص به تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+    two: "يستجيب الخادم ولديه أداتان. لا يستطيع خادم تسجيل الدخول الخاص به تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+    few: "يستجيب الخادم ولديه {count} أدوات. لا يستطيع خادم تسجيل الدخول الخاص به تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+    many: "يستجيب الخادم ولديه {count} أداة. لا يستطيع خادم تسجيل الدخول الخاص به تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+    other:
+      "يستجيب الخادم ولديه {count} أداة. لا يستطيع خادم تسجيل الدخول الخاص به تسجيل OpenBot كتطبيق. لتسجيل الدخول، أضف تطبيق تسجيل دخول في قسم تطبيق تسجيل الدخول.",
+  },
   "mcp.panel.signInWaiting": {
     zero: "أكمل تسجيل الدخول في متصفحك.",
     one: "أكمل تسجيل الدخول في متصفحك. يتوقف OpenBot عن الانتظار بعد دقيقة واحدة.",
@@ -127,6 +140,7 @@ export const messages = {
     many: "جارٍ فتح صفحة تسجيل الدخول على {host}. يتوقف OpenBot عن الانتظار بعد {count} دقيقة.",
     other: "جارٍ فتح صفحة تسجيل الدخول على {host}. يتوقف OpenBot عن الانتظار بعد {count} دقيقة.",
   },
+  "mcp.panel.addSignInApp": "إضافة تطبيق تسجيل الدخول",
   "mcp.panel.appTitle": "تطبيق تسجيل الدخول",
   "mcp.panel.appDescription":
     "استخدم تطبيق OAuth سجّلته لدى مزوّد الخادم. يستخدمه OpenBot عندما لا يستطيع الخادم تسجيل OpenBot بنفسه. اتركه فارغًا ليسجّل OpenBot بنفسه.",
@@ -164,4 +178,20 @@ export const messages = {
   "mcp.signIn.relaySend": "إرسال",
   "mcp.panel.callbackUrlRelayed":
     "تُفتح صفحة تسجيل الدخول في متصفحك، ويرسل OpenBot على حاسوبك تسجيل الدخول إلى {host}. أضف هذا URL بالضبط إلى عناوين URL المسموح بإعادة التوجيه إليها في التطبيق.",
+  "mcp.installLink.title": "إضافة خادم MCP من رابط",
+  "mcp.installLink.refusedTitle": "لا يمكن لـ OpenBot استخدام رابط MCP هذا",
+  "mcp.installLink.description":
+    "أرسل هذا الرابط تطبيق من خارج OpenBot. يملأ OpenBot النموذج. لا يُحفظ شيء حتى تتحقق من القيم وتختار حفظ.",
+  "mcp.installLink.noServer": "لا يمكنك إضافة خوادم MCP على خوادم OpenBot الخاصة بك. اطلب الوصول من مسؤول الخادم.",
+  "mcp.installLink.server": "الخادم الذي ستضيفه إليه",
+  "mcp.installLink.noticeTitle": "هذه القيم جاءت من رابط",
+  "mcp.installLink.notice":
+    "أرسل هذا الاسم والعنوان تطبيق من خارج OpenBot. تحقق منهما قبل الحفظ. أضف فقط الخوادم التي تثق بها.",
+  "mcp.installLink.refused.config": "الرابط تالف أو غير مكتمل.",
+  "mcp.installLink.refused.name": "الاسم في الرابط مفقود أو طويل جدًا، أو يستخدمه OpenBot بالفعل.",
+  "mcp.installLink.refused.stdio": "يطلب الرابط من OpenBot تشغيل أمر. يضيف OpenBot من الرابط خوادم MCP عبر HTTP فقط.",
+  "mcp.installLink.refused.transport": "يستخدم الخادم SSE. يتصل OpenBot فقط بخوادم MCP من نوع Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "يحتوي الرابط على ترويسات أو متغيرات بيئة. لا يقبل OpenBot مفاتيح من رابط. يجب أن يستخدم الخادم تسجيل الدخول.",
+  "mcp.installLink.refused.url": "عنوان الخادم في الرابط ليس عنوان http أو https صالحًا.",
 } as const satisfies PartialTranslation<typeof source>;

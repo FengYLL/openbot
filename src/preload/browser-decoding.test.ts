@@ -164,6 +164,21 @@ describe("browser decoders", () => {
       { type: "dialog", tabId: "tab-1", dialog: null } satisfies BrowserLiveViewEvent,
     ],
     [
+      "live view file chooser",
+      decodeBrowserLiveViewEvent,
+      {
+        type: "fileChooser",
+        tabId: "tab-1",
+        chooser: { id: "chooser-1", multiple: true, accept: "image/*" },
+        failed: false,
+      } satisfies BrowserLiveViewEvent,
+    ],
+    [
+      "closed live view file chooser",
+      decodeBrowserLiveViewEvent,
+      { type: "fileChooser", tabId: "tab-1", chooser: null, failed: true } satisfies BrowserLiveViewEvent,
+    ],
+    [
       "picture-in-picture move",
       decodeBrowserPictureInPictureEvent,
       { type: "bounds-changed", bounds } satisfies BrowserPictureInPictureEvent,
@@ -270,6 +285,16 @@ describe("browser decoders", () => {
       { type: "dialog", tabId: "tab-1", dialog: { id: "dialog-1", type: "alert" } },
     ],
     ["live view dialog event without a dialog", decodeBrowserLiveViewEvent, { type: "dialog", tabId: "tab-1" }],
+    [
+      "live view file chooser without accepted types",
+      decodeBrowserLiveViewEvent,
+      { type: "fileChooser", tabId: "tab-1", chooser: { id: "chooser-1", multiple: true }, failed: false },
+    ],
+    [
+      "live view file chooser event without a chooser",
+      decodeBrowserLiveViewEvent,
+      { type: "fileChooser", tabId: "tab-1", failed: false },
+    ],
     ["picture-in-picture move without bounds", decodeBrowserPictureInPictureEvent, { type: "bounds-changed" }],
     ["picture-in-picture event of an unknown type", decodeBrowserPictureInPictureEvent, { type: "grow" }],
     [

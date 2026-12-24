@@ -87,9 +87,9 @@ export type Report = typeof Report.Type;
 export type ReportContext = Pick<Report, "surface" | "app_version" | "platform" | "event_schema_version">;
 
 export const ANALYTICS_GENERATIONS = {
-  desktop_host: 30,
-  desktop: 16,
-  web: 4,
+  desktop_host: 32,
+  desktop: 18,
+  web: 6,
   mobile: 9,
 } as const satisfies Record<Report["surface"], number>;
 
@@ -262,7 +262,7 @@ export function classifyFailure(error: unknown): CauseCode {
   )
     return "provider_unavailable";
   if (
-    /\b(?:context[ _-]?(?:length|window)[ _-]?exceeded|context[ _-]overflow|exceeds the context window|maximum context length|prompt is too long|too many (?:input )?tokens(?![^.]{0,40}\b(?:wait|per (?:minute|second|day)))|input token count\b.{0,80}\bexceeds)\b/iu.test(
+    /\b(?:context[ _-]?(?:length|window)[ _-]?exceeded|context[ _-]overflow|exceeds the context window|maximum context length|prompt is too long|autocompact is thrashing|too many (?:input )?tokens(?![^.]{0,40}\b(?:wait|per (?:minute|second|day)))|input token count\b.{0,80}\bexceeds)\b/iu.test(
       message,
     )
   )
@@ -300,6 +300,13 @@ export function httpStatusCause(status: number): CauseCode | null {
   if (status === 413) return "context_too_long";
   if (status === 429) return "rate_limit";
   return status >= 500 && status <= 599 ? "provider_unavailable" : null;
+}
+
+const FORBIDDEN_REPLY =
+  /\b403 forbidden\b|\b(?:Error|status(?: code)?|HTTP(?:\/[\d.]+)?)\W{0,4}403\b|\b403\. That.s an error\b/iu;
+
+export function isForbiddenReply(text: string): boolean {
+  return FORBIDDEN_REPLY.test(text) && !/\b(?:EACCES|EPERM)\b/u.test(text);
 }
 
 const REFUSAL_CAUSES: ReadonlySet<CauseCode> = new Set(["invalid_request", "permission", "not_found"]);

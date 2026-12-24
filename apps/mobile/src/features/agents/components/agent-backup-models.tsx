@@ -4,11 +4,13 @@ import {
   type AgentBackupModels,
   type AgentModelChoice,
   type AgentModelOption,
+  agentBackupSwitchPercentChoices,
   agentProviderName,
   canAdministerServer,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type HostProviderAccounts,
   sameAgentModelChoice,
+  withAgentBackupSwitchPercent,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +25,7 @@ import { useProviderAccountName, useProviderAccounts } from "@/features/agents/c
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { ProviderMark } from "@/features/servers/components/provider-mark";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import { SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import {
   useMobileWorkspaceActions,
@@ -47,6 +49,8 @@ interface BackupModelOption {
 }
 
 type BackupModelsProps = AgentHostFieldsProps;
+
+const SWITCH_AT_LIMIT = 0;
 
 function useAgentBackupModels(props: BackupModelsProps) {
   const workspace = useMobileWorkspaceActions();
@@ -148,7 +152,7 @@ function useBackupModelOptions(
         !blocked &&
         (models === undefined || model !== undefined) &&
         (providerAccounts !== undefined
-          ? account?.state === "connected"
+          ? account?.state === "connected" || (accountId === DEFAULT_PROVIDER_ACCOUNT_ID && account?.state === "error")
           : accounts === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID),
     };
   };
@@ -172,6 +176,9 @@ function useBackupModelOptions(
 function useBackupModelEditor(props: BackupModelsProps) {
   const { agent, available } = props;
   const workspace = useMobileWorkspaceActions();
+  const canChangeSwitchPercent = useMobileWorkspaceSelector((state) =>
+    state.canManageAgentBackupSwitchPercent(agent.serverId),
+  );
   const queryScope = useQueryScope();
   const { canManage, current, enabled, failed, loadError, retrying, retry, error, errorCause, save } =
     useAgentBackupModels(props);
@@ -192,6 +199,7 @@ function useBackupModelEditor(props: BackupModelsProps) {
   if (!canManage || !current) return { status, editor: null };
 
   const automatic = current.backupModels?.automatic === true;
+  const switchPercent = automatic ? current.backupModels?.switchAtPercentLeft : undefined;
   const order = current.backupModels?.order ?? [];
   const ownAccount =
     accounts?.agents.find((entry) => entry.agentId === agent.id)?.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
@@ -213,6 +221,8 @@ function useBackupModelEditor(props: BackupModelsProps) {
     status,
     editor: {
       automatic,
+      switchPercent,
+      canChangeSwitchPercent,
       order,
       ownModel,
       entries: order.map((choice) => option(choice, true)),
@@ -235,8 +245,12 @@ function useBackupModelEditor(props: BackupModelsProps) {
       },
       error,
       errorCause,
-      save: (next: AgentBackupModels) =>
-        save(current, { backupModels: next.automatic || next.order.length > 0 ? next : null }),
+      save: (next: Partial<AgentBackupModels>) => {
+        const models = { automatic, order, ...current.backupModels, ...next };
+        return save(current, { backupModels: models.automatic || models.order.length > 0 ? models : null });
+      },
+      saveSwitchPercent: (percent: number | undefined) =>
+        save(current, { backupModels: withAgentBackupSwitchPercent({ automatic, order }, percent) }),
     },
   };
 }
@@ -268,12 +282,14 @@ function EditorStatus({
 
 export function AgentBackupModelsPage(props: BackupModelsProps) {
   const { agent, available } = props;
-  const { t } = useText();
+  const { t, format } = useText();
   const { theme } = useUniwind();
   const [muted, danger] = useCSSVariable(["--openbot-text-grouped-secondary", "--openbot-danger-text"]);
   const { status, editor } = useBackupModelEditor(props);
   if (!editor) return <EditorStatus status={status} server={props.server} available={available} />;
-  const { automatic, order, ownModel, entries, addable, enabled, models, error, errorCause, save } = editor;
+  const { automatic, switchPercent, order, ownModel, entries, addable, enabled, models, error, errorCause, save } =
+    editor;
+  const percentText = (percent: number) => format.percent(percent / 100);
 
   const iconButton = (label: string, disabled: boolean, onPress: () => void, icon: ReactNode) => (
     <Pressable
@@ -295,10 +311,16 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
   return (
     <>
       <Typography.Paragraph type="body-sm" className="px-4 text-grouped-secondary">
-        {t(automatic ? "mobile.agent.backupModels.introAutomatic" : "mobile.agent.backupModels.intro", {
-          model: ownModel,
-          name: agent.name,
-        })}
+        {switchPercent === undefined
+          ? t(automatic ? "mobile.agent.backupModels.introAutomatic" : "mobile.agent.backupModels.intro", {
+              model: ownModel,
+              name: agent.name,
+            })
+          : t("mobile.agent.backupModels.introLowUsage", {
+              model: ownModel,
+              name: agent.name,
+              percent: percentText(switchPercent),
+            })}
       </Typography.Paragraph>
       <SettingsSection>
         <SettingsRow>
@@ -307,9 +329,34 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
             disabled={!enabled}
             label={t("mobile.agent.backupModels.ask")}
             dark={theme === "dark"}
-            onValueChange={(ask) => void save({ automatic: !ask, order })}
+            onValueChange={(ask) => void save({ automatic: !ask })}
           />
         </SettingsRow>
+        {automatic && editor.canChangeSwitchPercent ? (
+          <SettingsRow
+            trailing={
+              <SettingsPicker<number>
+                value={switchPercent ?? SWITCH_AT_LIMIT}
+                options={[SWITCH_AT_LIMIT, ...agentBackupSwitchPercentChoices(switchPercent)].map((value) => ({
+                  value,
+                  label:
+                    value === SWITCH_AT_LIMIT
+                      ? t("mobile.agent.backupModels.switchAtLimit")
+                      : t("mobile.agent.backupModels.switchAtPercent", { percent: percentText(value) }),
+                }))}
+                enabled={enabled}
+                dark={theme === "dark"}
+                label={t("mobile.agent.backupModels.switchAt")}
+                onChange={(next) => {
+                  if (next !== (switchPercent ?? SWITCH_AT_LIMIT))
+                    void editor.saveSwitchPercent(next === SWITCH_AT_LIMIT ? undefined : next);
+                }}
+              />
+            }
+          >
+            <Typography.Paragraph>{t("mobile.agent.backupModels.switchAt")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
       </SettingsSection>
       <SettingsSection
         title={t("mobile.agent.backupModels.order")}
@@ -347,19 +394,19 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
                 {iconButton(
                   t("mobile.agent.backupModels.moveUp", { model: entry.label }),
                   !enabled || index === 0,
-                  () => void save({ automatic, order: move(order, index, -1) }),
+                  () => void save({ order: move(order, index, -1) }),
                   <ChevronUp size={20} color={String(muted)} />,
                 )}
                 {iconButton(
                   t("mobile.agent.backupModels.moveDown", { model: entry.label }),
                   !enabled || index === entries.length - 1,
-                  () => void save({ automatic, order: move(order, index, 1) }),
+                  () => void save({ order: move(order, index, 1) }),
                   <ChevronDown size={20} color={String(muted)} />,
                 )}
                 {iconButton(
                   t("mobile.agent.backupModels.remove", { model: entry.label }),
                   !enabled,
-                  () => void save({ automatic, order: order.filter((_, position) => position !== index) }),
+                  () => void save({ order: order.filter((_, position) => position !== index) }),
                   <Trash2 size={18} color={String(danger)} />,
                 )}
               </View>
@@ -413,7 +460,7 @@ export function AgentBackupModelPicker(props: BackupModelsProps) {
   const [query, setQuery] = useState("");
   const { status, editor } = useBackupModelEditor(props);
   if (!editor) return <EditorStatus status={status} server={props.server} available={available} />;
-  const { automatic, order, addable, enabled, error, errorCause, save } = editor;
+  const { order, addable, enabled, error, errorCause, save } = editor;
   const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const matches = addable.filter((candidate) => {
     const text =
@@ -453,7 +500,7 @@ export function AgentBackupModelPicker(props: BackupModelsProps) {
                 disclosure={false}
                 leading={<ProviderMark provider={provider} size={20} />}
                 onPress={() => {
-                  void save({ automatic, order: [...order, candidate.choice] }).then((saved) => {
+                  void save({ order: [...order, candidate.choice] }).then((saved) => {
                     if (saved && navigation.isFocused()) router.back();
                   });
                 }}

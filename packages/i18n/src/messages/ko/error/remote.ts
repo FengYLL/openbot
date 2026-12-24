@@ -9,6 +9,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "원격 제어 세션을 찾을 수 없어요.",
   "error.remote.controlNotAllowed": "이 컴퓨터의 소유자가 내 역할의 원격 제어를 허용하지 않아요.",
   "error.remote.controlDeclined": "이 컴퓨터 앞에 있는 사람이 원격 제어를 허용하지 않았어요.",
+  "error.remote.controlAskUnavailable": "이 서버에는 물어볼 창이 없어서 원격 제어 전에 물어볼 수 없어요.",
+  "error.remote.controlAskLocalOnly": "이 질문은 이 컴퓨터 앞에 있는 사람만 끌 수 있어요.",
   "error.remote.testRuntimeUpdate": "이 테스트를 실행하려면 macOS 원격 데스크톱 런타임을 업데이트해 주세요.",
   "error.remote.testOtherSessions": "테스트를 시작하기 전에 다른 원격 데스크톱 세션을 종료해 주세요.",
   "error.remote.testPermissions": "테스트를 시작하기 전에 호스트의 권한과 GUI 세션을 확인해 주세요.",
@@ -73,6 +75,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "계정 서비스가 다른 호스트를 수락했어요.",
   "error.remote.inviteIdentityChanged": "초대를 수락하는 동안 초대 호스트 ID가 변경되었어요.",
   "error.remote.localServerRemove": "로컬 서버는 삭제할 수 없어요.",
+  "error.remote.localServerTrashFailed":
+    "OpenBot이 이 서버의 파일을 휴지통으로 옮길 수 없어요. 이 파일을 사용하는 프로그램을 닫거나 컴퓨터를 다시 시작한 다음 다시 시도하세요.",
   "error.remote.desktopSetupHostUpdate": "원격 데스크톱 설정을 확인하려면 호스트의 OpenBot을 업데이트해 주세요.",
   "error.remote.desktopTestHostUpdate": "원격 데스크톱 설정을 테스트하려면 호스트의 OpenBot을 업데이트해 주세요.",
   "error.remote.viewerProxyUnavailable": "로컬 원격 뷰어 프록시를 사용할 수 없어요.",
@@ -179,6 +183,8 @@ export const messages = {
   "error.remote.sessionNotActive": "원격 세션이 활성 상태가 아니에요.",
   "error.remote.accountSessionEnded": "계정 세션이 종료되었어요.",
   "error.remote.hostOffline": "호스트가 오프라인이에요.",
+  "error.remote.ownerSignedOutHere":
+    "이 서버는 이 컴퓨터에 있습니다. 소유자 계정이 여기에서 OpenBot에 로그인되어 있는 동안에만 실행됩니다. 열려면 소유자 계정으로 로그인하세요.",
   "error.remote.sessionEnded": "원격 세션이 종료되었어요.",
   "error.remote.ticketInvalidOrExpired": "원격 티켓이 올바르지 않거나 만료되었어요.",
   "error.remote.signalInvalidMessage": "Signal이 잘못된 메시지를 반환했어요.",
@@ -224,6 +230,8 @@ export const messages = {
   "error.remote.hostRefused": "호스트가 요청을 거부했어요({status}).",
   "error.remote.formUnavailable": "이 양식은 더 이상 사용할 수 없어요.",
   "error.remote.hostedServerRemoval": "호스팅 서버를 삭제하려면 결제에서 삭제해 주세요.",
+  "error.remote.hostInUseElsewhere":
+    "다른 OpenBot이 지금 이 서버를 사용하고 있어요. 다른 컴퓨터에서 OpenBot을 종료하거나 10분 후에 다시 시도하세요.",
   "error.remote.hostRemoved": "소유자가 이 서버를 계정에서 삭제했어요.",
   "error.remote.ownerTransferSelf": "이미 이 서버의 소유자예요. 새 소유자의 이메일을 입력하세요.",
   "error.remote.ownerTransferHosted": "OpenBot이 호스팅하는 서버는 소유자를 바꿀 수 없어요.",
@@ -236,6 +244,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot이 서버를 불러오지 못했어요. 다시 시도하세요.",
   "error.remote.localServerNotStarted":
     "이 컴퓨터의 서버가 시작되지 않았어요. 다시 시도하세요. 시작되지 않으면 이 컴퓨터에서 OpenBot을 다시 시작하세요.",
+  "error.remote.localServerDatabaseDamaged":
+    "이 서버의 데이터가 손상되어 서버를 시작할 수 없습니다. OpenBot은 데이터를 변경하거나 삭제하지 않았습니다. 다른 서버는 계속 작동합니다. 도움말 > 문제 신고를 선택해 도움을 받으세요.",
   "error.remote.restoreConflict":
     "일부 서버 파일이 없거나 변경되었습니다. OpenBot이 서버를 안전하게 복원할 수 없습니다.",
   "error.remote.localServerShared": "다른 계정에서 이 로컬 작업 공간을 사용합니다. 이 계정에서는 삭제할 수 없습니다.",

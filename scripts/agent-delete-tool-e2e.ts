@@ -4,9 +4,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { decodeMcpManagementState } from "@openbot/contracts/openbot-mcp";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import type { McpToolArguments } from "../src/backend/mcp-probe";
+import { parseCreateAgent } from "../src/main/ipc/agent-inputs";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-delete-tool-e2e");
@@ -15,24 +19,33 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const promptLog = join(root, "prompts.jsonl");
+const heldLog = join(root, "held-releases.jsonl");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
-const { AgentService } = await import("../src/backend/agent-service");
+const { AgentLifecycleFailed, AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { SidebarLayoutStore } = await import("../src/backend/sidebar-layout-store");
 const { LibraryFoldersStore } = await import("../src/backend/library-folders-store");
+const { callMcpServerTool } = await import("../src/backend/mcp-probe");
+const { NO_MCP_TOOL_RUNTIMES } = await import("../src/backend/mcp-provider-shapes");
+const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 
 const CALL_MARK = "DELETE-CALL";
+const HOLD_MARK = "HOLD-RELEASE";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
 const REFUSAL = "Only a person's message";
+const agentRows = z.object({
+  agents: z.array(z.looseObject({ id: z.string(), status: z.string().optional(), deleting: z.boolean().optional() })),
+});
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -41,6 +54,9 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const PROMPTS = ${JSON.stringify(promptLog)};
+const HELD_LOG = ${JSON.stringify(heldLog)};
+const heldThreads = new Set();
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -69,13 +85,17 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
+    case "thread/unsubscribe":
+      if (heldThreads.has(params.threadId)) return appendFileSync(HELD_LOG, JSON.stringify({ threadId: params.threadId, at: Date.now() }) + "\\n");
+      return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      appendFileSync(PROMPTS, JSON.stringify(text) + "\\n");
+      if (text.includes(${JSON.stringify(HOLD_MARK)})) heldThreads.add(params.threadId);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
@@ -219,9 +239,23 @@ const agents = new AgentService({
 });
 
 const approvals: { requestId: string | number; reason: string | null }[] = [];
+const queueEvents: { agentId: string; senders: string[] }[] = [];
 agents.on("event", (event) => {
   if (event.type === "approval") approvals.push({ requestId: event.approval.requestId, reason: event.approval.reason });
+  if (event.type === "queue-changed")
+    queueEvents.push({
+      agentId: event.snapshot.agentId,
+      senders: event.snapshot.deliveries.map((delivery) =>
+        delivery.sender.kind === "agent" ? delivery.sender.agentId : delivery.sender.kind,
+      ),
+    });
 });
+
+const queuedSenders = (agentId: string) =>
+  agents
+    .listQueue(agentId)
+    .deliveries.filter((delivery) => delivery.status === "queued")
+    .map((delivery) => (delivery.sender.kind === "agent" ? delivery.sender.agentId : delivery.sender.kind));
 
 function idle(agentId: string) {
   return waitFor("the chat turn to end", () =>
@@ -238,8 +272,60 @@ async function logged(name: string, before: number) {
   return { success: entry.result?.success === true, text };
 }
 
-const callText = (agentIds: string[]) =>
-  `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: "delete_agent", agentIds })}ARGS>>`;
+const toolText = (tool: string, args: McpToolArguments) =>
+  `${CALL_MARK} <<ARGS${JSON.stringify({ __tool: tool, ...args })}ARGS>>`;
+const callText = (agentIds: string[]) => toolText("delete_agent", { agentIds });
+
+async function callTool(tool: string, agentId: string, args: McpToolArguments) {
+  const before = toolLogs().length;
+  await runCauseEffect(agents.sendMessage({ agentId, text: toolText(tool, args) }, PERSON));
+  const result = await logged(tool, before);
+  await idle(agentId);
+  return result;
+}
+
+async function openOutsideAccess(agentId: string) {
+  const server = new OpenBotMcpServer(join(root, "mcp"), { agents, mailbox, turnAnswer: () => null });
+  const issued = await Effect.runPromise(
+    server.manage({
+      action: "create",
+      name: "outside",
+      agentIds: [agentId],
+      actions: ["tasks"],
+      resourceIds: [],
+      runsPerHour: 10,
+    }),
+  );
+  const { connection } = decodeMcpManagementState(issued);
+  assert.ok(connection);
+  return {
+    call: async (tool: string, args: McpToolArguments) => {
+      const response = await runCauseEffect(
+        callMcpServerTool(
+          {
+            id: "outside",
+            name: "outside",
+            transport: "http",
+            enabled: true,
+            url: connection.url,
+            headers: [{ key: "Authorization", value: `Bearer ${connection.apiKey}` }],
+            command: "",
+            args: [],
+            env: [],
+            envPassthrough: [],
+            workingDirectory: "",
+          },
+          tool,
+          args,
+          NO_MCP_TOOL_RUNTIMES,
+        ),
+      );
+      if ("error" in response) throw new Error(response.error);
+      return response.result;
+    },
+    stop: () => Effect.runPromise(server.stop()),
+  };
+}
 
 async function callFromChat(name: string, agentId: string, agentIds: string[], sender = PERSON) {
   const before = toolLogs().length;
@@ -265,6 +351,18 @@ async function callFromRoutine(name: string, agentId: string, agentIds: string[]
   return result;
 }
 
+function heldReleases(): { threadId: string; at: number }[] {
+  try {
+    return readFileSync(heldLog, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
+let outside: Awaited<ReturnType<typeof openOutsideAccess>> | null = null;
 const exists = (agentId: string) => agents.listAgents().some((agent) => agent.id === agentId);
 
 try {
@@ -294,6 +392,55 @@ try {
   const editorB = await profile("Editor B");
   const keeper = await profile("Keeper");
   const twinB = await profile("Editor B");
+  const asker = await profile("Asker");
+  const reader = await profile("Reader");
+  const setup = parseCreateAgent({
+    setupGuide: true,
+    name: "OpenBot",
+    description: "Research",
+    avatarSeed: "openbot:face:243",
+    avatarHue: null,
+    initialMessage: "Welcome.",
+  });
+  const failed = await Effect.runPromise(
+    Effect.result(
+      agents.createAgent(
+        setup,
+        () => Effect.fail(new AgentLifecycleFailed({ operation: "setup", cause: new Error("Cannot finish setup.") })),
+        undefined,
+        PERSON,
+        true,
+      ),
+    ),
+  );
+  pass(
+    "An unfinished setup leaves no protected agent",
+    failed._tag === "Failure" && !agents.listAgents().some((agent) => agent.setupGuide),
+  );
+  const guide = await runCauseEffect(agents.createAgent(setup, undefined, undefined, PERSON, true));
+  await idle(guide.id);
+  assert.equal(guide.title, "");
+  assert.equal(guide.setupGuide, true);
+  const messages = mailbox.conversationMessages(guide.id);
+  const before = store.get(guide.id);
+  await assert.rejects(runCauseEffect(store.deleteAgent(guide.id)), {
+    message: sourceText("error.agent.setupGuideProtected"),
+  });
+  await assert.rejects(runCauseEffect(agents.deleteAgent(guide.id)), {
+    message: sourceText("error.agent.setupGuideProtected"),
+  });
+  assert.deepEqual(store.get(guide.id), before);
+  assert.deepEqual(mailbox.conversationMessages(guide.id), messages);
+  const protectedCall = await callFromChat("delete the setup agent", chief.id, [editorA.id, guide.id]);
+  pass(
+    "A request that includes the setup agent deletes nothing and shows no approval card",
+    !protectedCall.success &&
+      protectedCall.text.includes(sourceText("error.agent.setupGuideProtected")) &&
+      exists(guide.id) &&
+      exists(editorA.id) &&
+      approvals.length === 0,
+    protectedCall.text,
+  );
   const ids = new Set(agents.listAgents().map((agent) => agent.id));
   const folderContext = { agentIds: ids, fileAgent: () => undefined };
   await runCauseEffect(
@@ -341,7 +488,8 @@ try {
   const declined = await declinedCall;
   pass(
     "A deletion waits for the owner's card, which names the agents, also with Full access",
-    declinedCard.reason === sourceText("status.agent.deleteAgents", { agents: `Editor A, Editor B (${editorB.id})` }),
+    declinedCard.reason ===
+      sourceText("status.agent.deleteAgentsWithProviderHistory", { agents: `Editor A, Editor B (${editorB.id})` }),
     String(declinedCard.reason),
   );
   pass(
@@ -349,6 +497,89 @@ try {
     declined.success && declined.text.includes('"declined"') && exists(editorA.id) && exists(editorB.id),
     declined.text,
   );
+
+  await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: editorA.id },
+      recipientAgentIds: [keeper.id],
+      text: "A late answer from Editor A.",
+      expectsReply: false,
+    }),
+  );
+  await runCauseEffect(
+    mailbox.enqueue({ sender: { kind: "user" }, recipientAgentIds: [keeper.id], text: "Keep this." }),
+  );
+  pass(
+    "Before the deletion, a message from Editor A waits in Keeper's queue",
+    queuedSenders(keeper.id).includes(editorA.id),
+    JSON.stringify(queuedSenders(keeper.id)),
+  );
+  const request = await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: asker.id },
+      recipientAgentIds: [twinB.id],
+      text: "A request that waits for a thread.",
+    }),
+  );
+  const thread = await runCauseEffect(agents.startTask({ agentId: twinB.id, text: "Ask Editor A." }));
+  const brief = await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: twinB.id },
+      recipientAgentIds: [twinB.id],
+      text: "Answer the request.",
+      taskId: thread.id,
+      heldRequestIds: [request.messageId],
+    }),
+  );
+  for (const delivery of [...request.deliveries, ...brief.deliveries]) {
+    await runCauseEffect(mailbox.markStarting(delivery.id));
+    await runCauseEffect(mailbox.markTerminal(delivery.id, "completed"));
+  }
+  await waitFor("the thread turn to end", () => !mailbox.taskWork(twinB.id).has(thread.id));
+  await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: editorA.id },
+      recipientAgentIds: [twinB.id],
+      text: "The answer for the thread.",
+      taskId: thread.id,
+      expectsReply: false,
+    }),
+  );
+  const releasedRequest = () =>
+    agents
+      .listQueue(twinB.id)
+      .deliveries.some((delivery) => delivery.sender.kind === "agent" && delivery.sender.agentId === twinB.id);
+  pass("Before the deletion, the thread holds the request for Editor A's answer", !releasedRequest());
+  await runCauseEffect(agents.sendMessage({ agentId: reader.id, text: "Hello." }, PERSON));
+  await idle(reader.id);
+  const question = await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: reader.id },
+      recipientAgentIds: [editorB.id],
+      text: "A question for Editor B.",
+    }),
+  );
+  for (const delivery of question.deliveries) {
+    await runCauseEffect(mailbox.markStarting(delivery.id));
+    await runCauseEffect(mailbox.markTerminal(delivery.id, "completed"));
+  }
+  const unread = await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: editorB.id },
+      recipientAgentIds: [reader.id],
+      text: "UNREAD-REPLY of Editor B.",
+      replyToMessageId: question.messageId,
+      expectsReply: false,
+    }),
+  );
+  const unreadId = unread.deliveries[0]?.id ?? "";
+  await runCauseEffect(mailbox.markStarting(unreadId));
+  await runCauseEffect(mailbox.markTerminal(unreadId, "failed", "The provider did not start."));
+  pass(
+    "Before the deletion, Reader has an unread reply of Editor B",
+    mailbox.unreadReplies(reader.id, null).length === 1,
+  );
+  const queueEventsBefore = queueEvents.length;
 
   const acceptedCall = callFromChat("delete accepted", chief.id, targets);
   const card = await waitFor("the second card", () => approvals[1]);
@@ -366,6 +597,34 @@ try {
   );
   pass("The deleted agents are not listed", !exists(editorA.id) && !exists(editorB.id));
   pass("The other agents stay", exists(chief.id) && exists(keeper.id) && exists(twinB.id));
+  pass(
+    "The deleted agent's queued message leaves Keeper's queue, and the person's message stays",
+    !queuedSenders(keeper.id).includes(editorA.id) && queuedSenders(keeper.id).includes("user"),
+    JSON.stringify(queuedSenders(keeper.id)),
+  );
+  pass(
+    "Keeper's queue is sent again without the deleted agent's message",
+    queueEvents
+      .slice(queueEventsBefore)
+      .some((event) => event.agentId === keeper.id && !event.senders.includes(editorA.id)),
+    JSON.stringify(queueEvents.slice(queueEventsBefore)),
+  );
+  await waitFor("the held request to go back to the main chat", releasedRequest);
+  pass("The thread that waited for the deleted agent gives its request back", releasedRequest());
+  pass(
+    "The unread reply of the deleted agent stays in the chat as failed",
+    mailbox.unreadReplies(reader.id, null).length === 0 && mailbox.getDelivery(unreadId)?.delivery.status === "failed",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: reader.id, text: "READER-NEXT" }, PERSON));
+  await idle(reader.id);
+  const nextPrompt = readFileSync(promptLog, "utf8")
+    .split("\n")
+    .find((line) => line.includes("READER-NEXT"));
+  pass(
+    "The next turn does not get the unread reply of the deleted agent",
+    nextPrompt !== undefined && !nextPrompt.includes("UNREAD-REPLY"),
+    nextPrompt,
+  );
   const layout = sidebar.getSnapshot();
   pass(
     "The sidebar no longer places the deleted agents, and keeps the others",
@@ -383,11 +642,80 @@ try {
     JSON.stringify(folders),
   );
 
+  const held = await profile("Held Release");
+  await runCauseEffect(agents.sendMessage({ agentId: held.id, text: `${HOLD_MARK} Hello.` }, PERSON));
+  await idle(held.id);
+  const heldTask = await runCauseEffect(agents.startTask({ agentId: held.id, text: `${HOLD_MARK} Task.` }, PERSON));
+  await waitFor("the held task to end", () =>
+    agents.listTasks(held.id).tasks.some((task) => task.id === heldTask.id && task.state === "idle"),
+  );
+  const listedRow = async () => {
+    const { text } = await callTool("list_agents", chief.id, {});
+    return agentRows.parse(JSON.parse(text)).agents.find((row) => row.id === held.id);
+  };
+  outside = await openOutsideAccess(held.id);
+  const outsideAgents = outside;
+  const outsideRow = async () =>
+    agentRows
+      .parse((await outsideAgents.call("list_agents", {})).structuredContent)
+      .agents.find((row) => row.id === held.id);
+  const rowBefore = await listedRow();
+  const outsideBefore = await outsideRow();
+  pass(
+    "An agent that nobody deletes has no deleting mark",
+    rowBefore?.status === "ready" && outsideBefore !== undefined && !("deleting" in outsideBefore),
+    JSON.stringify({ rowBefore, outsideBefore }),
+  );
+  const deleteStarted = Date.now();
+  let deleteMs = 0;
+  const deletion = runCauseEffect(agents.deleteAgent(held.id)).then(() => {
+    deleteMs = Date.now() - deleteStarted;
+  });
+  await waitFor("the provider to hold the delete", () => heldReleases().some((entry) => entry.at >= deleteStarted));
+  const rowDuring = await listedRow();
+  const readDuring = await callTool("read_agent", chief.id, { agentId: held.id });
+  const sentDuring = await callTool("send_message", chief.id, {
+    recipientAgentIds: [held.id],
+    text: "Please check this.",
+    expectsReply: false,
+  });
+  const outsideDuring = await outsideRow();
+  assert.equal(deleteMs, 0, "The delete still ran during the tool calls.");
+  pass(
+    "list_agents and read_agent show that an agent is being deleted while send_message refuses it",
+    rowDuring?.status === "deleting" &&
+      JSON.parse(readDuring.text).status === "deleting" &&
+      !sentDuring.success &&
+      sentDuring.text.includes(sourceText("error.backend.recipientDeleting")),
+    JSON.stringify({ rowDuring, readDuring, sentDuring }),
+  );
+  pass(
+    "An outside app sees that an agent is being deleted",
+    outsideDuring?.deleting === true,
+    JSON.stringify(outsideDuring),
+  );
+  await deletion;
+  pass(
+    "The provider did not answer the session release of the deleted agent and of its task",
+    new Set(
+      heldReleases()
+        .filter((entry) => entry.at >= deleteStarted)
+        .map((entry) => entry.threadId),
+    ).size >= 2,
+    JSON.stringify(heldReleases()),
+  );
+  pass(
+    "A delete ends before the provider request limit when the provider does not release the sessions",
+    !exists(held.id) && deleteMs < 25_000,
+    `${deleteMs} ms`,
+  );
+
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
+  await outside?.stop();
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();
   mkdirSync(OUT, { recursive: true });

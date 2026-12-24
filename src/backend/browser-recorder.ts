@@ -3,7 +3,7 @@ import { type FileHandle, mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserEnvironment, BrowserRecordingArtifact } from "@openbot/contracts/ipc";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
-import { BrowserWindow, type WebContents } from "electron";
+import { BrowserWindow, type Session, type WebContents } from "electron";
 import { type BrowserOperationError, browserCall, browserFailure, browserSync } from "./browser-effects";
 import { isRecorderTabCapture, RECORDER_ORIGIN } from "./browser-recorder-permission";
 import { runCauseEffect } from "./effect-boundary";
@@ -13,7 +13,14 @@ const MAX_RECORDING_BYTES = 100 * 1024 * 1024;
 const RECORDING_STOP_BYTES = MAX_RECORDING_BYTES - 10 * 1024 * 1024;
 const MAX_CONCURRENT_RECORDINGS = 2;
 const MAX_AGGREGATE_RECORDING_BYTES = 200 * 1024 * 1024;
-const stoppedReasonSchema = Schema.Literals(["requested", "duration-limit", "size-limit", "tab-closed", "error"]);
+const stoppedReasonSchema = Schema.Literals([
+  "requested",
+  "duration-limit",
+  "size-limit",
+  "secret-entry",
+  "tab-closed",
+  "error",
+]);
 const recorderResultSchema = Schema.Struct({
   durationMs: Schema.Number,
   reason: stoppedReasonSchema,
@@ -33,9 +40,15 @@ export function recordingFrameSize(environment: BrowserEnvironment): RecordingFr
   return { width: Math.round(width * deviceScaleFactor), height: Math.round(height * deviceScaleFactor) };
 }
 
+interface RecorderPartition {
+  name: string;
+  session: Session | null;
+}
+
 interface RecorderSession {
   tabId: string;
   window: BrowserWindow;
+  partition: RecorderPartition;
   startedAt: number;
   path: string;
   file: FileHandle;
@@ -54,6 +67,8 @@ export class BrowserRecorder {
   readonly #errors = new Map<string, Error>();
   readonly #starting = new Set<string>();
   readonly #capturing = new Set<number>();
+  readonly #usedPartitions = new Set<RecorderPartition>();
+  readonly #freePartitionNames: string[] = [];
   readonly #onStateChanged: (tabId: string, recording: boolean) => void;
   readonly #maxRecordingMs: number;
   readonly #maxConcurrentRecordings: number;
@@ -120,11 +135,13 @@ export class BrowserRecorder {
       );
       let retained = false;
       let openedWindow: BrowserWindow | undefined;
+      let openedPartition: RecorderPartition | undefined;
       yield* Effect.acquireUseRelease(
         browserCall(() => open(path, "wx", 0o600)),
         (file) =>
           Effect.gen({ self: this }, function* () {
-            const recorderPartition = `openbot-recorder-${randomUUID()}`;
+            const partition = this.#takePartition();
+            openedPartition = partition;
             const recorderWindow = yield* Effect.gen({ self: this }, function* () {
               return yield* browserSync(
                 () =>
@@ -138,7 +155,7 @@ export class BrowserRecorder {
                       nodeIntegration: false,
                       backgroundThrottling: false,
                       webSecurity: true,
-                      partition: recorderPartition,
+                      partition: partition.name,
                     },
                   }),
               );
@@ -151,6 +168,7 @@ export class BrowserRecorder {
               ),
             );
             openedWindow = recorderWindow;
+            partition.session = recorderWindow.webContents.session;
             recorderWindow.webContents.session.setPermissionCheckHandler(
               (_webContents, permission) => permission === "media",
             );
@@ -164,6 +182,7 @@ export class BrowserRecorder {
             const session: RecorderSession = {
               tabId,
               window: recorderWindow,
+              partition,
               startedAt,
               path,
               file,
@@ -240,6 +259,7 @@ export class BrowserRecorder {
             this.#sessions.delete(tabId);
             const window = openedWindow;
             if (window && !window.isDestroyed()) window.destroy();
+            if (openedPartition) this.#releasePartition(openedPartition);
             yield* browserCall(() => file.close()).pipe(Effect.catch(() => Effect.void));
             yield* browserCall(() => rm(path, { force: true })).pipe(Effect.catch(() => Effect.void));
           }),
@@ -275,11 +295,32 @@ export class BrowserRecorder {
     return result;
   });
 
+  readonly endBeforeSecret = Effect.fn("BrowserRecorder.endBeforeSecret")(function* (
+    this: BrowserRecorder,
+    tabId: string,
+  ): Effect.fn.Return<void> {
+    const session = this.#sessions.get(tabId);
+    if (!session) return;
+    yield* this.#finalizeSession(session, "secret-entry").pipe(
+      Effect.catch(({ cause }) =>
+        Effect.sync(() => {
+          const reason = cause instanceof Error ? cause.message : String(cause);
+          this.#errors.set(
+            tabId,
+            new Error(
+              `OpenBot ended this recording before a password, code or card entry and could not save it. ${reason}`,
+            ),
+          );
+        }),
+      ),
+    );
+  });
+
   readonly discard = Effect.fn("BrowserRecorder.discard")(function* (
     this: BrowserRecorder,
     tabId: string,
     reason: BrowserRecordingArtifact["stoppedReason"] = "tab-closed",
-  ): Effect.fn.Return<void, BrowserOperationError> {
+  ): Effect.fn.Return<BrowserRecordingArtifact | undefined, BrowserOperationError> {
     const session = this.#sessions.get(tabId);
     if (session) {
       const finalization = session.finalizing;
@@ -293,8 +334,18 @@ export class BrowserRecorder {
         yield* this.#discardSession(session, true);
       }
     }
+    const ended = this.#artifacts.get(tabId);
     this.#artifacts.delete(tabId);
     this.#errors.delete(tabId);
+    return ended;
+  });
+
+  readonly discardWithVideo = Effect.fn("BrowserRecorder.discardWithVideo")(function* (
+    this: BrowserRecorder,
+    tabId: string,
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const ended = yield* this.discard(tabId);
+    if (ended) yield* browserCall(() => rm(ended.path, { force: true }));
   });
 
   readonly destroy = Effect.fn("BrowserRecorder.destroy")(function* (
@@ -309,6 +360,25 @@ export class BrowserRecorder {
     this.#errors.clear();
   });
 
+  #takePartition(): RecorderPartition {
+    const partition: RecorderPartition = {
+      name: this.#freePartitionNames.pop() ?? `openbot-recorder-${randomUUID()}`,
+      session: null,
+    };
+    this.#usedPartitions.add(partition);
+    return partition;
+  }
+
+  #releasePartition(partition: RecorderPartition): void {
+    if (!this.#usedPartitions.delete(partition)) return;
+    const { session } = partition;
+    if (session) {
+      session.setDisplayMediaRequestHandler(null);
+      if (session.protocol.isProtocolHandled("https")) session.protocol.unhandle("https");
+    }
+    this.#freePartitionNames.push(partition.name);
+  }
+
   #reserveStart(tabId: string): void {
     if (this.#starting.has(tabId) || this.#sessions.has(tabId)) {
       throw new Error("This browser tab already has a recording.");
@@ -320,7 +390,9 @@ export class BrowserRecorder {
     const artifactBytes = [...this.#artifacts.values()].reduce((total, artifact) => total + artifact.bytes, 0);
     const reservedBytes = activeRecordings * MAX_RECORDING_BYTES;
     if (artifactBytes + reservedBytes + MAX_RECORDING_BYTES > this.#maxAggregateBytes) {
-      throw new Error(`Browser recordings can use up to ${this.#maxAggregateBytes} bytes in total.`);
+      throw new Error(
+        `Browser recordings can use up to ${this.#maxAggregateBytes} bytes in total. Call recording_stop on each tab whose recording ended.`,
+      );
     }
     this.#starting.add(tabId);
   }
@@ -393,6 +465,7 @@ export class BrowserRecorder {
             Effect.sync(() => {
               if (this.#sessions.get(session.tabId) === session) this.#sessions.delete(session.tabId);
               if (!session.window.isDestroyed()) session.window.destroy();
+              this.#releasePartition(session.partition);
               this.#onStateChanged(session.tabId, false);
             }),
           ),
@@ -413,6 +486,7 @@ export class BrowserRecorder {
     yield* browserCall(() => session.file.close().catch(() => undefined));
     yield* browserCall(() => rm(session.path, { force: true }).catch(() => undefined));
     if (destroyWindow && !session.window.isDestroyed()) session.window.destroy();
+    this.#releasePartition(session.partition);
     this.#onStateChanged(session.tabId, false);
   });
 }
@@ -507,7 +581,11 @@ function stopScript(reason: BrowserRecordingArtifact["stoppedReason"]): string {
 }
 
 function parseStoppedReason(value: string): BrowserRecordingArtifact["stoppedReason"] {
-  return value === "duration-limit" || value === "size-limit" || value === "tab-closed" || value === "error"
+  return value === "duration-limit" ||
+    value === "size-limit" ||
+    value === "secret-entry" ||
+    value === "tab-closed" ||
+    value === "error"
     ? value
     : "requested";
 }

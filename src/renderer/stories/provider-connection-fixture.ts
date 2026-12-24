@@ -99,6 +99,7 @@ export function createFakeConnection(options: FakeConnectionOptions = {}): Provi
         }, 1_200),
       );
     },
+    signInWithCodeInstead: () => undefined,
     cancel: close,
     openVerificationUrl: () => undefined,
     openRelayPage: async () => undefined,

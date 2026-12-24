@@ -199,3 +199,12 @@ export const RelayPaste: Story = {
     onPasteRelayAddress: fn(),
   },
 };
+
+export const AddressPasteOnMac: Story = {
+  args: {
+    providerName: "Gemini",
+    state: { phase: "address", codeSignIn: true },
+    onPasteRelayAddress: fn(),
+    onSignInWithCode: fn(),
+  },
+};

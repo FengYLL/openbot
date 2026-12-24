@@ -2,6 +2,7 @@ import {
   type AgentTask,
   applyWorkflowFolderAction,
   EMPTY_WORKFLOW_FOLDERS,
+  isWorkflowConstantInputKind,
   isWorkflowStepKind,
   nodeAgentId,
   type OpenBotDesktopApi,
@@ -17,6 +18,7 @@ import {
   type WorkflowBuilderSession,
   type WorkflowConcurrency,
   type WorkflowDetail,
+  type WorkflowEdge,
   type WorkflowFoldersSnapshot,
   type WorkflowGitHubCatalog,
   type WorkflowGitHubDelivery,
@@ -37,6 +39,7 @@ import {
   type WorkflowTriggerState,
   type WorkflowVersion,
   workflowCatalogProvider,
+  workflowConstantsStart,
   workflowFixedCatalogModel,
   workflowGitHubTriggerRepositories,
   workflowGraphFormat,
@@ -377,8 +380,23 @@ export function mockWorkflows(
       .flatMap((edge) => {
         const source = latest.get(edge.from);
         const active = source?.status === "done" && (source.branch === null || edge.branch === source.branch);
-        return active ? [source.output ?? ""] : [];
+        return active ? [{ from: edge.from, text: source.output ?? "" }] : [];
       });
+  const inputsStart = (
+    graph: WorkflowGraph,
+    before: readonly WorkflowEdge[],
+    inputs: ReturnType<typeof inputsOf>,
+    latest: ReadonlyMap<string, WorkflowStep>,
+  ) => {
+    const constants = new Set(
+      graph.nodes.filter((node) => isWorkflowConstantInputKind(node.kind)).map((node) => node.id),
+    );
+    if (inputs.some((input) => !constants.has(input.from))) return true;
+    const inputsBefore = new Map(
+      graph.nodes.map((node) => [node.id, graph.edges.filter((edge) => edge.to === node.id)] as const),
+    );
+    return inputs.length > 0 && workflowConstantsStart(before, inputsBefore, (id) => latest.get(id));
+  };
   const advance = (runId: string) => {
     const entry = runs.get(runId);
     if (!entry) return;
@@ -399,7 +417,7 @@ export function mockWorkflows(
         )
           continue;
         const inputs = inputsOf(graph, node.id, latest);
-        if (before.length > 0 && inputs.length === 0) {
+        if (before.length > 0 && !inputsStart(graph, before, inputs, latest)) {
           if (!current) {
             const skipped = addStep(run.workflowId, runId, node, "", recordOf(graph, node, latest));
             clearTimeout(timers.get(skipped.id));
@@ -408,7 +426,13 @@ export function mockWorkflows(
           }
           continue;
         }
-        addStep(run.workflowId, runId, node, inputs.join("\n\n"), recordOf(graph, node, latest));
+        addStep(
+          run.workflowId,
+          runId,
+          node,
+          inputs.map((input) => input.text).join("\n\n"),
+          recordOf(graph, node, latest),
+        );
         started = true;
       }
       if (!started) break;

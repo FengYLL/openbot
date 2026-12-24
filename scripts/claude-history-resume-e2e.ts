@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, renameSync, truncateSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { DatabaseSync } from "node:sqlite";
 import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
 import { claudeHistoryReader } from "../src/backend/claude-history";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import type { ProviderHistoryFragment } from "../src/backend/provider-history";
 import { importProviderHistory } from "../src/backend/provider-history-import";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-history-resume-e2e");
@@ -24,37 +26,40 @@ interface Start {
   ms: number;
 }
 
-const report: { turns: number; starts: Start[]; passed: boolean; error?: string } = {
+const report: { turns: number; starts: Start[]; savedIndexCases: string[]; passed: boolean; error?: string } = {
   turns: TURNS,
   starts: [],
+  savedIndexCases: [],
   passed: false,
 };
 
 interface TranscriptRecord {
-  type: "user" | "assistant";
+  type: "user" | "assistant" | "system";
   uuid: string;
-  message: { role: "user" | "assistant"; content: unknown; [field: string]: unknown };
+  message?: { role: "user" | "assistant"; content: unknown; [field: string]: unknown };
+  [field: string]: unknown;
 }
 
 let parent: string | null = null;
 let clock = Date.parse("2026-11-01T08:00:00.000Z");
 
+function transcriptLine(record: TranscriptRecord): string {
+  clock += 1000;
+  const line = JSON.stringify({
+    parentUuid: parent,
+    isSidechain: false,
+    sessionId: SESSION,
+    cwd: "/tmp/resume-project",
+    timestamp: new Date(clock).toISOString(),
+    ...record,
+  });
+  if (record.isSidechain !== true) parent = record.uuid;
+  return line;
+}
+
 function turns(prefix: string, count: number): string {
   const lines: string[] = [];
-  const push = (record: TranscriptRecord) => {
-    clock += 1000;
-    lines.push(
-      JSON.stringify({
-        parentUuid: parent,
-        isSidechain: false,
-        sessionId: SESSION,
-        cwd: "/tmp/resume-project",
-        timestamp: new Date(clock).toISOString(),
-        ...record,
-      }),
-    );
-    parent = record.uuid;
-  };
+  const push = (record: TranscriptRecord) => lines.push(transcriptLine(record));
   for (let index = 0; index < count; index += 1) {
     const turn = `${prefix}${index}`;
     push({ type: "user", uuid: `u-${turn}`, message: { role: "user", content: `Prompt ${turn}` } });
@@ -176,15 +181,150 @@ async function run(): Promise<void> {
     const rewritten = await start("rewritten transcript");
     assert.equal(rewritten.sentTurns, 3, "a rewritten transcript sends all of its turns");
     assert.ok(answers().includes("Answer rewritten2"), "the rewritten turns import");
-    report.passed = true;
   } finally {
     database.close();
     await rm(root, { recursive: true, force: true });
   }
 }
 
+async function checkSavedIndex(): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), "openbot-claude-history-index-"));
+  const projectDirectory = join(root, "claude", "projects", PROJECT);
+  mkdirSync(projectDirectory, { recursive: true });
+  const transcript = join(projectDirectory, `${SESSION}.jsonl`);
+  const savedIndex = join(root, "saved");
+  const savedIndexFile = join(savedIndex, "openbot-claude-history", `${SESSION}.sqlite`);
+  let freshIndexes = 0;
+  const read = async (indexDirectory: string, items: "none" | "full", signal?: AbortSignal) => {
+    const fragments: ProviderHistoryFragment[] = [];
+    await Effect.runPromise(
+      claudeHistoryReader({ configDirectory: join(root, "claude"), projectDirectoryName: PROJECT, indexDirectory })(
+        { threadId: SESSION, items },
+        (fragment) =>
+          Effect.sync(() => {
+            fragments.push(fragment);
+            return true;
+          }),
+      ),
+      signal ? { signal } : undefined,
+    );
+    return fragments;
+  };
+  const readFresh = (items: "none" | "full") => {
+    freshIndexes += 1;
+    return read(join(root, `fresh-${freshIndexes}`), items);
+  };
+  const matchesFreshIndex = async (label: string) => {
+    for (const items of ["full", "none", "full"] as const) {
+      assert.deepEqual(await read(savedIndex, items), await readFresh(items), `${label}: ${items}`);
+    }
+    const together = await Promise.all([read(savedIndex, "none"), read(savedIndex, "full"), read(savedIndex, "full")]);
+    const full = await readFresh("full");
+    assert.deepEqual(together, [await readFresh("none"), full, full], `${label}: reads at the same time`);
+    assert.deepEqual(await read(savedIndex, "full"), full, `${label}: full read`);
+    const before = readFileSync(savedIndexFile);
+    assert.deepEqual(await read(savedIndex, "full"), full, `${label}: unchanged`);
+    assert.ok(
+      before.equals(readFileSync(savedIndexFile)),
+      `${label}: an unchanged transcript does not write the index`,
+    );
+    report.savedIndexCases.push(label);
+  };
+  const editSavedIndex = (sql: string) => {
+    const index = new DatabaseSync(savedIndexFile);
+    try {
+      index.exec(sql);
+    } finally {
+      index.close();
+    }
+  };
+  try {
+    parent = null;
+    writeFileSync(transcript, turns("s", 20));
+    await matchesFreshIndex("first read");
+
+    appendFileSync(transcript, turns("added", 2));
+    await matchesFreshIndex("appended turns");
+
+    appendFileSync(
+      transcript,
+      `${transcriptLine({ type: "user", uuid: "u-open", message: { role: "user", content: "Prompt open" } })}\n`,
+    );
+    await matchesFreshIndex("turn that is not complete");
+
+    const answer = transcriptLine({
+      type: "assistant",
+      uuid: "a-open",
+      message: { role: "assistant", content: [{ type: "text", text: "Answer open" }], stop_reason: "end_turn" },
+    });
+    appendFileSync(transcript, answer.slice(0, 40));
+    await matchesFreshIndex("line that is not complete");
+    appendFileSync(transcript, `${answer.slice(40)}\n`);
+    await matchesFreshIndex("completed line and turn");
+
+    appendFileSync(
+      transcript,
+      `${transcriptLine({
+        type: "assistant",
+        uuid: "a-side",
+        isSidechain: true,
+        message: { role: "assistant", content: [{ type: "text", text: "Side answer" }], stop_reason: "end_turn" },
+      })}\n`,
+    );
+    await matchesFreshIndex("sidechain");
+
+    parent = "a-s10-final";
+    appendFileSync(transcript, turns("branch", 1));
+    await matchesFreshIndex("new branch");
+
+    const kept = parent;
+    parent = null;
+    appendFileSync(
+      transcript,
+      `${transcriptLine({
+        type: "system",
+        uuid: "boundary",
+        subtype: "compact_boundary",
+        compactMetadata: { preservedMessages: { anchorUuid: "boundary", uuids: [kept] } },
+      })}\n${turns("compacted", 2)}`,
+    );
+    await matchesFreshIndex("compaction");
+
+    const metadataOnly = await readFresh("none");
+    for (let steps = 0; steps < 60; steps += 3) {
+      const controller = new AbortController();
+      const stopped = read(savedIndex, steps % 2 ? "full" : "none", controller.signal).catch(() => undefined);
+      for (let step = 0; step < steps; step += 1) await new Promise<void>((next) => setImmediate(next));
+      controller.abort();
+      await stopped;
+      assert.deepEqual(await read(savedIndex, "none"), metadataOnly, `aborted after ${steps} steps`);
+    }
+    await matchesFreshIndex("aborted reads");
+
+    editSavedIndex(
+      "UPDATE history_meta SET value = value WHERE key = 'size'; DELETE FROM selected; UPDATE turn_metadata SET final_answer_uuid = NULL;",
+    );
+    await matchesFreshIndex("index that an older release wrote after this one");
+
+    editSavedIndex("DROP TRIGGER derived_key_cleared; DELETE FROM history_meta WHERE key = 'derived_key';");
+    await matchesFreshIndex("index of an older release");
+
+    truncateSync(transcript, Math.floor(readFileSync(transcript).length / 2));
+    await matchesFreshIndex("truncated transcript");
+
+    parent = null;
+    writeFileSync(`${transcript}.new`, turns("replaced", 4));
+    renameSync(`${transcript}.new`, transcript);
+    await matchesFreshIndex("replaced transcript");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
 try {
   await run();
+  await checkSavedIndex();
+  report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
@@ -196,5 +336,6 @@ try {
       `${entry.label}: ${entry.sentTurns} turns sent, ${entry.chatMessages} answers, ${entry.ms} ms\n`,
     );
   }
+  process.stdout.write(`saved index equals a new index: ${report.savedIndexCases.join(", ")}\n`);
   process.stdout.write(report.passed ? "PASS\n" : `FAIL: ${report.error ?? "unknown"}\n`);
 }

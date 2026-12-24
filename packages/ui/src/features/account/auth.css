@@ -89,18 +89,6 @@
   text-align: start;
 }
 
-.account-login-hint {
-  margin: 0;
-  color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-sm);
-  line-height: 17px;
-  text-align: start;
-}
-
-[data-auth-panel="code"] > .account-login-hint {
-  text-align: center;
-}
-
 .account-login-human-check {
   display: flex;
   flex-direction: column;
@@ -114,14 +102,6 @@
   border: 0;
   color-scheme: normal;
   background: transparent;
-}
-
-.account-login-suggestion {
-  align-self: start;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .account-login > .account-login-error {
@@ -139,8 +119,7 @@
   font-size: var(--openbot-text-md);
 }
 
-.account-login-spinner,
-.account-login-button-spinner {
+.account-login-spinner {
   width: 14px;
   height: 14px;
   flex: 0 0 auto;
@@ -148,11 +127,6 @@
   border-top-color: currentColor;
   border-radius: var(--openbot-radius-pill);
   animation: account-login-spin 900ms linear infinite;
-}
-
-.account-login-button-spinner {
-  width: 13px;
-  height: 13px;
 }
 
 .account-login-primary {
@@ -211,17 +185,6 @@
   vertical-align: -2px;
 }
 
-.account-login-email-field {
-  display: grid;
-  grid-template-rows: auto 0px;
-  transition: grid-template-rows var(--openbot-duration-fast) ease-out var(--revert-dur, 280ms);
-}
-
-.account-login-email-field.is-error {
-  grid-template-rows: auto 24px;
-  transition: grid-template-rows var(--openbot-duration-fast) ease-out;
-}
-
 .account-login-form input:not(.otp-input-native) {
   width: 100%;
   height: 44px;
@@ -251,23 +214,6 @@
   color: var(--openbot-text-placeholder);
 }
 
-.account-login-field-error {
-  align-self: start;
-  height: 16px;
-  overflow: hidden;
-  margin: 8px 0 0;
-  color: var(--openbot-danger);
-  font-size: var(--openbot-text-sm);
-  line-height: 16px;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.account-login-form input:not(.otp-input-native).t-input.is-error {
-  border-color: var(--openbot-danger);
-}
-
 .account-login-primary:disabled,
 .account-login-primary[aria-disabled="true"],
 .account-login-code-action:disabled,
@@ -287,52 +233,6 @@
 
 .account-login-code-action {
   width: auto;
-}
-
-.account-login-code-action-change {
-  justify-content: flex-start;
-}
-
-.account-login-code-action-resend {
-  justify-content: flex-end;
-}
-
-.account-login-language {
-  position: absolute;
-  top: var(--openbot-space-4);
-  inset-inline-end: var(--openbot-space-6);
-  width: auto;
-  color: var(--openbot-text-muted);
-  -webkit-app-region: no-drag;
-}
-
-.account-login-page-footer {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: var(--openbot-space-4);
-  align-items: center;
-  margin-top: var(--openbot-space-6);
-  -webkit-app-region: no-drag;
-}
-
-.account-login-page-footer:not([data-shown]) {
-  visibility: hidden;
-}
-
-.account-login-page-footer-start {
-  display: flex;
-  min-width: 0;
-}
-
-.account-login-legal {
-  display: grid;
-  gap: 2px;
-  justify-items: center;
-}
-
-.account-login-legal .account-login-local-data {
-  margin: 0;
 }
 
 .account-login-quiet {
@@ -454,15 +354,6 @@
   .account-login-quiet[data-has-code] {
     animation: none;
   }
-}
-
-.account-login-development-code {
-  margin: 0;
-  color: var(--openbot-warning);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--openbot-text-sm);
-  line-height: 16px;
-  text-align: start;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1355,93 +1246,16 @@
     animation: setup-enter var(--openbot-duration-overlay) cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
-  .account-login[data-transition="forward"] .account-login-title,
-  .account-login[data-transition="forward"] .account-login-description {
-    animation: account-login-copy-forward var(--openbot-duration-overlay) var(--openbot-ease-out) both;
-  }
-
-  .account-login[data-transition="back"] .account-login-title,
-  .account-login[data-transition="back"] .account-login-description {
-    animation: account-login-copy-back var(--openbot-duration-overlay) var(--openbot-ease-out) both;
-  }
-
-  .account-login[data-transition] .account-login-description {
-    animation-delay: 18ms;
-  }
-
-  .account-login[data-transition="forward"]
-    .account-login-form:is([data-auth-panel="code"], [data-auth-panel="company"]) {
-    animation: account-login-panel-forward var(--openbot-duration-overlay) 32ms var(--openbot-ease-out) both;
-  }
-
-  .account-login[data-transition="back"] .account-login-form[data-auth-panel="email"] {
-    animation: account-login-panel-back var(--openbot-duration-overlay) 32ms var(--openbot-ease-out) both;
-  }
-
-  .account-login:dir(rtl)[data-transition="forward"] :is(.account-login-title, .account-login-description) {
-    animation-name: account-login-copy-back;
-  }
-
-  .account-login:dir(rtl)[data-transition="back"] :is(.account-login-title, .account-login-description) {
-    animation-name: account-login-copy-forward;
-  }
-
-  .account-login:dir(rtl)[data-transition="forward"] .account-login-form[data-auth-panel="code"] {
-    animation-name: account-login-panel-back;
-  }
-
-  .account-login:dir(rtl)[data-transition="back"] .account-login-form[data-auth-panel="email"] {
-    animation-name: account-login-panel-forward;
-  }
-
   @keyframes setup-enter {
     from {
       opacity: 0;
       transform: translateY(6px);
     }
   }
-
-  @keyframes account-login-copy-forward {
-    from {
-      filter: blur(4px);
-      opacity: 0;
-      transform: translateX(10px);
-    }
-  }
-
-  @keyframes account-login-copy-back {
-    from {
-      filter: blur(4px);
-      opacity: 0;
-      transform: translateX(-10px);
-    }
-  }
-
-  @keyframes account-login-panel-forward {
-    from {
-      filter: blur(6px);
-      opacity: 0;
-      transform: translateX(16px) scale(0.985);
-    }
-  }
-
-  @keyframes account-login-panel-back {
-    from {
-      filter: blur(6px);
-      opacity: 0;
-      transform: translateX(-16px) scale(0.985);
-    }
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .account-login-spinner {
-    animation: none;
-  }
-
-  .account-login[data-transition] .account-login-title,
-  .account-login[data-transition] .account-login-description,
-  .account-login[data-transition] .account-login-form[data-auth-panel] {
     animation: none;
   }
 }
@@ -1649,12 +1463,7 @@ body,
   color: var(--openbot-success);
 }
 
-.account-login-development-code,
 .provider-picker-status-sign-in-required i,
 .provider-picker-status-outdated i {
   color: var(--openbot-warning);
-}
-
-.account-login-code-action-change > svg[class~="openbot-icon-arrow-left"]:dir(rtl) {
-  transform: scaleX(-1);
 }

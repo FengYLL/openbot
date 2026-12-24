@@ -8,6 +8,8 @@ import type { HostProviderSettings } from "../settings/ProviderSettingsSection";
 import { providerKeyApi } from "../settings/provider-key-api";
 import type { SetupProviderProps } from "./SetupProviderPicker";
 
+const localProviderKeyApi = { ...providerKeyApi, readsClaudeKey: true };
+
 export function useSetupProviderProps(local: () => boolean = () => true): SetupProviderProps {
   const { agentStatus } = useAgents();
   const providers = useProviders();
@@ -49,13 +51,16 @@ export function useSetupProviderProps(local: () => boolean = () => true): SetupP
       return guides() ? providers.connectProvider : undefined;
     },
     get providerKeys() {
-      return downloads() ? providerKeyApi : undefined;
+      return downloads() ? localProviderKeyApi : undefined;
     },
     get connection() {
       return local() ? providers.connection : undefined;
     },
     get onRefreshProviders() {
       return guides() ? providers.refreshAgentProviders : undefined;
+    },
+    get onRecheckProviders() {
+      return local() ? providers.refreshAgentProviders : undefined;
     },
     get customProviders() {
       return local() ? endpoints.customProviders() : undefined;

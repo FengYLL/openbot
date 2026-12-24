@@ -1,22 +1,27 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
 import { AcpAgentClient } from "../src/backend/acp-client";
 import {
   type AcpCustomEndpoint,
   type AcpFlavor,
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
+  DEVIN_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
   HERMES_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
+import { RATE_LIMIT_RETRY_METHOD } from "../src/backend/agent/usage-limit-gate";
 import { type AgentClient, ProviderSessionBusyError } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { acceptsConnections } from "../src/backend/network-address";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type TurnResult } from "./provider-fakes/host";
 
@@ -28,6 +33,8 @@ const FIRST_UPDATE_MS = 1_000;
 const RETRY_STALL_MS = 4_000;
 const RETRY_MS = RETRY_STALL_MS * 1.1;
 const RATE_RETRY_MS = RETRY_STALL_MS * 0.75;
+const LONG_HEADER_QUIET_MS = STALL_MS * 1.8;
+const ENDPOINT_CHECK_MS = STALL_MS / 2;
 
 interface LogEntry {
   event: string;
@@ -42,12 +49,23 @@ interface Report {
   answerAfterCancel?: { status: string | null; reply: string; error: string | null };
   confirmedCancel?: { status: string | null; error: string | null; elapsedMs: number };
   toolAfterCancel?: { status: string | null; error: string | null };
+  hermesStallNotice?: { notice: string; status: string | null; reply: string; error: string | null }[];
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
+  rateLimitWait?: { status: string | null; reply: string; elapsedMs: number };
   vibeRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   endpointStall?: { status: string | null; error: string | null };
+  unreachableEndpoint?: { status: string | null; error: string | null; cause: string | null; elapsedMs: number };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
+  longHeaderModels?: {
+    modelId: string;
+    quietStatus: string | null;
+    quietCancels: number;
+    hangStatus: string | null;
+    hangError: string | null;
+    hangElapsedMs: number;
+  }[];
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
   grokCompaction?: {
     slowStatus: string | null;
@@ -60,6 +78,12 @@ interface Report {
   };
   tool?: { status: string | null; elapsedMs: number };
   openTool?: { longToolStatus: string | null; hangStatus: string | null; error: string | null; elapsedMs: number };
+  openCommand?: {
+    completed: Record<string, { status: string | null; elapsedMs: number }>;
+    ended: Record<string, { status: string | null; elapsedMs: number }>;
+    stopStatus: string | null;
+    stoppedAfterMs: number;
+  };
   stop?: { status: string | null; elapsedMs: number; next: string | null };
   stream?: { deltaBeforeCompletion: boolean; reply: string };
   antigravity?: { stalled: boolean; stopStatus: string | null };
@@ -74,6 +98,10 @@ interface Report {
     elapsedMs: number;
   };
   antigravityLogged?: { status: string | null; error: string | null; elapsedMs: number };
+  antigravityLoggedForbidden?: {
+    status: string | null;
+    errors: { causeCode: unknown; httpStatus: unknown }[];
+  };
   lostPrompt?: { status: string | null; reply: string; prompts: number; cancels: number; resumes: number };
   lostTwice?: {
     status: string | null;
@@ -85,6 +113,7 @@ interface Report {
   quiet?: { status: string | null; reply: string; prompts: number };
   noLoad?: { stopStatus: string | null; next: string | null; sessionsOpened: number; loads: number };
   silentNew?: { error: string; elapsedMs: number };
+  silentWithoutWork?: Record<"hermesSilent" | "hermesRetrying" | "hermesAnswered" | "otherAgentSilent", StallError>;
   heldSession?: Record<string, ActiveSessionReport>;
   closedHeldSession?: ActiveSessionReport;
   failure?: string;
@@ -93,6 +122,7 @@ interface Report {
 interface ActiveSessionReport {
   stalledStatus: string | null;
   busyWhileOpen?: boolean;
+  historyBusy?: boolean;
   nextStatus: string | null;
   nextReply: string;
   refusedRestores: number;
@@ -103,6 +133,7 @@ interface ActiveSessionReport {
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-turn-stall-e2e-"));
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
+const openServers = new Set<Server>();
 
 async function open(
   provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral" | "hermes",
@@ -114,6 +145,7 @@ async function open(
   turnStallMs: number | null = STALL_MS,
   argv: readonly string[] = ["acp"],
   requestTimeoutMs = 20_000,
+  endpointCheckMs?: number,
 ): Promise<AgentClient> {
   const executable = join(root, provider, "bin", provider);
   await installFakeAgent(executable, "stall", {
@@ -131,10 +163,27 @@ async function open(
     ...(turnStallMs !== null ? { turnStallMs } : {}),
     ...(customEndpoint ? { customEndpoint } : {}),
     ...(firstUpdateMs ? { firstUpdateMs } : {}),
+    ...(endpointCheckMs ? { endpointCheckMs } : {}),
   });
   clients.push(client);
   client.start();
   return client;
+}
+
+async function listeningServer(): Promise<{ server: Server; url: string }> {
+  const server = createServer(() => {});
+  openServers.add(server);
+  await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object", "The test endpoint listens on a port.");
+  return { server, url: `http://127.0.0.1:${address.port}/v1` };
+}
+
+async function closedEndpointUrl(): Promise<string> {
+  const { server, url } = await listeningServer();
+  await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  openServers.delete(server);
+  return url;
 }
 
 async function openStrict(name: string, env: Readonly<Record<string, string>>): Promise<AgentClient> {
@@ -153,6 +202,48 @@ async function openStrict(name: string, env: Readonly<Record<string, string>>): 
   clients.push(client);
   client.start();
   return client;
+}
+
+interface StallError {
+  status: string | null;
+  causeCode: string | null;
+  silentWithoutWork: boolean;
+}
+
+async function openCustom(command: string): Promise<AgentClient> {
+  const executable = join(root, `custom-${command}`, "bin", command);
+  await installFakeAgent(executable, "stall", { FAKE_LOG: join(root, `custom-${command}.jsonl`) });
+  const client = new AcpAgentClient({ executable, version: "", source: "system" }, 20_000, {
+    provider: "acp",
+    flavor: customAgentFlavor(executable),
+    label: command,
+    allowNoModels: true,
+    argv: ["acp"],
+    env: {},
+    signInMessage: "Sign in to the fake agent.",
+    turnStallMs: STALL_MS,
+  });
+  clients.push(client);
+  client.start();
+  return client;
+}
+
+async function stallError(client: AgentClient, thread: string, text: string): Promise<StallError> {
+  const errors: Omit<StallError, "status">[] = [];
+  const listen = ({ method, params }: AppServerNotification) => {
+    if (method !== "error" || !isRecord(params) || getString(params, "threadId") !== thread) return;
+    errors.push({
+      causeCode: getString(params, "causeCode") ?? null,
+      silentWithoutWork: params.silentWithoutWork === true,
+    });
+  };
+  client.on("notification", listen);
+  try {
+    const turn = await runTurn(client, thread, { text, timeoutMs: STALL_MS * 10 });
+    return { status: turn.status, ...(errors[0] ?? { causeCode: null, silentWithoutWork: false }) };
+  } finally {
+    client.off("notification", listen);
+  }
 }
 
 async function activeSessionReport(
@@ -255,6 +346,21 @@ try {
     "A stalled turn with only a tool update after the cancel names the stall.",
   );
 
+  const hermes = await open("hermes", HERMES_ACP_FLAVOR, join(root, "hermes.jsonl"));
+  report.hermesStallNotice = [];
+  for (const notice of ["notice-after-cancel", "translated-notice-after-cancel", "retry-notice-after-cancel"]) {
+    const hermesThread = await startThread(hermes, { cwd: workspace });
+    const noticed = await runTurn(hermes, hermesThread, { text: notice, timeoutMs: STALL_MS * 10 });
+    report.hermesStallNotice.push({ notice, status: noticed.status, reply: noticed.reply, error: noticed.error });
+    assert.equal(noticed.status, "failed", "A Hermes stop notice after a stall cancel does not complete the turn.");
+    assert.equal(noticed.reply, "", "A Hermes stop notice after a stall cancel is not shown as the answer.");
+    assert.equal(
+      noticed.error,
+      sourceText("error.agent.turnStalled", { provider: "Hermes" }),
+      "A Hermes stop notice after a stall cancel leaves only the stall message.",
+    );
+  }
+
   const retrying = await open(
     "opencode",
     OPENCODE_ACP_FLAVOR,
@@ -288,7 +394,10 @@ try {
 
   const rateThread = await startThread(retrying, { cwd: workspace });
   const rateProgress: string[] = [];
+  const rateSignals: (string | null)[] = [];
   const noteRateProgress = (notification: AppServerNotification) => {
+    if (notification.method === RATE_LIMIT_RETRY_METHOD && getString(notification.params, "threadId") === rateThread)
+      rateSignals.push(getString(notification.params, "message"));
     if (notification.method !== "openbot/turn-progress" || getString(notification.params, "threadId") !== rateThread)
       return;
     const detail = getString(notification.params, "detail");
@@ -315,6 +424,13 @@ try {
     ],
     "Each rate limit retry shows its status, and the answer after it shows the recovery.",
   );
+  assert.deepEqual(
+    rateSignals,
+    Array.from({ length: 3 }, () =>
+      sourceText("error.provider.opencodeRateLimited", { detail: "Rate limit exceeded" }),
+    ),
+    "Each rate limit retry asks for a backup model.",
+  );
   assert.equal(rateLimited.value.status, "completed", "Rate limit retries keep the turn open.");
   assert.equal(rateLimited.value.reply, "ok", "The answer after the rate limit retries is the turn's answer.");
   assert.ok(
@@ -322,6 +438,24 @@ try {
     "The turn went on after the first retry's limit.",
   );
 
+  const rateWait = await timed(() =>
+    runTurn(retrying, rateThread, { text: "retry-rate-limit-wait", timeoutMs: RETRY_STALL_MS * 10 }),
+  );
+  report.rateLimitWait = { status: rateWait.value.status, reply: rateWait.value.reply, elapsedMs: rateWait.elapsedMs };
+  assert.equal(rateWait.value.status, "completed", "A rate limit wait over the stall limit keeps the turn open.");
+  assert.equal(rateWait.value.reply, "ok", "The answer after the rate limit wait is the turn's answer.");
+  assert.ok(
+    rateWait.elapsedMs > RETRY_STALL_MS * 1.2 * 2,
+    "The announced wait was longer than the stall limit and the time to stop after it.",
+  );
+
+  for (const devinFlavor of [DEVIN_ACP_FLAVOR, customAgentFlavor("devin")]) {
+    assert.equal(
+      devinFlavor.turnStallMs,
+      12 * 60_000,
+      "Devin waits 12 minutes for a model that thinks or writes a long step without updates.",
+    );
+  }
   assert.ok(
     (MISTRAL_ACP_FLAVOR.turnStallMs ?? 0) > 12 * 60_000,
     "Mistral waits longer than Vibe's own 12 minutes for a first answer.",
@@ -374,12 +508,64 @@ try {
     "A stall on a custom endpoint names the endpoint.",
   );
 
+  const closedUrl = await closedEndpointUrl();
+  const unreachable = await open(
+    "opencode",
+    OPENCODE_ACP_FLAVOR,
+    join(root, "unreachable-endpoint.jsonl"),
+    {},
+    () => ({
+      name: "My Lab",
+      hasCredentials: false,
+      stallMs: STALL_MS * 10,
+      answers: acceptsConnections(closedUrl, 1_000),
+    }),
+    undefined,
+    STALL_MS,
+    ["acp"],
+    undefined,
+    ENDPOINT_CHECK_MS,
+  );
+  let unreachableCause: string | null = null;
+  unreachable.on("notification", ({ method, params }: AppServerNotification) => {
+    if (method === "error") unreachableCause = getString(params, "causeCode") ?? null;
+  });
+  const unreachableThread = await startThread(unreachable, { cwd: workspace });
+  const unreachableTurn = await timed(() =>
+    runTurn(unreachable, unreachableThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
+  );
+  report.unreachableEndpoint = {
+    status: unreachableTurn.value.status,
+    error: unreachableTurn.value.error,
+    cause: unreachableCause,
+    elapsedMs: unreachableTurn.elapsedMs,
+  };
+  assert.equal(unreachableTurn.value.status, "failed", "A turn to an endpoint that cannot be reached fails.");
+  assert.equal(
+    unreachableTurn.value.error,
+    sourceText("error.agent.endpointUnreachable", { provider: "My Lab" }),
+    "The error says that the endpoint cannot be reached and names it.",
+  );
+  assert.equal(unreachableCause, "network", "A backup model can take the turn, as for each connection failure.");
+  assert.ok(unreachableTurn.elapsedMs < STALL_MS * 10, "The turn ended before the endpoint's silence limit.");
+
+  const reachable = await listeningServer();
   const slow = await open(
     "opencode",
     OPENCODE_ACP_FLAVOR,
     join(root, "slow-endpoint.jsonl"),
     { FAKE_QUIET_MS: String(STALL_MS * 2) },
-    () => ({ name: "My Lab", hasCredentials: false, stallMs: STALL_MS * 10 }),
+    () => ({
+      name: "My Lab",
+      hasCredentials: false,
+      stallMs: STALL_MS * 10,
+      answers: acceptsConnections(reachable.url, 1_000),
+    }),
+    undefined,
+    STALL_MS,
+    ["acp"],
+    undefined,
+    ENDPOINT_CHECK_MS,
   );
   const slowThread = await startThread(slow, { cwd: workspace });
   const slowTurn = await timed(() => runTurn(slow, slowThread, { text: "quiet", timeoutMs: STALL_MS * 10 }));
@@ -391,6 +577,39 @@ try {
   const hermesLimit = HERMES_ACP_FLAVOR.turnStallMs;
   assert.ok(hermesLimit && hermesLimit > 10 * 60_000, "Hermes can finish ten minutes of silent compression.");
   assert.equal(customAgentFlavor("hermes").turnStallMs, hermesLimit, "A custom Hermes agent has the same limit.");
+
+  report.longHeaderModels = [];
+  for (const modelId of ["opencode-go/deepseek-v4.1-flash", "openrouter/google/gemini-4-argon/high"]) {
+    const longLog = join(root, `long-header-${report.longHeaderModels.length}.jsonl`);
+    const longClient = await open("opencode", OPENCODE_ACP_FLAVOR, longLog, {
+      FAKE_MODEL_ID: modelId,
+      FAKE_QUIET_MS: String(LONG_HEADER_QUIET_MS),
+    });
+    const longThread = await startThread(longClient, { cwd: workspace });
+    const quiet = await runTurn(longClient, longThread, { text: "quiet", timeoutMs: STALL_MS * 10 });
+    const cancels = (await readJsonl<LogEntry>(longLog)).filter((entry) => entry.event === "cancel").length;
+    const hung = await timed(() =>
+      runTurn(longClient, longThread, { text: "confirm-cancel", timeoutMs: STALL_MS * 10 }),
+    );
+    report.longHeaderModels.push({
+      modelId,
+      quietStatus: quiet.status,
+      quietCancels: cancels,
+      hangStatus: hung.value.status,
+      hangError: hung.value.error,
+      hangElapsedMs: hung.elapsedMs,
+    });
+    assert.equal(quiet.status, "completed", `A ${modelId} turn is not ended at the plain limit.`);
+    assert.equal(cancels, 0, `OpenBot does not cancel a ${modelId} turn that is silent past the plain limit.`);
+    assert.equal(hung.value.status, "failed", `A silent ${modelId} turn still fails.`);
+    assert.equal(
+      hung.value.error,
+      sourceText("error.agent.turnStalled", { provider: "OpenCode" }),
+      `A silent ${modelId} turn names the stall.`,
+    );
+    assert.ok(hung.elapsedMs >= STALL_MS * 2 * 1.2, `A silent ${modelId} turn gets OpenCode's long header wait.`);
+  }
+
   const slowFlavor = await open(
     "hermes",
     { ...HERMES_ACP_FLAVOR, turnStallMs: STALL_MS * 3 },
@@ -490,6 +709,43 @@ try {
   );
   assert.ok(openTool.elapsedMs >= TOOL_MS * 2, "The open tool call was ended at the open tool limit, not before.");
   assert.ok(openTool.elapsedMs < TOOL_MS * 6, "The open tool call did not hold the turn much past its limit.");
+
+  const commandLog = join(root, "opencode-open-command.jsonl");
+  const commandClient = await open("opencode", { ...OPENCODE_ACP_FLAVOR, openToolStallMs: STALL_MS }, commandLog);
+  const openCommandTurn = async (text: string) => {
+    const turn = await timed(async () =>
+      runTurn(commandClient, await startThread(commandClient, { cwd: workspace }), { text, timeoutMs: TOOL_MS * 10 }),
+    );
+    return [text, { status: turn.value.status, elapsedMs: turn.elapsedMs }] as const;
+  };
+  const stopOpenCommand = async () => {
+    const commandThread = await startThread(commandClient, { cwd: workspace });
+    const running = timed(() =>
+      runTurn(commandClient, commandThread, { text: "open-steps:command", timeoutMs: TOOL_MS * 10 }),
+    );
+    await new Promise((settle) => setTimeout(settle, TOOL_MS));
+    await runCauseEffect(commandClient.request("turn/interrupt", { threadId: commandThread }, (value) => value));
+    return running;
+  };
+  const [completedCommands, endedSteps, stoppedCommand] = await Promise.all([
+    Promise.all(["tool", "code-command"].map(openCommandTurn)),
+    Promise.all(["open-steps:unstarted-command", "open-steps:code-app", "open-steps:command+app"].map(openCommandTurn)),
+    stopOpenCommand(),
+  ]);
+  report.openCommand = {
+    completed: Object.fromEntries(completedCommands),
+    ended: Object.fromEntries(endedSteps),
+    stopStatus: stoppedCommand.value.status,
+    stoppedAfterMs: stoppedCommand.elapsedMs,
+  };
+  for (const [name, turn] of completedCommands) {
+    assert.equal(turn.status, "completed", `A command that runs past the open tool limit completes (${name}).`);
+    assert.ok(turn.elapsedMs >= TOOL_MS, `The command ran for its whole time (${name}).`);
+  }
+  for (const [name, turn] of endedSteps)
+    assert.equal(turn.status, "failed", `A step that is not a running command keeps the open tool limit (${name}).`);
+  assert.equal(stoppedCommand.value.status, "interrupted", "Stop ends a command that hangs.");
+  assert.ok(stoppedCommand.elapsedMs >= TOOL_MS, "Only Stop ended the command that hangs.");
 
   const stopThread = await startThread(client, { cwd: workspace });
   const stopping = timed(() => runTurn(client, stopThread, { text: "hang", timeoutMs: 30_000 }));
@@ -676,6 +932,34 @@ try {
     "The turn shows its own error from the agy log, not a generic stall or the error of another session.",
   );
 
+  const antigravityHarness = ANTIGRAVITY_ACP_FLAVOR.sdkHarness;
+  assert.ok(antigravityHarness, "Antigravity has an SDK harness.");
+  const forbiddenFlavor: AcpFlavor = {
+    ...silentFlavor,
+    sdkHarness: {
+      ...antigravityHarness,
+      silentFailure: () =>
+        "agent executor error: HTTP 403 Forbidden: Your client does not have permission to get URL /v1beta/models/e2e from this server.",
+    },
+  };
+  const forbidden = await open("antigravity", forbiddenFlavor, join(root, "antigravity-forbidden.jsonl"));
+  const forbiddenThread = await startThread(forbidden, { cwd: workspace });
+  const forbiddenErrors: { causeCode: unknown; httpStatus: unknown }[] = [];
+  forbidden.on("notification", (notification: AppServerNotification) => {
+    if (notification.method === "error" && isRecord(notification.params))
+      forbiddenErrors.push({ causeCode: notification.params.causeCode, httpStatus: notification.params.httpStatus });
+  });
+  const forbiddenTurn = await runTurn(forbidden, forbiddenThread, { text: "hang", timeoutMs: STALL_MS * 20 });
+  report.antigravityLoggedForbidden = {
+    status: forbiddenTurn.status,
+    errors: forbiddenErrors,
+  };
+  assert.deepEqual(
+    report.antigravityLoggedForbidden,
+    { status: "failed", errors: [{ causeCode: "permission", httpStatus: 403 }] },
+    "A silent prompt with a logged 403 tells the failover check that the provider refused the request.",
+  );
+
   const firstLog = join(root, "antigravity-first.jsonl");
   const first = await open(
     "antigravity",
@@ -805,8 +1089,38 @@ try {
   );
   assert.ok(silentStart.elapsedMs >= STALL_MS, "The session start waits for the stall limit first.");
 
+  const customHermes = await openCustom("hermes");
+  const hermesSilent = await stallError(customHermes, await startThread(customHermes, { cwd: workspace }), "hang");
+  const hermesRetrying = await stallError(
+    customHermes,
+    await startThread(customHermes, { cwd: workspace }),
+    "retry-notice-after-cancel",
+  );
+  const hermesAnswered = await stallError(
+    customHermes,
+    await startThread(customHermes, { cwd: workspace }),
+    "answer-then-hang",
+  );
+  const other = await openCustom("other-agent");
+  const otherAgentSilent = await stallError(other, await startThread(other, { cwd: workspace }), "hang");
+  report.silentWithoutWork = { hermesSilent, hermesRetrying, hermesAnswered, otherAgentSilent };
+  assert.deepEqual(
+    hermesSilent,
+    { status: "failed", causeCode: "stalled", silentWithoutWork: true },
+    "A silent Hermes turn that did no work can move to the backup model.",
+  );
+  assert.deepEqual(
+    hermesRetrying,
+    hermesSilent,
+    "A Hermes turn that waits to retry a rate limit can move to the backup model, also when Hermes reports the stop.",
+  );
+  assert.equal(hermesAnswered.causeCode, "stalled", "A Hermes turn that answered first also stalls.");
+  assert.equal(hermesAnswered.silentWithoutWork, false, "A Hermes turn that answered first stays on its model.");
+  assert.equal(otherAgentSilent.causeCode, "stalled", "A silent turn of another agent stalls.");
+  assert.equal(otherAgentSilent.silentWithoutWork, false, "A silent turn of another agent stays on its model.");
+
   report.heldSession = {};
-  for (const refusal of ["active", "reason", "busy"]) {
+  for (const refusal of ["active", "reason", "busy", "internal-busy"]) {
     const heldLog = join(root, `${refusal}-held-session.jsonl`);
     const release = join(root, `${refusal}-release`);
     const held = await openStrict(`${refusal}-held-session`, {
@@ -819,11 +1133,25 @@ try {
       () => false,
       (error: unknown) => error instanceof ProviderSessionBusyError,
     );
+    let historyBusy: boolean | undefined;
+    if (refusal === "internal-busy") {
+      assert.ok(held.readHistory, "The strict agent client reads history.");
+      historyBusy = await runCauseEffect(
+        held.readHistory({ threadId: heldThread, cwd: workspace, items: "full", providerOnly: true }, () =>
+          Effect.succeed(true),
+        ),
+      ).then(
+        () => false,
+        (error: unknown) => error instanceof ProviderSessionBusyError,
+      );
+    }
     await writeFile(release, "");
     await waitForEntry(heldLog, (entry) => entry.event === "prompt-ended", 15_000);
     const heldNext = await runTurn(held, heldThread, { timeoutMs: 10_000 });
     const heldReport = await activeSessionReport(heldLog, heldStall, heldNext, heldBusy);
-    report.heldSession[refusal] = heldReport;
+    report.heldSession[refusal] = historyBusy === undefined ? heldReport : { ...heldReport, historyBusy };
+    if (historyBusy !== undefined)
+      assert.equal(historyBusy, true, "A history read while the stopped prompt still runs is refused as busy.");
     assert.equal(heldStall.status, "failed", "A silent turn of a strict agent fails at the stall limit.");
     assert.equal(heldBusy, true, `While the stopped prompt still runs (${refusal}), the message waits as busy.`);
     assert.equal(heldNext.status, "completed", "The next message uses the session that the agent still holds.");
@@ -850,6 +1178,7 @@ try {
   report.failure = error instanceof Error ? error.message : String(error);
   throw error;
 } finally {
+  for (const server of openServers) server.close();
   await stopClients(clients);
   await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });

@@ -1,12 +1,10 @@
 import { GOOGLE_APP_NAMES, type GoogleApp, type GoogleAppsStop } from "@openbot/contracts/google-apps-usage";
-import { Button } from "@openbot/ui";
-import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
+import { Button, CreditCard } from "@openbot/ui";
 import { CreditAmount } from "@openbot/ui/features/credits/CreditIcon";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { CreditsBuyButton } from "../credits/CreditsRailChip";
-import type { CreditsHoldAgent } from "./CreditsHoldCard";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 const AMOUNT_MARK = "";
@@ -16,7 +14,6 @@ export type GoogleAppsStopPhase = "stopped" | "thanks";
 export interface GoogleAppsStopCardProps {
   stop: GoogleAppsStop;
   app: GoogleApp;
-  agent: CreditsHoldAgent | undefined;
   admin: boolean;
   phase: GoogleAppsStopPhase;
   freeCalls: number;
@@ -89,23 +86,14 @@ export function GoogleAppsStopCard(props: GoogleAppsStopCardProps) {
 
   return (
     <UiBlockCard
-      class="approval-card credits-hold-card"
+      class="approval-card"
       status="pending"
-      icon={
-        <AgentAvatar
-          agent={props.agent}
-          mood={thanked() ? "responded" : "working"}
-          workingFaces
-          transition="dissolve"
-          motion="always"
-          class="credits-hold-avatar"
-        />
-      }
+      icon={<CreditCard />}
       title={title()}
       subtitle={subtitle()}
       actions={
         <>
-          <Button variant="secondary" size="sm" type="button" onClick={() => props.onClose()}>
+          <Button variant="ghost" size="sm" type="button" onClick={() => props.onClose()}>
             {closeLabel()}
           </Button>
           <Show when={buy()}>

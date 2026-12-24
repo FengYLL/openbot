@@ -5,6 +5,7 @@ import type {
   CustomProviderHeaderInput,
   CustomProviderModel,
   DeleteCustomProviderInput,
+  RemoveUnreadableCustomProviderInput,
   SaveCustomProviderInput,
   UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
@@ -13,9 +14,11 @@ import {
   composedCustomModelId,
   customModelOutputFitsWindow,
   isAgentModel,
+  isCustomProviderApiKeyText,
   isCustomProviderContextWindow,
   isCustomProviderHarness,
   isCustomProviderHeaderName,
+  isCustomProviderHeaderValueText,
   isCustomProviderId,
   isCustomProviderInputs,
   isCustomProviderMaxOutput,
@@ -116,6 +119,7 @@ function parseHeaderValue(value: unknown): string {
   if (!isString(value) || value.length > CUSTOM_PROVIDER_LIMITS.apiKey) {
     throw new Error(sourceText("error.provider.headerValueInvalid"));
   }
+  if (!isCustomProviderHeaderValueText(value)) throw new Error(sourceText("error.provider.headerValueCharacter"));
   return value;
 }
 
@@ -146,6 +150,7 @@ export function parseApiKey(value: unknown): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (trimmed.length > CUSTOM_PROVIDER_LIMITS.apiKey) throw new Error(sourceText("error.provider.apiKeyTooLong"));
+  if (!isCustomProviderApiKeyText(trimmed)) throw new Error(sourceText("error.provider.keyInvalidCharacters"));
   return trimmed;
 }
 
@@ -190,4 +195,9 @@ export function parseUpdateCustomProvider(input: unknown): UpdateCustomProviderI
 export function parseDeleteCustomProvider(input: unknown): DeleteCustomProviderInput {
   if (!isObject(input)) throw new Error("Invalid endpoint.");
   return { id: parseSavedProviderId(input.id) };
+}
+
+export function parseRemoveUnreadableCustomProvider(input: unknown): RemoveUnreadableCustomProviderInput {
+  if (!isObject(input)) throw new Error("Invalid endpoint.");
+  return { key: requireString(input.key, "Endpoint", INPUT_LIMITS.identifier) };
 }

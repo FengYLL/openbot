@@ -1,11 +1,11 @@
 import { agentTemplateShareOrigin, OPENBOT_AGENT_TEMPLATE_ORIGIN } from "./agent-template-links";
+import { parseWebAppUrl, WEB_APP_PATH } from "./web-app-url";
 
 export const OPENBOT_EMAIL_LINK_HOST = "email";
 export const WEB_APP_EMAIL_SERVER_PARAM = "email";
 export const WEB_APP_EMAIL_ACCOUNT_PARAM = "emailAccount";
 export const WEB_APP_EMAIL_MESSAGE_PARAM = "emailMessage";
 const APP_MESSAGE_PARAM = "message";
-const WEB_APP_PATH = "/app";
 
 export interface EmailLink {
   serverId: string;
@@ -76,20 +76,9 @@ export function withoutEmailLinkParams(url: URL): URL {
   return next;
 }
 
-function isWebAppOrigin(url: URL): boolean {
-  if (url.protocol === "https:") return url.origin === OPENBOT_AGENT_TEMPLATE_ORIGIN;
-  return url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
-}
-
 export function parseWebAppEmailUrl(value: string): EmailLink | null {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (!isWebAppOrigin(url) || url.pathname !== WEB_APP_PATH || url.username !== "" || url.password !== "") return null;
-  return emailLinkFromWebAppSearch(url.search);
+  const url = parseWebAppUrl(value);
+  return url && emailLinkFromWebAppSearch(url.search);
 }
 
 export function parseOpenBotEmailUrl(value: string): EmailLink | null {

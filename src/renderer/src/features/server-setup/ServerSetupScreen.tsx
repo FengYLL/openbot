@@ -4,6 +4,7 @@ import { Button } from "@openbot/ui";
 import { AccountLogin } from "@openbot/ui/features/account/AccountLogin";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, onCleanup, onSettled, Show } from "solid-js";
+import { SignInScene } from "../onboarding/SignInScene";
 import {
   NO_ANSWER,
   number,
@@ -178,6 +179,7 @@ export function ServerSetupScreen() {
       fallback={
         <AccountLogin
           variant={variant}
+          scene={() => <SignInScene />}
           state={state.login}
           onRetry={async () => showStatus(await setupRetry())}
           onRequestEmailCode={requestEmailCode}

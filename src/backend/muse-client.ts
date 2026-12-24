@@ -30,6 +30,7 @@ import {
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  providerMcpServerName,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import {
@@ -205,7 +206,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#stopping = true;
     this.#running = false;
-    this.#requests.rejectAll("Muse stopped.");
+    this.#requests.rejectAll("Muse Code stopped.");
     for (const child of [...this.#children.values(), ...this.#opening]) yield* child.stop();
     this.#children.clear();
     for (const thread of this.#threads.values()) {
@@ -266,7 +267,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #within(method: string, waitMs: number) {
     return Effect.timeoutOrElse({
       duration: waitMs,
-      orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
+      orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse Code", method))),
     });
   }
 
@@ -290,7 +291,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
           this.#reportedUnknownAuth = true;
           this.emit(
             "diagnostic",
-            "Muse authentication is not verified. The first model request will check the configured credentials.",
+            "Muse Code authentication is not verified. The first model request will check the configured credentials.",
           );
         }
         const status = Option.getOrElse(verified, () => ({ authenticated: true, email: null, planType: null }));
@@ -454,7 +455,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
             providerFailure(
               new TimeoutError(
                 sourceText("error.provider.acpStartTimedOut", {
-                  provider: "Muse",
+                  provider: "Muse Code",
                   seconds: String(ACP_SESSION_PROCESS_START_TIMEOUT_MS / 1_000),
                 }),
               ),
@@ -482,9 +483,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
           )
           .catch((error) => this.#notificationFailed(notification.method, notification.params, error));
       });
-      host.connection.onProtocolError(() => this.#fail(new Error("Muse protocol failed.")));
+      host.connection.onProtocolError(() => this.#fail(new Error("Muse Code protocol failed.")));
       void host.connection.closed.then(() => {
-        if (!this.#stopping) this.#fail(new Error("Muse connection closed."));
+        if (!this.#stopping) this.#fail(new Error("Muse Code connection closed."));
       });
       return host;
     });
@@ -530,7 +531,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (!this.#running) return;
     this.#running = false;
     logger.warn("The Muse connection failed.", { reason: this.#failureReason(error) });
-    this.#requests.rejectAll("Muse connection failed.");
+    this.#requests.rejectAll("Muse Code connection failed.");
     this.emit("exit", new Error(sourceText("error.provider.museConnectionFailed")));
   }
   #notificationFailed(method: string, params: unknown, error: unknown): void {
@@ -637,7 +638,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         mcpAgentParam(params),
       ).pipe(toProviderClientOperationError);
       for (const secret of mcpSecretValues(resolved.map((server) => server.config))) this.#mcpValues.add(secret);
-      const handoff = yield* this.#schemaChecks.handoff(resolved, acpMcpServers(resolved));
+      const allServerNames = resolved.map((server) => providerMcpServerName(server.config.name));
+      const offered = acpMcpServers(resolved, allServerNames);
+      const handoff = yield* this.#schemaChecks.handoff(resolved, offered, allServerNames);
       for (const server of [...handoff.servers, ...bridge.servers]) {
         for (const entry of "headers" in server ? server.headers : server.env) {
           if (!isInheritedProfileValue(entry.name, entry.value)) this.#mcpValues.add(entry.value);
@@ -973,7 +976,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         this.#approve(thread, approval, controller.signal).pipe(
           Effect.catch(() =>
             Effect.sync(() => {
-              if (!controller.signal.aborted) this.#fail(new Error("Muse approval failed."));
+              if (!controller.signal.aborted) this.#fail(new Error("Muse Code approval failed."));
             }),
           ),
         ),
@@ -1002,7 +1005,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         this.#answer(thread, input, controller.signal).pipe(
           Effect.catch(() =>
             Effect.sync(() => {
-              if (!controller.signal.aborted) this.#fail(new Error("Muse user input failed."));
+              if (!controller.signal.aborted) this.#fail(new Error("Muse Code user input failed."));
             }),
           ),
         ),

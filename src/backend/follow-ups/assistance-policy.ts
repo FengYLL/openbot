@@ -1,7 +1,7 @@
 import { OFFER_KINDS, type OfferKind } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { type AssistanceState, fingerprint, type SavedOffer } from "./assistance-store";
-import { DAY, HOUR, iso, lastChance, localTime, MINUTE, withinAlertHours } from "./policy";
-import type { FollowUpState } from "./store";
+import { alertsOn, DAY, HOUR, iso, lastChance, localTime, MINUTE, withinAlertHours } from "./policy";
+import { type FollowUpState, readsMailbox } from "./store";
 
 const PACE = { quiet: HOUR, normal: 30 * MINUTE, active: 15 * MINUTE } as const;
 
@@ -65,8 +65,7 @@ export function pruneAssistance(
   const offers = saved.offers
     .filter((offer) => {
       if (!allowed || offer.expiresAt <= iso(now) || !state.settings.topics.includes(offer.topic)) return false;
-      if (offer.mail && (offer.mail.mailboxId !== state.settings.mailboxId || state.settings.mailAgentId !== agentId))
-        return false;
+      if (offer.mail && (!agentId || !readsMailbox(state, offer.mail.mailboxId, agentId))) return false;
       if (offer.kind === "conflict" && !offer.sources.every((row) => facts.some((fact) => fact.id === row.messageId)))
         return false;
       const plan = offer.plan;
@@ -147,7 +146,7 @@ export function assistanceSchedule(
 ) {
   let next = Number.POSITIVE_INFINITY;
   const enabled = state.settings.enabled && !!saved.settings.agentId;
-  const contact = enabled && state.settings.alerts && saved.settings.contact;
+  const contact = enabled && alertsOn(state) && saved.settings.contact;
   const contactAt = contact ? contactTiming(saved, state) : null;
   const accepted = new Set(
     latestRatings(saved)

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, rename, rm } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 
@@ -10,6 +10,7 @@ export interface VersionedJsonFile {
 
 export interface WriteJsonFileOptions {
   createDirectory?: boolean;
+  temporaryDirectory?: string;
 }
 
 export function writeJsonFileAtomically<Content extends VersionedJsonFile>(
@@ -24,8 +25,18 @@ export function isEmptyStoredFile(contents: string): boolean {
   return contents.replaceAll("\0", "").trim() === "";
 }
 
-export function withoutByteOrderMark(contents: string): string {
+function withoutByteOrderMark(contents: string): string {
   return contents.startsWith("\uFEFF") ? contents.slice(1) : contents;
+}
+
+export function decodeStoredText(bytes: Buffer): string {
+  const byteOrderMark = bytes.toString("hex", 0, 2);
+  if (byteOrderMark === "fffe") return bytes.toString("utf16le", 2);
+  if (byteOrderMark === "feff") {
+    const wholeUnits = bytes.subarray(2, bytes.length - (bytes.length % 2));
+    return Buffer.from(wholeUnits).swap16().toString("utf16le");
+  }
+  return withoutByteOrderMark(bytes.toString("utf8"));
 }
 
 export function parseStoredJson<Value>(path: string, contents: string, decode: (value: unknown) => Value): Value {
@@ -99,7 +110,11 @@ export const writeFileAtomically = Effect.fn("AtomicFile.write")(function* (
       catch: (cause) => new AtomicFileWriteError({ operation: "write", cause }),
     });
   yield* Effect.acquireUseRelease(
-    Effect.sync(() => `${path}.${randomUUID()}.tmp`),
+    Effect.sync(() =>
+      options.temporaryDirectory
+        ? join(options.temporaryDirectory, `${randomUUID()}.tmp`)
+        : `${path}.${randomUUID()}.tmp`,
+    ),
     (temporaryPath) =>
       Effect.gen(function* () {
         yield* Effect.tryPromise({

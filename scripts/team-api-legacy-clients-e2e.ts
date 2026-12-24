@@ -47,6 +47,7 @@ import {
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
+import { AGENT_WORKING_LIST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-working-list-v1";
 import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/capability-limits";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
@@ -66,6 +67,7 @@ import {
   TEAM_PERSISTENT_REASONING_CAPABILITY,
   TEAM_REASONING_EFFORTS_V2,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v2";
+import { TEAM_USAGE_MONEY_CAPABILITY } from "@openbot/contracts/team-protocol/usage-money-v1";
 import { TEAM_PI_MUSE_CAPABILITY } from "@openbot/contracts/team-protocol/v7";
 import { decodeTeamProtocolV8CurrentHttpResponse } from "@openbot/contracts/team-protocol/v8-adapter";
 import { decodeTeamProtocolSupportV8Base } from "@openbot/contracts/team-protocol/v8-base";
@@ -222,6 +224,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  clearSiteData: unused,
   answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
@@ -239,6 +242,7 @@ const teamBrowser: TeamApiBrowser = {
   dispatchViewInput: unused,
   copyViewSelection: unused,
   answerViewDialog: unused,
+  answerViewFileChooser: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
   changeElementNotes: unused,
@@ -761,6 +765,7 @@ try {
       { agentId: duplicate.copyId, taskId: "thread-copy", since: 1_700_000_000_000 },
     ],
     planSteps: [sourcePlanStep, { agentId: duplicate.copyId, turnId: "turn-copy", current: 1, total: 3 }],
+    workingAgents: [{ agentId: source.id }, { agentId: duplicate.copyId }],
   });
 
   async function currentRuntimeSnapshot(capabilities: readonly string[]): Promise<JsonObject> {
@@ -935,6 +940,45 @@ try {
       ...wire,
       snapshot: { ...snapshot, planSteps: [{ botId: source.id, turnId: "turn-source", current: 5, total: 4 }] },
     };
+    assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
+    return { relayed: relayed.status, malformed: "invalid" };
+  });
+
+  await step("agent-working-list-v1: a v10 client gets each working agent that it can see", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_WORKING_LIST_CAPABILITY), "A v10 client does not ask for it.");
+    assert.ok(
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_WORKING_LIST_CAPABILITY),
+      "A protocol 9 client asks for agent-working-list-v1.",
+    );
+    await setCopyAccess("none");
+    try {
+      const wire = await currentRuntimeSnapshot(capabilities);
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+      assert.ok(
+        decoded.kind === "known" && decoded.event.type === "runtime-snapshot",
+        `The v10 snapshot did not decode: ${JSON.stringify(wire)}.`,
+      );
+      assert.deepEqual(decoded.event.snapshot.workingAgents, [{ agentId: source.id }], "Not the visible agent only.");
+      const without = await currentRuntimeSnapshot(
+        capabilities.filter((capability) => capability !== AGENT_WORKING_LIST_CAPABILITY),
+      );
+      assert.ok(!Object.hasOwn(record(without.snapshot, "snapshot"), "workingAgents"), "A client without it got it.");
+      return { workingAgents: decoded.event.snapshot.workingAgents, without: "released" };
+    } finally {
+      await setCopyAccess("manage");
+    }
+  });
+
+  await step("agent-working-list-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+    const wire = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+    const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { workingAgents: true }));
+    assert.ok(relayed.status === "known" && relayed.event.type === "runtime-snapshot");
+    assert.ok(relayed.event.snapshot.workingAgents?.some((entry) => entry.agentId === source.id));
+    const without = createTeamProtocolV8Event(2, wire, {});
+    assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("workingAgents"));
+    const snapshot = record(wire.snapshot, "snapshot");
+    const malformed = { ...wire, snapshot: { ...snapshot, workingAgents: [{ botId: 5 }] } };
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };
   });
@@ -1122,10 +1166,11 @@ try {
     capabilities: readonly string[],
     sent: AccountUsage = reading,
     before?: AccountUsage,
+    token: string = member.token,
   ): Promise<JsonObject> {
     const opened = new WebSocket(`ws://127.0.0.1:${port}/v1/events`, [
       TEAM_PROTOCOL_V1_WEBSOCKET,
-      `openbot-token.${member.token}`,
+      `openbot-token.${token}`,
     ]);
     await new Promise<void>((resolveOpen, reject) => {
       opened.addEventListener("open", () => resolveOpen(), { once: true });
@@ -1327,6 +1372,46 @@ try {
         assert.throws(() => decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents/usage", 200, malformed.usage));
       }
       return { relayed: relayed.status, malformed: "invalid" };
+    });
+
+    await step("usage-money-v1: the usage-changed event carries money only to an admin that supports it", async () => {
+      const balance = {
+        id: "deepseek",
+        primary: null,
+        secondary: null,
+        money: [{ kind: "balance", amount: 110, currency: "CNY" }],
+      } satisfies AccountUsage["limits"][number];
+      const withMoney: AccountUsage = { limits: [...reading.limits, balance] };
+      const balanceOnly: AccountUsage = { limits: [balance] };
+      const current = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      const adminInvite = await runCauseEffect(team.createInvite("admin"));
+      const admin = await wire(port, {
+        protocol: TEAM_PROTOCOL_V1,
+        method: "POST",
+        path: "/v1/join",
+        body: { inviteToken: adminInvite.token, username: "usage-admin", password: MEMBER.password },
+      });
+      assert.equal(admin.status, 201, JSON.stringify(admin.body));
+      const adminToken = text(record(admin.body, "admin join").sessionToken, "admin token");
+      const sent = await currentUsageEvent(current, withMoney, undefined, adminToken);
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(sent);
+      assert.ok(decoded.kind === "known" && decoded.event.type === "usage-changed", JSON.stringify(sent));
+      assert.deepEqual(decoded.event.usage.limits[2], balance);
+      const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, sent, { usageMoney: true }));
+      assert.ok(relayed.status === "known" && relayed.event.type === "usage-changed");
+      assert.deepEqual(relayed.event.usage.limits[2], balance);
+      const older = current.filter((capability) => capability !== TEAM_USAGE_MONEY_CAPABILITY);
+      for (const without of [
+        await currentUsageEvent(older, withMoney, balanceOnly, adminToken),
+        await currentUsageEvent(current, withMoney, balanceOnly),
+      ]) {
+        const { limits } = record(without.usage, "usage");
+        assert.ok(Array.isArray(limits) && limits.length === 2, JSON.stringify(without));
+        assert.ok(!JSON.stringify(without).includes("money"), "A client got money that it must not see.");
+      }
+      const malformed = { ...sent, usage: { limits: [{ ...balance, money: [{ kind: "balance", amount: "110" }] }] } };
+      assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
+      return { admin: "money", member: "none", olderAdmin: "none", malformed: "invalid" };
     });
   } finally {
     Object.defineProperty(hostAgents, "getUsage", { value: getUsage, configurable: true });

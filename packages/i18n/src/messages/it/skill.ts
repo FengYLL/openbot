@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "Dettagli su {name}",
   "skill.assignedDescription": "Skill assegnate all’agente {name}",
   "skill.addFromMarketplace": "Aggiungi dal marketplace",
+  "skill.showLocal": "Mostra skill locali",
   "skill.limitReached":
     "Questo agente ha raggiunto il limite di {limit} skill. Rimuovi una skill prima di aggiungerne un’altra.",
   "skill.managedOnHost": "Le skill di questo agente sono gestite sull’host.",
@@ -58,6 +59,9 @@ export const messages = {
   "skill.local.add": "Aggiungi la skill",
   "skill.local.loading": "Caricamento skill locali in corso…",
   "skill.local.empty": "Non ci sono ancora skill locali.",
+  "skill.local.deleteDescription":
+    "La skill viene eliminata dalla libreria delle skill e da ogni agente che la ha, con le sue modifiche locali. Non si può annullare.",
+  "skill.local.deleteFailed": "Non è stato possibile eliminare la skill. Riprova.",
   "skill.preview.label": "Anteprima: {name}",
   "skill.preview.creator": "Autore: {name}",
   "skill.preview.examplePrompt": "Aiutami a utilizzare questa skill.",

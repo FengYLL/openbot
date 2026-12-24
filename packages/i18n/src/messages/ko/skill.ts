@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} 상세 정보",
   "skill.assignedDescription": "{name}에 할당된 스킬",
   "skill.addFromMarketplace": "마켓플레이스에서 추가",
+  "skill.showLocal": "로컬 스킬 보기",
   "skill.limitReached":
     "이 에이전트는 스킬 {limit}개 한도에 도달했어요. 다른 스킬을 추가하려면 먼저 하나를 제거해 주세요.",
   "skill.managedOnHost": "이 에이전트의 스킬은 호스트에서 관리해요.",
@@ -63,6 +64,9 @@ export const messages = {
   "skill.local.add": "스킬 추가",
   "skill.local.loading": "로컬 스킬을 불러오는 중…",
   "skill.local.empty": "아직 로컬 스킬이 없어요.",
+  "skill.local.deleteDescription":
+    "스킬 라이브러리와 이 스킬이 있는 모든 에이전트에서 로컬 변경 사항까지 스킬을 삭제해요. 되돌릴 수 없어요.",
+  "skill.local.deleteFailed": "스킬을 삭제할 수 없어요. 다시 시도해 주세요.",
 
   "skill.preview.label": "{name} 미리보기",
   "skill.preview.creator": "만든 사람: {name}",

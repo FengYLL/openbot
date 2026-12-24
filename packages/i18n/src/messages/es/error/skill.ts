@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Los paquetes de habilidades no pueden contener enlaces simbólicos.",
-  "error.skill.expandedTooLarge": "La habilidad descomprimida debe ocupar menos de 10 MB.",
+  "error.skill.expandedTooLarge": "La habilidad descomprimida debe ocupar menos de {limit} MB.",
   "error.skill.irregularEntry": "Los paquetes de habilidades solo pueden contener archivos y carpetas normales.",
-  "error.skill.packageTooLarge": "El paquete de habilidades debe ocupar menos de 10 MB.",
+  "error.skill.packageTooLarge": "El paquete de habilidades debe ocupar menos de {limit} MB.",
   "error.skill.missingSkillFile": "El paquete de habilidades debe contener SKILL.md en su raíz.",
   "error.skill.frontmatterMissing": "SKILL.md debe empezar con metadatos iniciales en YAML.",
   "error.skill.metadataInvalid": "Los metadatos de SKILL.md no son válidos.",
@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "No se encontró la habilidad.",
   "error.skill.disableModified":
     "Esta habilidad tiene cambios locales. Guarda o concilia ambas copias de los proveedores antes de desactivarla.",
+  "error.skill.disableDifferentChanges":
+    "Esta habilidad se cambió de dos formas distintas. Pide al agente que conserve solo una versión y vuelve a desactivar la habilidad.",
   "error.skill.disableNeedsRepair": "Esta habilidad necesita reparación antes de poder desactivarla.",
   "error.skill.enableNeedsRepair": "Esta habilidad necesita reparación antes de poder activarla.",
   "error.skill.providerFolderOccupied":
@@ -38,6 +40,8 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Elige primero un agente local.",
   "error.skill.localLibraryUnavailable": "La biblioteca local de habilidades no está disponible.",
   "error.skill.lockInvalid": "El registro de la habilidad instalada no es válido. Se dejó sin cambios.",
+  "error.skill.recordDamaged":
+    "El registro de instalación de esta habilidad está dañado. Repara la habilidad o quítala.",
   "error.skill.installPathSymlink": "Las rutas de instalación de habilidades no pueden contener enlaces simbólicos.",
   "error.skill.duplicateSlug": "Dos habilidades se llaman «{slug}». Cambia el nombre de una antes de publicar.",
   "error.skill.publishNeedsRepair": "{name} tiene cambios locales o necesita reparación antes de publicarse.",

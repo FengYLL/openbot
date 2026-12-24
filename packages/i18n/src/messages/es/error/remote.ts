@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "No se encontró la sesión de control remoto.",
   "error.remote.controlNotAllowed": "El propietario de este equipo no permite que tu rol lo controle.",
   "error.remote.controlDeclined": "La persona en este equipo no permitió el control remoto.",
+  "error.remote.controlAskUnavailable":
+    "Este servidor no tiene una ventana para preguntar, así que no puede preguntar antes del control remoto.",
+  "error.remote.controlAskLocalOnly": "Solo la persona en este equipo puede desactivar esta pregunta.",
   "error.remote.testRuntimeUpdate":
     "Actualiza el entorno de ejecución del escritorio remoto de macOS para ejecutar esta prueba.",
   "error.remote.testOtherSessions": "Finaliza las otras sesiones de escritorio remoto antes de iniciar una prueba.",
@@ -75,6 +78,8 @@ export const messages = {
   "error.remote.inviteAcceptedOtherHost": "El servicio de cuentas aceptó otro host.",
   "error.remote.inviteIdentityChanged": "La identidad del host de la invitación cambió mientras se aceptaba.",
   "error.remote.localServerRemove": "No se puede eliminar el servidor local.",
+  "error.remote.localServerTrashFailed":
+    "OpenBot no puede mover los archivos de este servidor a la papelera. Cierra los programas que usan estos archivos o reinicia el equipo, y vuelve a intentarlo.",
   "error.remote.desktopSetupHostUpdate":
     "Actualiza OpenBot en el host para comprobar la configuración del escritorio remoto.",
   "error.remote.desktopTestHostUpdate":
@@ -185,6 +190,8 @@ export const messages = {
   "error.remote.sessionNotActive": "La sesión remota no está activa.",
   "error.remote.accountSessionEnded": "La sesión de la cuenta terminó.",
   "error.remote.hostOffline": "El host está sin conexión.",
+  "error.remote.ownerSignedOutHere":
+    "Este servidor está en este ordenador. Solo funciona mientras la cuenta de su propietario tiene la sesión iniciada en OpenBot aquí. Inicia sesión con la cuenta del propietario para abrirlo.",
   "error.remote.sessionEnded": "La sesión remota terminó.",
   "error.remote.ticketInvalidOrExpired": "El ticket remoto no es válido o caducó.",
   "error.remote.signalInvalidMessage": "Signal devolvió un mensaje no válido.",
@@ -230,6 +237,8 @@ export const messages = {
   "error.remote.hostRefused": "El host rechazó la solicitud ({status}).",
   "error.remote.formUnavailable": "Este formulario ya no está disponible.",
   "error.remote.hostedServerRemoval": "Usa Facturación para eliminar un servidor alojado.",
+  "error.remote.hostInUseElsewhere":
+    "Otra copia de OpenBot está usando este servidor. Cierra OpenBot en el otro ordenador o vuelve a intentarlo en 10 minutos.",
   "error.remote.hostRemoved": "El propietario quitó este servidor de la cuenta.",
   "error.remote.ownerTransferSelf": "Ya eres el propietario de este servidor. Escribe el correo del nuevo propietario.",
   "error.remote.ownerTransferHosted": "Un servidor alojado por OpenBot no puede cambiar de propietario.",
@@ -242,6 +251,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot no pudo cargar el servidor. Inténtalo de nuevo.",
   "error.remote.localServerNotStarted":
     "El servidor de este equipo no se inició. Inténtalo de nuevo. Si no se inicia, reinicia OpenBot en este equipo.",
+  "error.remote.localServerDatabaseDamaged":
+    "Los datos de este servidor están dañados, por lo que el servidor no puede iniciarse. OpenBot no cambió ni eliminó los datos. Tus otros servidores siguen funcionando. Elige Ayuda > Informar de un problema para obtener ayuda.",
   "error.remote.restoreConflict":
     "Faltan archivos del servidor o se han modificado. OpenBot no puede restaurar el servidor de forma segura.",
   "error.remote.localServerShared":

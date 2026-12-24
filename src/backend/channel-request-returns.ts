@@ -1,4 +1,4 @@
-import type { ChannelMessage, ChannelTask, ChannelTaskState } from "@openbot/contracts/ipc";
+import type { ChannelMessage, ChannelTask, ChannelTaskState, QueueChannelRequest } from "@openbot/contracts/ipc";
 import { Cause, Effect } from "effect";
 import { isTaskAnswer } from "./channel-history";
 import {
@@ -7,9 +7,8 @@ import {
   channelHandoffSenderTaskId,
   channelResultId,
 } from "./channel-service";
-import type { MailboxStore } from "./mailbox-store";
+import { CHANNEL_RETURN_KEY_PREFIX, type MailboxStore } from "./mailbox-store";
 
-const RETURN_KEY_PREFIX = "channel-request-result:";
 const RECENT_MESSAGES = 400;
 const ERROR_CHARACTERS = 2_000;
 const ANSWER_CHARACTERS = 90_000;
@@ -36,6 +35,7 @@ export class ChannelRequestReturns {
   readonly #hooks: ChannelRequestReturnHooks;
   readonly #handled = new Set<string>();
   readonly #noted = new Set<string>();
+  readonly #requesters = new Map<string, ReadonlySet<string>>();
   #restored = false;
 
   constructor(channels: ChannelService, mailbox: MailboxStore, hooks: ChannelRequestReturnHooks) {
@@ -45,12 +45,14 @@ export class ChannelRequestReturns {
   }
 
   restore(): void {
-    for (const channelId of this.#channels.store.ids())
+    for (const channelId of this.#channels.store.ids()) {
       for (const task of this.#channels.store.tasks(channelId))
         if (returned(task)) {
           this.#handled.add(returnKey(task));
           this.#noted.add(task.id);
         }
+      this.requesterIds(channelId);
+    }
     this.#restored = true;
   }
 
@@ -69,6 +71,42 @@ export class ChannelRequestReturns {
     );
   }
 
+  openRequests(agentId: string): QueueChannelRequest[] {
+    const requests = new Map<string, QueueChannelRequest>();
+    for (const [channelId, requesters] of this.#requesters) {
+      if (!requesters.has(agentId) || !this.#channels.store.exists(channelId)) continue;
+      for (const task of this.#channels.store.tasksInStates(channelId, OPEN_STATES)) {
+        const request = task.parentTaskId === null ? this.#handoffRequest(channelId, task) : null;
+        if (!request || channelHandoffSenderAgentId(request) !== agentId) continue;
+        const row = requests.get(request.id) ?? {
+          id: request.id,
+          channelId,
+          channelName: this.#channels.store.channelName(channelId),
+          taskId: this.#returnTaskId(request),
+          agentIds: [],
+          state: "asked",
+        };
+        if (task.ownerAgentId && !row.agentIds.includes(task.ownerAgentId)) row.agentIds.push(task.ownerAgentId);
+        if (task.state !== "queued") row.state = "working";
+        requests.set(request.id, row);
+      }
+    }
+    return [...requests.values()];
+  }
+
+  requesterIds(channelId: string): string[] {
+    const requesters = new Set<string>();
+    for (const task of this.#channels.store.tasksInStates(channelId, OPEN_STATES)) {
+      const request = task.parentTaskId === null ? this.#handoffRequest(channelId, task) : null;
+      const requesterId = request ? channelHandoffSenderAgentId(request) : null;
+      if (requesterId) requesters.add(requesterId);
+    }
+    const shown = [...new Set([...(this.#requesters.get(channelId) ?? []), ...requesters])];
+    if (requesters.size) this.#requesters.set(channelId, requesters);
+    else this.#requesters.delete(channelId);
+    return shown;
+  }
+
   #returnTaskId(request: ChannelMessage): string | null {
     const requesterTaskId = channelHandoffSenderTaskId(request);
     return requesterTaskId && this.#hooks.taskOpen(requesterTaskId) ? requesterTaskId : null;
@@ -84,7 +122,7 @@ export class ChannelRequestReturns {
     const channel = this.#channels.store.get(channelId);
     const recent = this.#channels.store.messages(channelId, Number.MAX_SAFE_INTEGER, RECENT_MESSAGES);
     for (const item of pending)
-      yield* this.#send(item, channelId, channel.name, channel.leadAgentId, recent).pipe(
+      yield* this.#send(item, channelId, this.#channels.store.channelName(channelId), channel.leadAgentId, recent).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.failCause(cause)
@@ -109,8 +147,17 @@ export class ChannelRequestReturns {
       const request = this.#handoffRequest(channelId, task);
       const requesterId = request ? channelHandoffSenderAgentId(request) : null;
       if (!request || !requesterId) return [];
+      if (task.state === "failed" && this.#failureReturnedBefore(task, request.id)) return [];
       return [{ key, task, request, requesterId }];
     });
+  }
+
+  #failureReturnedBefore(task: ChannelTask, requestId: string): boolean {
+    for (let revision = 0; revision < task.revision; revision += 1) {
+      const earlier = this.#mailbox.deliveryForKey(returnKey({ ...task, revision }));
+      if (earlier?.delivery.replyToMessageId === requestId) return true;
+    }
+    return false;
   }
 
   #handoffRequest(channelId: string, task: ChannelTask): ChannelMessage | null {
@@ -188,7 +235,7 @@ function movedToOpenTask(task: ChannelTask, request: ChannelMessage): boolean {
 }
 
 function returnKey(task: ChannelTask): string {
-  return `${RETURN_KEY_PREFIX}${task.id}:${task.revision}:${task.state}`;
+  return `${CHANNEL_RETURN_KEY_PREFIX}${task.id}:${task.revision}:${task.state}`;
 }
 
 function returnText(task: ChannelTask, channelId: string, channelName: string, answer: ChannelMessage | null): string {
@@ -199,17 +246,26 @@ function returnText(task: ChannelTask, channelId: string, channelName: string, a
       answer?.message.text.trim().slice(0, ANSWER_CHARACTERS) || "The member finished without a written result.",
     ].join("\n");
   const reason = (task.error ?? "").trim().slice(0, ERROR_CHARACTERS);
+  const continueNext =
+    "Next: Do not send the request again. A person can continue the task in the channel, and its result then comes back here.";
   if (task.state === "paused")
     return [
       origin,
       "Status: paused",
       `Result: OpenBot note, not written by this member: the channel task stopped before it finished. ${reason}`.trim(),
-      "Next: Do not send the request again. A person can continue the task in the channel, and its result then comes back here.",
+      continueNext,
+    ].join("\n");
+  if (task.state === "failed")
+    return [
+      origin,
+      "Status: blocked",
+      `Result: OpenBot note, not written by this member: the channel task failed before it finished. ${reason}`.trim(),
+      continueNext,
     ].join("\n");
   return [
     origin,
     "Status: blocked",
-    `Result: OpenBot note, not written by this member: the channel task ${task.state === "failed" ? "failed" : "was cancelled"} before it finished. ${reason}`.trim(),
+    `Result: OpenBot note, not written by this member: the channel task was cancelled before it finished. ${reason}`.trim(),
     "Unblock: Read the channel, then send the request again if you still need the result.",
   ].join("\n");
 }

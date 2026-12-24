@@ -15,6 +15,7 @@ import {
   isWhatsAppLinkState,
   isWhatsAppOverview,
   type MessagingOverview,
+  messagingPage,
   type TelegramOverview,
   type WhatsAppAgentOverview,
   type WhatsAppGroupList,
@@ -39,6 +40,13 @@ export function decodeMessagingOverviewReply(value: unknown): MessagingOverview 
 export function decodeTelegramOverviewReply(value: unknown): TelegramOverview {
   if (!isTelegramOverview(value)) throw new Error("Invalid Telegram overview response.");
   return value;
+}
+
+export function decodeTelegramLinkReply(value: unknown): string | null {
+  if (value === null) return null;
+  const address = typeof value === "string" ? messagingPage("telegram", value) : null;
+  if (address === null) throw new Error("Invalid Telegram link response.");
+  return address;
 }
 
 export function decodeDiscordAccessReply(value: unknown): DiscordAccess {

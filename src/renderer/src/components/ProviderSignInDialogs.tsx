@@ -50,6 +50,7 @@ export function ProviderSignInDialogs(props: {
             onSubmitCode={api().submit}
             onOpenRelayPage={api().openRelayPage}
             onPasteRelayAddress={api().pasteRelayAddress}
+            onSignInWithCode={api().signInWithCodeInstead}
           />
         )}
       </Show>

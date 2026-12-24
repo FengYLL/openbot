@@ -267,6 +267,13 @@ forward, the byte-for-byte body, the refused forwards, the single hop and the fa
 The Discord gateway moves once: the old process sends the session of each shard (session ID, sequence, resume URL) and the
 new process resumes it. Discord deliveries that the old process holds go to the new process.
 
+A Discord session token works only on the process that holds the ingress socket. While the processes
+are linked, the new process forwards a Discord call with an unknown token to the old one. When they
+lose the link during the drain, it answers 401 `unauthorized`. The desktop then opens its ingress
+socket again to get a new session, at most one time each minute, and repeats the call one time when
+the call only reads. It does not repeat a post or a change: a forward that takes more than 15 s also
+gives 401, and the old process can have done that call.
+
 ## Ingress socket on the host home
 
 The Worker gives a desktop that asks for it an ingress ticket for the host's home

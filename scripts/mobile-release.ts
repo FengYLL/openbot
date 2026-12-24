@@ -35,6 +35,7 @@ import {
   SKIPPED,
 } from "./release-notes";
 
+const RELEASE_WORKFLOW = "release-mobile.yml";
 const BOLD = (text: string) => `\u001b[1m${text}\u001b[22m`;
 const DIM = (text: string) => `\u001b[2m${text}\u001b[22m`;
 
@@ -193,11 +194,13 @@ async function build(): Promise<void> {
   process.stdout.write(`\nmain on GitHub has version ${BOLD(String(remote?.expo?.version))}.\n`);
   const stores = await choose("Build and send to the stores", numbered(storeChoices()));
   if (stores === undefined) return;
-  for (const store of stores) {
-    const workflow = store === "ios" ? "release-ios.yml" : "release-android.yml";
-    run("gh", ["workflow", "run", workflow, "--ref", "main"]);
-    process.stdout.write(`Started ${workflow}. Follow it with: gh run list --workflow ${workflow}\n`);
-  }
+  const platform = stores.length > 1 ? "both" : (stores[0] ?? "both");
+  const version = String(remote?.expo?.version);
+  const fields = [`platform=${platform}`, `expect_version=${version}`];
+  run("gh", ["workflow", "run", RELEASE_WORKFLOW, "--ref", "main", ...fields.flatMap((field) => ["-f", field])]);
+  process.stdout.write(
+    `Started ${RELEASE_WORKFLOW} for ${platform}. Follow it with: gh run list --workflow ${RELEASE_WORKFLOW}\n`,
+  );
 }
 
 function editHighlights(version: string): void {

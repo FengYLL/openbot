@@ -1,3 +1,4 @@
+import { isStudioProject } from "@openbot/contracts/game-studio";
 import {
   type AttachmentSummary,
   LIBRARY_FOLDER_LIMITS,
@@ -54,6 +55,7 @@ import {
 } from "./files-view";
 import { LibraryFolderTiles, type LibraryNewFolderTarget } from "./LibraryFolderTiles";
 import { type LibraryCounts, type LibraryFavorite, LibraryFolderTree } from "./LibraryFolderTree";
+import { LibraryGames } from "./LibraryGames";
 import { LibraryMoveItems, LibraryMoveSubmenu } from "./LibraryMoveItems";
 import { LibraryPathHead } from "./LibraryPathHead";
 import { type LibraryBatchAction, type LibraryPillStep, LibrarySelectionPill } from "./LibrarySelectionPill";
@@ -105,6 +107,7 @@ export interface LibraryPageProps {
   mediaSource?: AttachmentMediaSource | undefined;
   pictureUrl?: ((file: StoredFileRow) => string | null) | undefined;
   opensFiles?: boolean | undefined;
+  onPlayGame?: ((agentId: string) => void) | undefined;
 }
 
 export type BatchFileAction = (files: readonly StoredFileRow[], onProgress: (done: number) => void) => Promise<number>;
@@ -157,6 +160,8 @@ export function LibraryPage(props: LibraryPageProps) {
   const agents = () => props.agents ?? NO_AGENTS;
   const agentById = createMemo(() => new Map(agents().map((agent) => [agent.id, agent])));
   const agentOf = (agentId: string | null) => (agentId ? agentById().get(agentId) : undefined);
+  const plainAgents = createMemo(() => agents().filter((agent) => !isStudioProject(agent)));
+  const games = createMemo(() => (props.onPlayGame ? agents().filter(isStudioProject) : NO_AGENTS));
   const agentName = (agentId: string | null) => agentOf(agentId)?.name;
   const fromRemovedAgent = (file: StoredFileRow) =>
     props.agents !== undefined && file.agentId !== null && agentOf(file.agentId) === undefined;
@@ -168,8 +173,10 @@ export function LibraryPage(props: LibraryPageProps) {
   const folderList = () => snapshot()?.folders ?? NO_FOLDERS;
   const folderById = createMemo(() => new Map(folderList().map((folder) => [folder.id, folder])));
   const canCreateFolder = () => folderList().length < LIBRARY_FOLDER_LIMITS.folders;
-  const organizes = (agentId: string | null): agentId is string =>
-    agentId !== null && agentOf(agentId) !== undefined && (props.canOrganize?.(agentId) ?? true);
+  const organizes = (agentId: string | null): agentId is string => {
+    const agent = agentOf(agentId);
+    return agent !== undefined && !isStudioProject(agent) && (props.canOrganize?.(agent.id) ?? true);
+  };
   const removedFilesExist = createMemo(() => files().some(fromRemovedAgent));
   const isWorkflowFile = (file: StoredFileRow) => file.agentId === null && file.workflow !== undefined;
   const isOtherFile = (file: StoredFileRow) => file.agentId === null && file.workflow === undefined;
@@ -250,14 +257,14 @@ export function LibraryPage(props: LibraryPageProps) {
   const activeAgents = createMemo(() => {
     const latest = latestOfAgent();
     const withFolders = new Set(folderList().map((folder) => folder.agentId));
-    return agents()
+    return plainAgents()
       .filter((agent) => latest.has(agent.id) || withFolders.has(agent.id))
       .sort((a, b) => (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0));
   });
   const organizableAgents = createMemo(() => {
     const active = activeAgents();
     const shown = new Set(active.map((agent) => agent.id));
-    return [...active, ...agents().filter((agent) => !shown.has(agent.id))].filter((agent) => organizes(agent.id));
+    return [...active, ...plainAgents().filter((agent) => !shown.has(agent.id))].filter((agent) => organizes(agent.id));
   });
 
   const libraryCounts = createMemo<LibraryCounts>(() => {
@@ -750,6 +757,11 @@ export function LibraryPage(props: LibraryPageProps) {
       go(folderId === null ? { kind: "agent", agentId } : { kind: "folder", agentId, folderId }),
   });
 
+  const shownGames = createMemo(() => {
+    if (place().kind !== "all" || type() !== "all" || selecting()) return NO_AGENTS;
+    const query = search().trim().toLocaleLowerCase();
+    return games().filter((game) => game.name.toLocaleLowerCase().includes(query));
+  });
   const tileFolders = createMemo(() => {
     if (!folderMode()) return NO_FOLDERS;
     const at = place();
@@ -1103,8 +1115,9 @@ export function LibraryPage(props: LibraryPageProps) {
           loading={props.loading}
           error={props.error}
           onRetry={props.onRetry}
-          empty={files().length === 0 && folderList().length === 0}
+          empty={files().length === 0 && folderList().length === 0 && games().length === 0}
         >
+          <LibraryGames games={shownGames()} onPlay={(agentId) => props.onPlayGame?.(agentId)} />
           <LibraryFolderTiles
             folders={tileFolders()}
             allFolders={folderList()}
@@ -1137,7 +1150,7 @@ export function LibraryPage(props: LibraryPageProps) {
           <Show
             when={shown().length > 0}
             fallback={
-              <Show when={tileFolders().length === 0}>
+              <Show when={tileFolders().length === 0 && shownGames().length === 0}>
                 <Show when={emptyHere()} fallback={<FileNoMatches filtered={filtered()} onClear={clearFilters} />}>
                   <div class="file-list-message">
                     <p class="file-list-message-title">{t("files.library.empty")}</p>
@@ -1385,7 +1398,7 @@ export function LibraryPage(props: LibraryPageProps) {
         </LibraryPathHead>
         <LibraryFolderTree
           loading={foldersLoading()}
-          agents={agents()}
+          agents={plainAgents()}
           activeAgents={activeAgents()}
           folders={folderList()}
           counts={libraryCounts()}

@@ -7,7 +7,7 @@ import {
   chatVisualStaticDocument,
   chatVisualStaticFrameUrl,
 } from "@openbot/contracts/chat-visual";
-import { createEffect, Match, onSettled, Switch } from "solid-js";
+import { createEffect, createMemo, Match, onSettled, Show, Switch } from "solid-js";
 import { useAmbientMotion } from "../../ambient-motion";
 import { documentColorScheme } from "../../document-color-scheme";
 import { REDUCED_MOTION_QUERY } from "../../utils";
@@ -66,7 +66,31 @@ export function CustomBackdrop(props: {
   remoteContent?: boolean | undefined;
 }) {
   const theme = () => chatVisualAppTheme(documentColorScheme());
-  const staticPage = () => props.remoteContent !== true;
+  const staticPage = createMemo(() => props.remoteContent !== true);
+  const pageUrl = (isStatic: boolean) => {
+    if (!("src" in props.source)) return undefined;
+    return isStatic
+      ? chatVisualStaticFrameUrl(props.source.src, documentColorScheme())
+      : chatVisualFrameUrl(props.source.src, theme());
+  };
+  const pageDocument = (isStatic: boolean) => {
+    if (!("html" in props.source)) return undefined;
+    return (isStatic ? chatVisualStaticDocument : chatVisualDocument)(props.source.html, {
+      theme: theme(),
+      appearance: documentColorScheme(),
+    });
+  };
+  const pageFrame = (isStatic: boolean) => (
+    <iframe
+      class="chat-backdrop-media"
+      title={props.title}
+      sandbox={isStatic ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
+      referrerpolicy="no-referrer"
+      tabindex={-1}
+      src={pageUrl(isStatic)}
+      srcdoc={pageDocument(isStatic)}
+    />
+  );
   return (
     <div
       class={["chat-backdrop chat-backdrop-custom", { "chat-backdrop-page": props.source.kind === "page" }]}
@@ -79,36 +103,10 @@ export function CustomBackdrop(props: {
         <Match when={props.source.kind === "video" ? props.source.url : undefined}>
           {(url) => <BackdropVideo url={url()} />}
         </Match>
-        <Match when={"src" in props.source ? props.source.src : undefined}>
-          {(src) => (
-            <iframe
-              class="chat-backdrop-media"
-              title={props.title}
-              sandbox={staticPage() ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
-              referrerpolicy="no-referrer"
-              tabindex={-1}
-              src={
-                staticPage()
-                  ? chatVisualStaticFrameUrl(src(), documentColorScheme())
-                  : chatVisualFrameUrl(src(), theme())
-              }
-            />
-          )}
-        </Match>
-        <Match when={"html" in props.source ? props.source.html : undefined}>
-          {(html) => (
-            <iframe
-              class="chat-backdrop-media"
-              title={props.title}
-              sandbox={staticPage() ? CHAT_VISUAL_STATIC_SANDBOX : CHAT_VISUAL_FRAME_SANDBOX}
-              referrerpolicy="no-referrer"
-              tabindex={-1}
-              srcdoc={(staticPage() ? chatVisualStaticDocument : chatVisualDocument)(html(), {
-                theme: theme(),
-                appearance: documentColorScheme(),
-              })}
-            />
-          )}
+        <Match when={props.source.kind === "page"}>
+          <Show when={staticPage()} fallback={pageFrame(false)}>
+            {pageFrame(true)}
+          </Show>
         </Match>
       </Switch>
     </div>

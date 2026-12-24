@@ -29,7 +29,7 @@ export const messages = defineMessages("customProvider", {
   "customProvider.error.modelsLimit": "Add no more than {max} models.",
   "customProvider.error.modelIdRequired": "Enter a model ID.",
   "customProvider.error.modelIdDuplicate": "This provider already lists {id}.",
-  "customProvider.error.modelIdInvalid": "This model ID cannot be used. Remove spaces, quotes and other punctuation.",
+  "customProvider.error.modelIdInvalid": "This model ID cannot be used. Remove quotes and other punctuation.",
   "customProvider.error.contextWindowInvalid": "Enter a whole number of tokens from {min} to {max}.",
   "customProvider.error.maxOutputInvalid": "Enter a whole number of tokens from {min} to {max}.",
   "customProvider.error.maxOutputNeedsWindow": "Max output needs a context window.",
@@ -260,9 +260,25 @@ export const messages = defineMessages("customProvider", {
   "customProvider.list.label": "Custom endpoints",
   "customProvider.list.apiKeySaved": "API key saved",
   "customProvider.list.runsOn": "Runs on {name}",
+  "customProvider.list.tooManyModels":
+    "An endpoint can have no more than {max} models. Edit this one and remove the models that you do not need.",
   "customProvider.list.editLabel": "Edit {name}",
   "customProvider.list.deleteLabel": "Delete {name}",
   "customProvider.list.confirmTitle": "Remove {name}?",
   "customProvider.list.confirmDescription":
     "Its API key is discarded, its models disappear from the picker, and any agent using one falls back to a default model.",
+  "customProvider.unreadable.unnamed": "Endpoint with no name",
+  "customProvider.unreadable.summary": "Cannot be read: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot cannot read this saved endpoint, so agents cannot use its models. Remove it, then add it again.",
+  "customProvider.unreadable.confirmDescription":
+    "This deletes its saved address, models and API key. You cannot undo this.",
+  "customProvider.unreadableList.title": "Saved endpoints cannot be read",
+  "customProvider.unreadableList.description":
+    "OpenBot cannot read the file with your saved endpoints, so agents cannot use their models. Start a new list, then add your endpoints again. OpenBot keeps the old file.",
+  "customProvider.unreadableList.start": "Start a new list",
+  "customProvider.unreadableList.confirmTitle": "Start a new list?",
+  "customProvider.unreadableList.confirmDescription":
+    "The new list is empty, so you must add your endpoints and their API keys again. OpenBot keeps the old file.",
+  "customProvider.unreadableList.failed": "Could not start a new list.",
 });

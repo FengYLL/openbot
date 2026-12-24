@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -31,6 +31,10 @@ const loginItemName = "app.openbot.desktop";
 const reportPath = resolve(".openbot-build/windows-home-install-update-e2e.json");
 const installerLimitMs = 5 * 60_000;
 const longPathLength = 250;
+const fullDriveMegabytes = 200;
+const fullDrive = "T:";
+const fullDriveImage = resolve(".openbot-build/full-temp-drive.vhdx");
+const otherDriveTemporaryFolder = resolve(".openbot-build/other-drive-temp");
 
 const workspaceFiles = [
   join("Agents", "demo", "notes.md"),
@@ -57,9 +61,14 @@ interface CaseResult {
   otherFileKept?: boolean;
   longPathLength?: number | undefined;
   temporaryFolder?: string;
+  message?: string;
+  earlierCopyOpened?: boolean;
 }
 
 const cases: {
+  fullTemporaryDrive?: CaseResult;
+  silentUpdateWithFullTemporaryDrive?: CaseResult;
+  temporaryFolderOnOtherDrive?: CaseResult;
   normalUpdate?: CaseResult;
   earlierUninstallerStops?: CaseResult;
   earlierUninstallerDeletesWorkspaces?: CaseResult;
@@ -88,9 +97,16 @@ function powershell(script: string): string {
   }).trim();
 }
 
-function runInstaller(file: string, args: string): Promise<number> {
+function runInstaller(
+  file: string,
+  args: string,
+  options: { temporaryFolder?: string; onStart?: (processId: number) => void } = {},
+): Promise<number> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(file, [args], { windowsVerbatimArguments: true, stdio: "ignore" });
+    const env = options.temporaryFolder
+      ? { ...process.env, TEMP: options.temporaryFolder, TMP: options.temporaryFolder }
+      : process.env;
+    const child = spawn(file, [args], { windowsVerbatimArguments: true, stdio: "ignore", env });
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error(`${file} ${args} did not exit; it probably shows a dialog.`));
@@ -103,7 +119,96 @@ function runInstaller(file: string, args: string): Promise<number> {
       clearTimeout(timer);
       resolvePromise(code ?? -1);
     });
+    child.once("spawn", () => {
+      if (!options.onStart || child.pid === undefined) return;
+      try {
+        options.onStart(child.pid);
+      } catch (error) {
+        clearTimeout(timer);
+        child.kill();
+        reject(error);
+      }
+    });
   });
+}
+
+function readAndCloseMessage(processId: number): string {
+  return powershell(`
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class InstallerMessage {
+  delegate bool WindowCallback(IntPtr window, IntPtr parameter);
+  [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback, IntPtr parameter);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  static extern uint GetDlgItemText(IntPtr window, int item, StringBuilder text, int length);
+  public static string ReadAndClose(uint wantedProcessId) {
+    string found = null;
+    EnumWindows((window, parameter) => {
+      uint processId;
+      GetWindowThreadProcessId(window, out processId);
+      if (processId != wantedProcessId) return true;
+      var text = new StringBuilder(2048);
+      if (GetDlgItemText(window, 0xFFFF, text, text.Capacity) == 0) return true;
+      found = text.ToString();
+      PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+      return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+}
+'@
+    $limit = (Get-Date).AddMinutes(1)
+    while ((Get-Date) -lt $limit) {
+      $message = [InstallerMessage]::ReadAndClose(${processId})
+      if ($message) { $message; exit 0 }
+      if (-not (Get-Process -Id ${processId} -ErrorAction SilentlyContinue)) { exit 0 }
+      Start-Sleep -Milliseconds 200
+    }`);
+}
+
+function attachFullDrive(): void {
+  runDiskpart([
+    `create vdisk file="${fullDriveImage}" maximum=${fullDriveMegabytes} type=expandable`,
+    `select vdisk file="${fullDriveImage}"`,
+    "attach vdisk",
+    "create partition primary",
+    "format fs=ntfs quick",
+    `assign letter=${fullDrive.slice(0, 1)}`,
+  ]);
+}
+
+function runDiskpart(commands: string[]): void {
+  const script = resolve(".openbot-build/full-temp-drive.txt");
+  writeFileSync(script, `${commands.join("\r\n")}\r\n`);
+  powershell(`diskpart.exe /s '${script}'
+    exit $LASTEXITCODE`);
+}
+
+async function detachFullDrive(): Promise<void> {
+  if (!existsSync(fullDriveImage)) return;
+  runDiskpart([`select vdisk file="${fullDriveImage}"`, "detach vdisk"]);
+  await rm(fullDriveImage, { force: true });
+}
+
+function waitForAndStopApp(executable: string): boolean {
+  const state = powershell(`
+    $limit = (Get-Date).AddMinutes(1)
+    while ((Get-Date) -lt $limit) {
+      $running = Get-Process -Name OpenBot -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${executable}' }
+      if ($running) {
+        $running | ForEach-Object { taskkill.exe /PID $_.Id /T /F 2>&1 | Out-Null }
+        'opened'
+        exit 0
+      }
+      Start-Sleep -Milliseconds 200
+    }
+    exit 0`);
+  return state.includes("opened");
 }
 
 function registration(): Registration {
@@ -227,6 +332,65 @@ async function normalUpdate(): Promise<void> {
   check(result.missingWorkspaceFiles.length === 0, "The normal update changed the workspaces.");
 }
 
+async function fullTemporaryDrive(silent = false): Promise<void> {
+  await removeEverything();
+  check((await runInstaller(earlierInstaller, "/S")) === 0, "The earlier installer failed.");
+  const earlier = registration();
+  const earlierFiles = presentAppFiles(defaultFolder);
+  attachFullDrive();
+  try {
+    let message = "";
+    const exitCode = await runInstaller(newInstaller, silent ? "--updated /S --force-run" : "--updated --force-run", {
+      temporaryFolder: `${fullDrive}\\`,
+      onStart: (processId) => {
+        message = readAndCloseMessage(processId);
+      },
+    });
+    const result = {
+      exitCode,
+      message,
+      temporaryFolder: `${fullDrive}\\`,
+      earlierCopyOpened: waitForAndStopApp(join(defaultFolder, "OpenBot.exe")),
+      registration: registration(),
+      appFilesInDefaultFolder: presentAppFiles(defaultFolder),
+      missingWorkspaceFiles: [],
+    };
+    cases[silent ? "silentUpdateWithFullTemporaryDrive" : "fullTemporaryDrive"] = result;
+    check(exitCode === 2, `The update with a full temporary drive exited with ${exitCode}, not 2.`);
+    const megabytes = Number(/drive T: to update OpenBot\. Free at least (\d+) MB/u.exec(message)?.[1]);
+    check(megabytes > fullDriveMegabytes, `The message does not name the drive and the space: ${message}`);
+    check(result.registration.displayName === earlier.displayName, "The stopped update changed the registration.");
+    check(result.appFilesInDefaultFolder.length === earlierFiles.length, "The stopped update removed app files.");
+    check(result.earlierCopyOpened, "The stopped update did not open the earlier copy.");
+  } finally {
+    await detachFullDrive();
+  }
+}
+
+async function temporaryFolderOnOtherDrive(): Promise<void> {
+  await removeEverything();
+  check((await runInstaller(earlierInstaller, "/S")) === 0, "The earlier installer failed.");
+  const earlier = registration();
+  await mkdir(otherDriveTemporaryFolder, { recursive: true });
+  check(
+    otherDriveTemporaryFolder.slice(0, 2).toUpperCase() !== defaultFolder.slice(0, 2).toUpperCase(),
+    "The temporary folder is on the drive of the installation.",
+  );
+  const exitCode = await runInstaller(newInstaller, "--updated /S", { temporaryFolder: otherDriveTemporaryFolder });
+  const result = {
+    exitCode,
+    temporaryFolder: otherDriveTemporaryFolder,
+    registration: registration(),
+    appFilesInDefaultFolder: presentAppFiles(defaultFolder),
+    missingWorkspaceFiles: [],
+  };
+  cases.temporaryFolderOnOtherDrive = result;
+  await rm(otherDriveTemporaryFolder, { recursive: true, force: true });
+  check(exitCode === 0, `The update with a temporary folder on another drive exited with ${exitCode}.`);
+  check(result.registration.displayName !== earlier.displayName, "The update did not install the new version.");
+  check(result.appFilesInDefaultFolder.includes("OpenBot.exe"), "The update did not install OpenBot.exe.");
+}
+
 async function earlierUninstallerStops(): Promise<void> {
   await installEarlierInHomeFolder();
   const longPathFile = await makeWorkspaces({ longPath: true });
@@ -330,6 +494,9 @@ async function visibleUpdate(): Promise<void> {
 let failure: unknown = null;
 try {
   for (const step of [
+    () => fullTemporaryDrive(true),
+    () => fullTemporaryDrive(),
+    temporaryFolderOnOtherDrive,
     normalUpdate,
     earlierUninstallerStops,
     earlierUninstallerDeletesWorkspaces,

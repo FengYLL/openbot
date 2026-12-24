@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isAgentModel, savedCustomModelId } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolvePiCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -25,7 +27,12 @@ const FAILING_MODEL = "fake-broken";
 const EFFORT_MODEL = "fake-thinker";
 const SAVED_EFFORTS = ["none", "low", "max"] as const;
 const VISION_MODEL = "fake-vision";
-const VENDOR_MODEL = "@cf/openai/gpt-oss-120b";
+const VENDOR_MODELS = ["@cf/openai/gpt-oss-120b", "OpenAI GPT OSS 120B"] as const;
+const SESSION_HEADER = "commandcode-session-id";
+const SESSION_MODEL = "fake-session";
+const OWN_SESSION_MODEL = "fake-own-session";
+const OWN_SESSION = "my-own-session";
+const LONG_TEXT = "lorem ipsum ".repeat(8_000);
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
@@ -35,6 +42,7 @@ interface Request {
   path: string;
   authorization: string | null;
   header: string | null;
+  session: string | null;
   model: string | null;
   budget: number | null;
   reasoningEffort: string | null;
@@ -50,6 +58,7 @@ interface Report {
   reply?: string;
   status?: string | null;
   failure?: { error: string | null; status: string | null; messages: string[] };
+  unreachable?: { error: string | null; status: string | null };
   extensionFiles?: string[];
   openCodeEndpoints?: string[];
   error?: string;
@@ -92,7 +101,19 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     const sent = await requestedModel(request);
     const { model } = sent;
     const authorization = header(request, "authorization");
-    report.requests.push({ path: request.url ?? "", authorization, header: header(request, "x-e2e"), ...sent });
+    const session = header(request, SESSION_HEADER);
+    report.requests.push({
+      path: request.url ?? "",
+      authorization,
+      header: header(request, "x-e2e"),
+      session,
+      ...sent,
+    });
+    if (model === SESSION_MODEL && !session) {
+      response.writeHead(400, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: { message: "No session ID.", code: "session_id_required" } }));
+      return;
+    }
     if (model === FAILING_MODEL) {
       response.writeHead(401, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: { message: `Key refused: ${authorization}`, type: "invalid_key" } }));
@@ -107,6 +128,34 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     response.end(String(error));
   });
 });
+
+server.on("connect", (_request, client, head) => {
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    client.destroy();
+    return;
+  }
+  const upstream = connect(address.port, "127.0.0.1", () => {
+    client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+    upstream.write(head);
+    upstream.pipe(client).pipe(upstream);
+  });
+  upstream.on("error", () => client.destroy());
+  client.on("error", () => upstream.destroy());
+});
+
+function sessionsOf(model: string): (string | null)[] {
+  return report.requests.filter((request) => request.model === model).map((request) => request.session);
+}
+
+async function closedLocalHost(): Promise<string> {
+  const probe = createServer();
+  await new Promise<void>((listening) => probe.listen(0, "127.0.0.1", listening));
+  const address = probe.address();
+  await new Promise<void>((closed) => probe.close(() => closed()));
+  if (!address || typeof address === "string") throw new Error("The closed port probe has no port.");
+  return `127.0.0.1:${address.port}`;
+}
 
 async function extensionFiles(directory: string): Promise<{ names: string[]; text: string }> {
   const names: string[] = [];
@@ -126,6 +175,9 @@ try {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("The fake endpoint has no port.");
   const baseUrl = `http://127.0.0.1:${address.port}/v1`;
+  for (const name of ["HTTP_PROXY", "http_proxy"]) process.env[name] = `http://127.0.0.1:${address.port}`;
+  for (const name of ["NO_PROXY", "no_proxy"]) process.env[name] = "127.0.0.1";
+  const closedHost = await closedLocalHost();
 
   const agentDirectory = join(root, "agent");
   await mkdir(agentDirectory, { recursive: true });
@@ -147,7 +199,7 @@ try {
       { id: FAILING_MODEL, name: "Fake broken" },
       { id: EFFORT_MODEL, name: "Fake thinker", reasoningEfforts: [...SAVED_EFFORTS] },
       { id: VISION_MODEL, name: "Fake vision", inputs: ["image", "pdf"] },
-      { id: VENDOR_MODEL, name: VENDOR_MODEL },
+      ...VENDOR_MODELS.map((id) => ({ id, name: id })),
     ],
     harness: "pi",
   };
@@ -160,7 +212,31 @@ try {
     models: [{ id: "oc-model", name: "OpenCode model" }],
     harness: "opencode",
   };
-  const source = () => [onPi, onOpenCode];
+  const commandCode: CustomProviderConfig = {
+    id: "command-e2e",
+    name: "Command E2E",
+    baseUrl: "http://api.commandcode.ai/provider/v1",
+    apiKey: KEY,
+    headers: [],
+    models: [{ id: SESSION_MODEL, name: "Fake session", contextWindow: 200_000 }],
+    harness: "pi",
+  };
+  const ownSession: CustomProviderConfig = {
+    ...commandCode,
+    id: "command-own-e2e",
+    headers: [{ name: SESSION_HEADER, value: OWN_SESSION }],
+    models: [{ id: OWN_SESSION_MODEL, name: "Fake own session" }],
+  };
+  const stopped: CustomProviderConfig = {
+    id: "stopped-e2e",
+    name: "Stopped E2E",
+    baseUrl: `http://${closedHost}/v1`,
+    apiKey: null,
+    headers: [],
+    models: [{ id: "stopped-model", name: "Stopped model" }],
+    harness: "pi",
+  };
+  const source = () => [onPi, onOpenCode, commandCode, ownSession, stopped];
 
   const layer = openCodeConfigEnv(OPENCODE_PROFILE_CONFIG, customProvidersOn(source, "opencode"), null);
   report.openCodeEndpoints = Object.keys(
@@ -223,15 +299,17 @@ try {
   assert.equal(sent.budget, 12_000, "Pi must ask for the saved output limit.");
   assert.equal(sent.reasoningEffort, null, "A model with no saved efforts must not send an effort.");
 
-  const vendorModel = savedCustomModelId("spark-e2e", "pi", VENDOR_MODEL);
-  assert.ok(isAgentModel(vendorModel), `${vendorModel} must be a valid model id.`);
-  assert.ok(report.models.includes(vendorModel), `Pi must list ${VENDOR_MODEL} as ${vendorModel}.`);
-  const vendorTurn = await runTurn(client, thread, { model: vendorModel, text: "Say pong.", timeoutMs: 60_000 });
-  assert.equal(vendorTurn.error, null, `The turn on ${vendorModel} failed: ${vendorTurn.error}`);
-  assert.ok(
-    report.requests.some((request) => request.model === VENDOR_MODEL),
-    "A turn must send the vendor's own model id.",
-  );
+  for (const vendorId of VENDOR_MODELS) {
+    const vendorModel = savedCustomModelId("spark-e2e", "pi", vendorId);
+    assert.ok(isAgentModel(vendorModel), `${vendorModel} must be a valid model id.`);
+    assert.ok(report.models.includes(vendorModel), `Pi must list ${vendorId} as ${vendorModel}.`);
+    const vendorTurn = await runTurn(client, thread, { model: vendorModel, text: "Say pong.", timeoutMs: 60_000 });
+    assert.equal(vendorTurn.error, null, `The turn on ${vendorModel} failed: ${vendorTurn.error}`);
+    assert.ok(
+      report.requests.some((request) => request.model === vendorId),
+      "A turn must send the vendor's own model id.",
+    );
+  }
 
   for (const effort of ["max", "none"] as const) {
     const effortTurn = await runTurn(client, thread, {
@@ -270,6 +348,30 @@ try {
     assert.equal(request.images, 0, "Pi must not send an image to a text-only model.");
   }
 
+  const sessionThread = await startThread(client, { cwd: workspace, model: `command-e2e/${SESSION_MODEL}` });
+  for (let turn = 1; turn <= 3; turn++) {
+    const sessionTurn = await runTurn(client, sessionThread, { text: LONG_TEXT, timeoutMs: 60_000 });
+    assert.equal(sessionTurn.error, null, `Command Code turn ${turn} failed: ${sessionTurn.error}`);
+  }
+  const chatSessions = sessionsOf(SESSION_MODEL);
+  await runCauseEffect(client.request("thread/compact/start", { threadId: sessionThread }, (value) => value));
+  const sessions = sessionsOf(SESSION_MODEL);
+  assert.ok(sessions.length > chatSessions.length, "Compaction must send a request to Command Code.");
+  assert.equal(new Set(sessions).size, 1, "Each request of one chat must send the same session ID.");
+  const otherThread = await startThread(client, { cwd: workspace, model: `command-e2e/${SESSION_MODEL}` });
+  const otherTurn = await runTurn(client, otherThread, { text: "Say pong.", timeoutMs: 60_000 });
+  assert.equal(otherTurn.error, null, `The turn in the second chat failed: ${otherTurn.error}`);
+  assert.notEqual(sessionsOf(SESSION_MODEL).at(-1), sessions[0], "A second chat must send its own session ID.");
+  assert.ok(!sessions.includes("openbot-session-id"), "Pi must replace the placeholder.");
+  const ownTurn = await runTurn(client, otherThread, {
+    model: `command-own-e2e/${OWN_SESSION_MODEL}`,
+    text: "Say pong.",
+    timeoutMs: 60_000,
+  });
+  assert.equal(ownTurn.error, null, `The turn with a saved session header failed: ${ownTurn.error}`);
+  assert.deepEqual([...new Set(sessionsOf(OWN_SESSION_MODEL))], [OWN_SESSION], "A saved session header must stay.");
+  assert.deepEqual([...new Set(sessionsOf("fake-coder"))], [null], "Another endpoint must get no session header.");
+
   const failure = await runTurn(client, thread, {
     model: `spark-e2e/${FAILING_MODEL}`,
     text: "Fail.",
@@ -283,6 +385,30 @@ try {
     "The endpoint got no request for the failing model.",
   );
   assert.ok(failure.error, "A refused key must fail the turn.");
+  const shownErrors: string[] = [];
+  client.on("notification", (notification) => {
+    if (notification.method !== "error" || getString(notification.params, "threadId") !== thread) return;
+    const shown = getString(getRecord(notification.params, "error"), "message");
+    if (shown) shownErrors.push(shown);
+  });
+  const unreachableTurn = await runTurn(client, thread, {
+    model: "stopped-e2e/stopped-model",
+    text: "Reach the stopped service.",
+    timeoutMs: 120_000,
+  });
+  const unreachable = { error: shownErrors.at(-1) ?? null, status: unreachableTurn.status };
+  report.unreachable = unreachable;
+  const [unreachableAdvice] = sourceText("error.provider.customEndpointRefused", {
+    provider: stopped.name,
+    host: closedHost,
+    detail: "",
+  }).split("\n");
+  assert.ok(unreachableAdvice, "The unreachable endpoint text must have a first line.");
+  assert.ok(
+    unreachable.error?.startsWith(`${unreachableAdvice}\n`),
+    `A refused connection must name the endpoint and its host: ${unreachable.error}`,
+  );
+
   for (const message of messages) {
     assert.ok(!message.includes("sk-e2e"), `A message holds the key: ${message}`);
     assert.ok(!message.includes(HEADER_VALUE), `A message holds the header value: ${message}`);

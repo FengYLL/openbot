@@ -10,6 +10,8 @@ export const messages = defineMessages("error.team", {
   "error.team.notConfigured": "This OpenBot has not been configured.",
   "error.team.keyRotationMissing": "No server key change is waiting.",
   "error.team.serverNotActive": "This server is no longer the active one for the signed-in account.",
+  "error.team.newServerHasWallet":
+    "Only the old server can use the crypto wallet that is connected here. Move the funds that you need, select Disconnect wallet in the Vault, then try again.",
   "error.team.logoInvalid": "Choose a valid PNG, JPEG, or WebP image up to 512 KB.",
   "error.team.ownerMembershipConflict": "The control-plane owner membership conflicts with this host.",
   "error.team.ownerIdentityMismatch": "The control-plane owner identity does not match this host.",
@@ -18,6 +20,10 @@ export const messages = defineMessages("error.team", {
   "error.team.activeInviteLimit": "A host can have up to {limit} active invitations.",
   "error.team.inviteInvalid": "The invitation is invalid or expired.",
   "error.team.inviteEmailMismatch": "This invitation belongs to a different email address.",
+  "error.team.inviteEmailRateLimited": {
+    one: "OpenBot cannot send more email right now. Wait {count} minute, then send the invitation again.",
+    other: "OpenBot cannot send more email right now. Wait {count} minutes, then send the invitation again.",
+  },
   "error.team.memberDisabled": "This team member is disabled.",
   "error.team.memberLimit": "A host can have up to {limit} members.",
   "error.team.accountNotMember": "This OpenBot account is not a member of the team.",
@@ -40,6 +46,7 @@ export const messages = defineMessages("error.team", {
   "error.team.avatarUrlInvalid": "The account avatar URL is invalid.",
   "error.team.serverNameLength": "Server name must contain {min} to {max} characters.",
   "error.team.serverNameHostname": "Server name must produce a valid public hostname.",
+  "error.team.serverNameControlCharacters": "Remove line breaks and control characters from the server name.",
   "error.team.usernameInvalid": "Username must contain 3 to 32 letters, numbers, dots, dashes, or underscores.",
   "error.team.passwordLength": "Password must contain 12 to 256 characters.",
   "error.team.bindFailed": "Could not bind the team API.",
@@ -48,6 +55,10 @@ export const messages = defineMessages("error.team", {
   "error.team.agentNotFound": "Agent not found.",
   "error.team.routeNotFound": "Route not found.",
   "error.team.requestFailed": "Request failed.",
+  "error.team.browserPageNotOpened":
+    "The browser on the server could not open this page. Make sure that the address works on the server.",
+  "error.team.browserProfileProxyFailed":
+    "The page did not open because the proxy of this browser profile does not answer or refused the sign-in. An owner or admin can check the proxy.",
   "error.team.tooManySignInAttempts": "Too many sign-in attempts. Try again later.",
   "error.team.newAddressSignInLimit":
     "This email address has no OpenBot account yet, so it gets only a few sign-in codes. Try again later.",
@@ -68,6 +79,7 @@ export const messages = defineMessages("error.team", {
   "error.team.channelDeleteUnsupported": "Channel deletion is not supported by this connection.",
   "error.team.routineCheckScriptsUnsupported": "Routine check scripts are not supported by this connection.",
   "error.team.routineEndTimesUnsupported": "Routine end times are not supported by this connection.",
+  "error.team.routineModelsUnsupported": "Routine models are not supported by this connection.",
   "error.team.historyDeleteUnsupported": "Deleting the history is not supported by this connection.",
   "error.team.channelTaskCancelUnsupported": "Cancelling channel tasks is not supported by this connection.",
   "error.team.membersCannotDeleteChannels": "Members cannot delete channels.",
@@ -157,7 +169,10 @@ export const messages = defineMessages("error.team", {
   "error.team.hostKeyRotationUnsupported": "Server key changes are not supported by this connection.",
   "error.team.localServersUnsupported": "Servers on this computer are not supported by this connection.",
   "error.team.routineResultsUnsupported": "Routine destinations are not supported by this connection.",
+  "error.team.agentSkillLimitUnsupported": "The agent skill limit is not supported by this connection.",
+  "error.team.newAgentSkillsUnsupported": "Skills for new agents are not supported by this connection.",
   "error.team.agentMemoryLimitUnsupported": "The agent memory limit is not supported by this connection.",
+  "error.team.retentionUnsupported": "Data retention settings are not supported by this connection.",
   "error.team.agentMemoryArchiveUnsupported": "This server cannot archive memories. Update the server.",
   "error.team.agentFoldersUnsupported": "The agent folders are not supported by this connection.",
   "error.team.channelFoldersUnsupported": "The channel folders are not supported by this connection.",
@@ -172,6 +187,7 @@ export const messages = defineMessages("error.team", {
     "This connection does not support the compaction size for this provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "This connection does not support compaction before the cache expires.",
+  "error.team.appStudioUnsupported": "This connection does not support the App Studio setting.",
   "error.team.backgroundCompactionUnsupported": "This connection does not support background compaction.",
   "error.team.promptSuggestionsUnsupported": "This connection does not support next message suggestions.",
   "error.team.mediaApprovalCreditsUnsupported": "This connection does not support the credit approval limit.",

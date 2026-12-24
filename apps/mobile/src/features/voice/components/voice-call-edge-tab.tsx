@@ -24,7 +24,7 @@ import type { LiveConversation } from "@/features/chat/components/use-live-conve
 import { voiceAccent, voicePalette } from "@/features/chat/model/voice-palette";
 import { useChromeGlass } from "@/shared/lib/chrome-glass";
 import { haptics } from "@/shared/lib/haptics";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useLoopingMotion, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { layoutDirection } from "@/shared/lib/text-direction";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
@@ -566,15 +566,16 @@ function LevelBars({
   color: string;
 }) {
   const breath = useSharedValue(0);
+  const loops = useLoopingMotion();
   useEffect(() => {
-    if (!breathing || reduced) {
+    if (!breathing || !loops) {
       cancelAnimation(breath);
       breath.set(withTiming(0, FADE));
       return;
     }
     breath.set(withRepeat(withTiming(1, BREATH), -1, true));
     return () => cancelAnimation(breath);
-  }, [breathing, reduced, breath]);
+  }, [breathing, loops, breath]);
   return (
     <View style={{ alignItems: "center", gap: 3 }}>
       {BARS.map((bar) => (

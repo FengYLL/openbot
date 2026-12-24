@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "bun ../../scripts/run-development.ts api",
     "start": "bun run build && bun run preview",
-    "build": "NODE_OPTIONS=--max-old-space-size=6144 vite build",
+    "build": "NODE_OPTIONS=--max-old-space-size=6144 MIMALLOC_ALLOW_THP=0 vite build",
     "build:account": "OPENBOT_SURFACE=account bun run build",
     "build:landing": "OPENBOT_SURFACE=landing bun run build && node --import tsx ../landing/prerender.ts",
-    "build:web": "NODE_OPTIONS=--max-old-space-size=6144 vite build ../web",
+    "build:web": "NODE_OPTIONS=--max-old-space-size=6144 MIMALLOC_ALLOW_THP=0 vite build ../web",
     "images": "bun render-content-images.ts",
     "emails:kamil": "bun scripts/kamil-emails.ts",
     "preview": "dotenvx run -f .env.production -fk ../../.env.keys -- vite preview --port 3100",
@@ -20,16 +20,17 @@
     "env:validate:prod": "dotenvx validate -f .env.production -fk ../../.env.keys",
     "cf:typegen": "wrangler types",
     "stripe:bootstrap": "bun ../../scripts/run-development.ts stripe",
-    "db:migrate:local": "wrangler d1 migrations apply openbot-auth --local",
+    "db:migrate:local": "bun ../../scripts/migrate-local-d1.ts",
     "db:migrate:remote": "wrangler d1 migrations apply openbot-auth --remote",
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json",
-    "test": "vitest run --config vitest.config.ts"
+    "test": "MIMALLOC_ALLOW_THP=0 vitest run --config vitest.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "catalog:",
     "@kobalte/core": "catalog:",
     "@openbot/brand": "workspace:*",
     "@openbot/contracts": "workspace:*",
+    "@openbot/logging": "workspace:*",
     "@openbot/telemetry": "workspace:*",
     "@openpanel/web": "catalog:",
     "@paper-design/shaders": "catalog:",

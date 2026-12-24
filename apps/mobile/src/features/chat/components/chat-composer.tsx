@@ -1,4 +1,5 @@
 import { rankAgentMentions } from "@openbot/contracts/agent-mention-rank";
+import { EVERYONE_MENTION } from "@openbot/contracts/chat-tag-references";
 import { GlassView } from "expo-glass-effect";
 import { router, useIsFocused } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
@@ -41,6 +42,7 @@ import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import type { ChatBubbleMessage } from "@/features/chat/model/chat-messages";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
+import { useStateLayer } from "@/shared/components/states/state-layer-store";
 import {
   COMPOSER_FIELD_VERTICAL_PADDING,
   COMPOSER_TOOLBAR_HEIGHT,
@@ -69,9 +71,18 @@ import {
   Sparkles,
   Square,
   Trash2,
+  UsersRound,
   X,
 } from "@/shared/ui/icons";
-import { editMentionDraft, insertMention, mentionDraft, mentionQuery } from "../model/chat-mentions";
+import {
+  editMentionDraft,
+  everyoneAddressed,
+  insertEveryone,
+  insertMention,
+  matchesEveryone,
+  mentionDraft,
+  mentionQuery,
+} from "../model/chat-mentions";
 import {
   composerField,
   composerFieldParts,
@@ -82,6 +93,7 @@ import {
 import { applyMarkdownListEdit, markdownListReturn } from "../model/composer-lists";
 import { largePastedText } from "../model/composer-paste";
 import { createComposerSendGate } from "../model/composer-send";
+import { type MentionSkill, suggestMentionSkills } from "../model/mention-skills";
 import { composerAction } from "../model/voice-dictation";
 import type { VoicePalette } from "../model/voice-palette";
 import { attachmentTypeLabel, shareLocalAttachment, showFileFailure } from "./attachment-preview";
@@ -125,11 +137,14 @@ const PLACEHOLDER_OUT = FadeOut.duration(PLACEHOLDER_DURATION)
 
 export interface ChatComposerProps {
   sendLabel?: string;
+  fieldLabel?: string;
+  sendsEmpty?: boolean;
   action: ViewStyle["backgroundColor"];
   actionForeground: ViewStyle["backgroundColor"];
   agentName: string;
   placeholder?: string;
   mentionAgents: MobileAgent[];
+  mentionEveryone?: boolean;
   mentionSkills?: readonly MentionSkill[];
   mentionReferences?: readonly MentionReference[];
   skillPickerVersion?: number;
@@ -170,13 +185,6 @@ const NO_FILES: ChatAttachments["items"] = [];
 const NO_SKILLS: readonly MentionSkill[] = [];
 const NO_REFERENCES: readonly MentionReference[] = [];
 
-export interface MentionSkill {
-  kind: "skill" | "mcp";
-  id: string;
-  name: string;
-  description: string;
-}
-
 export interface MentionReference {
   kind: "tab" | "thread";
   id: string;
@@ -195,6 +203,8 @@ const TAG_GROUPS = [
 const FOCUS_RETRY_MS = 1500;
 const FOCUS_RETRY_INTERVAL_MS = 100;
 const REPLY_KEYBOARD_WAIT_MS = 400;
+
+const stateSheetOpen = () => useStateLayer.getState().sheets.length > 0;
 
 function useDictationSend() {
   const [pending, setPending] = useState(false);
@@ -225,11 +235,14 @@ function useDictationSend() {
 
 export const ChatComposer = memo(function ChatComposer({
   sendLabel,
+  fieldLabel,
+  sendsEmpty = false,
   action,
   actionForeground,
   agentName,
   placeholder,
   mentionAgents,
+  mentionEveryone = false,
   mentionSkills = NO_SKILLS,
   mentionReferences = NO_REFERENCES,
   skillPickerVersion = 0,
@@ -283,19 +296,20 @@ export const ChatComposer = memo(function ChatComposer({
     : NO_FILES;
   const previewCrop = previewItem ? (attachments?.scanCrop(previewItem.id) ?? null) : null;
   const [cropping, setCropping] = useState<{ id: string; crop: ScanCrop } | null>(null);
-  const query = mentionQuery(draft, cursor);
+  const typedQuery = mentionQuery(draft, cursor);
+  const query = mentionEveryone && typedQuery && everyoneAddressed(typedQuery.query) ? null : typedQuery;
   const [skillPickerOpened, setSkillPickerOpened] = useState(false);
   const skillsOnly = skillPickerOpened || query?.trigger === "$";
   const hasQuery = query !== null;
   useEffect(() => {
     if (!hasQuery) setSkillPickerOpened(false);
   }, [hasQuery]);
-  const skillSuggestions = query
-    ? mentionSkills
-        .filter((skill) => `${skill.name} ${skill.description}`.toLocaleLowerCase().includes(query.query.trim()))
-        .slice(0, 8)
-    : [];
+  const skillSuggestions = query ? suggestMentionSkills(mentionSkills, query.query) : [];
   const suggestions = query && !skillsOnly ? rankAgentMentions(mentionAgents, query.query).slice(0, 8) : [];
+  const everyoneSuggested = Boolean(
+    mentionEveryone && query && !skillsOnly && matchesEveryone(query.query, t("mobile.chat.composer.everyone")),
+  );
+  const addressSuggestionCount = suggestions.length + (everyoneSuggested ? 1 : 0);
   const referenceSuggestions =
     query && !skillsOnly
       ? mentionReferences
@@ -641,7 +655,7 @@ export const ChatComposer = memo(function ChatComposer({
     if (disabled) inputRef.current?.blur();
   }, [disabled]);
 
-  const suggestionCount = suggestions.length + tagSuggestions.length;
+  const suggestionCount = addressSuggestionCount + tagSuggestions.length;
   const suggestionsVisible = Boolean((focused || isAndroid) && query && suggestionCount > 0 && !disabled);
   useEffect(() => {
     onSuggestionsVisibleChange?.(suggestionsVisible);
@@ -662,7 +676,10 @@ export const ChatComposer = memo(function ChatComposer({
   const leadingBlocked = attachmentsBlocked;
   const [warningColor, dangerColor] = useCSSVariable(["--openbot-warning", "--openbot-danger"]);
   const contextAlert =
-    contextMeter && !contextMeter.compacting && (contextMeter.level === "warning" || contextMeter.level === "danger")
+    contextMeter &&
+    !contextMeter.compacting &&
+    !contextMeter.compactsAutomatically &&
+    (contextMeter.level === "warning" || contextMeter.level === "danger")
       ? contextMeter
       : undefined;
   const plusGlyphStyle = useAnimatedStyle(() => ({
@@ -679,7 +696,7 @@ export const ChatComposer = memo(function ChatComposer({
       TOOLBAR_PADDING +
       plusInset +
       (restingPlus ? (cardWidth - restWidth) / 2 - restControlShift : 0),
-    bottom: Math.max(bottomInset, 10) + 4 + plusInset - (restingPlus ? restControlOffset : 0),
+    bottom: composerBottomGap(bottomInset) + 4 + plusInset - (restingPlus ? restControlOffset : 0),
     size: plusDrawn,
     barStart: (END_X === 1 ? insets.left : insets.right) + BAR_INSET + (restingPlus ? (cardWidth - restWidth) / 2 : 0),
     barTop:
@@ -699,7 +716,7 @@ export const ChatComposer = memo(function ChatComposer({
   }, [attachments, cameraRequest]);
   const control = composerAction({
     disabled,
-    hasDraft: hasDraft || dictationBusy,
+    hasDraft: hasDraft || dictationBusy || sendsEmpty,
     busy,
     canStop: Boolean(onStop),
     stopping,
@@ -716,12 +733,17 @@ export const ChatComposer = memo(function ChatComposer({
     sendGate.edit();
     if (!editAfterDictation.current) return;
     editAfterDictation.current = false;
+    if (stateSheetOpen()) return;
     inputRef.current?.focus();
   }, [dictationBusy, sendingDictation, sendGate]);
   const finishDictation = useCallback(() => {
     if (inFlight.current || !dictation) return;
     editAfterDictation.current = true;
-    dictation.finish();
+    void dictation.finish().then((kept) => {
+      if (kept) return;
+      editAfterDictation.current = false;
+      inputRef.current?.blur();
+    });
   }, [dictation, inFlight]);
   const toggleDictation = useCallback(() => {
     if (!dictation) return;
@@ -755,7 +777,7 @@ export const ChatComposer = memo(function ChatComposer({
     const empty = attachments === 0 && !latestTextRef.current.trim();
     if (empty || blocked || draft === null) {
       editAfterDictation.current = !empty || !deferredExit.current;
-      return empty;
+      return empty && !stateSheetOpen();
     }
     sendGate.edit();
     const sent = await sendAndCloseField(draft);
@@ -868,11 +890,35 @@ export const ChatComposer = memo(function ChatComposer({
                 </Typography.Paragraph>
               </Button>
             ))}
+            {everyoneSuggested ? (
+              <Button
+                variant="ghost"
+                className="min-h-12 flex-row justify-start gap-3 rounded-none px-4"
+                accessibilityLabel={t("mobile.chat.composer.mention", { name: t("mobile.chat.composer.everyone") })}
+                onPress={() => {
+                  void haptics.selection();
+                  const next = insertEveryone(latestTextRef.current, query);
+                  latestTextRef.current = next;
+                  onChangeDraft(next);
+                  const position = query.start + EVERYONE_MENTION.length + 1;
+                  setCursor(position);
+                  pendingCursor.current = position;
+                  inputRef.current?.focus();
+                }}
+              >
+                <View className="size-7 items-center justify-center rounded-lg bg-control">
+                  <UsersRound color={String(foreground)} size={16} />
+                </View>
+                <Typography.Paragraph numberOfLines={1} className="flex-1">
+                  {t("mobile.chat.composer.everyone")}
+                </Typography.Paragraph>
+              </Button>
+            ) : null}
             {TAG_GROUPS.map(({ kind, title, label, Icon }, groupIndex) => {
               const group = tagSuggestions.filter((tag) => tag.kind === kind);
               if (group.length === 0) return null;
               const titled =
-                suggestions.length > 0 ||
+                addressSuggestionCount > 0 ||
                 tagSuggestions.some((tag) => TAG_GROUPS.findIndex((other) => other.kind === tag.kind) < groupIndex);
               return (
                 <View key={kind}>
@@ -1061,7 +1107,7 @@ export const ChatComposer = memo(function ChatComposer({
                     <TextInput
                       ref={inputRef}
                       nativeID="chat-composer-input"
-                      accessibilityLabel={t("mobile.chat.composer.messageAgent", { name: agentName })}
+                      accessibilityLabel={fieldLabel ?? t("mobile.chat.composer.messageAgent", { name: agentName })}
                       accessibilityHint={
                         shownSuggestion
                           ? t("mobile.chat.composer.suggestionHint", { text: shownSuggestion })
@@ -1327,7 +1373,7 @@ export const ChatComposer = memo(function ChatComposer({
             accessibilityElementsHidden={voiceOpen || dictating}
             importantForAccessibility={voiceOpen || dictating ? "no-hide-descendants" : "auto"}
             style={[
-              { position: "absolute", left: insets.left + BAR_INSET + 8, bottom: Math.max(bottomInset, 10) + 4 },
+              { position: "absolute", left: insets.left + BAR_INSET + 8, bottom: composerBottomGap(bottomInset) + 4 },
               plusStyle,
             ]}
           >

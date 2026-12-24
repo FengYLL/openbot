@@ -9,7 +9,7 @@ export const messages = {
   "mcp.connect.getKey": "קבלת מפתח",
   "mcp.connect.useKey": "שימוש במפתח API במקום זאת",
   "mcp.connect.useSignIn": "התחברות במקום זאת",
-  "mcp.connect.keyDescription": "יש להדביק אישור גישה מחשבון {name} שלך. OpenBot מתחבר באמצעותו ושומר אותו ב-{host}.",
+  "mcp.connect.keyDescription": "יש להדביק את אישור הגישה עבור {name}. OpenBot מתחבר באמצעותו ושומר אותו ב-{host}.",
   "mcp.connect.thisComputer": "המחשב הזה",
   "mcp.connect.noCredentialDescription":
     "{name} לא דורש אישור גישה. OpenBot מתחבר פעם אחת כדי לראות אילו כלים הוא מציע.",
@@ -45,7 +45,7 @@ export const messages = {
   "mcp.status.noAnswer": "אין תשובה",
   "mcp.status.didNotStart": "לא הופעל",
   "mcp.status.unreachable": "לא זמין",
-  "mcp.server.providerLimitNote": "Claude ו-Codex בלבד: שרת עם ספריית עבודה לא ניתן לספקים האחרים.",
+  "mcp.server.providerLimitNote": "חלק מהספקים לא מקבלים את השרת הזה, כי הם לא יכולים להפעיל אותו בספריית עבודה.",
   "mcp.server.runtimeDownloading": "מוריד את סביבת ההרצה שבה מופעל שרת STDIO. ייתכן ששרת לא יופעל עד שההורדה תסתיים.",
   "mcp.server.runtimeDownloadingProgress":
     "מוריד את סביבת ההרצה שבה מופעל שרת STDIO ({percent}%). ייתכן ששרת לא יופעל עד שההורדה תסתיים.",
@@ -82,7 +82,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "הסרת משתנה מועבר {position}",
   "mcp.panel.workingDirectory": "ספריית עבודה",
   "mcp.panel.workingDirectoryDescription":
-    "סוכני Claude ו-Codex ובדיקת החיבור מפעילים את השרת כאן. אם משאירים ריק, השרת ניתן לכל הספקים: הספקים האחרים לא יכולים להגדיר ספרייה, ולכן הם מדלגים על שרת שמציין אחת.",
+    "הסוכנים ובדיקת החיבור מפעילים את השרת כאן. אם משאירים ריק, השרת ניתן לכל הספקים: חלק מהספקים לא יכולים להגדיר ספרייה, ולכן הם מדלגים על שרת שמציין אחת.",
   "mcp.panel.endpointTitle": "נקודת קצה",
   "mcp.panel.endpointDescription": "כל ספק יכול להשתמש בשרת MCP של HTTP.",
   "mcp.panel.serverUrl": "URL של השרת",
@@ -99,10 +99,19 @@ export const messages = {
   "mcp.panel.notTested": "עדיין לא נבדק.",
   "mcp.panel.signIn": "התחברות",
   "mcp.panel.signOut": "התנתקות",
+  "mcp.panel.alreadySignedIn": "OpenBot כבר מחובר אל {name}. כדי להתחבר שוב, יש לבחור ״התנתקות״ ואז ״התחברות״.",
   "mcp.panel.cancelSignIn": "ביטול התחברות",
   "mcp.panel.useAddress": "שימוש בכתובת הזו",
   "mcp.panel.signInTo": "התחברות ל-{name}",
   "mcp.panel.noSignInNeeded": "{name} לא צריך התחברות. הוא כבר עובד.",
+  "mcp.panel.signInAppNeeded":
+    "שרת ההתחברות אינו יכול לרשום את OpenBot כאפליקציה. כדי להתחבר, יש להוסיף אפליקציית התחברות בקטע אפליקציית התחברות.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "השרת עונה ויש לו כלי אחד. שרת ההתחברות שלו אינו יכול לרשום את OpenBot כאפליקציה. כדי להתחבר, יש להוסיף אפליקציית התחברות בקטע אפליקציית התחברות.",
+    two: "השרת עונה ויש לו שני כלים. שרת ההתחברות שלו אינו יכול לרשום את OpenBot כאפליקציה. כדי להתחבר, יש להוסיף אפליקציית התחברות בקטע אפליקציית התחברות.",
+    other:
+      "השרת עונה ויש לו {count} כלים. שרת ההתחברות שלו אינו יכול לרשום את OpenBot כאפליקציה. כדי להתחבר, יש להוסיף אפליקציית התחברות בקטע אפליקציית התחברות.",
+  },
   "mcp.panel.signInWaiting": {
     one: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי דקה.",
     two: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי שתי דקות.",
@@ -113,6 +122,7 @@ export const messages = {
     two: "פותח את דף ההתחברות ב-{host}. OpenBot מפסיק להמתין אחרי שתי דקות.",
     other: "פותח את דף ההתחברות ב-{host}. OpenBot מפסיק להמתין אחרי {count} דקות.",
   },
+  "mcp.panel.addSignInApp": "הוספת אפליקציית התחברות",
   "mcp.panel.appTitle": "אפליקציית התחברות",
   "mcp.panel.appDescription":
     "אפשר להשתמש באפליקציית OAuth שנרשמה אצל הספק של השרת. OpenBot משתמש בה כשהשרת לא יכול לרשום את OpenBot בעצמו. אם משאירים ריק, OpenBot נרשם בעצמו.",
@@ -152,4 +162,20 @@ export const messages = {
   "mcp.signIn.relaySend": "שליחה",
   "mcp.panel.callbackUrlRelayed":
     "דף ההתחברות נפתח בדפדפן שלך, ו-OpenBot במחשב שלך שולח את ההתחברות ל-{host}. יש להוסיף את ה-URL המדויק הזה ל-URL של ההפניה המותרים באפליקציה.",
+  "mcp.installLink.title": "הוספת שרת MCP מקישור",
+  "mcp.installLink.refusedTitle": "OpenBot לא יכול להשתמש בקישור ה-MCP הזה",
+  "mcp.installLink.description":
+    "אפליקציה מחוץ ל-OpenBot שלחה את הקישור הזה. OpenBot ממלא את הטופס. שום דבר לא נשמר עד שתבדוק את הערכים ותבחר שמירה.",
+  "mcp.installLink.noServer": "אין לך אפשרות להוסיף שרתי MCP בשרתי ה-OpenBot שלך. בקש גישה ממנהל השרת.",
+  "mcp.installLink.server": "השרת שאליו להוסיף",
+  "mcp.installLink.noticeTitle": "הערכים האלה הגיעו מקישור",
+  "mcp.installLink.notice":
+    "אפליקציה מחוץ ל-OpenBot שלחה את השם והכתובת האלה. בדוק אותם לפני השמירה. הוסף רק שרתים שאתה סומך עליהם.",
+  "mcp.installLink.refused.config": "הקישור פגום או חלקי.",
+  "mcp.installLink.refused.name": "השם בקישור חסר, ארוך מדי או ש-OpenBot כבר משתמש בו.",
+  "mcp.installLink.refused.stdio": "הקישור מבקש מ-OpenBot להריץ פקודה. מקישור OpenBot מוסיף רק שרתי MCP מסוג HTTP.",
+  "mcp.installLink.refused.transport": "השרת משתמש ב-SSE. OpenBot מתחבר רק לשרתי MCP מסוג Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "הקישור מכיל כותרות או משתני סביבה. OpenBot לא מקבל מפתחות מקישור. השרת חייב להשתמש בכניסה.",
+  "mcp.installLink.refused.url": "כתובת השרת בקישור אינה כתובת http או https תקינה.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -16,6 +16,9 @@ import {
   FILES_CHIEF_CONVERSATIONS,
   FILES_CHIEF_ROWS,
   FILES_CONVERSATIONS,
+  FILES_GAME_ENGINE_BYTES,
+  FILES_GAME_USAGE,
+  FILES_GAMES,
   FILES_LAUNCH_ROWS,
   FILES_LONG_NAME_ROWS,
   FILES_NOW,
@@ -42,19 +45,22 @@ const overviewArgs = (): OverviewArgs => ({
   scannedAt: new Date(FILES_NOW.getTime() - 4 * 60_000).toISOString(),
   freeBytes: 182 * 1024 ** 3,
   breakdown: FILES_BREAKDOWN,
-  agents: FILES_AGENTS,
-  agentUsage: FILES_AGENT_USAGE,
+  agents: [...FILES_AGENTS, ...FILES_GAMES],
+  agentUsage: [...FILES_AGENT_USAGE, ...FILES_GAME_USAGE],
   conversations: FILES_CONVERSATIONS,
   files: FILES_ROWS,
   now: FILES_NOW,
   canManage: true,
   onRescan: fn(),
+  opensApps: true,
   onOpenAgent: fn(),
   onOpenConversation: fn(),
   onClear: fn(async () => undefined),
   runtimeBytes: FILES_REMOVABLE_RUNTIMES.bytes,
   runtimeProviders: FILES_REMOVABLE_RUNTIMES.providers,
   onRemoveRuntimes: fn(async () => undefined),
+  gameEngineBytes: FILES_GAME_ENGINE_BYTES,
+  onRemoveGameEngine: fn(async () => undefined),
   onPreviewFile: fn(),
   onFileAction: fn(async () => undefined),
 });
@@ -72,6 +78,11 @@ function OverviewStage(props: { args: OverviewArgs; narrow?: boolean }) {
 export const StorageReady: Story = {
   name: "Storage: Ready",
   render: () => <OverviewStage args={overviewArgs()} />,
+};
+
+export const StorageAppStudioOff: Story = {
+  name: "Storage: App Studio off",
+  render: () => <OverviewStage args={{ ...overviewArgs(), opensApps: false }} />,
 };
 
 export const StorageMember: Story = {
@@ -157,6 +168,7 @@ export const StorageNarrow: Story = {
 const storageArgs = (hostName: string) => ({
   hostName,
   canManage: true,
+  opensApps: true,
   onOpenAgent: fn(),
   onShowMessage: fn(),
 });
@@ -166,6 +178,19 @@ export const StorageInServerSettings: Story = {
   render: () => (
     <ServerSettingsStory
       settings={{ ...serverSettingsArgs(), storage: storageArgs("This Mac"), initialSection: "storage" }}
+    />
+  ),
+};
+
+export const StorageDataRetention: Story = {
+  name: "Storage: Data retention",
+  render: () => (
+    <ServerSettingsStory
+      settings={{
+        ...serverSettingsArgs(),
+        storage: { ...storageArgs("This Mac"), retention: true },
+        initialSection: "storage",
+      }}
     />
   ),
 };

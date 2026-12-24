@@ -63,6 +63,12 @@ const SPEED_TEXT = {
   4: "settings.voice.model.speed.fastest",
 } as const satisfies Record<ModelSpeed, string>;
 
+const KIND_TITLE = {
+  listen: "settings.voice.recognition.title",
+  speak: "settings.voice.replyVoice.title",
+  read: "settings.readAloud.voice.title",
+} as const satisfies Record<ModelKind | "read", string>;
+
 const SPEED_STEPS: readonly ModelSpeed[] = [1, 2, 3, 4];
 const MANY_LANGUAGES = 3;
 
@@ -183,8 +189,7 @@ interface VoiceModelCardProps {
 export function VoiceModelCard(props: VoiceModelCardProps) {
   const { t, format, errorMessage } = useText();
   const placeText = usePlaceText();
-  const title = () =>
-    t(props.kind === "listen" ? "settings.voice.recognition.title" : "settings.voice.replyVoice.title");
+  const title = () => t(KIND_TITLE[props.kind]);
   const changeLabel = () =>
     t(props.kind === "listen" ? "settings.voice.recognition.changeLabel" : "settings.voice.replyVoice.changeLabel");
   const phase = () => props.state?.phase ?? null;
@@ -312,7 +317,7 @@ export function VoiceModelCard(props: VoiceModelCardProps) {
 }
 
 interface VoiceModelSheetProps<Id extends string> {
-  kind: ModelKind;
+  kind: ModelKind | "read";
   models: readonly CatalogModel<Id>[];
   languages: readonly WhisperLanguage[];
   state: (id: Id) => ModelState;
@@ -331,8 +336,7 @@ export function VoiceModelSheet<Id extends string>(props: VoiceModelSheetProps<I
     filter: "all",
     open: null,
   });
-  const title = () =>
-    t(props.kind === "listen" ? "settings.voice.recognition.title" : "settings.voice.replyVoice.title");
+  const title = () => t(KIND_TITLE[props.kind]);
   const words = () => view.search.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const searching = () => words().length > 0;
   const shown = createMemo(() => {

@@ -3,6 +3,7 @@ import { isAvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-
 import { AVATAR_IMAGE_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   agentAccessRank,
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   CHANNEL_PARALLEL_LIMIT_CAPABILITY,
@@ -18,23 +19,27 @@ import {
   canAdministerServer,
   channelPageTasks,
   isReleasedRoutineSchedule,
+  marketplaceSuggestionEvent,
   parseChannelCommand,
   parseChannelRead,
   settingLinkEvent,
   type TeamRole,
 } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
+import { CHANNEL_APP_SUGGESTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-app-suggestions-v1";
 import {
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_PICTURE_ROUTES,
 } from "@openbot/contracts/team-protocol/channel-picture-v1";
 import { CHANNEL_TASK_STARTS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-task-starts-v1";
+import { CHANNEL_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-threads-v1";
 import { CHANNEL_ROUTES, channelRequest, isChannelSettingsRoute } from "@openbot/contracts/team-protocol/channels-v1";
 import {
   CHANNEL_PAGE_TASKS_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
+  CHANNEL_TASK_WAITS_V3_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -92,6 +97,7 @@ function channelPageSize(
 }
 
 const NO_HIDDEN_AGENTS: ReadonlySet<string> = new Set();
+const PEER_CONTEXT_LIMIT = 500;
 
 export async function routeChannels(
   context: TeamApiRequestContext,
@@ -116,7 +122,11 @@ export async function routeChannels(
     ? NO_HIDDEN_AGENTS
     : hiddenAgentIds;
   if (image) return routeChannelImage(context, channels, channelHiddenAgentIds);
-  if (list) return json(200, visiblePeerChannels(channels, member, hiddenAgentIds));
+  if (list)
+    return json(
+      200,
+      visiblePeerChannels(channels, member, hiddenAgentIds, capabilities.has(CHANNEL_THREADS_CAPABILITY)),
+    );
   if (read) {
     const input = parseChannelRead(channelRequest(url.pathname, await readJson(request)));
     requireVisibleChannel(channels, input.channelId, channelHiddenAgentIds);
@@ -153,6 +163,8 @@ export async function routeChannels(
     throw new HttpError(400, sourceText("error.team.channelsUnsupported"));
   if (input.type === "set-parallel-limit" && !capabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelsUnsupported"));
+  if (input.type === "set-assignment-limit" && !capabilities.has(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.channelsUnsupported"));
   if (input.type === "cancel" && !capabilities.has(CHANNEL_TASK_CANCEL_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelTaskCancelUnsupported"));
   if (input.type === "save") requireChatForAddedAgents(context, input, channels, hiddenAgentIds);
@@ -171,6 +183,7 @@ export async function routeChannels(
         const draft = restoreOmittedMembers(queued, channels.store, { hiddenAgentIds, channelHiddenAgentIds });
         return keepLongInstructions(draft, channels);
       },
+      context.fromChrome,
     ),
   );
   if (input.type === "send") context.sentMessage(input.operationId);
@@ -192,7 +205,6 @@ export function channelReadPage(
   const seenSubtasks = capabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY);
   const taskWaits = capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY) && beforeSequence === undefined;
   const taskStarts = capabilities.has(CHANNEL_TASK_STARTS_CAPABILITY) && beforeSequence === undefined;
-  const settingLinks = capabilities.has(SETTING_LINK_MARKERS_CAPABILITY);
   const pageTasksOnly = capabilities.has(CHANNEL_PAGE_TASKS_CAPABILITY);
   const initialLimit = channelPageSize(channels.store, channelId, memberId, beforeSequence);
   const newest = channels.store.pageWithoutExtent(channelId, beforeSequence, initialLimit);
@@ -204,22 +216,25 @@ export function channelReadPage(
       : newest.tasks,
     channelHiddenAgentIds,
   );
+  const hostWaits = taskWaits || taskStarts ? channels.taskWaits(channelId, newest.tasks) : [];
   const waits = taskWaits
     ? visibleWaits(
         channels,
-        channels.taskWaits(channelId, newest.tasks),
+        hostWaits,
         hiddenAgentIds,
         channelHiddenAgentIds,
         capabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
         taskStarts,
+        capabilities.has(CHANNEL_TASK_WAITS_V3_CAPABILITY),
       )
     : [];
+  const unshownHeldStarts = hostWaits.flatMap((wait) =>
+    wait.reason === "queue-held" && !waits.some((shown) => shown.taskId === wait.taskId) ? [wait.taskId] : [],
+  );
   const starting = taskStarts
-    ? channels
-        .startingTaskIds(channelId, newest.tasks)
-        .filter((taskId) =>
-          newest.tasks.some((task) => task.id === taskId && !hiddenAgentIds.has(task.ownerAgentId ?? "")),
-        )
+    ? [...channels.startingTaskIds(channelId, newest.tasks), ...unshownHeldStarts].filter((taskId) =>
+        newest.tasks.some((task) => task.id === taskId && !hiddenAgentIds.has(task.ownerAgentId ?? "")),
+      )
     : [];
   const withWaits = <Page extends { tasks: ChannelTask[] }>(
     value: Page,
@@ -236,7 +251,7 @@ export function channelReadPage(
     const messages = newest.messages.slice(-limit);
     const hasOlder = newest.olderCursor !== null || newest.messages.length > limit;
     const olderCursor = hasOlder ? (messages[0]?.sequence ?? null) : null;
-    const shown = messages.filter((item) => shownChannelMessage(item, hiddenAgentIds, settingLinks));
+    const shown = messages.filter((item) => shownChannelMessage(item, hiddenAgentIds, capabilities));
     const base = {
       ...newest,
       tasks: pageTasksOnly ? channelPageTasks(tasks, shown) : tasks,
@@ -302,9 +317,10 @@ export function visiblePeerChannels(
   channels: Pick<ChannelService, "store">,
   member: { id: string; role: TeamRole | null },
   hiddenAgentIds: ReadonlySet<string>,
+  knowsThreads = true,
 ) {
   const hidden = channelHiddenAgentIdsOf(member, hiddenAgentIds);
-  return visibleOf(channels.store, channels.store.list(member.id, false, hidden), hidden);
+  return visibleOf(channels.store, channels.store.list(member.id, false, hidden), hidden, knowsThreads);
 }
 
 export function visiblePeerChannelsByIds(
@@ -312,9 +328,10 @@ export function visiblePeerChannelsByIds(
   member: { id: string; role: TeamRole | null },
   hiddenAgentIds: ReadonlySet<string>,
   channelIds: readonly string[],
+  knowsThreads = true,
 ) {
   const hidden = channelHiddenAgentIdsOf(member, hiddenAgentIds);
-  return visibleOf(channels.store, channels.store.summaries(member.id, channelIds, hidden), hidden);
+  return visibleOf(channels.store, channels.store.summaries(member.id, channelIds, hidden), hidden, knowsThreads);
 }
 
 function channelHiddenAgentIdsOf(
@@ -328,9 +345,11 @@ function visibleOf(
   store: ChannelService["store"],
   summaries: readonly ChannelSummary[],
   channelHiddenAgentIds: ReadonlySet<string>,
+  knowsThreads: boolean,
 ) {
   return summaries
     .filter((channel) => seesChannel(channel.members, channelHiddenAgentIds))
+    .map((channel) => (knowsThreads ? channel : withThreadContexts(channel, store)))
     .map((channel) =>
       peerChannel(
         withVisiblePreview(channel, channelHiddenAgentIds, (channelId, agentIds) =>
@@ -338,6 +357,13 @@ function visibleOf(
         ),
       ),
     );
+}
+
+function withThreadContexts(channel: ChannelSummary, store: ChannelService["store"]): ChannelSummary {
+  const members = new Set(channel.members.map((member) => member.agentId));
+  const contexts = store.threadContexts(channel.id).filter((context) => members.has(context.agentId));
+  if (contexts.length === 0) return channel;
+  return { ...channel, threads: [...(channel.threads ?? []), ...contexts].slice(0, PEER_CONTEXT_LIMIT) };
 }
 
 export function withVisiblePreview(
@@ -361,10 +387,17 @@ function visibleWaits(
   channelHiddenAgentIds: ReadonlySet<string>,
   blockers: boolean,
   agentWorking: boolean,
+  queueHolds: boolean,
 ): ChannelTaskWait[] {
   return waits.flatMap((wait): ChannelTaskWait[] => {
     if (hiddenAgentIds.has(wait.agentId)) return [];
     if (wait.reason === "agent-working") return agentWorking ? [wait] : [];
+    if (wait.reason === "queue-held") {
+      if (queueHolds) return [wait];
+      return agentWorking && wait.hold === "agent-busy"
+        ? [{ taskId: wait.taskId, agentId: wait.agentId, reason: "agent-working" }]
+        : [];
+    }
     if (wait.reason === "agent-busy") {
       if (seesChannel(channels.store.get(wait.channelId).members, channelHiddenAgentIds)) return [wait];
       return agentWorking ? [{ taskId: wait.taskId, agentId: wait.agentId, reason: "agent-working" }] : [];
@@ -405,9 +438,13 @@ export function hiddenAuthor(message: ChannelMessage, hiddenAgentIds: ReadonlySe
 export function shownChannelMessage(
   item: ChannelMessage,
   hiddenAgentIds: ReadonlySet<string>,
-  settingLinks: boolean,
+  capabilities: ReadonlySet<string>,
 ): boolean {
-  return !hiddenAuthor(item, hiddenAgentIds) && (settingLinks || settingLinkEvent(item.message) === null);
+  return (
+    !hiddenAuthor(item, hiddenAgentIds) &&
+    (capabilities.has(SETTING_LINK_MARKERS_CAPABILITY) || settingLinkEvent(item.message) === null) &&
+    (capabilities.has(CHANNEL_APP_SUGGESTIONS_CAPABILITY) || marketplaceSuggestionEvent(item.message) === null)
+  );
 }
 
 function restoreOmittedMembers(
@@ -489,7 +526,7 @@ function requireChatForTaskAgents(
     agentIds.push(input.recipientAgentId);
   if (input.type === "send" || input.type === "request")
     agentIds.push(...channels.namedAgents(input.channelId, input.text));
-  if (input.type === "set-retry" || input.type === "set-parallel-limit")
+  if (input.type === "set-retry" || input.type === "set-parallel-limit" || input.type === "set-assignment-limit")
     agentIds.push(...channels.store.get(input.channelId).members.map((member) => member.agentId));
   if (input.type === "retry-now" || input.type === "pause-retry")
     agentIds.push(channels.store.task(input.channelId, input.taskId)?.ownerAgentId ?? null);

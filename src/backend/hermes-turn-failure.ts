@@ -65,13 +65,25 @@ function providerReport(text: string) {
   return { detail, cause };
 }
 
+const BILLING_LABEL = String.raw`(?:Billing or credits exhausted|Provider reported usage/credit exhaustion \(unverified\b[^\n)]*\)): `;
+const BILLING_REPORT = new RegExp(String.raw`(?:^\s*|\n\n)${BILLING_LABEL}([^\n]+)`, "gu");
+export const HERMES_FAILURE_SUMMARY = new RegExp(
+  String.raw`^\s*(?:${BILLING_LABEL}|[^\n]+\n\nProvider said: )[^\n]`,
+  "u",
+);
+
+function billingReport(answer: string) {
+  const detail = [...answer.matchAll(BILLING_REPORT)].at(-1)?.[1]?.trim();
+  return detail ? { detail, cause: "billing" as const } : null;
+}
+
 const BILLING_REPLY =
-  /^Billing or credits exhausted: (HTTP 402: [^\n]+)\n\n[^\n]+ reported that billing, credits, or account entitlement is exhausted for [^\n]+\.\n[^\n]+\n[^\n]+$/u;
+  /^Billing or credits exhausted: (HTTP [45]\d\d: [^\n]+)\n\n[^\n]+ reported that billing, credits, or account entitlement is exhausted for [^\n]+\.\n[^\n]+\n[^\n]+$/u;
 
 export function hermesReplyFailure(answer: string): { cause: CauseCode; detail: string } | null {
   const text = answer.trim();
   const billing = BILLING_REPLY.exec(text)?.[1];
-  if (billing) return { cause: "billing", detail: billing };
+  if (billing) return { cause: isPlanLimitDiagnostic(billing) ? "usage_limit" : "billing", detail: billing };
   if (!/^[^\n]+\n\nProvider said: HTTP [45]\d\d: [^\n]+$/u.test(text)) return null;
   const report = providerReport(text);
   if (!report?.cause) return null;
@@ -101,11 +113,19 @@ function terminalCause(answer: string): CauseCode | null {
   return null;
 }
 
+function isHermesPlanLimit(line: string): boolean {
+  return isPlanLimitDiagnostic(line) || /^ChatGPT plan sharing limit reached\b/iu.test(line);
+}
+
 export function hermesFailureReport(data: DynamicRecord, answer: string) {
   const named = typeof data.failure_reason === "string" ? REASONS.get(data.failure_reason) : undefined;
-  const report = (typeof data.message === "string" ? providerReport(data.message) : null) ?? providerReport(answer);
-  const line = report?.detail ?? answer.trimEnd().split("\n").at(-1)?.trim() ?? "";
-  const planLimit = isPlanLimitDiagnostic(line) || /^ChatGPT plan sharing limit reached\b/iu.test(line);
+  const lastLine = answer.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  const report =
+    (typeof data.message === "string" ? providerReport(data.message) : null) ??
+    providerReport(answer) ??
+    (isHermesPlanLimit(lastLine) || terminalCause(answer) ? null : billingReport(answer));
+  const line = report?.detail ?? lastLine;
+  const planLimit = isHermesPlanLimit(line);
   const cause =
     named ??
     (planLimit ? "usage_limit" : report?.cause) ??

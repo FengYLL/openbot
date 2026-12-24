@@ -34,6 +34,7 @@ export function createQueueStore(deps: QueueStoreDeps) {
       agents: deps.props.agents,
       self: deps.props.agent,
       waits: deps.props.agentWaits,
+      teammateThreads: deps.props.teammateThreads,
     }).filter((row) => !(hidden.has(row.id) && awaitingReplyEnded(row.state)));
   });
   const [renderedQueueDeliveries, setRenderedQueueDeliveries] = createSignal<QueueDelivery[]>([]);

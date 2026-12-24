@@ -1,0 +1,6 @@
+interface:
+  display_name: "As"
+  short_description: "Short name for merge-as"
+  default_prompt: "Use $as to switch this branch to my second GitHub account."
+policy:
+  allow_implicit_invocation: false

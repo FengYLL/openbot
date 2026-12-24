@@ -1,16 +1,13 @@
-import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { unstable_dev } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { UploadedContentCheck } from "./uploaded-content-worker";
 
-const run = promisify(execFile);
 const APP = resolve(import.meta.dirname, "..");
 const ROOT = resolve(APP, "../..");
 const OUT = join(ROOT, ".openbot-build", "uploaded-content");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const PROBE_WORKER = join(APP, "scripts", "uploaded-content-worker.ts");
 
 function isCheck(value: unknown): value is UploadedContentCheck {
@@ -43,11 +40,7 @@ await writeFile(
     })),
   }),
 );
-await run(WRANGLER, ["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config], {
-  cwd: work,
-  env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
-  maxBuffer: 64 * 1024 * 1024,
-});
+await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
 const worker = await unstable_dev(PROBE_WORKER, {
   config,
   persistTo: state,

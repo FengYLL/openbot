@@ -1,5 +1,6 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
 import { createInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
@@ -11,6 +12,7 @@ import type {
   AvatarImageInput,
   BranchAgentTaskInput,
   CentralAuthUser,
+  ChannelSideThread,
   ChannelSummary,
   ConfigureHostInput,
   ConversationMessageSender,
@@ -18,7 +20,6 @@ import type {
   CreateTeamInviteInput,
   DirectConversationPage,
   DirectConversationPageAnchor,
-  DirectConversationSnapshot,
   DirectMessageRealtimeEvent,
   DirectThreadSummary,
   DirectTypingInput,
@@ -31,6 +32,7 @@ import type {
   MarkDirectReadInput,
   RemoteControlAccess,
   RemoteControlPolicy,
+  RemoteControlPolicySettings,
   RemoteDesktopDisplay,
   RemoteDesktopIceServer,
   RemoteDesktopSetupAction,
@@ -51,6 +53,7 @@ import {
   DEFAULT_REMOTE_CONTROL_POLICY,
   graphAgentIds,
   isAvatarColor,
+  remoteControlAskRefused,
   type ServerAuditName,
   SIGNED_OUT_CHANNEL_MEMBER_ID,
   type WorkflowGraph,
@@ -110,7 +113,7 @@ import {
 } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 import { memberAuditChanges, memberAuditName, type ServerAuditStore } from "./server-audit-store";
-import { OWNER_PIN_KEY, type SidebarPinStore } from "./sidebar-pin-store";
+import { OWNER_PIN_KEY, type SidebarPinStore, sidebarPinKeyForPerson } from "./sidebar-pin-store";
 import type {
   TeamApiAgentNotificationLevels,
   TeamApiNotificationRules,
@@ -118,7 +121,7 @@ import type {
 } from "./team-api/dependencies";
 import { workflowGraphVisible } from "./team-api/workflow-visibility";
 import { TeamApiServer } from "./team-api-server";
-import type { RemoteDirectoryMember, TeamIdentity, TeamStore } from "./team-store";
+import type { NewHostIdentity, RemoteDirectoryMember, TeamIdentity, TeamStore } from "./team-store";
 import type { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { TeamWebRtcHostGateway } from "./team-webrtc-host-gateway";
 import type { TeamHostLink } from "./team-webrtc-host-peer";
@@ -129,6 +132,8 @@ export const DEVELOPMENT_REMOTE_CLIENT_USERNAME = "openbot-dev-client";
 
 const logger = createOpenBotLogger("host-service");
 const REMOTE_CONTROL_QUESTION_MS = 30_000;
+const CONNECTED_MEMBER_DIRECTORY_GAP_MS = 60_000;
+const CONNECTED_DIRECTORY_RECHECK_MS = 5 * 60_000;
 
 interface HostEvents {
   changed: [status: HostStatus];
@@ -198,6 +203,7 @@ interface HostServiceOptions {
   notificationRules?: NotificationRulesStore;
   sidebarPins?: SidebarPinStore;
   agentAccess?: AgentAccessStore;
+  moveOwnerData?: (memberId: string, nextMemberId: string) => Effect.Effect<void, RemoteWorkflowError>;
   serverAudit?: Pick<ServerAuditStore, "read" | "record">;
   agentTasks?: ForwardedApiOptions["agentTasks"];
   browserProfiles?: ForwardedApiOptions["browserProfiles"];
@@ -211,7 +217,13 @@ interface HostServiceOptions {
   agents: ForwardedApiOptions["agents"] &
     Pick<
       AgentService,
-      "adoptConversationReads" | "branchTask" | "listTaskReads" | "markTaskRead" | "readTask" | "tasksForReader"
+      | "adoptConversationReads"
+      | "branchTask"
+      | "listTaskReads"
+      | "markTaskRead"
+      | "readTask"
+      | "tasksForReader"
+      | "uploadDraftsToBrowser"
     >;
   agentsReady: NonNullable<ForwardedApiOptions["agentsReady"]>;
   skills: NonNullable<ForwardedApiOptions["skills"]>;
@@ -269,6 +281,8 @@ interface HostServiceOptions {
     handover: HostKeyHandover,
   ) => Effect.Effect<"accepted" | "refused", RemoteWorkflowError>;
   onKeyRotated?: () => void;
+  onServerReplaced?: () => void;
+  requireReplaceableServer?: () => void;
   issueRemoteHostTicket?: (
     hostId: string,
     home?: RemoteHostTicketHome,
@@ -374,6 +388,9 @@ export class HostService extends EventEmitter<HostEvents> {
   #boundAccountId: string | null | undefined = undefined;
   #legacyCredentialRemoved = false;
   #adoptedReaderKey: string | null = null;
+  #directoryReadAt = 0;
+  #directoryRecheck: Fiber.Fiber<never> | null = null;
+  readonly #appSenders = new WeakSet<ConversationMessageSender>();
   readonly #remoteControlStreams = new Map<string, string>();
 
   constructor(options: HostServiceOptions) {
@@ -444,6 +461,11 @@ export class HostService extends EventEmitter<HostEvents> {
       onInput: () => {
         this.#lastBrowserViewInputAt = Date.now();
       },
+      uploadFiles: (tabId, attachmentIds, assign) => options.agents.uploadDraftsToBrowser(tabId, attachmentIds, assign),
+      discardFiles: (attachmentIds) =>
+        Effect.forEach(attachmentIds, (id) => options.agents.discardDraftAttachment(id).pipe(Effect.ignore), {
+          discard: true,
+        }),
     });
     const sendLiveActivityPush = options.sendLiveActivityPush;
     const sendAndroidLiveUpdate = options.sendAndroidLiveUpdate;
@@ -601,6 +623,14 @@ export class HostService extends EventEmitter<HostEvents> {
         ...(options.handOverRemoteHostKey && options.registerRemoteHost
           ? { hostKey: { rotate: () => this.#rotateIdentityKeyForOwner() } }
           : {}),
+        ...(options.remoteControlPolicy === undefined
+          ? {}
+          : {
+              remoteControlPolicy: {
+                get: () => this.getRemoteControlPolicy(),
+                set: (policy: RemoteControlPolicy) => this.setRemoteControlPolicy(policy),
+              },
+            }),
       },
       skills: options.skills,
       sidebarLayout: options.sidebarLayout,
@@ -732,11 +762,13 @@ export class HostService extends EventEmitter<HostEvents> {
       remoteDesktopUnattended: capabilities.unattended,
       remoteDesktopActiveSessions: capabilities.activeSessions,
       remoteDesktopMaxSessions: capabilities.maxSessions,
+      formerMemberIds: this.formerMemberIds(),
     };
   }
 
-  getRemoteControlPolicy(): RemoteControlPolicy {
-    return this.#options.remoteControlPolicy?.get() ?? { ...DEFAULT_REMOTE_CONTROL_POLICY };
+  getRemoteControlPolicy(): RemoteControlPolicySettings {
+    const policy = this.#options.remoteControlPolicy?.get() ?? DEFAULT_REMOTE_CONTROL_POLICY;
+    return { ...policy, askAvailable: this.#options.askRemoteControl !== undefined };
   }
 
   remoteControlAccess(): RemoteControlAccess {
@@ -746,11 +778,15 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly setRemoteControlPolicy = Effect.fn("HostService.setRemoteControlPolicy")(function* (
     this: HostService,
     policy: RemoteControlPolicy,
-  ): Effect.fn.Return<RemoteControlPolicy, RemoteWorkflowError> {
+  ): Effect.fn.Return<RemoteControlPolicySettings, RemoteWorkflowError> {
     const store = this.#options.remoteControlPolicy;
     if (!store)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.controlUnavailable")) });
-    return yield* store.set(policy).pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })));
+    const current = this.getRemoteControlPolicy();
+    if (remoteControlAskRefused(current, policy))
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.controlAskUnavailable")) });
+    const saved = yield* store.set(policy).pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })));
+    return { ...saved, askAvailable: current.askAvailable };
   }).bind(this);
 
   readonly stopRemoteControl = Effect.fn("HostService.stopRemoteControl")(
@@ -1027,6 +1063,109 @@ export class HostService extends EventEmitter<HostEvents> {
     (operation) => this.#provide(operation),
   ).bind(this);
 
+  readonly startNewIdentity = Effect.fn("HostService.startNewIdentity")(
+    function* (this: HostService): Effect.fn.Return<HostStatus, RemoteWorkflowError> {
+      yield* remoteDecode(() => {
+        this.#options.store.assertOwnerAccount(this.#options.getSignedInUser());
+        this.#options.requireReplaceableServer?.();
+      });
+      const previous = this.#options.store.getIdentity();
+      const previousServerId = this.#status.serverId;
+      yield* this.#haltRuntime();
+      const created = yield* this.#hostKeyLock
+        .withPermit(this.#memberWrites.withPermit(this.#switchIdentity()))
+        .pipe(Effect.result);
+      if (Result.isFailure(created)) {
+        this.#setStatus({ phase: "idle", apiOnline: false, apiUrl: null });
+        const restartPrevious =
+          previous?.enabledOnLaunch === true && this.#options.store.getIdentity()?.serverId === previous.serverId;
+        if (restartPrevious) yield* this.start().pipe(Effect.ignore);
+        return yield* created.failure;
+      }
+      const identity = created.success;
+      this.#options.agents.followUps?.adoptFormerIds(identity.ownerId);
+      yield* this.#haltRuntime();
+      this.#publishActiveHost(previousServerId);
+      this.#options.onKeyRotated?.();
+      yield* this.#announceNewServer(identity).pipe(
+        Effect.ensuring(Effect.sync(() => this.#options.onServerReplaced?.())),
+      );
+      if (this.#status.phase !== "error") yield* this.#uploadHostLook();
+      return this.getStatus();
+    },
+    (operation) => this.#provide(operation),
+  ).bind(this);
+
+  readonly #announceNewServer = Effect.fn("HostService.announceNewServer")(function* (
+    this: HostService,
+    identity: NewHostIdentity,
+  ) {
+    if (identity.enabledOnLaunch) {
+      yield* this.start();
+      return;
+    }
+    const register = this.#options.registerRemoteHost;
+    if (!register) return;
+    const registered = yield* this.#registerRemoteHost(register, identity.ownerId).pipe(Effect.result);
+    if (Result.isFailure(registered)) {
+      const error = registered.failure.cause;
+      this.#setStatus({
+        phase: "error",
+        message: error instanceof Error ? error.message : sourceText("error.host.reserveAddressFailed"),
+      });
+    }
+  });
+
+  readonly #switchIdentity = Effect.fn("HostService.switchIdentity")(function* (this: HostService) {
+    const { store, agents, channels, agentAccess, moveOwnerData } = this.#options;
+    const ids = { serverId: randomUUID(), ownerId: randomUUID() };
+    const ownerId = yield* remoteDecode(() => this.#requiredOwnerMemberId());
+    const serverId = store.getIdentity()?.serverId;
+    if (agentAccess && serverId)
+      yield* agentAccess
+        .copyServer(serverId, ids.serverId)
+        .pipe(Effect.mapError((cause) => new RemoteWorkflowError({ cause })));
+    const moveData = moveOwnerData ?? (() => Effect.void);
+    return yield* moveData(ownerId, ids.ownerId).pipe(
+      Effect.andThen(
+        remoteDecode(() => {
+          agents.adoptConversationReads(ownerId, ids.ownerId);
+          channels?.store.adoptReads(ownerId, ids.ownerId);
+        }),
+      ),
+      Effect.andThen(store.startNewIdentity(ids)),
+      Effect.tapError(() => moveData(ids.ownerId, ownerId).pipe(Effect.ignore)),
+    );
+  });
+
+  readonly #haltRuntime = Effect.fn("HostService.haltRuntime")(function* (this: HostService) {
+    this.#runtimeGeneration += 1;
+    yield* this.#stopRuntime();
+    if (this.#startOperation) yield* Fiber.join(this.#startOperation).pipe(Effect.ignore);
+    yield* this.#stopRuntime();
+  });
+
+  readonly #uploadHostLook = Effect.fn("HostService.uploadHostLook")(
+    function* (this: HostService) {
+      const identity = this.#options.store.getIdentity();
+      if (!identity) return;
+      const logo = this.#options.store.resolveLogo();
+      const updateLogo = this.#options.updateRemoteHostLogo;
+      if (logo && updateLogo) {
+        const bytes = yield* Effect.tryPromise({
+          try: () => readFile(logo.path),
+          catch: (cause) => new RemoteWorkflowError({ cause }),
+        });
+        yield* updateLogo(identity.serverId, { mimeType: logo.mimeType, bytes: new Uint8Array(bytes) }, logo.version);
+      }
+      const updateAppearance = this.#options.updateRemoteHostAppearance;
+      if (identity.appearance && updateAppearance) yield* updateAppearance(identity.serverId, identity.appearance);
+    },
+    Effect.catch((error) =>
+      Effect.sync(() => logger.warn("The new server's logo or appearance did not upload.", toLogValue(error))),
+    ),
+  );
+
   readonly #rotateIdentityKeyForOwner = Effect.fn("HostService.rotateIdentityKeyForOwner")(
     function* (this: HostService): Effect.fn.Return<{ publicKey: string }, RemoteWorkflowError> {
       return { publicKey: yield* this.#rotateKey() };
@@ -1215,6 +1354,7 @@ export class HostService extends EventEmitter<HostEvents> {
         );
       this.#unreachedSignalUrl = null;
       this.#webRtcOnline = true;
+      yield* this.#keepDirectoryFresh();
       if (yield* this.#cancelSupersededStartEffect(generation)) return this.getStatus();
       this.#setStatus({
         apiUrl: bootstrap.signalUrl,
@@ -1308,6 +1448,7 @@ export class HostService extends EventEmitter<HostEvents> {
         );
       this.#unreachedSignalUrl = null;
       this.#webRtcOnline = true;
+      yield* this.#keepDirectoryFresh();
       if (this.#status.phase === "error") this.#setStatus({ phase: "online", apiOnline: true, message: null });
     },
     (operation) => this.#localPublish.withPermit(operation),
@@ -1543,10 +1684,6 @@ export class HostService extends EventEmitter<HostEvents> {
     return memberId ? this.#api.listDirectThreads(memberId) : [];
   }
 
-  readDirectConversation(memberId: string): DirectConversationSnapshot {
-    return this.#api.readDirectConversation(this.#currentMemberId(), memberId);
-  }
-
   readDirectConversationPage(
     memberId: string,
     anchor: DirectConversationPageAnchor = { type: "latest" },
@@ -1766,7 +1903,7 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 
   #sidebarPinKey(memberId: string): string {
-    return memberId === this.#options.store.getOwnerMemberId() ? OWNER_PIN_KEY : memberId;
+    return sidebarPinKeyForPerson(memberId, this.#options.store.getOwnerMemberId());
   }
 
   #sidebarPins(store: SidebarPinStore): TeamApiSidebarPins {
@@ -1867,9 +2004,10 @@ export class HostService extends EventEmitter<HostEvents> {
     const closed = yield* this.#options.store.syncRemoteDirectory(hostId, members, {
       keepOwner: this.#options.passwordOwner === true,
     });
+    this.#directoryReadAt = Date.now();
     yield* this.#auditMembers(hostId, before, by);
     for (const sessionId of closed) yield* this.#closeLocalSession(sessionId);
-    if (closed.length > 0 || memberChatColorsChanged(before, this.#options.store.listStoredMembers())) {
+    if (closed.length > 0 || membersChanged(before, this.#options.store.listStoredMembers())) {
       this.#api.refreshPresence();
     }
   });
@@ -1889,22 +2027,67 @@ export class HostService extends EventEmitter<HostEvents> {
     membershipId: string,
     role: TeamRole,
   ): Effect.fn.Return<void> {
+    yield* this.#refreshAccountDirectory(
+      () =>
+        storedMemberMatches(this.#options.store.getMember(membershipId), role) &&
+        this.#directoryReadWithin(CONNECTED_MEMBER_DIRECTORY_GAP_MS),
+    );
+  });
+
+  #keepDirectoryFresh(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      if (this.#directoryRecheck) return Effect.void;
+      const recheck = Effect.suspend(() =>
+        this.#webRtcOnline && this.#api.connectedClientCount() > 0
+          ? this.#refreshAccountDirectory(() => this.#directoryReadWithin(CONNECTED_DIRECTORY_RECHECK_MS / 2))
+          : Effect.void,
+      ).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() =>
+            logger.warn("The account directory check stopped with a defect.", toLogValue(Cause.squash(cause))),
+          ),
+        ),
+      );
+      return Effect.forkIn(
+        Effect.forever(Effect.andThen(Effect.sleep(CONNECTED_DIRECTORY_RECHECK_MS), recheck)),
+        this.#runtime.scope,
+      ).pipe(
+        Effect.tap((fiber) =>
+          Effect.sync(() => {
+            this.#directoryRecheck = fiber;
+          }),
+        ),
+        Effect.asVoid,
+      );
+    });
+  }
+
+  #directoryReadWithin(ms: number): boolean {
+    return Date.now() - this.#directoryReadAt < ms;
+  }
+
+  readonly #refreshAccountDirectory = Effect.fn("HostService.refreshAccountDirectory")(function* (
+    this: HostService,
+    fresh: () => boolean,
+  ): Effect.fn.Return<void> {
     const hostId = this.#options.store.getIdentity()?.serverId;
     const listRemoteMembers = this.#options.listRemoteMembers;
     if (!hostId || !listRemoteMembers || !this.#usesAccountDirectory()) return;
     yield* this.#memberWrites
       .withPermit(
         Effect.gen({ self: this }, function* () {
-          if (storedMemberMatches(this.#options.store.getMember(membershipId), role)) return;
+          if (fresh()) return;
+          this.#directoryReadAt = Date.now();
           const members = yield* listRemoteMembers(hostId);
           if (!this.#isActiveHost(hostId)) return;
           yield* this.#syncRemoteDirectory(hostId, members);
-          this.#api.refreshPresence();
         }),
       )
       .pipe(
         Effect.catch((error) =>
-          Effect.sync(() => logger.warn("The account directory did not load for a new member.", toLogValue(error))),
+          Effect.sync(() =>
+            logger.warn("The account directory did not load for a connected member.", toLogValue(error)),
+          ),
         ),
       );
   });
@@ -2155,6 +2338,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly #stopRuntime = Effect.fn("HostService.stopRuntime")(function* (this: HostService) {
     this.#webRtcOnline = false;
+    this.#directoryReadAt = 0;
     const pendingPushes = yield* Effect.forkChild(
       Effect.all([this.#liveActivityPush?.dispose() ?? Effect.void, this.#pushNotifications?.dispose() ?? Effect.void]),
     );
@@ -2224,6 +2408,12 @@ export class HostService extends EventEmitter<HostEvents> {
       );
   }
 
+  personRole(personId: string): TeamRole | null {
+    if (!this.#options.store.configured) return null;
+    const member = this.#options.store.getMember(personId);
+    return member && !member.disabled ? member.role : null;
+  }
+
   personCanAdminister(personId: string): boolean {
     if (!this.channelPersonIsRemote(personId)) return true;
     const member = this.#options.store.getMember(personId);
@@ -2232,6 +2422,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   channelPersonIsRemote(personId: string): boolean {
     if (personId === SIGNED_OUT_CHANNEL_MEMBER_ID || personId === this.#findCurrentMemberId()) return false;
+    if (this.formerMemberIds().includes(personId)) return false;
     if (this.#options.passwordOwner === true && personId === this.#options.store.getOwnerMemberId()) return false;
     try {
       return personId !== `local-user:${this.#options.getSignedInUser().id}`;
@@ -2244,17 +2435,27 @@ export class HostService extends EventEmitter<HostEvents> {
     return this.#options.channels?.store.list(this.channelActor().id, true) ?? [];
   }
 
-  channelForThread(threadId: string): { id: string; name: string } | null {
+  channelForThread(threadId: string): { id: string; name: string; sideThreadId?: string } | null {
     const store = this.#options.channels?.store;
     const channelId = store?.channelForThread(threadId);
-    return store && channelId ? { id: channelId, name: store.get(channelId).name } : null;
+    if (!store || !channelId) return null;
+    const id = store.parentId(channelId);
+    return { id, name: store.channelName(channelId), ...(id === channelId ? {} : { sideThreadId: channelId }) };
+  }
+
+  listChannelThreads(): ChannelSideThread[] {
+    return this.#options.channels?.store.sideThreads(this.channelActor().id, true) ?? [];
+  }
+
+  formerMemberIds(): string[] {
+    return this.#options.store.getMemberFormerIds(this.#findCurrentMemberId());
   }
 
   signedInMessageSenderIds(): string[] {
     const accountId = this.#signedInAccountId();
     if (!accountId) return [];
     const memberId = this.#findCurrentMemberId();
-    return memberId ? [memberId, `local-user:${accountId}`] : [`local-user:${accountId}`];
+    return memberId ? [memberId, ...this.formerMemberIds(), `local-user:${accountId}`] : [`local-user:${accountId}`];
   }
 
   conversationSender(): ConversationMessageSender | undefined {
@@ -2264,7 +2465,13 @@ export class HostService extends EventEmitter<HostEvents> {
     } catch {
       return undefined;
     }
-    return conversationMessageSender(this.#currentAgentReaderId(), user.name?.trim() || user.email);
+    const sender = conversationMessageSender(this.#currentAgentReaderId(), user.name?.trim() || user.email);
+    if (sender) this.#appSenders.add(sender);
+    return sender;
+  }
+
+  sentFromThisApp(sender: ConversationMessageSender): boolean {
+    return this.#appSenders.has(sender);
   }
 
   #currentAgentReaderId(): string {
@@ -2344,9 +2551,8 @@ function storedMemberMatches(member: TeamMemberSummary | null, role: TeamRole): 
   return member !== null && !member.disabled && member.role === role;
 }
 
-function memberChatColorsChanged(before: readonly TeamMemberSummary[], after: readonly TeamMemberSummary[]): boolean {
-  const previous = new Map(before.map((member) => [member.id, member.chatColor ?? null]));
-  return after.some((member) => (previous.get(member.id) ?? null) !== (member.chatColor ?? null));
+function membersChanged(before: readonly TeamMemberSummary[], after: readonly TeamMemberSummary[]): boolean {
+  return JSON.stringify(before) !== JSON.stringify(after);
 }
 
 function isOwnerChangedRefusal(error: unknown): boolean {

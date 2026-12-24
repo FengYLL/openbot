@@ -38,6 +38,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Você usou todo o limite do plano {provider}. Seus agentes usam seus créditos até a renovação em {reset}.",
   "composer.usageLimit.creditsTitle": "Usando créditos",
+  "composer.usageLimit.groupResets":
+    "Você usou todo o seu limite de {provider} para {group}. Ele será renovado em {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "Você usou todo o seu limite de {provider} para {group}. Selecione outro modelo para continuar.",
   "composer.usageLimit.resets": "Você usou todo o seu limite de {provider}. Ele será renovado em {reset}.",
   "composer.usageLimit.selectModel":
     "Você usou todo o seu limite do {provider}. Selecione outro modelo para continuar.",
@@ -71,6 +75,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Servidor MCP não disponível: {name}",
   "composer.voice.stop": "Parar a gravação de voz",
   "composer.voice.cancel": "Cancelar gravação de voz",
+  "composer.voice.cancelStart": "Cancelar entrada de voz",
   "composer.voice.preparing": "Baixando o modelo de voz",
   "composer.voice.starting": "Iniciando a gravação de voz",
   "composer.voice.requesting": "Pedindo acesso ao microfone",
@@ -89,6 +94,8 @@ export const messages = {
   "composer.reply.cancel": "Cancelar a resposta",
   "composer.attachment.remove": "Remover {name}",
   "composer.attachment.adding": "Adicionando {name}",
+  "composer.attachment.missing": "Não está mais disponível. Anexe de novo.",
+  "composer.attachment.attachAgain": "Anexar {name} de novo",
   "composer.placeholder.hostSetup": "Conclua a configuração do provedor no seu computador anfitrião para começar",
   "composer.placeholder.connectHost": "Conecte-se ao seu computador anfitrião para começar",
   "composer.placeholder.hostSleeping": "Este servidor está em repouso. Pressione uma tecla ou clique para acordá-lo",
@@ -136,6 +143,7 @@ export const messages = {
   "composer.error.editEnded": "A edição da fila foi encerrada.",
   "composer.error.keepAttachments": "Não foi possível manter estes anexos com a edição.",
   "composer.error.attachmentLimit": "Você pode anexar no máximo {limit} arquivos.",
+  "composer.error.folderNotAttached": "Não é possível anexar pastas: {name}. Anexe os arquivos da pasta.",
   "composer.error.queuedUnavailable": "Esta mensagem da fila não está mais disponível.",
   "composer.error.holdQueued": "Não foi possível reter a mensagem na fila para edição.",
   "composer.error.cancelEdit": "Falha ao cancelar a edição da fila. Tente de novo.",
@@ -150,6 +158,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Falha ao preparar o modelo de voz. Tente de novo.",
   "composer.voice.noSpeechRecorded": "Não foi gravada nenhuma fala.",
   "composer.voice.noSpeechDetected": "Não foi detectada nenhuma fala.",
+  "composer.voice.transcriptTooShort": "Só uma pequena parte desta gravação foi transcrita.",
   "composer.voice.silentMicrophone": "O microfone “{microphone}” não enviou som.",
   "composer.voice.silentMicrophoneUnnamed": "O microfone não enviou som.",
   "composer.voice.silentMicrophoneHelp.mac":

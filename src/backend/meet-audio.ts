@@ -6,7 +6,8 @@ export function installMeetListener(
   avatar: MeetAvatar | null,
   createStream: typeof createAvatarStream,
 ) {
-  if (location.origin !== origin || location.pathname !== path || window !== window.top) return;
+  if (location.origin !== origin || ![path, `/meet${path}`].includes(location.pathname) || window !== window.top)
+    return;
   const audio = new AudioContext({ sampleRate: 48000 });
   const camera = { deviceId: "openbot-avatar", groupId: "openbot-call", kind: "videoinput", label: "OpenBot" };
   if (avatar) {
@@ -141,12 +142,14 @@ export function installMeetListener(
   let guestName = "";
   let sawOthers = false;
   const ambiguousNames = new Set<string>();
+  const participants = new Set<string>();
   function tileCount() {
     const tiles = document.querySelectorAll<HTMLElement>("[data-participant-id][data-tile-media-id]");
     const ids = new Set<string>();
     const named = new Set<string>();
     const labels = new Map<string, string>();
     ambiguousNames.clear();
+    participants.clear();
     for (const tile of tiles) {
       const id = tile.dataset.participantId;
       if (!id) continue;
@@ -157,6 +160,7 @@ export function installMeetListener(
         const name = label.toLowerCase();
         if (labels.has(name) && labels.get(name) !== id) ambiguousNames.add(name);
         labels.set(name, id);
+        participants.add(label);
       }
       const localCamera = [...tile.querySelectorAll("video")].some(
         ({ srcObject }) =>
@@ -223,6 +227,7 @@ export function installMeetListener(
       present: !!document.querySelector('[aria-label="Leave call"]'),
       people: participantCount(),
       ambiguousNames: [...ambiguousNames],
+      participants: [...participants],
       messages,
     };
   }

@@ -11,6 +11,7 @@ import {
   type ProviderRuntimeSnapshot,
   type ProviderRuntimeStatus,
   type ServerSummary,
+  type UnreadableCustomProvider,
   type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { Toaster, toast } from "@openbot/ui";
@@ -271,6 +272,15 @@ const providerUpdateRuntimeStatuses: ProviderRuntimeSnapshot["providers"] = {
   mistral: { phase: "ready", progress: 100, message: null, version: "3.1.0" },
 };
 
+const STORY_OVERSIZED_CUSTOM_PROVIDER: CustomProviderSummary = {
+  id: "commandcode",
+  name: "CommandCode",
+  baseUrl: "https://api.commandcode.example/v1",
+  hasApiKey: true,
+  headerNames: [],
+  models: Array.from({ length: 112 }, (_, index) => ({ id: `model-${index + 1}`, name: `Model ${index + 1}` })),
+};
+
 function ServerProvidersStory(props: {
   providerDownloads?: boolean;
   providerUpdate?: boolean;
@@ -278,6 +288,8 @@ function ServerProvidersStory(props: {
   providerFirstDownload?: boolean;
   openCodeInstalled?: boolean;
   customProviderList?: boolean;
+  oversizedCustomProvider?: boolean;
+  unreadableProviders?: readonly UnreadableCustomProvider[];
   codeSignIn?: boolean;
   detection?: ProviderDetection;
   hiddenDetected?: readonly string[];
@@ -350,9 +362,10 @@ function ServerProvidersStory(props: {
     props.hostCustomProviders
       ? [...STORY_HOST_CUSTOM_PROVIDERS]
       : props.customProviderList
-        ? [...STORY_CUSTOM_PROVIDERS]
+        ? [...STORY_CUSTOM_PROVIDERS, ...(props.oversizedCustomProvider ? [STORY_OVERSIZED_CUSTOM_PROVIDER] : [])]
         : [],
   );
+  const [unreadable, setUnreadable] = createSignal(props.unreadableProviders ?? []);
   const [detectionSettings, setDetectionSettings] = createSignal(props.detectionSettings);
   const [offProviders, setOffProviders] = createSignal(props.offProviders);
   const detection = props.detection
@@ -482,6 +495,12 @@ function ServerProvidersStory(props: {
       onUpdateCustomProvider: props.hostCustomProviders === "remove-only" ? undefined : updateCustomProvider,
       get customProviders() {
         return customProviders();
+      },
+      get unreadableCustomProviders() {
+        return unreadable();
+      },
+      onRemoveUnreadableCustomProvider: async (key: string) => {
+        setUnreadable((current) => current.filter((provider) => provider.key !== key));
       },
       get providerDetection() {
         return detection?.detection();
@@ -640,6 +659,32 @@ export const NothingDetected: Story = {
 
 export const CustomProviderList: Story = {
   render: () => <ServerProvidersStory openCodeInstalled customProviderList />,
+};
+
+export const OversizedCustomProvider: Story = {
+  render: () => <ServerProvidersStory openCodeInstalled customProviderList oversizedCustomProvider />,
+};
+
+export const UnreadableCustomProviderList: Story = {
+  render: () => (
+    <ServerProvidersStory
+      openCodeInstalled
+      unreadableProviders={[{ key: "unreadable-list", name: null, wholeList: true }]}
+    />
+  ),
+};
+
+export const UnreadableCustomProviders: Story = {
+  render: () => (
+    <ServerProvidersStory
+      openCodeInstalled
+      customProviderList
+      unreadableProviders={[
+        { key: "unreadable-1", name: "LM Studio" },
+        { key: "unreadable-2", name: null },
+      ]}
+    />
+  ),
 };
 
 export const CodeSignIn: Story = {

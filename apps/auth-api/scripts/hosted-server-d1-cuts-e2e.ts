@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { D1Call, ProbeOptions, ProbeRequest } from "./hosted-server-d1-cuts-worker";
 
 const run = promisify(execFile);
@@ -138,7 +139,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
-  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql());
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);

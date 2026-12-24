@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import WebSocket from "ws";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import type { ProbeRequest, ProbeResult } from "./account-live-worker";
 
 const run = promisify(execFile);
@@ -177,7 +178,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
   const wrangler = (args: string[]) => run(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
-  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth" });
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql());
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
@@ -485,7 +486,11 @@ try {
   await probe({ op: "profile", userId: "dave" });
   await daveAgain.next();
   const firstChangeRows = await rowsWritten("dave");
-  check("first change writes 3 rows: the table once and the version", firstChangeRows === 3, firstChangeRows);
+  check(
+    "first change writes 6 rows: two tables once, the version and the change time",
+    firstChangeRows === 6,
+    firstChangeRows,
+  );
   await probe({ op: "profile", userId: "dave" });
   await daveAgain.next();
   const secondChangeRows = await rowsWritten("dave");

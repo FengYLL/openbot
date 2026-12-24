@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Les requêtes et les réponses passent par OpenBot. OpenBot ne les stocke pas.",
   "server.connection.planEnded": "Le forfait de {name} a pris fin",
   "server.connection.wakeFailed": "Impossible de démarrer {name}",
   "server.connection.startTimeout": "{name} n’a pas démarré à temps",
@@ -32,6 +33,7 @@ export const messages = {
   "server.connection.panelsFailed": "Certains panneaux de l’espace de travail n’ont pas pu se charger. Réessayez.",
   "server.connection.retry": "Réessayer",
   "server.connection.manage": "Ouvrir les réglages",
+  "server.connection.switchAccount": "Changer de compte",
   "server.connection.restored": "Connexion à {name} rétablie",
   "server.connection.details": "Détails",
 
@@ -377,6 +379,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "Affiche App Studio à tous les membres de ce serveur. Ils peuvent créer des apps par chat. Si vous le désactivez, les apps restent. Les membres sur d’autres ordinateurs voient le changement à leur prochaine connexion.",
+  "server.settings.appStudioLoadFailed": "Impossible de charger le réglage App Studio de ce serveur.",
   "server.settings.backgroundCompaction": "Compactage en arrière-plan",
   "server.settings.backgroundCompactionDescription":
     "Les agents Claude et Pi préparent un compactage pendant qu’ils travaillent, pour qu’une longue discussion n’ait pas à l’attendre. Chaque compactage préparé est un appel de modèle de plus.",
@@ -493,6 +499,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "Désactivée",
   "server.settings.memoryReviewTurns": { one: "Tous les {count} tour", other: "Tous les {count} tours" },
   "server.settings.memoryReviewLoadFailed": "Impossible de charger le réglage de revue des souvenirs.",
+  "server.settings.skillLimit": "Compétences par agent",
+  "server.settings.skillLimitDescription": "Nombre de compétences que chaque agent de ce serveur peut avoir.",
+  "server.settings.skillLimitLoadFailed": "Impossible de charger la limite de compétences de ce serveur.",
   "server.settings.skillLearning": "Apprentissage des compétences",
   "server.settings.skillLearningDescription":
     "Indique si les agents de ce serveur enregistrent ce qu’ils apprennent sous forme de compétences.",
@@ -525,14 +534,24 @@ export const messages = {
   "server.settings.hostKeyChanged": "Dernier changement",
   "server.settings.hostKeyChangedDescription": "{date}. L’ancienne clé et la nouvelle clé ont signé ce changement.",
   "server.settings.hostKeyOwnerOnly": "Seul le propriétaire peut changer la clé du serveur.",
+  "server.settings.newServerTitle": "En faire un nouveau serveur",
+  "server.settings.newServerDescription":
+    "Utilisez cette option si cet ordinateur a été copié depuis un autre ordinateur, par exemple avec l’Assistant migration, et que les deux ordinateurs ne voient pas le serveur de l’autre.",
+  "server.settings.newServerAction": "Nouveau serveur",
+  "server.settings.newServerConfirmTitle": "Faire de cet ordinateur un nouveau serveur ?",
+  "server.settings.newServerConfirmDescription":
+    "Cet ordinateur reçoit une nouvelle identité de serveur. Ses agents, discussions et fichiers restent ici. L’ancien serveur reste sur l’autre ordinateur avec ses membres, invitations, crédits, sites publiés, liens webhook, liens avec d’autres serveurs et connexions à Slack, Discord et Telegram. Sur le nouveau serveur, invitez à nouveau des personnes, republiez les sites et reconnectez les serveurs et les applications de discussion.",
+  "server.settings.newServerDone": "Cet ordinateur est maintenant un nouveau serveur",
   "server.settings.removeTitle": "Supprimer le serveur",
   "server.settings.removeDescription":
     "Supprimez ce serveur du service de comptes pour tous les membres. Utilisez cette action quand son ordinateur n’est plus disponible.",
   "server.settings.removeConfirmTitle": "Supprimer {name} ?",
   "server.settings.removeConfirmDescription":
-    "Le serveur est supprimé du service de comptes pour tous les membres et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, enregistrez-le depuis cet ordinateur.",
+    "Le serveur est supprimé de votre compte sur tous vos appareils et pour tous les membres, et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres dans l’app OpenBot sur cet ordinateur. Si cet ordinateur n’a pas de fenêtre OpenBot, exécutez-y openbot mobile-connect. Les autres membres ont besoin d’une nouvelle invitation.",
   "server.settings.removing": "Suppression…",
   "server.settings.removedTitle": "{name} supprimé",
+  "server.settings.removedDescription":
+    "Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres dans l’app OpenBot sur son ordinateur. Si cet ordinateur n’a pas de fenêtre OpenBot, exécutez-y openbot mobile-connect.",
   "server.settings.leaveTitle": "Quitter le serveur",
   "server.settings.leaveDescription":
     "Retirez ce serveur de votre liste de serveurs. Le serveur et ses autres membres restent.",
@@ -782,6 +801,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "Préparation du téléchargement…",
   "server.update.dialog.downloadRunning": "{progress} · Les agents continuent de travailler.",
   "server.update.dialog.downloadDone": "Téléchargée.",
+  "server.update.dialog.downloadFailed":
+    "Le dernier téléchargement a échoué. S’il échoue à nouveau, contactez l’administrateur de l’hôte.",
   "server.update.dialog.restartStep": "Redémarrer {name}",
   "server.update.dialog.restartPending": "Les membres perdent la connexion pendant environ une minute.",
   "server.update.dialog.restartWaiting": "Le redémarrage attend la fin : {reasons}.",

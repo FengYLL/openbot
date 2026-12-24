@@ -14,12 +14,12 @@ export interface FollowUpPreferences {
   alerts: boolean;
 }
 
-export function defaultFollowUpPreferences(timezone: string): FollowUpPreferences {
+export function defaultFollowUpPreferences(timezone: string | undefined): FollowUpPreferences {
   return {
     revision: 0,
     enabled: true,
     topics: ["commitment", "waiting", "goal"],
-    timezone,
+    timezone: isFollowUpZone(timezone) ? timezone : "UTC",
     startHour: 9,
     endHour: 19,
     alerts: true,

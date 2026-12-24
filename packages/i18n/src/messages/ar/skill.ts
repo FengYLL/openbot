@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "تفاصيل {name}",
   "skill.assignedDescription": "المهارات المعيّنة لـ {name}",
   "skill.addFromMarketplace": "إضافة من المتجر",
+  "skill.showLocal": "عرض المهارات المحلية",
   "skill.limitReached": "وصل هذا الوكيل إلى الحد الأقصى البالغ {limit} مهارة. أزل مهارة قبل إضافة أخرى.",
   "skill.managedOnHost": "تُدار مهارات هذا الوكيل على المضيف.",
   "skill.loading": "جارٍ تحميل المهارات…",
@@ -62,6 +63,9 @@ export const messages = {
   "skill.local.add": "إضافة مهارة",
   "skill.local.loading": "جارٍ تحميل المهارات المحلية…",
   "skill.local.empty": "لا توجد مهارات محلية بعد.",
+  "skill.local.deleteDescription":
+    "يحذف هذا المهارة من مكتبة المهارات ومن كل وكيل يملكها، مع تغييراتها المحلية. لا يمكن التراجع عن ذلك.",
+  "skill.local.deleteFailed": "تعذّر حذف المهارة. حاول مرة أخرى.",
 
   "skill.preview.label": "معاينة {name}",
   "skill.preview.creator": "بواسطة {name}",

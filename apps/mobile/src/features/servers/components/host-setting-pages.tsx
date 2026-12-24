@@ -17,6 +17,7 @@ export type ServerAgentSetting =
   | "sharedInstructions"
   | "memoryLimit"
   | "memoryReview"
+  | "skillLimit"
   | "skillLearning"
   | "browsingMemory"
   | "remoteChatContent"

@@ -72,6 +72,10 @@ export const messages = {
   "browser.liveView.dialog.page": "이 페이지의 메시지",
   "browser.liveView.dialog.waiting": "페이지가 답변을 기다리고 있습니다.",
   "browser.liveView.dialog.ok": "확인",
+  "browser.liveView.files.site": "{site}에 업로드",
+  "browser.liveView.files.page": "이 페이지에 업로드",
+  "browser.liveView.files.choose": "이 컴퓨터에서 선택…",
+  "browser.liveView.files.failed": "이 페이지에 파일을 추가하지 못했습니다. 다시 시도하세요.",
   "browser.previews.label": "브라우저 미리보기",
   "browser.previews.resize": "오른쪽 패널 크기 조절",
   "browser.previews.empty": "브라우저 탭 없음",
@@ -154,6 +158,12 @@ export const messages = {
   "browser.dock.held.sending": "마지막 메시지가 전송될 때까지 기다린 다음 다시 보내세요.",
   "browser.tab.newRight": "오른쪽에 새 탭",
   "browser.tab.duplicate": "복제",
+  "browser.siteData.action": "사이트 데이터 지우기",
+  "browser.siteData.title": "{site}의 데이터를 지울까요?",
+  "browser.siteData.description":
+    "이 브라우저 프로필에서 {site}에서 로그아웃하고 해당 쿠키와 저장된 데이터를 삭제해요. 다른 사이트는 로그인 상태로 유지돼요. 열려 있는 {site} 페이지는 다시 로드돼요.",
+  "browser.siteData.confirm": "데이터 지우기",
+  "browser.siteData.failed": "OpenBot에서 사이트 데이터를 지우지 못했어요.",
   "browser.tab.moveLeft": "탭을 왼쪽으로 이동",
   "browser.tab.moveRight": "탭을 오른쪽으로 이동",
   "browser.tab.close": "탭 닫기",
@@ -177,6 +187,7 @@ export const messages = {
   "browser.signIn.windowClosed":
     "로그인 창이 닫혔어요. 로그인 정보를 보내려면 완료를 선택하거나 창을 다시 열어 주세요.",
   "browser.signIn.reopen": "로그인 창 열기",
+  "browser.signIn.restart": "처음부터 다시",
   "browser.signIn.sending": "{server}(으)로 보내는 중…",
   "browser.signIn.sent": "{site} 로그인 정보를 {server}에 보냈어요",
   "browser.signIn.notFound": "OpenBot이 {site}의 로그인 정보를 찾지 못했어요. 창에서 로그인한 후 완료를 선택해 주세요.",
@@ -252,7 +263,12 @@ export const messages = {
   "browser.location.block": "차단",
   "browser.location.allow": "허용",
   "browser.location.allowAlways": "항상 허용",
-  "browser.location.unavailable": "이 기기의 위치를 가져올 수 없습니다.",
+  "browser.location.retry":
+    "이 기기의 위치를 가져올 수 없습니다. 다시 시도하려면 허용을, 중단하려면 차단을 클릭하세요.",
+  "browser.location.denied":
+    "이 기기가 위치를 공유하지 않았습니다. 이 기기 또는 브라우저 설정에서 OpenBot의 위치를 켠 다음 허용을 다시 클릭하세요. 요청을 중단하려면 차단을 클릭하세요.",
+  "browser.location.deniedMac":
+    "이 Mac이 위치를 공유하지 않았습니다. 시스템 설정 > 개인정보 보호 및 보안 > 위치 서비스를 열고 위치 서비스와 OpenBot을 켠 다음 허용을 다시 클릭하세요. 요청을 중단하려면 차단을 클릭하세요.",
   "browser.location.answerFailed": "위치 요청에 응답할 수 없습니다.",
   "browser.elementNotes.pick": "요소에 댓글 달기",
   "browser.elementNotes.list": "페이지 요소 메모",

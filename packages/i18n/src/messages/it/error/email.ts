@@ -7,6 +7,8 @@ export const messages = {
   "error.email.auth": "Il server di posta non accetta questo nome utente e questa password.",
   "error.email.appPassword":
     "Questo provider richiede una password per le app, non la tua password normale. Crea una password per le app nelle impostazioni dell'account e usala qui.",
+  "error.email.appPasswordRefused":
+    "Il provider non ha accettato il nome utente o la password per le app. Controlla entrambi: una password normale non funziona e il nome utente in «Impostazioni del server» può essere diverso dal tuo indirizzo email.",
   "error.email.oauthOnly":
     "Questo provider accetta solo il proprio accesso, non una password. OpenBot non può ancora collegarsi.",
   "error.email.network":

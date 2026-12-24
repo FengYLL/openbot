@@ -51,11 +51,13 @@ import { setCompactMessageActions, useCompactMessageActions } from "../../compac
 import { playSoundChoice, readTaskSound, setTaskSound } from "../../completion-sound";
 import { webReportsEnabled } from "../../error-reports";
 import { useLayout } from "../../layout";
+import { linkSourceShown, setLinkSourceShown } from "../../link-source-preference";
 import { currentDevicePlatform, setSendShortcutMode, useSendShortcutMode } from "../../send-shortcut-preference";
 import { setTextStyle, useTextStyle } from "../../text-style-preference";
 import { setVoiceTalkKey, useVoiceTalkKey } from "../conversation/voice-talk-key";
 import { ChatBackdropSetting } from "../settings/ChatBackdropSetting";
 import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "../settings/LiveVoiceAccountRow";
+import { LiveVoiceModelRow } from "../settings/LiveVoiceModelRow";
 import { MotionSwitches } from "../settings/MotionSwitches";
 import { createProfileActivityStore } from "../settings/profile-activity-store";
 import { renderProfileShareImage } from "../settings/profile-share-image";
@@ -64,7 +66,14 @@ import type { UsagePort } from "../usage/usage-port";
 import type { WebAccountCalls } from "./web-account";
 import { sendWebAnalyticsChoice, setWebAnalyticsEnabled } from "./web-analytics";
 import { setWebChatBackground, useWebChatBackground } from "./web-chat-background";
-import { setWebGeminiLive, setWebLiveVoice, useWebGeminiLive, useWebLiveVoice } from "./web-live-voice";
+import {
+  setWebGeminiLive,
+  setWebLiveModel,
+  setWebLiveVoice,
+  useWebGeminiLive,
+  useWebLiveVoice,
+  webLiveModel,
+} from "./web-live-voice";
 import type { WebNotificationSettings } from "./web-notification-settings";
 
 const TABS = ["profile", "preferences", "proactivity", "keyboard", "referral"] as const;
@@ -345,6 +354,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 label={t("settings.compactMessageActions.title")}
                 description={t("settings.compactMessageActions.description")}
               />
+              <SwitchField
+                checked={linkSourceShown()}
+                onChange={setLinkSourceShown}
+                label={t("settings.linkSource.title")}
+                description={t("settings.linkSource.description")}
+              />
               <Item class="settings-modal-row">
                 <ItemContent>
                   <ItemTitle>{t("settings.language.title")}</ItemTitle>
@@ -446,6 +461,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 onChange={(checked) => setWebLiveVoice(checked)}
                 label={t("settings.voice.speech.codexLive.title")}
                 description={t("settings.voice.speech.codexLive.serverDescription")}
+              />
+              <LiveVoiceModelRow
+                model={webLiveModel()}
+                disabled={!webLiveVoice()}
+                selectMount={modalElement}
+                onChange={setWebLiveModel}
               />
               <Show when={props.liveVoiceAccount}>
                 {(choice) => (

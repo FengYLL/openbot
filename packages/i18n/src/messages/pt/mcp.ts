@@ -9,8 +9,7 @@ export const messages = {
   "mcp.connect.getKey": "Obter chave",
   "mcp.connect.useKey": "Usar uma chave de API em vez disso",
   "mcp.connect.useSignIn": "Entrar em vez disso",
-  "mcp.connect.keyDescription":
-    "Cole uma credencial da sua conta do {name}. O OpenBot se conecta com ela e a mantém em {host}.",
+  "mcp.connect.keyDescription": "Cole a credencial do {name}. O OpenBot se conecta com ela e a mantém em {host}.",
   "mcp.connect.thisComputer": "este computador",
   "mcp.connect.noCredentialDescription":
     "O {name} não pede credencial. O OpenBot se conecta uma vez para ver quais ferramentas ele oferece.",
@@ -52,7 +51,7 @@ export const messages = {
   "mcp.status.didNotStart": "Não iniciou",
   "mcp.status.unreachable": "Inacessível",
   "mcp.server.providerLimitNote":
-    "Somente Claude e Codex: um servidor com diretório de trabalho não é entregue aos outros provedores.",
+    "Alguns provedores não recebem este servidor, porque não conseguem iniciá-lo em um diretório de trabalho.",
   "mcp.server.runtimeDownloading":
     "Baixando o runtime com que um servidor STDIO é iniciado. Um servidor pode não iniciar até o fim do download.",
   "mcp.server.runtimeDownloadingProgress":
@@ -90,7 +89,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "Remover variável de repasse {position}",
   "mcp.panel.workingDirectory": "Pasta de trabalho",
   "mcp.panel.workingDirectoryDescription":
-    "Os agentes Claude e Codex e o teste de conexão iniciam o servidor aqui. Deixe vazio para entregar este servidor a todos os provedores: os outros provedores não conseguem definir um diretório, então ignoram um servidor que indica um.",
+    "Os agentes e o teste de conexão iniciam o servidor aqui. Deixe vazio para entregar este servidor a todos os provedores: alguns provedores não conseguem definir um diretório, então ignoram um servidor que indica um.",
   "mcp.panel.endpointTitle": "Endpoint",
   "mcp.panel.endpointDescription": "Todo provedor pode usar um servidor MCP HTTP.",
   "mcp.panel.serverUrl": "URL do servidor",
@@ -108,10 +107,19 @@ export const messages = {
   "mcp.panel.notTested": "Nenhum teste feito ainda.",
   "mcp.panel.signIn": "Entrar",
   "mcp.panel.signOut": "Sair",
+  "mcp.panel.alreadySignedIn":
+    "O OpenBot já está conectado a {name}. Para entrar de novo, escolha “Sair” e depois “Entrar”.",
   "mcp.panel.cancelSignIn": "Cancelar login",
   "mcp.panel.useAddress": "Usar este endereço",
   "mcp.panel.signInTo": "Entrar em {name}",
   "mcp.panel.noSignInNeeded": "{name} não precisa de login. Já funciona.",
+  "mcp.panel.signInAppNeeded":
+    "O servidor de login não consegue registrar o OpenBot como aplicativo. Para entrar, adicione um app de login na seção App de login.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "O servidor responde e tem {count} ferramenta. O servidor de login dele não consegue registrar o OpenBot como aplicativo. Para entrar, adicione um app de login na seção App de login.",
+    other:
+      "O servidor responde e tem {count} ferramentas. O servidor de login dele não consegue registrar o OpenBot como aplicativo. Para entrar, adicione um app de login na seção App de login.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Conclua o login no navegador. O OpenBot para de esperar após {count} minuto.",
     other: "Conclua o login no navegador. O OpenBot para de esperar após {count} minutos.",
@@ -120,6 +128,7 @@ export const messages = {
     one: "Abrindo a página de login em {host}. O OpenBot para de esperar após {count} minuto.",
     other: "Abrindo a página de login em {host}. O OpenBot para de esperar após {count} minutos.",
   },
+  "mcp.panel.addSignInApp": "Adicionar app de login",
   "mcp.panel.appTitle": "App de login",
   "mcp.panel.appDescription":
     "Use um app OAuth que você registrou no provedor do servidor. O OpenBot usa esse app quando o servidor não consegue registrar o OpenBot sozinho. Deixe em branco para o OpenBot se registrar.",
@@ -159,4 +168,22 @@ export const messages = {
   "mcp.signIn.relaySend": "Enviar",
   "mcp.panel.callbackUrlRelayed":
     "A página de login abre no seu navegador, e o OpenBot no seu computador envia o login para {host}. Adicione exatamente esta URL às URLs de redirecionamento permitidas do app.",
+  "mcp.installLink.title": "Adicionar um servidor MCP por um link",
+  "mcp.installLink.refusedTitle": "O OpenBot não pode usar este link MCP",
+  "mcp.installLink.description":
+    "Um app fora do OpenBot enviou este link. O OpenBot preenche o formulário. Nada é salvo até você conferir os valores e selecionar Salvar.",
+  "mcp.installLink.noServer":
+    "Você não pode adicionar servidores MCP nos seus servidores do OpenBot. Peça acesso a um admin do servidor.",
+  "mcp.installLink.server": "Servidor onde adicionar",
+  "mcp.installLink.noticeTitle": "Estes valores vieram de um link",
+  "mcp.installLink.notice":
+    "Um app fora do OpenBot enviou este nome e este endereço. Confira-os antes de salvar. Adicione apenas servidores em que você confia.",
+  "mcp.installLink.refused.config": "O link está danificado ou incompleto.",
+  "mcp.installLink.refused.name": "O nome no link está faltando, é longo demais ou já é usado pelo OpenBot.",
+  "mcp.installLink.refused.stdio":
+    "O link pede que o OpenBot execute um comando. O OpenBot adiciona por link apenas servidores MCP HTTP.",
+  "mcp.installLink.refused.transport": "O servidor usa SSE. O OpenBot só se conecta a servidores MCP Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "O link contém cabeçalhos ou variáveis de ambiente. O OpenBot não aceita chaves de um link. O servidor precisa usar login.",
+  "mcp.installLink.refused.url": "O endereço do servidor no link não é um endereço http ou https válido.",
 } as const satisfies PartialTranslation<typeof source>;

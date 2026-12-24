@@ -2,9 +2,9 @@ import {
   AUTOMATIC_VOICE_LANGUAGE,
   CODEX_LIVE_VOICES,
   type CodexLiveVoice,
+  chosenSpeechVoice,
   cloudSpeechModel,
   type DictationKeyProvider,
-  ELEVENLABS_SPEECH_VOICES,
   ELEVENLABS_VOICE_MODEL_ID,
   GEMINI_LIVE_PROVIDER_NAME,
   isElevenLabsSpeechVoice,
@@ -13,10 +13,9 @@ import {
   isVoiceTurnPause,
   isXaiSpeechVoice,
   LOCAL_SERVER_ID,
-  modelLanguage,
+  localVoiceModelBytes,
   SPEECH_MODEL,
   SPEECH_MODEL_ID,
-  SPEECH_VOICES,
   type SpeechKeyProvider,
   type SpeechModelId,
   VOICE_KEY_PROVIDER_NAMES,
@@ -25,13 +24,9 @@ import {
   VOICE_TURN_PAUSES,
   type VoiceLanguage,
   type VoiceModelId,
-  type VoiceModelInfo,
   WHISPER_LANGUAGES,
-  whisperModelBytes,
-  XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
 import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
-import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
   buttonVariants,
@@ -60,6 +55,7 @@ import { createMemo, createSignal, createStore, Show } from "solid-js";
 import { setVoiceTalkKey, useVoiceTalkKey } from "../conversation/voice-talk-key";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
 import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "./LiveVoiceAccountRow";
+import { LiveVoiceModelRow } from "./LiveVoiceModelRow";
 import { MeetModelSetting } from "./MeetModelSetting";
 import { SpeechSettingsRows } from "./SpeechSettingsRows";
 import type { SettingsVoiceStore } from "./settings-voice-store";
@@ -70,27 +66,14 @@ import { VoiceServerDialog } from "./VoiceServerDialog";
 import {
   type CatalogModel,
   defaultPreferredLanguages,
+  FIXED_LANGUAGE,
   listenModel,
   type ModelKind,
   SPEAK_MODELS,
+  SPEECH_VOICE_OPTIONS,
+  shownVoiceLanguage,
   VOICE_LANGUAGE_NAME,
 } from "./voice-model-catalog";
-
-const VOICE_OPTIONS: Record<"local" | SpeechKeyProvider, string[]> = {
-  local: [...SPEECH_VOICES],
-  elevenlabs: [...ELEVENLABS_SPEECH_VOICES],
-  xai: [...XAI_SPEECH_VOICES],
-};
-
-const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLanguage; description: AppTextKey }>> = {
-  "parakeet-ultra": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
-  "qwen3-asr-0.6b": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
-  "sense-voice-small": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
-  "zipformer-thai": { language: "th", description: "settings.voice.language.thaiOnly" },
-  "lomasub-open": { language: "th", description: "settings.voice.language.lomasubThaiOnly" },
-  "parakeet-unified-en-0.6b": { language: "en", description: "settings.voice.language.parakeetUnifiedEnglishOnly" },
-  "bark-3.0-plus": { language: "en", description: "settings.voice.language.englishOnly" },
-};
 
 function flagFor(language: VoiceLanguage): string {
   if (language === AUTOMATIC_VOICE_LANGUAGE) return "🌐";
@@ -267,17 +250,14 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
-    if (parakeetFindsLanguage()) return AUTOMATIC_VOICE_LANGUAGE;
-    const fixed = fixedLanguage();
-    if (fixed) return fixed.language;
-    const model = activeModel();
-    const saved = settings()?.language;
-    if (!saved) return null;
-    return model && !serverDictates() ? modelLanguage(model, saved) : saved;
+    const saved = settings();
+    return saved ? shownVoiceLanguage(saved, serverDictates()) : null;
   };
   const languageDescription = (): string => {
     if (parakeetFindsLanguage())
-      return t("settings.voice.language.parakeetChoose", { size: format.fileSize(whisperModelBytes()) });
+      return t("settings.voice.language.parakeetChoose", {
+        size: format.fileSize(localVoiceModelBytes("whisper-turbo")),
+      });
     const fixed = fixedLanguage();
     if (fixed) return t(fixed.description);
     return t(modelLanguages() ? "settings.voice.language.modelLanguages" : "settings.voice.language.description");
@@ -400,14 +380,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   };
   const activeSpeak = () => SPEAK_MODELS.find((model) => model.id === speechModel());
 
-  const voiceOptions = (): string[] => VOICE_OPTIONS[speechCloud()?.provider ?? "local"];
+  const voiceOptions = (): string[] => SPEECH_VOICE_OPTIONS[speechCloud()?.provider ?? "local"];
   const chosenVoice = (): string | null => {
     const saved = speech().settings;
-    if (!saved) return null;
-    const provider = speechCloud()?.provider;
-    if (provider === "elevenlabs") return saved.elevenLabsVoice;
-    if (provider === "xai") return saved.xaiVoice;
-    return saved.voice;
+    return saved && chosenSpeechVoice(saved);
   };
   const chooseVoice = (voice: string) => {
     if (voice === chosenVoice()) return;
@@ -718,6 +694,12 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 </Select>
               </ItemActions>
             </Item>
+            <LiveVoiceModelRow
+              model={speech().settings?.codexLiveModel ?? null}
+              disabled={!speech().settings?.codexLive}
+              selectMount={props.selectMount}
+              onChange={props.store.setCodexLiveModel}
+            />
             <Show when={props.liveVoiceAccount}>
               {(choice) => (
                 <LiveVoiceAccountRow

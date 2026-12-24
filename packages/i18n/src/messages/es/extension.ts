@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "Permite Chrome en tu firewall.",
   "extension.signIn.connected": "Conectado a OpenBot",
   "extension.home.settings": "Ajustes",
+  "extension.chat.queued": "En cola",
+  "extension.chat.sendNowFailed": "No se pudo enviar el mensaje ahora. El agente lo recibirá cuando termine.",
   "extension.browser.shareTabs": "Compartir pestañas del navegador",
   "extension.browser.shareTabsDescription":
     "Permite a los agentes ver los títulos y direcciones de tus pestañas abiertas sin parámetros de consulta, y preguntar antes de usar una pestaña.",
+  "extension.browser.action.select": "Elegir una opción en {detail}",
   "extension.signIn.withApp": "Enviar a mis apps de OpenBot",
   "extension.signIn.appDescription": "Enviamos una solicitud de inicio de sesión a OpenBot en tu equipo y tu teléfono.",
   "extension.signIn.email": "Correo electrónico",
@@ -29,6 +32,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "Solicitud caducada",
   "extension.signIn.expiredBody": "Nadie respondió en 5 minutos. Nadie inició sesión.",
   "extension.signIn.rateLimited": "Demasiadas solicitudes de inicio de sesión. Vuelve a intentarlo en {minutes} min.",
+  "extension.signIn.appHint":
+    "Solo las apps de OpenBot con el correo que escribiste reciben la solicitud. En OpenBot, comprueba el correo en Ajustes → Perfil. Si las solicitudes de inicio de sesión están pospuestas ahí, haz clic en Volver a activar.",
   "extension.obsidian.open": "Abrir chat",
   "extension.obsidian.ask": "Preguntar por el texto seleccionado",
   "extension.obsidian.service": "URL del servicio de cuentas",

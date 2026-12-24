@@ -12,6 +12,7 @@ import {
   isStorageGb,
   isStripeCheckoutUrl,
 } from "./billing";
+import { type CancelFeedback, parseCancelFeedback } from "./cancel-feedback";
 import { parseConfiguredServer } from "./configured-server";
 import { INPUT_LIMITS } from "./input-limits";
 import type { ConversationMessage } from "./ipc-conversation-messages";
@@ -19,7 +20,7 @@ import type { MachineMetrics } from "./ipc-machine-resources";
 import type { StorageDisk } from "./ipc-storage";
 import { type LicenseOrder, parseLicenseOrder } from "./license";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
-import { slugifyTeamServerName } from "./validation";
+import { serverNameIssue, slugifyTeamServerName } from "./validation";
 
 export const HOSTED_SERVER_SIZES = {
   small: { vcpu: 2, memoryGb: 4, diskGb: 12 },
@@ -103,11 +104,20 @@ export const HOSTED_SERVER_ERRORS = [
 export type HostedServerError = (typeof HOSTED_SERVER_ERRORS)[number];
 
 export function parseHostedServerName(value: string): string | null {
-  const name = value.trim();
-  if (name.length < INPUT_LIMITS.serverNameMin || name.length > INPUT_LIMITS.serverName || /\p{Cc}/u.test(name)) {
-    return null;
+  return serverNameIssue(value) ? null : value.trim();
+}
+
+const LATIN_SERVER_NAME = "OpenBot";
+
+export function serverNameForOlderHost(name: string): string {
+  if (slugifyTeamServerName(name).length >= INPUT_LIMITS.serverNameMin) return name;
+  const characters = Array.from(name);
+  let latin = `${LATIN_SERVER_NAME} ${name}`;
+  while (latin.length > INPUT_LIMITS.serverName) {
+    characters.pop();
+    latin = `${LATIN_SERVER_NAME} ${characters.join("")}`;
   }
-  return slugifyTeamServerName(name).length >= INPUT_LIMITS.serverNameMin ? name : null;
+  return latin.trim();
 }
 
 const HOSTED_SERVER_CONTACT_SUBJECT = "Custom OpenBot setup";
@@ -158,6 +168,11 @@ export interface HostedServerList {
   available: boolean;
   servers: HostedServerSummary[];
   maxServers: number | null;
+}
+
+export interface RedeemHostedServerClaimInput {
+  claim: string;
+  acceptsAnyServerName?: boolean;
 }
 
 export interface HostedServerClaim {
@@ -472,6 +487,7 @@ export interface HostedServerLifecycleInput {
   timing?: "period-end" | "now";
   confirmName?: string;
   expectedPeriodEnd?: number;
+  feedback?: CancelFeedback;
 }
 
 export function parseHostedServerLifecycleInput(value: unknown): HostedServerLifecycleInput | null {
@@ -505,7 +521,8 @@ export function parseHostedServerLifecycleInput(value: unknown): HostedServerLif
       ...(value.expectedPeriodEnd === undefined ? {} : { expectedPeriodEnd: value.expectedPeriodEnd }),
     };
   }
-  return { serverId: value.serverId, action: value.action };
+  const feedback = value.action === "cancel" ? parseCancelFeedback(value.feedback) : null;
+  return { serverId: value.serverId, action: value.action, ...(feedback ? { feedback } : {}) };
 }
 
 export interface ServerClaim {

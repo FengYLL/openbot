@@ -2,7 +2,7 @@ import type { AgentTask } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useNavigationState, useRoute } from "expo-router/react-navigation";
 import { Separator, Typography } from "heroui-native";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { Easing, LinearTransition, ReduceMotion } from "react-native-reanimated";
 import { useAttentionQueue } from "@/features/agents/model/use-attention-queue";
@@ -11,10 +11,21 @@ import { useServerThreadReads } from "@/features/chat/components/use-agent-threa
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { ThreadAgentAvatar } from "@/features/servers/components/thread-agent-avatar";
 import { ThreadAgentHeading } from "@/features/servers/components/thread-agent-heading";
+import { ThreadArchiveHeader } from "@/features/servers/components/thread-archive-header";
 import { THREAD_ROW_EDGE, ThreadListRow } from "@/features/servers/components/thread-list-row";
-import { agentThreadItems, serverThreadItems, type ThreadListItem } from "@/features/servers/model/thread-list";
+import {
+  agentThreadItems,
+  extendThreadOrder,
+  serverThreadItems,
+  type ThreadListItem,
+  type ThreadOrder,
+} from "@/features/servers/model/thread-list";
+import { useHeldThreads } from "@/features/servers/model/use-held-threads";
 import { useServerTasks } from "@/features/servers/model/use-server-tasks";
 import { useThreadActions } from "@/features/servers/model/use-thread-actions";
+import { useThreadArchive } from "@/features/servers/model/use-thread-archive";
+import { useThreadsLoading } from "@/features/servers/model/use-threads-loading";
+import { useHeldOrder, useOrderVisit } from "@/features/workspace/components/use-held-order";
 import { useThreadWaits } from "@/features/workspace/components/use-live-workspace";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
@@ -34,10 +45,6 @@ const LIST_REFLOW = LinearTransition.duration(240)
   .reduceMotion(ReduceMotion.System);
 
 const itemKey = (item: ThreadListItem) => item.key;
-
-function sameTasks(previous: readonly AgentTask[], next: readonly AgentTask[]): boolean {
-  return previous.length === next.length && previous.every((task, index) => task === next[index]);
-}
 
 const WAIT_REASONS: readonly MobileAgentWaitReason[] = ["question", "approval", "takeover"];
 
@@ -70,7 +77,9 @@ export function ServerTasksScreen() {
   const { agents, tasks, online, supported, ready, retry } = useServerTasks(serverId, { agentId });
   const [showAllClosed, setShowAllClosed] = useState(false);
   const threadActions = useThreadActions(serverId);
-  const threadReads = useServerThreadReads(serverId, tasks).reads;
+  const serverReads = useServerThreadReads(serverId, tasks);
+  const threadReads = serverReads.reads;
+  const threadArchive = useThreadArchive(serverId, agentId, tasks, serverReads);
   const agentById = useMemo(() => new Map(agents.map((item) => [item.id, item])), [agents]);
   const agent = agentId ? agentById.get(agentId) : undefined;
   const title = agent ? t("mobile.server.threads.agentTitle", { name: agent.name }) : t("mobile.app.route.threads");
@@ -98,7 +107,14 @@ export function ServerTasksScreen() {
     latest.current = { open, run: threadActions.run };
   });
   const openTask = useCallback((task: AgentTask) => latest.current.open(task), []);
-  const runAction = useCallback((task: AgentTask, id: string) => latest.current.run(task, id), []);
+  const { hold: touchHold, shownTasks } = useHeldThreads(tasks);
+  const runAction = useCallback(
+    (task: AgentTask, id: string) => {
+      touchHold.cancel();
+      latest.current.run(task, id);
+    },
+    [touchHold],
+  );
 
   const unavailable: UnavailableCause | null = !hasServer
     ? null
@@ -118,8 +134,6 @@ export function ServerTasksScreen() {
         : !ready && tasks.length === 0
           ? t("mobile.server.threads.loading")
           : null;
-  const [shownTasks, setShownTasks] = useState(tasks);
-  if (shownTasks !== tasks && !sameTasks(shownTasks, tasks)) setShownTasks(tasks);
   const unreadKey = threadReads
     ? shownTasks
         .flatMap((task) => {
@@ -128,7 +142,8 @@ export function ServerTasksScreen() {
         })
         .join("\n")
     : "";
-  const queue = useAttentionQueue(serverId).data;
+  const attentionQueue = useAttentionQueue(serverId);
+  const queue = attentionQueue.data;
   const liveWaits = useThreadWaits(serverId);
   const queuedWaits = (queue?.items ?? [])
     .flatMap((item) => (item.taskId !== null && isWaitReason(item.kind) ? [`${item.taskId}:${item.kind}`] : []))
@@ -146,12 +161,23 @@ export function ServerTasksScreen() {
     () => ({ unread: unreadCounts(unreadKey), waits: waitReasons(waitKey) }),
     [unreadKey, waitKey],
   );
+  const extendOrder = useCallback(
+    (held: ThreadOrder | null) => extendThreadOrder(held, shownTasks, signals),
+    [shownTasks, signals],
+  );
+  const visit = useOrderVisit(serverId, agentId ?? "");
+  const loading = useThreadsLoading(serverId, visit);
+  const loaded = !loading && ready && serverReads.ready && !attentionQueue.isPending;
+  const order = useHeldOrder(visit, loaded, extendOrder);
+  useEffect(() => {
+    if (visit === null) touchHold.cancel();
+  }, [visit, touchHold]);
   const items = useMemo(() => {
     if (note) return [];
     return agentId
-      ? agentThreadItems(shownTasks, signals, showAllClosed)
-      : serverThreadItems(shownTasks, signals, showAllClosed);
-  }, [note, agentId, shownTasks, signals, showAllClosed]);
+      ? agentThreadItems(shownTasks, signals, showAllClosed, order)
+      : serverThreadItems(shownTasks, signals, showAllClosed, order);
+  }, [note, agentId, shownTasks, signals, showAllClosed, order]);
   const agentWorking = agentId ? shownTasks.some((task) => task.state === "running") : false;
   const agentUnread = agentId
     ? shownTasks.reduce((sum, task) => sum + (task.state === "closed" ? 0 : (signals.unread.get(task.id) ?? 0)), 0)
@@ -236,7 +262,14 @@ export function ServerTasksScreen() {
 
   return (
     <>
-      {isAndroid ? (
+      {threadArchive && online ? (
+        <ThreadArchiveHeader
+          finished={threadArchive.finished}
+          canStart={canStart}
+          onNew={newTask}
+          onArchive={threadArchive.archive}
+        />
+      ) : isAndroid ? (
         <AndroidHeaderButton
           placement="right"
           glass
@@ -278,6 +311,13 @@ export function ServerTasksScreen() {
             renderItem={renderItem}
             initialNumToRender={INITIAL_ROWS}
             itemLayoutAnimation={LIST_REFLOW}
+            onTouchStart={touchHold.onTouchStart}
+            onTouchEnd={touchHold.onTouchEnd}
+            onTouchCancel={touchHold.onTouchEnd}
+            onScrollBeginDrag={touchHold.onScrollBeginDrag}
+            onScrollEndDrag={touchHold.onScrollEndDrag}
+            onMomentumScrollBegin={touchHold.onMomentumScrollBegin}
+            onMomentumScrollEnd={touchHold.onMomentumScrollEnd}
             ListHeaderComponent={
               <>
                 {largeTitle}

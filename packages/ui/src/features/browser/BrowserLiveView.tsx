@@ -1,22 +1,27 @@
+import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  type AttachmentDataInput,
   BROWSER_LIVE_VIEW_MAX_PASTE_TEXT,
   type BrowserDesktopApi,
   type BrowserLiveViewDialog,
+  type BrowserLiveViewFileChooser,
   type BrowserLiveViewInput,
 } from "@openbot/contracts/ipc";
 import { AlertDialog, Button, ErrorReference, Globe2, toast } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { errorReference } from "@openbot/user-errors";
-import { createEffect, createSignal, createStore, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, onCleanup, Show } from "solid-js";
+import { BrowserFileChooserSheet } from "./BrowserFileChooserSheet";
 
 const ALT = 1;
 const CONTROL = 2;
 const META = 4;
 const SHIFT = 8;
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
 export type BrowserViewRuntime = Pick<
   BrowserDesktopApi,
-  "startLiveView" | "stopLiveView" | "sendLiveViewInput" | "onLiveViewEvent"
+  "startLiveView" | "stopLiveView" | "sendLiveViewInput" | "sendLiveViewFiles" | "onLiveViewEvent"
 >;
 
 interface LiveViewFrame {
@@ -26,13 +31,20 @@ interface LiveViewFrame {
   image: Uint8Array;
 }
 
+const liveViewOwners = new WeakMap<BrowserViewRuntime, object>();
+
 interface BrowserLiveViewProps {
   runtime: BrowserViewRuntime;
   tabId: string;
   active: boolean;
   clipboard: boolean;
+  focus?: boolean;
+  onFocused?: (() => void) | undefined;
   site?: string | undefined;
+  viewport?: { width: number; height: number } | undefined;
   onFrameSize?: (size: { width: number; height: number }) => void;
+  onPersonPress?: (() => void) | undefined;
+  onPersonLeave?: (() => void) | undefined;
 }
 
 export function browserPageSite(url: string | undefined): string | undefined {
@@ -53,11 +65,16 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     reference: null,
   });
   const [canvas, setCanvas] = createSignal<HTMLCanvasElement>();
+  const [liveTabId, setLiveTabId] = createSignal<string>();
   const [frame, setFrame] = createSignal<{ sequence: number; width: number; height: number }>();
   const [dialog, setDialog] = createSignal<BrowserLiveViewDialog | null>(null);
+  const [fileChooser, setFileChooser] = createSignal<BrowserLiveViewFileChooser | null>(null);
   let pendingFrame: Promise<void> | undefined;
   let queuedFrame: LiveViewFrame | undefined;
   let stream = 0;
+  const owner = {};
+  let latestStart = 0;
+  const ownsLiveView = () => liveViewOwners.get(runtime) === owner;
 
   const abandonStream = () => {
     stream += 1;
@@ -65,6 +82,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     queuedFrame = undefined;
     setFrame(undefined);
     setDialog(null);
+    setFileChooser(null);
   };
 
   const draw = async (next: LiveViewFrame) => {
@@ -121,6 +139,11 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
       setDialog(event.dialog);
       return;
     }
+    if (event.type === "fileChooser") {
+      if (event.failed && fileChooser()) toast.error(t("browser.liveView.files.failed"));
+      setFileChooser(event.chooser);
+      return;
+    }
     if (event.type === "stopped") {
       settleCopy(null);
       abandonStream();
@@ -128,6 +151,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
       return;
     }
     if (!state.live) setState(() => ({ live: true, message: "", reference: null }));
+    if (liveTabId() !== event.tabId) setLiveTabId(event.tabId);
     if (pendingFrame) {
       queuedFrame = event;
       return;
@@ -140,25 +164,40 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   const updatePageVisible = () => setPageVisible(!document.hidden);
   document.addEventListener("visibilitychange", updatePageVisible);
   onCleanup(() => document.removeEventListener("visibilitychange", updatePageVisible));
+  const viewNeeded = createMemo(() => pageVisible() || fileChooser() !== null);
   let pausedTabId: string | undefined;
+  const [startAttempt, setStartAttempt] = createSignal(0);
 
   createEffect(
-    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible() }),
-    ({ tabId, open, visible }) => {
+    () => ({
+      tabId: props.tabId,
+      open: props.active,
+      needed: viewNeeded(),
+      attempt: startAttempt(),
+      viewport: props.viewport,
+    }),
+    ({ tabId, open, needed, viewport }) => {
       if (!open) pausedTabId = undefined;
-      if (!open || !visible) return;
+      if (!open || !needed) return;
       abandonStream();
       if (pausedTabId !== tabId || !state.live) setState(() => ({ live: false, message: null, reference: null }));
       pausedTabId = undefined;
-      void runtime.startLiveView(tabId).catch((error: unknown) =>
+      liveViewOwners.set(runtime, owner);
+      const start = ++latestStart;
+      void runtime.startLiveView(viewport ? { tabId, viewport } : { tabId }).catch((error: unknown) => {
+        if (start !== latestStart) return;
         setState(() => ({
           live: false,
           message: errorMessage(error, t("browser.liveView.failed")),
           reference: errorReference(error),
-        })),
-      );
+        }));
+      });
       return () => {
         pausedTabId = document.hidden ? tabId : undefined;
+        settleCopy(null);
+        latestStart += 1;
+        if (!ownsLiveView()) return;
+        liveViewOwners.delete(runtime);
         void runtime.stopLiveView().catch(() => undefined);
       };
     },
@@ -172,6 +211,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   );
 
   const send = (input: BrowserLiveViewInput) => {
+    if (!ownsLiveView()) return;
     void runtime.sendLiveViewInput(input).catch(() => undefined);
   };
 
@@ -180,6 +220,44 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     if (!open) return;
     setDialog(null);
     send({ type: "dialog", id: open.id, accept });
+  };
+
+  const ignoreEscapeOutsideView = (event: KeyboardEvent) => {
+    const view = canvas()?.parentElement;
+    if (!(event.target instanceof Node && view?.contains(event.target))) event.preventDefault();
+  };
+
+  const cancelFiles = (id: string) => {
+    if (fileChooser()?.id !== id) return;
+    setFileChooser(null);
+    send({ type: "files", id, attachmentIds: [] });
+  };
+
+  const uploadFiles = async (id: string, files: File[]) => {
+    try {
+      await runtime.sendLiveViewFiles({ id, files: await Promise.all(files.map(fileData)) });
+    } catch (error) {
+      if (fileChooser()?.id !== id) return;
+      cancelFiles(id);
+      toast.error(errorMessage(error, t("browser.liveView.files.failed")), { error });
+    }
+  };
+
+  const answerFiles = (id: string, files: File[]): boolean => {
+    if (files.length > INPUT_LIMITS.attachments) {
+      toast.error(t("error.attachment.tooMany", { limit: INPUT_LIMITS.attachments }));
+      return false;
+    }
+    if (files.some((file) => file.size > ATTACHMENT_LIMITS.fileBytes)) {
+      toast.error(t("error.attachment.fileTooLarge"));
+      return false;
+    }
+    if (files.reduce((total, file) => total + file.size, 0) > ATTACHMENT_LIMITS.totalBytes) {
+      toast.error(t("error.attachment.totalTooLarge"));
+      return false;
+    }
+    void uploadFiles(id, files);
+    return true;
   };
 
   createEffect(
@@ -215,6 +293,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
       clickCount: Math.min(Math.max(event.detail, 1), 3),
       modifiers: modifiers(event),
     });
+    if (action === "down") props.onPersonPress?.();
   };
 
   const copy = (cut: boolean) => {
@@ -256,6 +335,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     if (action === "down" && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
       send({ type: "key", action: "char", key: event.key, code: event.code, text: event.key });
     }
+    if (action === "down" && !MODIFIER_KEYS.has(event.key)) props.onPersonPress?.();
   };
 
   const paste = (event: ClipboardEvent) => {
@@ -277,6 +357,18 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     if (props.clipboard) copy(cut);
     else toast.error(t("browser.liveView.clipboardUnsupported"), { id: CLIPBOARD_UNSUPPORTED_TOAST });
   };
+
+  createEffect(
+    () =>
+      props.focus === true && state.live && liveTabId() === props.tabId
+        ? { element: canvas(), onFocused: props.onFocused }
+        : undefined,
+    (request) => {
+      if (!request?.element) return;
+      request.element.focus({ preventScroll: true });
+      request.onFocused?.();
+    },
+  );
 
   createEffect(
     () => canvas(),
@@ -327,6 +419,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
         }}
         onKeyDown={(event) => key(event, "down")}
         onKeyUp={(event) => key(event, "up")}
+        onBlur={() => props.onPersonLeave?.()}
       />
       <Show when={!state.live}>
         <div class="browser-empty-state">
@@ -334,6 +427,11 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
             {state.message ?? (dialog() ? t("browser.liveView.dialog.waiting") : t("browser.liveView.connecting"))}
           </span>
           <ErrorReference reference={state.reference} />
+          <Show when={state.message !== null}>
+            <Button variant="secondary" size="sm" onClick={() => setStartAttempt((attempt) => attempt + 1)}>
+              {t("common.tryAgain")}
+            </Button>
+          </Show>
         </div>
       </Show>
       <AlertDialog.Root
@@ -354,10 +452,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
                   canvas()?.focus({ preventScroll: true });
                 }}
                 onInteractOutside={(event) => event.preventDefault()}
-                onEscapeKeyDown={(event) => {
-                  const view = canvas()?.parentElement;
-                  if (!(event.target instanceof Node && view?.contains(event.target))) event.preventDefault();
-                }}
+                onEscapeKeyDown={ignoreEscapeOutsideView}
               >
                 <AlertDialog.Title class="browser-live-view-dialog-site">
                   <Globe2 aria-hidden="true" />
@@ -391,6 +486,18 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
           )}
         </Show>
       </AlertDialog.Root>
+      <Show when={fileChooser()} keyed>
+        {(chooser) => (
+          <BrowserFileChooserSheet
+            chooser={chooser}
+            site={props.site}
+            onFiles={(files) => answerFiles(chooser.id, files)}
+            onCancel={() => cancelFiles(chooser.id)}
+            onEscapeKeyDown={ignoreEscapeOutsideView}
+            onRestoreFocus={() => canvas()?.focus({ preventScroll: true })}
+          />
+        )}
+      </Show>
     </div>
   );
 }
@@ -399,6 +506,14 @@ const CLIPBOARD_EVENTS = ["paste", "copy", "cut"] as const;
 const CLIPBOARD_UNSUPPORTED_TOAST = "browser-live-view-clipboard-unsupported";
 
 type CopyAnswer = { text: string } | "tooLarge" | null;
+
+async function fileData(file: File): Promise<AttachmentDataInput> {
+  return {
+    name: file.name,
+    mimeType: file.type || "application/octet-stream",
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  };
+}
 
 function clipboardLetter(event: KeyboardEvent): "c" | "v" | "x" | undefined {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return undefined;

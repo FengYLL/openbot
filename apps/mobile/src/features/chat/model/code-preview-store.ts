@@ -8,6 +8,7 @@ export interface CodePreviewEntry {
   file?: { uri: string; name: string; mimeType: string };
   remoteContent?: boolean;
   looseTables?: boolean;
+  math?: boolean;
 }
 
 const ENTRY_LIMIT = 20;

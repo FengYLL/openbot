@@ -74,23 +74,34 @@ function useAgentActivityKey(agentId: string): string {
 }
 
 export function useAgentMood(agentId: string): AvatarMood {
-  return agentActivityMood(rowActivityOfKey(useAgentActivityKey(agentId)));
+  const mood = agentActivityMood(rowActivityOfKey(useAgentActivityKey(agentId)));
+  const listed = useListedAsWorking(agentId);
+  return mood === "idle" && listed ? "working" : mood;
+}
+
+function useListedAsWorking(agentId: string): boolean {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
+  const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveAgentSubscription(liveState, "workingAgentIdsByServer", agentId);
+  const select = useCallback(
+    () => online && liveState.get().workingAgentIdsByServer[serverId]?.includes(agentId) === true,
+    [liveState, online, serverId, agentId],
+  );
+  return useSyncExternalStore(subscribe, select);
 }
 
 export function useAgentRowActivity(agentId: string): MobileAgentActivity | undefined {
   const ownKey = useAgentActivityKey(agentId);
   const threadWait = useAgentThreadWait(agentId);
-  const threadRunning = useAgentThreadRunning(agentId);
-  return useMemo(
-    () => listActivity(rowActivityOfKey(ownKey), threadWait, threadRunning),
-    [ownKey, threadWait, threadRunning],
-  );
+  const working = useWorksElsewhere(agentId);
+  return useMemo(() => listActivity(rowActivityOfKey(ownKey), threadWait, working), [ownKey, threadWait, working]);
 }
 
 function listActivity(
   own: MobileAgentActivity | undefined,
   threadWait: MobileThreadWait | undefined,
-  threadRunning: boolean,
+  worksElsewhere: boolean,
 ): MobileAgentActivity | undefined {
   if (own?.phase === "waiting") return own;
   if (threadWait)
@@ -102,7 +113,7 @@ function listActivity(
       reason: threadWait.reason,
     };
   if (own) return own;
-  return threadRunning ? { turnId: null, phase: "working", detail: null } : undefined;
+  return worksElsewhere ? { turnId: null, phase: "working", detail: null } : undefined;
 }
 
 function useAgentThreadWait(agentId: string) {
@@ -132,11 +143,17 @@ function useAgentThreadRunning(agentId: string) {
   return online && running === true;
 }
 
+function useWorksElsewhere(agentId: string): boolean {
+  const threadRunning = useAgentThreadRunning(agentId);
+  const listed = useListedAsWorking(agentId);
+  return threadRunning || listed;
+}
+
 export function useAgentListActivity(agentId: string): MobileAgentActivity | undefined {
   const own = useAgentActivity(agentId);
   const threadWait = useAgentThreadWait(agentId);
-  const threadRunning = useAgentThreadRunning(agentId);
-  return useMemo(() => listActivity(own, threadWait, threadRunning), [own, threadWait, threadRunning]);
+  const working = useWorksElsewhere(agentId);
+  return useMemo(() => listActivity(own, threadWait, working), [own, threadWait, working]);
 }
 
 export function agentListWaitReason(activity: MobileAgentActivity | undefined) {

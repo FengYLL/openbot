@@ -1,5 +1,5 @@
 import { SELECTION_SPEECH_LIMIT } from "@openbot/contracts/ipc";
-import { createOpenBotLogger, redactSecrets } from "@openbot/logging";
+import { createOpenBotLogger, redactSecretsKeepingUnscanned } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import type { Rectangle, Screen } from "electron";
 import { watchLinuxSelection } from "./linux-selected-text";
@@ -44,7 +44,7 @@ export const selectedText = Effect.fn("SelectionSpeech.selectedText")(function* 
   );
   if (expected?.current && !expected.current()) return yield* new SelectionFailure({ reason: "empty" });
   if (selected.length > SELECTION_SPEECH_LIMIT) return yield* new SelectionFailure({ reason: "too-long" });
-  const text = redactSecrets(selected.trim());
+  const text = redactSecretsKeepingUnscanned(selected.trim());
   if (!text) return yield* new SelectionFailure({ reason: "empty" });
   if (text.length > SELECTION_SPEECH_LIMIT) return yield* new SelectionFailure({ reason: "too-long" });
   return text;

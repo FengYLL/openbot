@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { closeSync, constants, openSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { SELECTION_SPEECH_LIMIT } from "@openbot/contracts/ipc";
+import {
+  DEFAULT_SPEECH_SETTINGS,
+  parseSelectionSpeechControls,
+  SELECTION_SPEECH_LIMIT,
+  SPEECH_MODEL_ID,
+} from "@openbot/contracts/ipc";
 import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { parseShortcutOverrides } from "@openbot/ui/features/settings/keyboard-shortcuts";
 import { argument, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
@@ -22,9 +30,18 @@ const report = {
   passed: false,
   service,
   recorded: false,
+  listedInKeyboard: false,
   conflictRejected: false,
   exchangedShortcutsReset: swapShortcuts ? false : null,
   restoredAfterReload: false,
+  localModelByDefault: false,
+  cloudModelSaved: false,
+  cloudNoticeShown: false,
+  chatVoiceUnchanged: false,
+  olderChoicesKept: false,
+  keepLoadedSaved: false,
+  keepLoadedHiddenForCloud: false,
+  takenNoticeKeptAfterStart: process.platform === "darwin" ? false : null,
   exactSelection: native ? false : null,
   replyModel: "",
   sampleRate: 0,
@@ -63,7 +80,8 @@ const report = {
 const enabledKey = "openbot:read-selection-shortcut";
 const shortcutsKey = "openbot:keyboard-shortcuts";
 const controlsKey = "openbot:selection-speech-controls";
-const preferences = (keys = [enabledKey, shortcutsKey, controlsKey, "openbot:screen-ask-shortcut"]) =>
+const keepLoadedKey = "openbot:selection-speech-keep-loaded";
+const preferences = (keys = [enabledKey, shortcutsKey, controlsKey, "openbot:screen-ask-shortcut", keepLoadedKey]) =>
   page.evaluate((names) => names.map((key) => ({ key, value: localStorage.getItem(key) })), keys);
 const saved = await preferences();
 const notices = await preferences(["openbot:screen-ask-taken-shown", "openbot:read-selection-taken-shown"]);
@@ -81,7 +99,8 @@ const t = translateFor(locale);
 const speedLabel = (speed: number) => t("chat.voice.speedValue", { speed: createFormat(locale).number(speed) });
 const title = t("settings.shortcuts.command.readSelection");
 const toggle = page.getByRole("switch", { name: title, exact: true });
-const tab = page.getByRole("tab", { name: t("settings.tab.keyboard.title"), exact: true });
+const tab = page.getByRole("tab", { name: t("settings.tab.readAloud.title"), exact: true });
+const keyboardTab = page.getByRole("tab", { name: t("settings.tab.keyboard.title"), exact: true });
 const change = (command: string) =>
   page.getByRole("button", { name: t("settings.shortcuts.change", { command }), exact: true });
 const binding = { code: "KeyJ", ctrl: true, alt: true, shift: true, meta: false };
@@ -90,6 +109,100 @@ async function openSettings() {
   if (!(await tab.isVisible())) await page.getByRole("button", { name: t("app.rail.settings"), exact: true }).click();
   await tab.click();
   await toggle.waitFor();
+}
+
+async function openKeyboard() {
+  await keyboardTab.click();
+  await change(t("settings.shortcuts.command.globalSearch")).waitFor();
+}
+
+async function checkModelSelector() {
+  const chatSettings = () => page.evaluate(() => window.openbot.voice.getSpeechSettings());
+  const chat = await chatSettings();
+  const readerModel = async () => {
+    const [value] = await preferences([controlsKey]);
+    return value?.value ? parseSelectionSpeechControls(JSON.parse(value.value))?.modelId : undefined;
+  };
+  const modelButton = (name: string) =>
+    page.getByRole("button", { name: `${t("settings.voice.model.title")} ${name}`, exact: true });
+  const useModel = async (current: string, name: string) => {
+    await modelButton(current).click();
+    const sheet = page.getByRole("dialog", { name: t("settings.readAloud.voice.title"), exact: true });
+    await sheet.getByRole("button", { name: new RegExp(`^${RegExp.escape(name)}\\. `) }).click();
+    await sheet.getByRole("button", { name: t("settings.voice.model.useNamed", { name }), exact: true }).click();
+    await sheet.waitFor({ state: "hidden" });
+  };
+  const notice = page.getByText(t("settings.readAloud.cloudNotice", { provider: "ElevenLabs" }), { exact: true });
+  const reopen = async () => {
+    await page.reload();
+    await openSettings();
+  };
+  const keepLoaded = page.getByRole("switch", { name: t("settings.readAloud.keepLoaded.title"), exact: true });
+
+  await restore([
+    { key: controlsKey, value: null },
+    { key: keepLoadedKey, value: null },
+  ]);
+  await reopen();
+  await modelButton("Supertonic 3").waitFor();
+  assert.equal(await notice.count(), 0);
+  report.localModelByDefault = true;
+
+  assert.equal(await keepLoaded.isChecked(), false);
+  await keepLoaded.press("Space");
+  await waitFor(
+    page,
+    "save keep loaded",
+    async () => (await preferences([keepLoadedKey]))[0]?.value,
+    (value) => value === "true",
+    5000,
+  );
+  await reopen();
+  assert.equal(await keepLoaded.isChecked(), true);
+  await page.screenshot({ path: resolve(".openbot-build/selection-speech-keep-loaded.png") });
+  report.keepLoadedSaved = true;
+
+  await useModel("Supertonic 3", "ElevenLabs Flash v2.5");
+  await waitFor(page, "save cloud model", readerModel, (value) => value === "elevenlabs-flash-v2.5", 5000);
+  await notice.waitFor();
+  report.cloudNoticeShown = true;
+  await keepLoaded.waitFor({ state: "hidden" });
+  report.keepLoadedHiddenForCloud = true;
+  await reopen();
+  await modelButton("ElevenLabs Flash v2.5").waitFor();
+  await notice.waitFor();
+  await page.screenshot({ path: resolve(".openbot-build/selection-speech-model.png") });
+  report.cloudModelSaved = true;
+  assert.deepEqual(await chatSettings(), chat);
+  report.chatVoiceUnchanged = true;
+
+  await useModel("ElevenLabs Flash v2.5", "Supertonic 3");
+  await waitFor(page, "save local model", readerModel, (value) => value === SPEECH_MODEL_ID, 5000);
+  await notice.waitFor({ state: "hidden" });
+
+  await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ speed: 1.5, voice: "M3" })), controlsKey);
+  await reopen();
+  await modelButton("Supertonic 3").waitFor();
+  await page.getByRole("radio", { name: speedLabel(1.5), exact: true, checked: true }).waitFor({ state: "attached" });
+  await page
+    .getByRole("radiogroup", { name: t("settings.voice.speech.speed.title"), exact: true })
+    .getByText(speedLabel(2), { exact: true })
+    .click();
+  await waitFor(
+    page,
+    "keep older choices",
+    async () => JSON.parse((await preferences([controlsKey]))[0]?.value ?? "null"),
+    (value) => value?.speed === 2,
+    5000,
+  );
+  assert.deepEqual(JSON.parse((await preferences([controlsKey]))[0]?.value ?? "null"), {
+    modelId: SPEECH_MODEL_ID,
+    speed: 2,
+    voice: "M3",
+    elevenLabsVoice: DEFAULT_SPEECH_SETTINGS.elevenLabsVoice,
+    xaiVoice: DEFAULT_SPEECH_SETTINGS.xaiVoice,
+  });
+  report.olderChoicesKept = true;
 }
 
 async function savedBinding() {
@@ -101,6 +214,8 @@ async function checkExchangedShortcuts() {
   const screenTitle = t("agent.screenAsk.title");
   const screenToggle = page.getByRole("switch", { name: screenTitle, exact: true });
   if (await toggle.isChecked()) await toggle.press("Space");
+  await openKeyboard();
+  await change(title).waitFor({ state: "hidden" });
   if (!(await screenToggle.isChecked())) await screenToggle.press("Space");
   await change(screenTitle).click();
   await page.keyboard.press("Alt+Shift+r");
@@ -108,14 +223,18 @@ async function checkExchangedShortcuts() {
     parseShortcutOverrides(await page.evaluate((key) => localStorage.getItem(key), shortcutsKey));
   await waitFor(page, "exchange screen shortcut", overrides, (value) => value.askScreen?.code === "KeyR", 5000);
   const screenKey = process.platform === "darwin" ? "Space" : "KeyQ";
+  await openSettings();
   await change(title).click();
   await page.keyboard.press(screenKey === "Space" ? "Alt+Shift+Space" : "Alt+Shift+q");
   await waitFor(page, "exchange reader shortcut", overrides, (value) => value.readSelection?.code === screenKey, 5000);
   await toggle.press("Space");
   await waitFor(page, "enable reader", savedBinding, (value) => value.enabled, 5000);
+  await openKeyboard();
+  await change(title).waitFor();
   await page.getByRole("button", { name: t("settings.shortcuts.resetAll"), exact: true }).click();
   await waitFor(page, "reset both shortcuts", overrides, (value) => !value.askScreen && !value.readSelection, 5000);
   assert.ok(await screenToggle.isChecked());
+  await openSettings();
   assert.ok(await toggle.isChecked());
   report.exchangedShortcutsReset = true;
 }
@@ -129,6 +248,10 @@ async function installShortcut() {
   await waitFor(page, "enable shortcut", savedBinding, (value) => value.enabled, 5_000);
   assert.deepEqual(await savedBinding(), { enabled: true, key: binding });
   report.recorded = true;
+  await openKeyboard();
+  await change(title).waitFor();
+  report.listedInKeyboard = true;
+  assert.equal(await toggle.count(), 0);
   await change(t("settings.shortcuts.command.globalSearch")).click();
   await page.keyboard.press("Control+Alt+Shift+j");
   const conflict = page.getByText(t("settings.shortcuts.refused.taken", { command: title }), { exact: true });
@@ -141,6 +264,55 @@ async function installShortcut() {
   assert.ok(await toggle.isChecked());
   assert.deepEqual(await savedBinding(), { enabled: true, key: binding });
   report.restoredAfterReload = true;
+}
+
+function holdMacShortcut(accelerator: string): number {
+  const identifier = createHash("sha256").update(accelerator).digest("hex");
+  const exclusiveLock = 0x20;
+  return openSync(
+    join(tmpdir(), `openbot-screen-${identifier}.lock`),
+    constants.O_RDONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK | exclusiveLock,
+    0o600,
+  );
+}
+
+async function checkTakenNotice() {
+  await toggle.press("Space");
+  await waitFor(page, "release shortcut", savedBinding, (value) => !value.enabled, 5000);
+  const lock = await waitFor(
+    page,
+    "hold shortcut",
+    async () => {
+      try {
+        return holdMacShortcut("Control+Alt+Shift+J");
+      } catch {
+        return null;
+      }
+    },
+    (value) => value !== null,
+    5000,
+  );
+  try {
+    await restore([
+      { key: enabledKey, value: "on" },
+      { key: "openbot:read-selection-taken-shown", value: null },
+    ]);
+    await page.reload();
+    const notice = page.locator("[data-sonner-toast]").filter({ hasText: title });
+    await notice.waitFor();
+    await openSettings();
+    await openKeyboard();
+    assert.equal(await toggle.count(), 0);
+    await notice.getByRole("button", { name: t("agent.screenAsk.takenNotice.action"), exact: true }).click();
+    await toggle.waitFor();
+    report.takenNoticeKeptAfterStart = true;
+  } finally {
+    if (lock !== null) closeSync(lock);
+  }
+  await toggle.press("Space");
+  await waitFor(page, "turn reader off", savedBinding, (value) => !value.enabled, 5000);
+  await toggle.press("Space");
+  await waitFor(page, "turn reader on", savedBinding, (value) => value.enabled, 5000);
 }
 
 const popupPage = () =>
@@ -174,7 +346,7 @@ async function withMacSelection(
   async function waitForPopup(visible: boolean) {
     await waitFor(
       page,
-      visible ? "show pop-up" : "hide pop-up",
+      visible ? "show pop-up (the app needs Accessibility access)" : "hide pop-up",
       async () => {
         const popup = popupPage();
         if (!popup) return false;
@@ -198,11 +370,6 @@ async function withMacSelection(
 }
 
 async function testMacSelection() {
-  const access = await page.evaluate(async () => (await window.openbot.computerUse.getState()).permissions);
-  assert.ok(
-    access.some((entry) => entry.id === "accessibility" && entry.granted),
-    "The dev app needs Accessibility access.",
-  );
   const voice = page.getByRole("button", { name: t("settings.voice.speech.voice.title") });
   const chooseVoice = async (label: string) => {
     await voice.click();
@@ -218,7 +385,10 @@ async function testMacSelection() {
   const passage = `${phrase.repeat(Math.ceil(SELECTION_SPEECH_LIMIT / phrase.length)).slice(0, SELECTION_SPEECH_LIMIT - 1)}.`;
   const stop = page.getByRole("button", { name: t("chat.actions.stopReading"), exact: true });
   assert.equal(
-    await page.evaluate((key) => window.openbot.selectionSpeech.configure({ shortcut: key, controls: null }), binding),
+    await page.evaluate(
+      (key) => window.openbot.selectionSpeech.configure({ shortcut: key, controls: null, keepLoaded: false }),
+      binding,
+    ),
     "on",
   );
   const events = await page.evaluateHandle(
@@ -654,6 +824,12 @@ try {
   await openSettings();
   if (swapShortcuts) await checkExchangedShortcuts();
   await installShortcut();
+  if (process.platform === "darwin") await checkTakenNotice();
+  await openSettings();
+  await checkModelSelector();
+  await restore(saved.filter(({ key }) => key === controlsKey || key === keepLoadedKey));
+  await page.reload();
+  await openSettings();
   if (native) {
     const savedVoice = await page.evaluate(() => window.openbot.voice.getSpeechSettings());
     try {

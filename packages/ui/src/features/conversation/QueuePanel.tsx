@@ -27,7 +27,7 @@ interface QueuePanelProps {
   agentRequestRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
-  onEdit: (delivery: QueueDelivery) => void;
+  onEdit?: ((delivery: QueueDelivery) => void) | undefined;
   onReorder: (deliveryIds: string[]) => void;
   variant?: "docked" | "floating";
 }
@@ -567,19 +567,21 @@ export function QueuePanel(props: QueuePanelProps) {
                           <TrashIcon />
                         </LabelTooltipTrigger>
                       </LabelTooltip>
-                      <LabelTooltip content={t("queue.item.editTooltip")}>
-                        <LabelTooltipTrigger
-                          as={Button}
-                          variant="ghost"
-                          type="button"
-                          class="agent-queue-icon-button agent-queue-edit"
-                          disabled={!actionable()}
-                          aria-label={t("queue.item.editLabel", { position: delivery.position ?? "" })}
-                          onClick={() => props.onEdit(delivery)}
-                        >
-                          <EditIcon />
-                        </LabelTooltipTrigger>
-                      </LabelTooltip>
+                      <Show when={props.onEdit}>
+                        <LabelTooltip content={t("queue.item.editTooltip")}>
+                          <LabelTooltipTrigger
+                            as={Button}
+                            variant="ghost"
+                            type="button"
+                            class="agent-queue-icon-button agent-queue-edit"
+                            disabled={!actionable()}
+                            aria-label={t("queue.item.editLabel", { position: delivery.position ?? "" })}
+                            onClick={() => props.onEdit?.(delivery)}
+                          >
+                            <EditIcon />
+                          </LabelTooltipTrigger>
+                        </LabelTooltip>
+                      </Show>
                     </div>
                   </fieldset>
                 );

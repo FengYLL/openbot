@@ -13,6 +13,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "註冊該伺服器期間，已登入的帳戶發生了變化。",
   "error.auth.hostCredentialUnavailable": "遠端主機的憑據不可用。請重新註冊該主機。",
   "error.auth.codeNotVerified": "登入驗證碼驗證未通過。",
+  "error.auth.earlierCodeExpired": "此驗證碼已過期。請使用最新郵件中的驗證碼。",
   "error.auth.serviceError": "帳戶服務返回了錯誤。",
   "error.auth.serviceUnreachable": "OpenBot 無法連線帳戶服務。請檢查你的網路連線，然後重試。",
   "error.auth.serviceTimeout": "帳戶服務未能及時響應。請重試。",

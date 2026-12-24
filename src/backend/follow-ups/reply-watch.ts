@@ -1,16 +1,19 @@
-import {
-  FOLLOW_UP_LIMITS,
-  type FollowUpItem,
-  type FollowUpSettings,
-} from "@openbot/contracts/team-protocol/follow-ups-v1";
+import { FOLLOW_UP_LIMITS, type FollowUpItem } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { translateFor } from "@openbot/i18n";
 import { compactMail, safeOfferText, withdrawsApproval } from "./assistance-evidence";
 import { conflictLocale, languageOf, wrongLanguage } from "./assistance-language";
 import { calendarDayWord } from "./date-evidence";
-import { DAY, iso, replyCutoff } from "./policy";
+import { alertsOn, DAY, iso, replyCutoff } from "./policy";
 import type { ReviewResult } from "./review";
 import type { MailCheck } from "./sources";
-import type { FollowUpEntry, FollowUpSignal, FollowUpState, ReplyWatch } from "./store";
+import {
+  type FollowUpEntry,
+  type FollowUpSignal,
+  type FollowUpState,
+  mailPairs,
+  type ReplyWatch,
+  readsMailbox,
+} from "./store";
 
 type Incoming = Extract<MailCheck, { kind: "pending" }>;
 type Finding = ReviewResult["items"][number];
@@ -33,13 +36,11 @@ function includesTerm(text: string, value: string) {
 export function replyWatch(
   item: FollowUpItem,
   finding: Finding,
-  settings: FollowUpSettings,
+  mailboxId: string | undefined,
   previous: FollowUpEntry | undefined,
   redact: (text: string) => string,
 ): ReplyWatch | undefined {
-  const { mailboxId, mailAgentId } = settings;
-  if (!mailboxId || item.agentId !== mailAgentId || item.topic !== "waiting" || !item.dueAt || item.state !== "open")
-    return;
+  if (!mailboxId || item.topic !== "waiting" || !item.dueAt || item.state !== "open") return;
   if (finding.change === "reschedule" && previous?.wait && !previous.wait.settledAt) {
     return { ...previous.wait, draft: null, beforeDay: finding.wait?.beforeDay };
   }
@@ -100,7 +101,8 @@ export function matchingReply(state: FollowUpState, signal: FollowUpSignal, inco
     return (
       wait &&
       !wait.settledAt &&
-      wait.mailboxId === signal.mail?.mailboxId &&
+      readsMailbox(state, signal.mail?.mailboxId, item.agentId) &&
+      readsMailbox(state, wait.mailboxId, item.agentId) &&
       item.agentId === signal.agentId &&
       entry.providerKey === signal.providerKey &&
       item.state === "open" &&
@@ -118,17 +120,11 @@ export function matchingReply(state: FollowUpState, signal: FollowUpSignal, inco
 }
 
 export function finishWatches(state: FollowUpState, now: number, replyId?: string): FollowUpState {
-  if (!state.settings.topics.includes("waiting") || !state.settings.mailboxId) return state;
+  if (!state.settings.topics.includes("waiting") || !mailPairs(state).length) return state;
   let changed = false;
   const items = state.items.map((entry) => {
     const { item, wait } = entry;
-    if (
-      !wait ||
-      wait.settledAt ||
-      item.state !== "open" ||
-      wait.mailboxId !== state.settings.mailboxId ||
-      item.agentId !== state.settings.mailAgentId
-    )
+    if (!wait || wait.settledAt || item.state !== "open" || !readsMailbox(state, wait.mailboxId, item.agentId))
       return entry;
     const end = replyCutoff(entry, state.settings.timezone);
     const arrived = item.id === replyId && now < end;
@@ -148,7 +144,7 @@ export function finishWatches(state: FollowUpState, now: number, replyId?: strin
       ...entry,
       wait: { ...wait, draft: null, settledAt },
       item: { ...item, dueAt: null, reason, draft, updatedAt: iso(Math.max(now, Date.parse(item.updatedAt) + 1)) },
-      notified: !state.settings.alerts || (!arrived && end + DAY <= now),
+      notified: !alertsOn(state) || (!arrived && end + DAY <= now),
     };
   });
   return changed ? { ...state, items, lastCheckedAt: iso(now) } : state;

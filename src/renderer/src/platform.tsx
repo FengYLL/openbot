@@ -3,9 +3,8 @@ import { getHotkeyManager } from "@tanstack/solid-hotkeys";
 import { createSignal, flush, onSettled } from "solid-js";
 import { appPort } from "./app-port";
 import type { AppProps } from "./app-providers";
-import { setDrawsOnCpu } from "./motion-preference";
 import { createSimpleContext } from "./simple-context";
-import { markSoftwareRendering } from "./software-rendering";
+import { settleSoftwareRendering } from "./software-rendering";
 
 const Platform = createSimpleContext({
   name: "Platform",
@@ -26,8 +25,7 @@ const Platform = createSimpleContext({
           .getAppInfo()
           .then((info) => {
             infoFromHost = true;
-            if (info.softwareRendering) setDrawsOnCpu(true);
-            else markSoftwareRendering();
+            settleSoftwareRendering(info.softwareRendering);
             setAppInfo(info);
           })
           .catch(() =>

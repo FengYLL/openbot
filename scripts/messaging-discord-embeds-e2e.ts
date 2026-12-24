@@ -99,11 +99,13 @@ const browser: AgentBrowserHost = {
 const hostRequests: DiscordApiRequest[] = [];
 const posts: DynamicRecord[] = [];
 let nextMessageId = 600000000000000000n;
+let refusePosts = false;
 
 const rest = {
   request: (input: DiscordRestRequest) =>
     Effect.suspend(() => {
       if (input.method === "POST" && input.route === `/channels/${CHANNEL}/messages`) {
+        if (refusePosts) return Effect.fail(new DiscordTransportError({ status: 403 }));
         posts.push(record(JSON.parse(JSON.stringify(input.body))));
         nextMessageId += 1n;
         return Effect.succeed({ id: nextMessageId.toString() });
@@ -328,6 +330,18 @@ try {
       assert.equal(sent.requests.length, 1);
       assert.equal(sent.bodies.length, 0, "A part of the text was posted.");
       return { posted: 0 };
+    });
+
+    await step("a post that Discord refuses names the permissions of a post, with Embed Links", async () => {
+      refusePosts = true;
+      const sent = await post(threads, connection, { embeds: [{ title: "Report" }] });
+      refusePosts = false;
+      const error = String(sent.result.error);
+      assert.equal(sent.success, false, "A refused post was accepted.");
+      for (const permission of ["View Channel", "Send Messages", "Attach Files", "Embed Links", "Read Message History"])
+        assert.ok(error.includes(permission), `The refusal does not name ${permission}: ${error}`);
+      assert.ok(error.includes("Do not post it again only because of this error."), error);
+      return { error };
     });
 
     await step("the tool refuses an invalid embed and posts nothing", async () => {

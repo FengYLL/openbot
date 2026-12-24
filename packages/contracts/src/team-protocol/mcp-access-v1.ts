@@ -13,6 +13,7 @@ import {
 } from "./admin-wire";
 
 export const MCP_ACCESS_CAPABILITY = "mcp-access-v1";
+export const GITHUB_AGENT_ACCESS_CAPABILITY = "github-agent-access-v1";
 export const MCP_ACCESS_ROUTES = {
   read: "/v1/mcp-access",
   set: "/v1/mcp-access/set",

@@ -14,6 +14,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "Zalogowane konto zmieniło się podczas rejestrowania tego serwera.",
   "error.auth.hostCredentialUnavailable": "Poświadczenie zdalnego hosta jest niedostępne. Zarejestruj hosta ponownie.",
   "error.auth.codeNotVerified": "Nie udało się zweryfikować kodu logowania.",
+  "error.auth.earlierCodeExpired": "Ten kod wygasł. Użyj kodu z najnowszego e-maila.",
   "error.auth.serviceError": "Usługa kont zwróciła błąd.",
   "error.auth.serviceUnreachable":
     "OpenBot nie może połączyć się z usługą kont. Sprawdź połączenie i spróbuj ponownie.",

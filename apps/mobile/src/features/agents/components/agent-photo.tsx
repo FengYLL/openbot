@@ -3,7 +3,6 @@ import { Image } from "expo-image";
 import { type ReactNode, useId, useState } from "react";
 import { View } from "react-native";
 import Svg, { Defs, FeColorMatrix, Filter, Image as SvgImage } from "react-native-svg";
-import { AgentOrbitRings } from "@/features/agents/components/agent-orbit-rings";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { DISCONNECTED_APPEARANCE } from "@/features/workspace/components/use-connection-appearance";
 import {
@@ -29,11 +28,9 @@ export function AgentPhoto({
   avatarUrl: knownAvatarUrl,
   disconnected = false,
   size,
-  rings,
   children,
 }: AgentPhotoProps & {
   size: number;
-  rings?: boolean | undefined;
   children: ReactNode;
 }) {
   const workspace = useMobileWorkspaceReader();
@@ -61,7 +58,7 @@ export function AgentPhoto({
   const [failed, setFailed] = useState<string | null>(null);
   const filterId = `photo-offline-${useId().replaceAll(":", "")}`;
   if (!uri || uri === failed) return children;
-  const picture = (
+  return (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }}>
       <Image
         source={{ uri }}
@@ -93,12 +90,5 @@ export function AgentPhoto({
         </Svg>
       ) : null}
     </View>
-  );
-  return rings === undefined ? (
-    picture
-  ) : (
-    <AgentOrbitRings active={rings} size={size}>
-      {picture}
-    </AgentOrbitRings>
   );
 }

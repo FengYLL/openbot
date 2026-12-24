@@ -17,9 +17,11 @@ import type {
 import type { AppTextKey } from "@openbot/i18n";
 import { isAgentTaskListed, plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
+import { Input } from "@openbot/ui";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { AgentTaskWait } from "@openbot/ui/features/conversation/AgentTasks";
 import type { AttachmentDownloads, AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
+import { CardAgent } from "@openbot/ui/features/conversation/CardAgent";
 import {
   type ComposerPasteResult,
   type ComposerSelection,
@@ -56,9 +58,11 @@ import type { AgentTasks } from "../agent-tasks/agent-tasks-state";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
 import { rowAttachments } from "../conversation/composer-draft";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
+import { droppedFiles } from "../conversation/dropped-files";
 import { classicThreadRows, naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
 import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
+import { linesUntilTrace, type TurnStepLines } from "../conversation/turn-step-lines";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
@@ -76,6 +80,8 @@ export interface TasksVoiceControls {
   setDraft: (text: string) => void;
   start: (text: string) => boolean;
   showError: (message: string) => void;
+  clearError: () => void;
+  replaceError: (shown: string | null, next: string | null) => void;
   focus: () => void;
   openTaskId: () => string | null;
   appendTaskTranscript: (taskId: string, text: string) => void;
@@ -117,6 +123,7 @@ interface TasksViewProps {
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
+  turnStepLines?: TurnStepLines | undefined;
 }
 
 interface PendingStart {
@@ -249,6 +256,21 @@ export function TasksView(props: TasksViewProps) {
     } finally {
       previews.stop();
     }
+  }
+
+  function attachFiles(key: string, files: File[]): void {
+    if (!files.length) return;
+    const end = textOf(key).length;
+    void pasteFiles(key, files, { start: end, end });
+  }
+
+  let filePicker: HTMLInputElement | undefined;
+  let pickerKey = START_FILES;
+  function openFilePicker(key: string): void {
+    if (!filePicker) return;
+    pickerKey = key;
+    filePicker.value = "";
+    filePicker.click();
   }
 
   function removeFile(key: string, attachment: DraftAttachment): void {
@@ -568,6 +590,14 @@ export function TasksView(props: TasksViewProps) {
       setState((draft) => {
         draft.startError = message;
       }),
+    clearError: () =>
+      setState((draft) => {
+        draft.startError = null;
+      }),
+    replaceError: (shown, next) =>
+      setState((draft) => {
+        if (draft.startError === shown) draft.startError = next;
+      }),
     focus: () =>
       setState((draft) => {
         draft.focusRequest += 1;
@@ -737,10 +767,12 @@ export function TasksView(props: TasksViewProps) {
       onSelectAgent: () => undefined,
       onOpenLink: (url) => props.onOpenLink(url),
     });
+    const stepLines = createMemo(() => linesUntilTrace(props.turnStepLines, messages, hosted()?.activeTurnId));
     const turnSteps = createTurnSteps({
       messages: () => messages,
-      lines: () => undefined,
+      lines: stepLines,
       activeTurnId: () => hosted()?.activeTurnId,
+      shownRows: shownMessages,
     });
     const turnTrace = useTurnTrace({
       turnSteps,
@@ -770,10 +802,16 @@ export function TasksView(props: TasksViewProps) {
         return;
       props.onOpenInChat?.(current);
     };
+    const readOnly = () => state.snapshots[task()?.agentId ?? ""]?.readOnly;
+    const takesFiles = () => filesAccepted() && !readOnly() && hosted() !== null;
     const chatAction = () => (props.onOpenInChat ? () => void openInChat() : undefined);
-    const answerCard = (agentName: string) => {
+    const answerCard = (agent: AgentProfile) => {
       if (wait() !== "answer") return undefined;
-      return <TaskAnswerCard agentName={agentName} onAnswer={chatAction()} />;
+      return (
+        <CardAgent agent={agent}>
+          <TaskAnswerCard agentName={agent.name} onAnswer={chatAction()} />
+        </CardAgent>
+      );
     };
     createEffect(
       () => {
@@ -811,9 +849,11 @@ export function TasksView(props: TasksViewProps) {
             }}
             onOpenInChat={chatAction()}
             onClose={() => select(null)}
+            onDropFiles={takesFiles() ? (transfer) => attachFiles(taskId, droppedFiles(transfer)) : undefined}
           >
             <AgentThreadView
               task={hosted()}
+              readOnly={readOnly()}
               limit={state.snapshots[task()?.agentId ?? ""]?.limit ?? 1}
               agent={agent()}
               bubbleStyle={bubbleStyle()}
@@ -829,6 +869,7 @@ export function TasksView(props: TasksViewProps) {
               onPasteFiles={
                 filesAccepted() ? (files, selection, text) => pasteFiles(taskId, files, selection, text) : undefined
               }
+              onAttachFiles={takesFiles() ? () => openFilePicker(taskId) : undefined}
               onDraftChange={(text) =>
                 setState((draft) => {
                   draft.drafts[taskId] = text;
@@ -856,11 +897,12 @@ export function TasksView(props: TasksViewProps) {
                 return current ? props.onRespondApproval(current, decision) : false;
               }}
               waitsForAnswer={wait() === "answer"}
-              attention={answerCard(agent().name)}
+              attention={answerCard(agent())}
               stepsAbove={turnSteps.stepsAbove}
               factsAbove={turnSteps.factsAbove}
               traceAbove={turnTrace}
               activeSteps={turnSteps.activeSteps()}
+              latestStepInChat={turnSteps.latestStepInChat()}
               stepsOpenByDefault={showAgentSteps()}
               sendShortcut={props.sendShortcut}
               messageCard={questionCard}
@@ -879,74 +921,88 @@ export function TasksView(props: TasksViewProps) {
 
   const headerFrame = createPageHeaderFrame();
   return (
-    <TasksPage
-      hostName={props.hostName}
-      onBack={props.onBack}
-      frame={headerFrame()}
-      agents={props.agents}
-      tasks={tasks()}
-      loaded={props.agents.length > 0 && props.agents.every((agent) => state.snapshots[agent.id] !== undefined)}
-      agentId={agentId()}
-      onAgentChange={(id) => {
-        writeAgentSelection(TASK_AGENT_STORAGE_KEY, props.serverId, id);
-        setState((draft) => {
-          draft.agentId = id;
-        });
-      }}
-      draft={state.draft}
-      onDraftChange={voiceControls.setDraft}
-      files={filesOf(START_FILES)}
-      rowFiles={rowFilesOf(START_FILES)}
-      pendingImages={pendingImagesOf(START_FILES)}
-      onRemoveFile={(attachment) => removeFile(START_FILES, attachment)}
-      onPasteFiles={
-        filesAccepted() ? (files, selection, text) => pasteFiles(START_FILES, files, selection, text) : undefined
-      }
-      focusRequest={state.focusRequest}
-      startError={state.startError}
-      onDismissStartError={() =>
-        setState((draft) => {
-          draft.startError = null;
-        })
-      }
-      onStart={() => {
-        if (voice && composerVoice?.phase === "recording") voice.submit();
-        else start(state.draft);
-      }}
-      voice={composerVoice}
-      took={took()}
-      onTookAgentChange={(id) => {
-        if (!pending) return;
-        pending.task = { ...pending.task, agentId: id };
-        writeAgentSelection(TASK_AGENT_STORAGE_KEY, props.serverId, id);
-        setState((draft) => {
-          if (draft.pending) draft.pending.agentId = id;
-          draft.agentId = id;
-        });
-      }}
-      onUndo={undo}
-      onOpenTook={() => {
-        const current = state.took;
-        if (current) select(current.taskId);
-      }}
-      onDismissTook={() =>
-        setState((draft) => {
-          draft.took = null;
-        })
-      }
-      selectedId={state.selectedId}
-      waitOf={waitOf}
-      sendShortcut={props.sendShortcut}
-      macWindowControls={appInfo()?.platform === "darwin"}
-      onSelect={select}
-      panel={panel}
-      sideWidth={state.sideWidth}
-      onSideResize={(width) =>
-        setState((draft) => {
-          draft.sideWidth = width;
-        })
-      }
-      onSideResizeEnd={(width) => savePanelWidth(TASK_PANEL_WIDTH_STORAGE_KEY, width)}
-    />
+    <>
+      <Input
+        ref={(element) => {
+          filePicker = element;
+        }}
+        type="file"
+        multiple
+        hidden
+        tabindex={-1}
+        onChange={(event) => attachFiles(pickerKey, Array.from(event.currentTarget.files ?? []))}
+      />
+      <TasksPage
+        hostName={props.hostName}
+        onBack={props.onBack}
+        frame={headerFrame()}
+        agents={props.agents}
+        tasks={tasks()}
+        loaded={props.agents.length > 0 && props.agents.every((agent) => state.snapshots[agent.id] !== undefined)}
+        agentId={agentId()}
+        onAgentChange={(id) => {
+          writeAgentSelection(TASK_AGENT_STORAGE_KEY, props.serverId, id);
+          setState((draft) => {
+            draft.agentId = id;
+          });
+        }}
+        draft={state.draft}
+        onDraftChange={voiceControls.setDraft}
+        files={filesOf(START_FILES)}
+        rowFiles={rowFilesOf(START_FILES)}
+        pendingImages={pendingImagesOf(START_FILES)}
+        onRemoveFile={(attachment) => removeFile(START_FILES, attachment)}
+        onPasteFiles={
+          filesAccepted() ? (files, selection, text) => pasteFiles(START_FILES, files, selection, text) : undefined
+        }
+        onAttachFiles={filesAccepted() ? () => openFilePicker(START_FILES) : undefined}
+        onDropFiles={filesAccepted() ? (transfer) => attachFiles(START_FILES, droppedFiles(transfer)) : undefined}
+        focusRequest={state.focusRequest}
+        startError={state.startError}
+        onDismissStartError={() =>
+          setState((draft) => {
+            draft.startError = null;
+          })
+        }
+        onStart={() => {
+          if (voice && composerVoice?.phase === "recording") voice.submit();
+          else start(state.draft);
+        }}
+        voice={composerVoice}
+        took={took()}
+        onTookAgentChange={(id) => {
+          if (!pending) return;
+          pending.task = { ...pending.task, agentId: id };
+          writeAgentSelection(TASK_AGENT_STORAGE_KEY, props.serverId, id);
+          setState((draft) => {
+            if (draft.pending) draft.pending.agentId = id;
+            draft.agentId = id;
+          });
+        }}
+        onUndo={undo}
+        onOpenTook={() => {
+          const current = state.took;
+          if (current) select(current.taskId);
+        }}
+        onDismissTook={() =>
+          setState((draft) => {
+            draft.took = null;
+          })
+        }
+        selectedId={state.selectedId}
+        waitOf={waitOf}
+        sendShortcut={props.sendShortcut}
+        macWindowControls={appInfo()?.platform === "darwin"}
+        onSelect={select}
+        panel={panel}
+        sideWidth={state.sideWidth}
+        onSideResize={(width) =>
+          setState((draft) => {
+            draft.sideWidth = width;
+          })
+        }
+        onSideResizeEnd={(width) => savePanelWidth(TASK_PANEL_WIDTH_STORAGE_KEY, width)}
+      />
+    </>
   );
 }

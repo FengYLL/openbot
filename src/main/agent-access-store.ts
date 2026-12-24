@@ -231,6 +231,18 @@ export class AgentAccessStore {
     });
   }).bind(this);
 
+  readonly copyServer = Effect.fn("AgentAccessStore.copyServer")(function* (
+    this: AgentAccessStore,
+    sourceServerId: string,
+    serverId: string,
+  ) {
+    yield* this.#replace(serverId, () => {
+      const source = this.#servers.get(sourceServerId);
+      if (this.#closed || !source) return "unchanged";
+      return { everyone: source.everyone, roles: source.roles.map((role) => ({ ...role, memberIds: [] })) };
+    });
+  }).bind(this);
+
   subscribe(listener: (serverId: string, state: AgentAccessState) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);

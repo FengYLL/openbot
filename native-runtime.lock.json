@@ -2,43 +2,43 @@
   "schemaVersion": 1,
   "codex": {
     "repository": "https://github.com/openai/codex",
-    "version": "0.174.0",
-    "tag": "rust-v0.174.0",
+    "version": "0.180.0",
+    "tag": "rust-v0.180.0",
     "license": "Apache-2.0",
     "licenseSha256": "d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc",
     "artifacts": {
       "darwin-arm64": {
         "asset": "codex-package-aarch64-apple-darwin.tar.gz",
-        "assetSha256": "60613f4f92d319ffc3065b8c07bb1339069eaec7b8e29050c69aed1f59224ef5",
-        "downloadBytes": 167025079,
+        "assetSha256": "5f97f7d00c22de7823bfd2da5561a0f76c444749b7b0917fd6ffaa33831934b1",
+        "downloadBytes": 177929905,
         "installedBytes": 490000000,
         "executable": "bin/codex"
       },
       "darwin-x64": {
         "asset": "codex-package-x86_64-apple-darwin.tar.gz",
-        "assetSha256": "e42d50f29bdc504ea98813f3057a03a56b806b1ad972a389b27bd86a528bfa2b",
-        "downloadBytes": 180824859,
+        "assetSha256": "e3f772f590c2faf3bfee44c96b3c24f6491cc5b142356a32a567110afede27de",
+        "downloadBytes": 192443768,
         "installedBytes": 510000000,
         "executable": "bin/codex"
       },
       "linux-x64": {
         "asset": "codex-package-x86_64-unknown-linux-musl.tar.gz",
-        "assetSha256": "c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013",
-        "downloadBytes": 187892105,
-        "installedBytes": 510000000,
+        "assetSha256": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2",
+        "downloadBytes": 199672769,
+        "installedBytes": 530000000,
         "executable": "bin/codex"
       },
       "linux-arm64": {
         "asset": "codex-package-aarch64-unknown-linux-musl.tar.gz",
-        "assetSha256": "9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a",
-        "downloadBytes": 189665556,
-        "installedBytes": 500000000,
+        "assetSha256": "bb96fb69894e0047233cb116a231cb14048c48245dd3a78cc4133925e5c580d8",
+        "downloadBytes": 201463014,
+        "installedBytes": 530000000,
         "executable": "bin/codex"
       },
       "win32-x64": {
         "asset": "codex-package-x86_64-pc-windows-msvc.tar.gz",
-        "assetSha256": "046e192bf216ee99937a2fbfec376446a1aa3fc4983099e5f7b2f037c76b7bee",
-        "downloadBytes": 197655995,
+        "assetSha256": "d2a45511115ca306fe7827d55e202af3ac25a200962a6ac4cdbb35a621dcfa8b",
+        "downloadBytes": 209374184,
         "installedBytes": 610000000,
         "executable": "bin/codex.exe"
       }
@@ -241,33 +241,33 @@
   },
   "cuaDriver": {
     "repository": "https://github.com/trycua/cua",
-    "tag": "cua-driver-rs-v0.73.7",
-    "version": "0.73.7",
+    "tag": "cua-driver-rs-v0.78.0",
+    "version": "0.78.0",
     "license": "MIT",
     "licenseSha256": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
     "artifacts": {
       "darwin-arm64": {
-        "asset": "cua-driver-rs-0.73.7-darwin-universal-binary.tar.gz",
-        "assetSha256": "5a20e20d1decb87a411edbc9bacc5da3496761abd09033a50fba56fe5876c9b9",
-        "downloadBytes": 45072107,
+        "asset": "cua-driver-rs-0.78.0-darwin-universal-binary.tar.gz",
+        "assetSha256": "efafb502ad8ce6925eedf49ce375eb626673ca2716e9d69fedb8f2c164a24d26",
+        "downloadBytes": 46341402,
         "files": {
-          "cua-driver": "3bca0ed6c628c17e58d0d4fdb14b9a73defdc573994da4aac02513b80e773b05"
+          "cua-driver": "f493c311b4f4c4a82635865ce8831d5c550eb04591264559f2a6aa28c4ec390a"
         }
       },
       "darwin-x64": {
-        "asset": "cua-driver-rs-0.73.7-darwin-universal-binary.tar.gz",
-        "assetSha256": "5a20e20d1decb87a411edbc9bacc5da3496761abd09033a50fba56fe5876c9b9",
-        "downloadBytes": 45072107,
+        "asset": "cua-driver-rs-0.78.0-darwin-universal-binary.tar.gz",
+        "assetSha256": "efafb502ad8ce6925eedf49ce375eb626673ca2716e9d69fedb8f2c164a24d26",
+        "downloadBytes": 46341402,
         "files": {
-          "cua-driver": "3bca0ed6c628c17e58d0d4fdb14b9a73defdc573994da4aac02513b80e773b05"
+          "cua-driver": "f493c311b4f4c4a82635865ce8831d5c550eb04591264559f2a6aa28c4ec390a"
         }
       },
       "linux-x64": {
-        "asset": "cua-driver-rs-0.73.7-linux-x86_64-binary.tar.gz",
-        "assetSha256": "dd1fe766084961b7b13117b87321d7fc501ace870eb2d50330ef94921ba1081e",
-        "downloadBytes": 30943130,
+        "asset": "cua-driver-rs-0.78.0-linux-x86_64-binary.tar.gz",
+        "assetSha256": "c8ae7c3c0214aac1e62a3359b42dde22d3592e1ba0befa24258f3fe21ca37888",
+        "downloadBytes": 31586561,
         "files": {
-          "cua-driver": "e27a60e854946d242adb176f249929ba142d81dfbfeb434aee0248927b50cd25",
+          "cua-driver": "951a1546233be3fefd01f4711ba7705ac195648c48e807c73b337d311864d934",
           "wayland-helper/install.sh": "1f36c163562d8d7a3a711e69625adc33895a511a1ca0f2bb8f516c3aca0906fb",
           "wayland-helper/README.md": "d103e815bd456130fc13f59b1d1a936fe46638d5bf610b5854c8c9f2a100559f",
           "wayland-helper/winrects@cua/metadata.json": "6714ce491a37d8762511ff2c56fb21ec3948b83a03f211e5356574c85aacbfde",
@@ -275,11 +275,11 @@
         }
       },
       "linux-arm64": {
-        "asset": "cua-driver-rs-0.73.7-linux-arm64-binary.tar.gz",
-        "assetSha256": "78fb9aa5808d9957a5d2fa1f6d65bd490ca1a724806760a71d38c51afd26d680",
-        "downloadBytes": 28835422,
+        "asset": "cua-driver-rs-0.78.0-linux-arm64-binary.tar.gz",
+        "assetSha256": "0b9a591bda3c0cc1747c5690110e4aafd774deb9fa77dcdefbac6b7a9b1cbb6d",
+        "downloadBytes": 29434678,
         "files": {
-          "cua-driver": "9e296f0996c66161cf81fd17ef55050de02f7447de01401c0f4a878d501680df",
+          "cua-driver": "52ed40aaee35637e316f68ce5c4b9debf5ccaebe2a0302869ddd6c65de533ee6",
           "wayland-helper/install.sh": "1f36c163562d8d7a3a711e69625adc33895a511a1ca0f2bb8f516c3aca0906fb",
           "wayland-helper/README.md": "d103e815bd456130fc13f59b1d1a936fe46638d5bf610b5854c8c9f2a100559f",
           "wayland-helper/winrects@cua/metadata.json": "6714ce491a37d8762511ff2c56fb21ec3948b83a03f211e5356574c85aacbfde",
@@ -287,17 +287,17 @@
         }
       },
       "win32-x64": {
-        "asset": "cua-driver-rs-0.73.7-windows-x86_64-binary.zip",
-        "assetSha256": "6c631eabe1504c613d16567a2df245c441a7f37f11ca7818416e5085f9b2d8c3",
-        "downloadBytes": 33202254,
+        "asset": "cua-driver-rs-0.78.0-windows-x86_64-binary.zip",
+        "assetSha256": "905f6b643f97ce0398e5193cf16018a88119ad081eb2a47c357488cb95b8a540",
+        "downloadBytes": 33925631,
         "files": {
-          "cua-driver.exe": "343d6e7667e2851e3c914c43bbdc9589220c9369e686665595c49f868e185042"
+          "cua-driver.exe": "c9bd3b0d9530a8145b4189c57aae84a8ce39d1544d398b6e7a67c52302d20e2a"
         }
       }
     }
   },
   "remoteDesktop": {
-    "recipeVersion": 19,
+    "recipeVersion": 21,
     "sunshine": {
       "sourceMode": "upstream-with-patch",
       "repository": "https://github.com/LizardByte/Sunshine.git",
@@ -313,7 +313,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-openbot.patch",
-        "sha256": "6ea8088f6590399b42eea8c14656e98b8dbfa1737e2310400c7e00c114155565"
+        "sha256": "4e1c374a3710f75160161b6134d8fa6c19a723ef444640d15c8fadb67c7672ba"
       },
       "overrides": [],
       "submodules": {
@@ -383,137 +383,137 @@
     "releaseArtifacts": {
       "darwin-arm64": {
         "asset": "remote-desktop-runtime-darwin-arm64.tar.gz",
-        "sha256": "995bd06aa8a73857a618bdf1515beb8070591295cc33512c1e63e3d6223544dc"
+        "sha256": "e49e0912f59e61db19385b419eb10bec3d3d3f3ab1daac0994b631b12f470ae1"
       },
       "darwin-x64": {
         "asset": "remote-desktop-runtime-darwin-x64.tar.gz",
-        "sha256": "b02ea1e56f7969ab4bc66384103183ba1c965c72109a9cf4fac990a5ecba4c59"
+        "sha256": "ea84cf3cbf5121918c60d8b0e7ff9e6eba414318db984faa6856021917bf0818"
       },
       "win32-x64": {
         "asset": "remote-desktop-runtime-win32-x64.tar.gz",
-        "sha256": "48066b8c3e60c412c0df0e3a52960a902c9fde67365a02ab1e106604bce593e4"
+        "sha256": "73ab2f8dc4c94572efcf6553479380da4056a855919f8604e567daa6dfeca8e7"
       },
       "linux-x64": {
         "asset": "remote-desktop-runtime-linux-x64.tar.gz",
-        "sha256": "d00473ceb8d602f20087f041b854ad70c6776315e6626a3c7a09709425fbcfd6"
+        "sha256": "b876d0b0c4ba3da4d228e299480da48187053baf5e6516b4e1a837e3f5c1ab03"
       }
     },
     "artifactRelease": {
-      "repository": "nightly-labs/openbot",
-      "tag": "remote-desktop-runtime-bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
-      "inputDigest": "bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
+      "repository": "openbot-hub/openbot",
+      "tag": "remote-desktop-runtime-9b08d83d692692eaa04302f44e5bf884b5a00bdc60999346bb21be644e7306e6",
+      "inputDigest": "9b08d83d692692eaa04302f44e5bf884b5a00bdc60999346bb21be644e7306e6",
       "manifestAsset": "remote-desktop-runtime-manifest.json",
-      "manifestSha256": "1138f436ee2d34bde0e9ab4e8f2b73b474f52063ec1e4a19927aa5a6dc2f325c"
+      "manifestSha256": "a9ff612ca61983e52f55e14844c77ee8ff94a7fcbcf0dc9ac09d55135f19cc14"
     }
   },
   "bun": {
     "registry": "https://registry.npmjs.org",
     "repository": "https://github.com/oven-sh/bun",
-    "version": "1.4.5",
-    "tag": "bun-v1.4.5",
+    "version": "1.5.0",
+    "tag": "bun-v1.5.0",
     "license": "MIT",
-    "licenseSha256": "362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd",
+    "licenseSha256": "16f24303cf09bbea532339982d76693e126fc8baa86238279419fa86926eb1ff",
     "artifacts": {
       "darwin-arm64": {
         "package": "@oven/bun-darwin-aarch64",
-        "asset": "bun-darwin-aarch64-1.4.5.tgz",
-        "assetSha256": "88c398ee13212e8b189119a2bddc7d240ae4f1252c1d0ae2ac1fd44c921fdcb1",
-        "binarySha256": "e2984124f1514e1e6bbda20adedbf07a02c443c6a5828853a15c7c7abf78e19f",
-        "downloadBytes": 41036588,
-        "installedBytes": 190000000,
+        "asset": "bun-darwin-aarch64-1.5.0.tgz",
+        "assetSha256": "e3d35bfaf0357970b42e86afecd4d7fce02a9be7e3b3434de5de71fec75f2f9e",
+        "binarySha256": "1a41a4c12c8d5ea97ae760da50fdd914a8c912214ac12581026530f75f3a3a00",
+        "downloadBytes": 69942965,
+        "installedBytes": 300000000,
         "executable": "bun"
       },
       "darwin-x64": {
         "package": "@oven/bun-darwin-x64-baseline",
-        "asset": "bun-darwin-x64-baseline-1.4.5.tgz",
-        "assetSha256": "477144886f6cb00238da93e805b225cc85a8933a1d6da895234794dd28aab6b1",
-        "binarySha256": "88f97645b270aef20f9f9442f1658461cab3e7128e658af4615144e3396f084a",
-        "downloadBytes": 43925447,
-        "installedBytes": 210000000,
+        "asset": "bun-darwin-x64-baseline-1.5.0.tgz",
+        "assetSha256": "5cd7b0d3286699928dc1e57211121776c3ea03156df9571ba7f2728db22bb135",
+        "binarySha256": "c446966a6e02f8c630c70668432c847c5a2e1638d0495bcd29ba48db4debba5d",
+        "downloadBytes": 73485434,
+        "installedBytes": 320000000,
         "executable": "bun"
       },
       "linux-x64": {
         "package": "@oven/bun-linux-x64-baseline",
-        "asset": "bun-linux-x64-baseline-1.4.5.tgz",
-        "assetSha256": "c18ff4130882eaa8209f0b3e66a202abd1e07a137f38a254d0b7431bc6a03827",
-        "binarySha256": "f05d28a3862f4b84395c7fa32480b835dd47482e80b7e7a49a115227f0c06083",
-        "downloadBytes": 51946584,
-        "installedBytes": 230000000,
+        "asset": "bun-linux-x64-baseline-1.5.0.tgz",
+        "assetSha256": "a0b31e75f53d4793fbdf76a8a3f9a7aba03a00e1857b0829e0f1f566df34973e",
+        "binarySha256": "323303f7f3d43ff465f76d452a6a3a4a95c1493f76a4441b3f819f9a4e197f63",
+        "downloadBytes": 80756487,
+        "installedBytes": 340000000,
         "executable": "bun"
       },
       "linux-arm64": {
         "package": "@oven/bun-linux-aarch64",
-        "asset": "bun-linux-aarch64-1.4.5.tgz",
-        "assetSha256": "c3cd56594c9d5d025df87f77c68ad4699a49b52551f0f3232be6f727533fe08c",
-        "binarySha256": "04778f1f42399a69d086853e9c7af4acf574b2f21a43d0dc673853d8b84a2923",
-        "downloadBytes": 52595012,
-        "installedBytes": 230000000,
+        "asset": "bun-linux-aarch64-1.5.0.tgz",
+        "assetSha256": "ede5afe3192cab3d7cfcb808735136e214ee831e062695aeabec5c056aed9a28",
+        "binarySha256": "7f88e16aa5cf5a683d25b6896d10f1c9bd3d3c060055f668c309904da4d04a29",
+        "downloadBytes": 78587166,
+        "installedBytes": 300000000,
         "executable": "bun"
       },
       "win32-x64": {
         "package": "@oven/bun-windows-x64-baseline",
-        "asset": "bun-windows-x64-baseline-1.4.5.tgz",
-        "assetSha256": "a1ff85b3016f55d7bf28cc12284fc7d445f3e2601211a898d7c6b33e07b2e0e8",
-        "binarySha256": "e06ad0864463c68892ae71a2a64af7eae1585cac5dd9b80bc042f45605587cb1",
-        "downloadBytes": 55298167,
-        "installedBytes": 250000000,
+        "asset": "bun-windows-x64-baseline-1.5.0.tgz",
+        "assetSha256": "ecdaed787540f1a5a0de97f00c6b020ffccbd1df645adc0d0c3a03b88cbceeee",
+        "binarySha256": "19c7f6a954e07af88d7bd7dbdbef6fc8f77a361a2dbd0d11d96f45cb45d0734e",
+        "downloadBytes": 82875909,
+        "installedBytes": 350000000,
         "executable": "bun.exe"
       }
     }
   },
   "antigravity": {
-    "version": "1.5.4",
+    "version": "1.5.31",
     "license": "Proprietary",
     "licenseUrl": "https://antigravity.google/terms",
     "artifacts": {
       "darwin-arm64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_mac_arm64.tar.gz",
-        "assetSha256": "196e677727a0542f040a92e4a192bef844bfb40bd56d8925ddfa389aaac65834",
-        "downloadBytes": 65394664,
-        "installedBytes": 209477856,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_mac_arm64.tar.gz",
+        "assetSha256": "34752db78cee0e846f225385ed9d8d5db021a06c106758638b778fdccdd65d51",
+        "downloadBytes": 102184103,
+        "installedBytes": 285299280,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "bfa89f0d8cbf1b6961395cc54ac5a75bc2776bc4f6a5e50dd91d3dd1ba076b03"
+          "bin/antigravity": "e130e3cffb6889ae5ecde7e156f88d1cad228d453c9ee1992970f64865998dd8"
         }
       },
       "darwin-x64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_mac_x64.tar.gz",
-        "assetSha256": "214f8fbceacc0f79fa886501923c6a254ee0080343d3a829ea136e51f8b3e6d3",
-        "downloadBytes": 71090923,
-        "installedBytes": 218487520,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_mac_x64.tar.gz",
+        "assetSha256": "a94d2c4f0c5938c9ff7dc729ff0dc19cb6fb29af49c0534f5c99f340a75f69b6",
+        "downloadBytes": 109273394,
+        "installedBytes": 299104256,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "80abff019289adf481215c544da080d6d5a31d2ef1af4cea1e42fa9aeb673e22"
+          "bin/antigravity": "f843dc33fb736993c6edcc1ab230e86776fe68810cea71898010021887422d5e"
         }
       },
       "linux-x64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_linux_x64.tar.gz",
-        "assetSha256": "96cccfec6f205db8fa4016531bda1567827f1d056095238735af6b8b55a7f7d6",
-        "downloadBytes": 73930009,
-        "installedBytes": 247460240,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_linux_x64.tar.gz",
+        "assetSha256": "5aa8b7ef5fe9c5d008bfceeb9db6ad9519f5a4be4b32d15711e5991e9138d076",
+        "downloadBytes": 125675469,
+        "installedBytes": 352691176,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "c77851d1fc99b45bb7fc1dc4cddf09f5b668418cc498f92a09c73cddbc696343"
+          "bin/antigravity": "e7d3e36a732ab4feca4021f6443ed154999314ae6674a250c7fee2c8acb05aec"
         }
       },
       "linux-arm64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_linux_arm64.tar.gz",
-        "assetSha256": "aa8870d1b93b646ed52fd0862752b3ec8c5e91afd22d943eb2a9a0b0671fd939",
-        "downloadBytes": 70055573,
-        "installedBytes": 236147064,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_linux_arm64.tar.gz",
+        "assetSha256": "821aa8ed33fc494b53f178b1a77b6fb9e9bbb4fd3f9e41ea32fb6ded19be4d08",
+        "downloadBytes": 115205542,
+        "installedBytes": 331633640,
         "executable": "antigravity",
         "files": {
-          "bin/antigravity": "874d86300e64ff6f378abd55bcb45cbc1f8749fa422629c10ddecbac683b7b97"
+          "bin/antigravity": "28e4cc78a83ae7bbdcf225524408e552697edd96e4f73c2aa79d3295670fcd58"
         }
       },
       "win32-x64": {
-        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.4/agy_cli_windows_x64.zip",
-        "assetSha256": "73b426d62f06c9d81926d406590831b1c5946e8156e34bfcab84f562e1e5e974",
-        "downloadBytes": 70308500,
-        "installedBytes": 225746584,
+        "url": "https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.31/agy_cli_windows_x64.zip",
+        "assetSha256": "974bc5f3ec31b2680b51ac274e8d7bbcfdfb8b89646569b47ff388c92fb04461",
+        "downloadBytes": 104099572,
+        "installedBytes": 308200680,
         "executable": "antigravity.exe",
         "files": {
-          "bin/antigravity.exe": "df853652519e7a235271524776a31011d330d0ca50d568255a5072183fc7f057"
+          "bin/antigravity.exe": "398ebccb80f95b5f181b8217efaa871d32ef98b4675b1d1188327102325e9c8b"
         }
       }
     }

@@ -197,10 +197,6 @@
   margin-inline-start: auto;
 }
 
-.custom-provider-rows-heading > .custom-provider-discover + .custom-provider-rows-error {
-  display: none;
-}
-
 .custom-provider-rows-heading > .custom-provider-discover svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);

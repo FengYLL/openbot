@@ -5,8 +5,8 @@ import { Button } from "../../button";
 import { TriangleAlert } from "../../icons";
 import { Progress } from "../../progress";
 import { useText } from "../../text";
-import { restartReasonKey } from "./restart-reasons";
-import { presentUpdateStatus } from "./update-status";
+import { restartReasonKeys } from "./restart-reasons";
+import { needsManualDownload, presentUpdateStatus } from "./update-status";
 
 const PRODUCT_NAME = "OpenBot";
 
@@ -24,7 +24,7 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
   const waitingFor = () => {
     const restart = props.status.scheduledRestart;
     if (!restart || props.status.phase !== "ready") return null;
-    const reasons = restart.waitingFor.map((reason) => t(restartReasonKey(reason)));
+    const reasons = restartReasonKeys(restart.waitingFor).map((key) => t(key));
     return reasons.length === 0
       ? t("update.idleRestart.updateTitle")
       : `${t("update.idleRestart.updateTitle")}. ${t("update.idleRestart.waitingFor", { reasons: format.list(reasons) })}`;
@@ -42,7 +42,7 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
     try {
       await props.onUpdate();
     } catch (cause) {
-      setActionError(errorMessage(cause, t("update.required.failed")));
+      if (!needsManualDownload(props.status)) setActionError(errorMessage(cause, t("update.required.failed")));
     }
   }
 
@@ -76,7 +76,7 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
             )}
           </Show>
           <Show
-            when={presentation().supported}
+            when={presentation().supported && !needsManualDownload(props.status)}
             fallback={
               <>
                 <Button

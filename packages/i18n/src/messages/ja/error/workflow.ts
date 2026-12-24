@@ -38,6 +38,10 @@ export const messages = {
     "前のステップが前回の実行で失敗したか停止しました。先にそのステップをもう一度実行してください。",
   "error.workflow.checkInvalid": "このステップのチェックが無効です。修正してから、ステップをもう一度実行してください。",
   "error.workflow.modelFailed": "モデルが回答できませんでした。ステップをもう一度実行してください。",
+  "error.workflow.modelNoAnswer":
+    "モデルから使える回答がありませんでした。別のモデルを選ぶか、ステップをもう一度実行してください。",
+  "error.workflow.modelStopped":
+    "モデルが回答する前に停止しました。ステップをもう一度実行するか、別のモデルを選んでください。",
   "error.workflow.modelTimedOut":
     "モデルが時間内に回答しませんでした。このステップの推論レベルを下げるか、より速いモデルを選んでから、もう一度実行してください。",
   "error.workflow.modelToolUse":
@@ -47,6 +51,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "モデルのステップが読み取れる画像は PNG、JPEG、GIF、WebP だけです。これらの形式の画像を接続してください。",
   "error.workflow.modelUnavailable": "このステップのモデルは利用できません。このステップに別のモデルを選んでください。",
+  "error.workflow.providerNoSteps":
+    "{provider} はワークフローのステップを実行できません。このステップには別のプロバイダーのモデルを選んでください。",
   "error.workflow.providerBusy": "プロバイダーが混み合っています。数分待ってから、ステップをもう一度実行してください。",
   "error.workflow.providerOffline":
     "OpenBot がプロバイダーに接続できませんでした。インターネット接続を確認してから、ステップをもう一度実行してください。",
@@ -160,6 +166,8 @@ export const messages = {
     "この Higgsfield モデルには Higgsfield のプランが必要です。higgsfield.ai/pricing でプランを選ぶか、別のモデルを選んでください。",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield のコンテンツチェックで止められたため、ファイルは作成されませんでした。プロンプトか入力画像を変更してから、ステップをもう一度実行してください。",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "この Higgsfield モデルでは、開始フレームや終了フレームと参照メディアを同時に使えません。フレームか参照を外してから、ステップをもう一度実行してください。",
   "error.workflow.higgsfieldFailed": "Higgsfield がファイルを作成できませんでした: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield が時間内にファイルを完成できませんでした。ステップをもう一度実行する前に、higgsfield.ai の履歴を確認してください。",

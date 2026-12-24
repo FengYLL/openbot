@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "Laat Chrome door je firewall.",
   "extension.signIn.connected": "Verbonden met OpenBot",
   "extension.home.settings": "Instellingen",
+  "extension.chat.queued": "In de wachtrij",
+  "extension.chat.sendNowFailed": "Het bericht kon nu niet worden verzonden. De agent ontvangt het als hij klaar is.",
   "extension.browser.shareTabs": "Browsertabbladen delen",
   "extension.browser.shareTabsDescription":
     "Laat agents titels en pagina-adressen van geopende tabbladen zonder queryparameters zien, en vraag eerst voordat een tabblad wordt gebruikt.",
+  "extension.browser.action.select": "Optie kiezen in {detail}",
   "extension.signIn.withApp": "Naar mijn OpenBot-apps sturen",
   "extension.signIn.appDescription": "We sturen een inlogverzoek naar OpenBot op je computer en je telefoon.",
   "extension.signIn.email": "E-mail",
@@ -29,6 +32,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "Verzoek verlopen",
   "extension.signIn.expiredBody": "Niemand antwoordde binnen 5 minuten. Niemand is ingelogd.",
   "extension.signIn.rateLimited": "Te veel inlogverzoeken. Probeer het over {minutes} min. opnieuw.",
+  "extension.signIn.appHint":
+    "Alleen OpenBot-apps met het e-mailadres dat je hebt ingevoerd krijgen het verzoek. Controleer in OpenBot het e-mailadres bij Instellingen → Profiel. Zijn inlogverzoeken daar gepauzeerd, klik dan op Weer aanzetten.",
   "extension.obsidian.open": "Chat openen",
   "extension.obsidian.ask": "Een vraag over de geselecteerde tekst stellen",
   "extension.obsidian.service": "URL van de accountservice",

@@ -30,10 +30,14 @@ const STORIES: StoryCase[] = [
   { id: "conversation-channel--reply-burst-while-reading-history", composer: AGENT_COMPOSER },
   { id: "conversation-channel--reply-burst-while-reading-long-history", composer: AGENT_COMPOSER },
 ];
+const LIVE_CALL_STORIES = [
+  "conversation-conversation--gpt-live-voice-call",
+  "conversation-conversation--gemini-live-voice-call",
+];
 const GROWTH = 400;
 const TOLERANCE = 2;
 const storybook = option("storybook");
-assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook` reports.");
+assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook:static` reports.");
 const filters = option("stories")?.split(",");
 
 function option(name: string): string | undefined {
@@ -69,7 +73,14 @@ interface StoryResult {
   followsAfterSend?: Position;
   followsAfterFocusReturn?: Position;
   focusAbove?: HoldResult;
+  liveCall?: LiveCallStep[];
   error?: string;
+}
+
+interface LiveCallStep {
+  name: string;
+  distanceFromBottom: number;
+  scrollTopMoved: number;
 }
 
 interface Report {
@@ -365,6 +376,115 @@ async function checkStory(page: Page, story: StoryCase, result: StoryResult): Pr
   assertHolds(story.id, "a focus move up", result.focusAbove);
 }
 
+async function addLiveCallRows(page: Page, ...rows: string[]): Promise<void> {
+  const from = await page
+    .locator(SCROLL)
+    .first()
+    .evaluate((scroll) => scroll.scrollHeight);
+  await page.evaluate((detail) => document.dispatchEvent(new CustomEvent("story:live-call-rows", { detail })), rows);
+  await page.waitForFunction(({ selector, height }) => (document.querySelector(selector)?.scrollHeight ?? 0) > height, {
+    selector: SCROLL,
+    height: from,
+  });
+  await page
+    .locator(SCROLL)
+    .first()
+    .evaluate(async (scroll) => {
+      let still = 0;
+      for (let previous = Number.NaN; still < 12; ) {
+        await new Promise<number>((done) => requestAnimationFrame(done));
+        still = previous === scroll.scrollTop ? still + 1 : 0;
+        previous = scroll.scrollTop;
+      }
+    });
+}
+
+async function showLiveCallThread(page: Page, open: boolean): Promise<void> {
+  await page.evaluate((detail) => document.dispatchEvent(new CustomEvent("story:live-call-thread", { detail })), open);
+  await page.waitForFunction(
+    ({ selector, covered }) => document.querySelector(selector)?.classList.contains("conversation-covered") === covered,
+    { selector: SCROLL, covered: open },
+  );
+}
+
+async function checkLiveCall(page: Page, id: string, result: StoryResult): Promise<void> {
+  const steps: LiveCallStep[] = [];
+  result.liveCall = steps;
+  const step = async (name: string, expected: "end" | "stays" | "reply start", ...rows: string[]) => {
+    const before = await position(page, { id });
+    await addLiveCallRows(page, ...rows);
+    const after = await position(page, { id });
+    const scrollTopMoved = after.scrollTop - before.scrollTop;
+    steps.push({ name, distanceFromBottom: after.distanceFromBottom, scrollTopMoved });
+    const atEnd = after.distanceFromBottom <= TOLERANCE;
+    if (expected === "end") assert.ok(atEnd, `${id}: the chat is not at the end after ${name}.`);
+    else assert.ok(!atEnd, `${id}: the chat went to the end after ${name}.`);
+    if (expected === "stays") assert.ok(Math.abs(scrollTopMoved) <= TOLERANCE, `${id}: the chat moved after ${name}.`);
+  };
+  const toEnd = async () => {
+    if ((await position(page, { id })).distanceFromBottom > TOLERANCE) await wheel(page, 100_000);
+    await step("a short reply at the end", "end", "short-reply");
+  };
+
+  await page.goto(`${storybook}/iframe.html?id=${id}&viewMode=story`);
+  const start = page.getByRole("button", { name: "Start voice conversation" });
+  await start.waitFor();
+  const box = await page.locator(SCROLL).boundingBox();
+  assert.ok(box, `${id}: the conversation has no box.`);
+  const overChat = () => page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await overChat();
+  await toEnd();
+  await step("a long reply with no call", "reply start", "long-reply");
+  await step("a request with no call", "stays", "request");
+  await start.click();
+  await page.locator(".voice-pill-dock").waitFor();
+  await overChat();
+
+  await toEnd();
+  await step("a long reply", "reply start", "long-reply");
+  await step("a short reply with no request", "stays", "short-reply");
+  await step("a message of another member", "stays", "member-message");
+  await step("a routine", "stays", "routine");
+  await step("a spoken request", "end", "request");
+  await step("a short reply to the request", "end", "short-reply");
+  await page.screenshot({ path: resolve(OUT, `${id.replace("conversation-", "")}.png`) });
+
+  await step("a second long reply", "reply start", "long-reply");
+  await wheel(page, 200);
+  await wheel(page, -40);
+  await step("a spoken request while reading the reply", "end", "request");
+
+  await step("a third long reply", "reply start", "long-reply");
+  await step("a spoken request with a long reply in one update", "reply start", "request", "long-reply");
+  await step("a spoken request after that reply", "end", "request");
+
+  await step("a long reply before a thread opens", "reply start", "long-reply");
+  await showLiveCallThread(page, true);
+  await addLiveCallRows(page, "request");
+  await showLiveCallThread(page, false);
+  await step("a short reply after a request with a thread open", "end", "short-reply");
+  await step("the next spoken request", "end", "request");
+
+  await step("a long reply before a visit to a thread", "reply start", "long-reply");
+  await showLiveCallThread(page, true);
+  await showLiveCallThread(page, false);
+  await step("a short reply after the visit", "stays", "short-reply");
+  await step("a spoken request after the visit", "end", "request");
+
+  await showLiveCallThread(page, true);
+  await addLiveCallRows(page, "request", "long-reply");
+  await showLiveCallThread(page, false);
+  await step("a spoken request after a long reply with a thread open", "end", "request");
+
+  await step("a fourth long reply", "reply start", "long-reply");
+  await longScrollUp(page);
+  await step("a spoken request while reading older messages", "stays", "request");
+
+  await toEnd();
+  await longScrollUp(page);
+  await step("a spoken request after a scroll up from the end", "stays", "request");
+}
+
 async function checkRailJump(page: Page, story: StoryCase, result: StoryResult): Promise<void> {
   await openStory(page, story);
   result.followsBeforeRailJump = await assertFollows(page, story, "new content before a rail jump");
@@ -373,7 +493,10 @@ async function checkRailJump(page: Page, story: StoryCase, result: StoryResult):
 }
 
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ channel: "chrome", args: ["--disable-smooth-scrolling"] });
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--disable-smooth-scrolling", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+});
 const smoothBrowser = await chromium.launch({ channel: "chrome" });
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 860 } });
@@ -386,6 +509,15 @@ try {
     try {
       await checkStory(page, story, result);
       await checkRailJump(smoothPage, story, result);
+    } catch (cause) {
+      result.error = cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+  for (const id of LIVE_CALL_STORIES.filter((id) => !filters || filters.some((filter) => id.includes(filter)))) {
+    const result: StoryResult = {};
+    report.stories[id] = result;
+    try {
+      await checkLiveCall(page, id, result);
     } catch (cause) {
       result.error = cause instanceof Error ? cause.message : String(cause);
     }

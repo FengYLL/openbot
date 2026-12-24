@@ -12,6 +12,7 @@ import {
   ServerPersonalityPage,
   ServerRemoteChatContentPage,
   ServerSkillLearningPage,
+  ServerSkillLimitPage,
 } from "@/features/servers/components/server-learning-rows";
 import { ServerSharedInstructionsPage } from "@/features/servers/components/server-shared-instructions";
 import {
@@ -78,6 +79,11 @@ const SETTING_PAGES = {
     title: "mobile.server.settings.memoryReview",
     permits: (checks, serverId) => checks.canManageMemoryReview(serverId),
     Page: ServerMemoryReviewPage,
+  },
+  skillLimit: {
+    title: "mobile.server.settings.skillLimit",
+    permits: (checks, serverId) => checks.canManageAgentSkillLimit(serverId),
+    Page: ServerSkillLimitPage,
   },
   skillLearning: {
     title: "mobile.server.settings.skillLearning",

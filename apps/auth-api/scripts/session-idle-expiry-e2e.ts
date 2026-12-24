@@ -1,19 +1,16 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { Effect } from "effect";
 import { getPlatformProxy } from "wrangler";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { SESSION_IDLE_TIMEOUT_MS } from "../src/server/session-policy";
 
-const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const SOURCE = join(ROOT, "apps", "auth-api");
 const OUT_DIR = join(ROOT, ".openbot-build", "session-idle-expiry");
-const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const NOW = Date.now();
@@ -58,15 +55,7 @@ await writeFile(
     ],
   }),
 );
-await run(
-  WRANGLER,
-  ["d1", "migrations", "apply", "openbot-auth-idle", "--local", "--persist-to", state, "-c", config],
-  {
-    cwd: work,
-    env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" },
-    maxBuffer: 64 * 1024 * 1024,
-  },
-);
+await applyLocalD1Migrations({ config, persistTo: state, database: "openbot-auth-idle" });
 const proxy = await getPlatformProxy<{ DB: D1Database }>({
   configPath: config,
   persist: { path: join(state, "v3") },

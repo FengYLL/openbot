@@ -31,7 +31,9 @@ import {
 } from "../database/database-rows";
 import type { OpenBotDatabase } from "../openbot-database";
 import { webhookReceiptCutoff } from "../webhook-route-store";
+import { isShortenedInput } from "./shortened-input";
 import { WorkflowQueueStore } from "./workflow-queue-store";
+import { AGENT_RUN_KEY_PREFIX, agentRunStarter, type WorkflowRunStarter } from "./workflow-run-starter";
 import { workflowTransaction } from "./workflow-transaction";
 
 export interface StoredWorkflowRun extends WorkflowRun {
@@ -244,22 +246,50 @@ export class WorkflowRunStore {
     return alone === undefined ? null : "manual";
   }
 
-  openRuns(): StoredWorkflowRun[] {
-    return databaseRows(
-      this.#database.connection
-        .prepare(`${RUN_SELECT} WHERE status IN (${OPEN_RUN_STATUS_SQL}) ORDER BY started_at, run_id`)
-        .all(),
-    ).flatMap((row) => readableRun(row) ?? []);
+  starterOf(runId: string): WorkflowRunStarter | null {
+    const row = databaseRow(
+      this.#database.connection.prepare("SELECT idempotency_key FROM workflow_runs WHERE run_id = ?").get(runId),
+    );
+    return row ? agentRunStarter(requiredStringColumn(row, "idempotency_key")) : null;
   }
 
-  unreadableOpenRunIds(): Set<string> {
-    return new Set(
-      databaseRows(
-        this.#database.connection
-          .prepare(`SELECT run_id, graph_json FROM workflow_runs WHERE status IN (${OPEN_RUN_STATUS_SQL})`)
-          .all(),
-      ).flatMap((row) => (runGraph(row) ? [] : [requiredStringColumn(row, "run_id")])),
+  openAgentRuns(): { starter: WorkflowRunStarter; awaitsApproval: boolean }[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `SELECT idempotency_key, status FROM workflow_runs
+           WHERE status IN (${OPEN_RUN_STATUS_SQL}) AND idempotency_key LIKE '${AGENT_RUN_KEY_PREFIX}%'`,
+        )
+        .all(),
+    ).flatMap((row) => {
+      const starter = agentRunStarter(requiredStringColumn(row, "idempotency_key"));
+      return starter ? [{ starter, awaitsApproval: row.status === "approval" }] : [];
+    });
+  }
+
+  openRuns(workflowId?: string): StoredWorkflowRun[] {
+    return this.readOpenRuns(workflowId).readable;
+  }
+
+  readOpenRuns(workflowId?: string): { readable: StoredWorkflowRun[]; unreadableIds: Set<string> } {
+    const { connection } = this.#database;
+    const rows = databaseRows(
+      workflowId === undefined
+        ? connection.prepare(`${RUN_SELECT} WHERE status IN (${OPEN_RUN_STATUS_SQL}) ORDER BY started_at, run_id`).all()
+        : connection
+            .prepare(
+              `${RUN_SELECT} WHERE workflow_id = ? AND status IN (${OPEN_RUN_STATUS_SQL}) ORDER BY started_at, run_id`,
+            )
+            .all(workflowId),
     );
+    const readable: StoredWorkflowRun[] = [];
+    const unreadableIds = new Set<string>();
+    for (const row of rows) {
+      const run = readableRun(row);
+      if (run) readable.push(run);
+      else unreadableIds.add(requiredStringColumn(row, "run_id"));
+    }
+    return { readable, unreadableIds };
   }
 
   setRunStatus(runId: string, status: WorkflowRunStatus, error: string | null, now = new Date()): boolean {
@@ -558,6 +588,7 @@ export class WorkflowRunStore {
     before: string | undefined,
     limit: number,
     shown: (step: StoredWorkflowStep) => WorkflowStep,
+    shownRun: (run: StoredWorkflowRun) => WorkflowRun = publicRun,
   ): WorkflowRunPage {
     const db = this.#database.connection;
     const cursor = before === undefined ? null : runCursor(before);
@@ -586,7 +617,7 @@ export class WorkflowRunStore {
           ).map(toStep)
         : [];
     return {
-      runs: runs.map((run) => ({ run: publicRun(run), steps: this.steps(run.id).map(shown) })),
+      runs: runs.map((run) => ({ run: shownRun(run), steps: this.steps(run.id).map(shown) })),
       soloSteps: soloSteps.map(shown),
       nextBefore: rows.length > limit && last ? `${last.startedAt}|${last.id}` : null,
     };
@@ -630,6 +661,7 @@ export function publicStep(step: StoredWorkflowStep): WorkflowStep {
     error: step.error,
     startedAt: step.startedAt,
     endedAt: step.endedAt,
+    ...(isShortenedInput(step.input) ? { inputShortened: true } : {}),
   };
 }
 

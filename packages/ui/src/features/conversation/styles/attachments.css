@@ -1,7 +1,7 @@
 .message-attachments {
   display: grid;
-  width: min(100%, 256px);
-  gap: 7px;
+  width: min(100%, 320px);
+  gap: var(--openbot-space-1-5);
   margin-top: 10px;
 }
 
@@ -11,14 +11,11 @@
   min-width: 0;
   min-height: 56px;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-lg);
-  background: var(--openbot-bg-surface-raised);
-  padding: 7px;
-  transition:
-    background-color var(--openbot-duration-hover) ease,
-    border-color var(--openbot-duration-hover) ease;
+  gap: var(--openbot-space-1-5);
+  border-radius: var(--openbot-radius-bubble);
+  background: var(--openbot-bg-surface);
+  padding: var(--openbot-space-2);
+  transition: background-color var(--openbot-duration-hover) ease;
 }
 
 [data-slot="bubble"]:not([data-variant="ghost"]) > [data-slot="bubble-content"] > .message-attachments:last-child {
@@ -36,11 +33,12 @@
   > .message-attachments:last-child
   .message-attachment {
   border-radius: var(--openbot-radius-bubble-inset);
+  background: var(--openbot-bg-surface-raised);
 }
 
 .message-attachments-group {
   display: grid;
-  width: min(100%, 256px);
+  width: min(100%, 320px);
   margin-top: var(--openbot-space-2);
   gap: var(--openbot-space-1-5);
 }
@@ -141,7 +139,6 @@
 
 @media (hover: hover) and (pointer: fine) {
   .message-attachment:hover {
-    border-color: var(--openbot-border-strong);
     background: var(--openbot-bg-control-hover);
   }
 
@@ -297,7 +294,7 @@
   max-width: min(480px, 100%);
 }
 
-.message-entry .ui-bubble:has(.message-attachment[data-player="video"]) > .ui-bubble-content {
+.message-entry .ui-bubble > .ui-bubble-content:has(.message-attachment[data-player="video"]) {
   width: 100%;
 }
 
@@ -308,7 +305,6 @@
 .message-attachment[data-player="video"],
 .message-attachment[data-player="video"]:hover {
   row-gap: var(--openbot-space-1-5);
-  border-color: transparent;
   border-radius: 0;
   background: transparent;
   padding: 0;
@@ -321,5 +317,5 @@
 .message-attachment[data-player="video"] .attachment-media-player {
   width: min(480px, calc(480px * (var(--media-generation-ratio))));
   max-width: 100%;
-  border-radius: var(--openbot-radius-lg);
+  border-radius: var(--openbot-radius-bubble);
 }

@@ -13,8 +13,8 @@ There are two cadences:
   carries all the changes of its host in 5 min, and the object copies stay warm.
 - **Event (upper bound).** Each event pays one copy, and each host list misses the object copy.
 
-`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has seventeen cuts:
-`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list`, `members`, `list-store`, `hosted-list`, `claim`, `hosted-lifecycle`, `credits`, `register`, `ingress` and `ticket-host`. The members `host-d1-shadow`, `host-d1-compare`, `host-d1-read` and `host-d1-write` are not cuts (see
+`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has nineteen cuts:
+`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list`, `members`, `list-store`, `hosted-list`, `claim`, `hosted-lifecycle`, `credits`, `register`, `ingress`, `ticket-host`, `ticket-account` and `session-open`. The members `host-d1-shadow`, `host-d1-compare`, `host-d1-read` and `host-d1-write` are not cuts (see
 [Host D1 mode](host-d1.md#mode)). "ticket + flush" is
 the state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,list,members`,
 with `AUTH_EVENT_PUSH` `on`, which the `notices` and `members` cuts need.
@@ -150,7 +150,7 @@ The other cuts change these rows:
 
 ## Method
 
-`apps/auth-api/scripts/truth-add-backs-e2e.ts` starts the local stack of the
+The measurement script is only in the Git history (`truth-add-backs-e2e`). It starts the local stack of the
 [scale step load test](scale-step-load-test.md) (`apps/auth-api/scripts/scale-step-stack.ts`) once
 for each profile. The probe Worker counts each D1 query by route, database, origin, access and
 statement text. Queries from Durable Objects, alarms and outbox flushes have the origin `objects`.
@@ -196,21 +196,6 @@ statement text. Queries from Durable Objects, alarms and outbox flushes have the
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) checks that the
 cuts keep the data correct. See [Add-back cuts](host-truth-shadow.md#add-back-cuts).
-
-## Run it
-
-```sh
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts --cadence=alarm
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts --cadence=event
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts --profiles=baseline,hostObject,hostObjectCuts
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts cleanup
-```
-
-Run it with Node: under Bun, Wrangler cannot forward the requests. The default cadence is `event`.
-A full run takes about 8 minutes on one worker. Thus it is not in `check:api`. The reports are
-`.openbot-build/truth-add-backs/report.json` (event) and `report-alarm.json` (alarm). The script exits
-with a non-zero code when a request of an event gets a status that is not the expected status. The
-report also keeps the Worker error logs of each profile.
 
 ## Limits
 

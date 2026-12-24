@@ -1,3 +1,4 @@
+import { withoutStudioProjects } from "@openbot/contracts/game-studio";
 import {
   type AgentNotificationLevelsSnapshot,
   agentNotificationLevelMap,
@@ -70,7 +71,7 @@ export function createNotificationLevelsStore(options: {
     const port = settingsPort().agent;
     try {
       const [agents, levels] = await Promise.all([
-        port.listAgents(serverId),
+        port.listAgents(serverId).then(withoutStudioProjects),
         serverKeepsLevels(server) ? port.listAgentNotificationLevels(serverId) : Promise.resolve(null),
       ]);
       if (generations.get(serverId) !== generation) return;

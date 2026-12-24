@@ -8,6 +8,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.controlSessionNotFound": "Remote control session not found.",
   "error.remote.controlNotAllowed": "The owner of this computer does not let your role control it.",
   "error.remote.controlDeclined": "The person at this computer did not allow remote control.",
+  "error.remote.controlAskUnavailable": "This server has no window to ask in, so it cannot ask before remote control.",
+  "error.remote.controlAskLocalOnly": "Only the person at this computer can turn off this question.",
   "error.remote.testRuntimeUpdate": "Update the macOS remote desktop runtime to run this test.",
   "error.remote.testOtherSessions": "End other remote desktop sessions before you start a test.",
   "error.remote.testPermissions": "Check permissions and the GUI session on the host before starting the test.",
@@ -72,6 +74,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.inviteAcceptedOtherHost": "The account service accepted a different host.",
   "error.remote.inviteIdentityChanged": "The invitation host identity changed while it was accepted.",
   "error.remote.localServerRemove": "The local server cannot be removed.",
+  "error.remote.localServerTrashFailed":
+    "OpenBot cannot move the files of this server to the trash. Close the programs that use these files, or restart the computer, then try again.",
   "error.remote.desktopSetupHostUpdate": "Update OpenBot on the host to check remote desktop setup.",
   "error.remote.desktopTestHostUpdate": "Update OpenBot on the host to test remote desktop setup.",
   "error.remote.viewerProxyUnavailable": "The local remote viewer proxy is unavailable.",
@@ -179,6 +183,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.sessionNotActive": "The remote session is not active.",
   "error.remote.accountSessionEnded": "The account session has ended.",
   "error.remote.hostOffline": "The host is offline.",
+  "error.remote.ownerSignedOutHere":
+    "This server is on this computer. It runs only while its owner account is signed in to OpenBot here. Sign in with the owner account to open it.",
   "error.remote.sessionEnded": "The remote session ended.",
   "error.remote.ticketInvalidOrExpired": "Remote ticket is invalid or expired.",
   "error.remote.signalInvalidMessage": "Signal returned an invalid message.",
@@ -221,6 +227,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.hostRefused": "The host refused the request ({status}).",
   "error.remote.formUnavailable": "This form is no longer available.",
   "error.remote.hostedServerRemoval": "Use Billing to delete a hosted server.",
+  "error.remote.hostInUseElsewhere":
+    "Another copy of OpenBot uses this server now. Quit OpenBot on the other computer, or try again in 10 minutes.",
   "error.remote.hostRemoved": "The owner removed this server from the account.",
   "error.remote.ownerTransferSelf": "You already own this server. Enter the email of the new owner.",
   "error.remote.ownerTransferHosted": "A server that OpenBot hosts cannot change its owner.",
@@ -233,6 +241,8 @@ export const messages = defineMessages("error.remote", {
   "error.remote.serverNotLoaded": "OpenBot could not load the server. Try again.",
   "error.remote.localServerNotStarted":
     "The server on this computer did not start. Try again. If it does not start, restart OpenBot on this computer.",
+  "error.remote.localServerDatabaseDamaged":
+    "The data of this server is damaged, so the server cannot start. OpenBot did not change or delete the data. Your other servers still work. Choose Help > Report a problem to get help.",
   "error.remote.restoreConflict":
     "Some server files are missing or have changed. OpenBot cannot restore the server safely.",
   "error.remote.localServerShared":

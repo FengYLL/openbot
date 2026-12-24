@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
-    "dev": "vite",
+    "build": "MIMALLOC_ALLOW_THP=0 vite build",
+    "dev": "MIMALLOC_ALLOW_THP=0 vite",
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json",
     "notify": "bun scripts/notify.ts",
     "update": "bun scripts/update.ts"

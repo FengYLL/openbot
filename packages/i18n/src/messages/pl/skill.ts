@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "Szczegóły: {name}",
   "skill.assignedDescription": "Przypisane umiejętności: {name}",
   "skill.addFromMarketplace": "Dodaj z Marketplace",
+  "skill.showLocal": "Pokaż lokalne umiejętności",
   "skill.limitReached": "Ten agent osiągnął limit {limit} umiejętności. Usuń jedną, zanim dodasz kolejną.",
   "skill.managedOnHost": "Umiejętnościami tego agenta zarządza się na hoście.",
   "skill.loading": "Wczytywanie umiejętności…",
@@ -57,6 +58,9 @@ export const messages = {
   "skill.local.add": "Dodaj umiejętność",
   "skill.local.loading": "Wczytywanie lokalnych umiejętności…",
   "skill.local.empty": "Brak lokalnych umiejętności.",
+  "skill.local.deleteDescription":
+    "Umiejętność zostanie usunięta z biblioteki umiejętności i z każdego agenta, który ją ma, razem z lokalnymi zmianami. Tego nie można cofnąć.",
+  "skill.local.deleteFailed": "Nie udało się usunąć umiejętności. Spróbuj ponownie.",
   "skill.preview.label": "Podgląd: {name}",
   "skill.preview.creator": "Autor: {name}",
   "skill.preview.examplePrompt": "Pomóż mi użyć tej umiejętności.",

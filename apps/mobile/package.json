@@ -1,7 +1,7 @@
 {
   "name": "@openbot/mobile",
   "main": "index.ts",
-  "version": "1.4.17",
+  "version": "1.4.19",
   "expo": {
     "install": {
       "exclude": [
@@ -46,7 +46,7 @@
     "@config-plugins/react-native-webrtc": "15.0.2",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/ui": "~58.1.1",
-    "@legendapp/list": "3.9.4",
+    "@legendapp/list": "3.10.0",
     "@noble/hashes": "catalog:",
     "@norbert_bodziony/bloub": "catalog:",
     "@openbot/brand": "workspace:*",
@@ -66,6 +66,7 @@
     "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
     "expo-background-task": "~58.0.14",
+    "expo-battery": "~58.0.4",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
     "expo-camera": "~58.0.14",

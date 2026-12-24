@@ -15,7 +15,7 @@ export const messages = {
   "error.site.astroDistNotDirectory": "Astro dist/ musi być prawdziwym katalogiem.",
   "error.site.astroDistOutside": "Astro dist/ musi pozostać w katalogu projektu.",
   "error.site.directoryOutsideRoot": "Katalogi witryny muszą pozostać w katalogu źródłowym.",
-  "error.site.siteTooLarge": "Witryna przekracza limit 2 MB.",
+  "error.site.siteTooLarge": "Witryna przekracza limit 10 MB.",
   "error.site.missingIndex": "Katalog główny witryny musi zawierać index.html.",
   "error.site.symlink": "Dowiązania symboliczne nie są dozwolone: {name}",
   "error.site.unsupportedEntry": "Nieobsługiwany element witryny: {name}",
@@ -25,7 +25,15 @@ export const messages = {
   "error.site.secretFile": "Dane uwierzytelniające, klucze prywatne i kod serwerowy nie są dozwolone: {path}",
   "error.site.fileType": "Ten typ pliku nie jest dozwolony: {path}",
   "error.site.fileOutsideRoot": "Pliki witryny muszą pozostać w katalogu źródłowym: {path}",
-  "error.site.fileTooLarge": "Plik przekracza limit 1 MB: {path}",
+  "error.site.fileTooLarge": "Plik przekracza limit 10 MB: {path}",
+  "error.site.uploadReleased":
+    "OpenBot zwolnił miejsce na stronę. Przy kolejnej publikacji przesyłanie rozpocznie się od nowa. {reason}",
+  "error.site.uploadUnconfirmed":
+    "Sprawdź listę stron. Jeśli strony nie ma na liście, spróbuj wznowić tę samą publikację tam, gdzie została rozpoczęta, bez ponownego uruchamiania OpenBot. Niedokończone przesyłanie może zajmować miejsce przez maksymalnie {minutes} min. Inna publikacja może je wykorzystać wcześniej. {reason}",
+  "error.site.hiddenUploadLimit":
+    "Niedokończone przesyłanie zajmuje miejsce przez maksymalnie {minutes} min i nie widać go na liście stron. Aby je dokończyć, opublikuj ponownie te same pliki. {reason}",
+  "error.site.notListedHere":
+    "Ten serwer nie może znaleźć tej witryny. Może należeć do innego serwera lub innego konta OpenBot albo wygasła lub została usunięta. Poproś agenta na serwerze, który ją opublikował, lub opublikuj nową witrynę pod nowym adresem.",
   "error.site.serverLimit": {
     one: "Ten serwer osiągnął limit {count} aktywnej witryny. Aby opublikować kolejną witrynę, usuń witrynę lub użyj serwera w chmurze z planem, który ma więcej witryn.",
     few: "Ten serwer osiągnął limit {count} aktywnych witryn. Aby opublikować kolejną witrynę, usuń witrynę lub użyj serwera w chmurze z planem, który ma więcej witryn.",

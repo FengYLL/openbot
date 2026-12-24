@@ -50,6 +50,7 @@ export const messages = {
   "sidebar.topbar.forward": "İleri",
   "sidebar.topbar.forwardTo": "{name} sohbetine git",
   "sidebar.empty.noAgents": "Henüz hiç ajan yok",
+  "sidebar.empty.notConnected": "Bağlantı yok",
   "sidebar.empty.firstAgent": "İlk ajanınızı ekleyin",
   "sidebar.section.layoutUnsupported": "Bu sunucu kenar çubuğu düzeni değişikliklerini desteklemiyor.",
   "sidebar.section.actions": "Klasör işlemleri",
@@ -173,6 +174,8 @@ export const messages = {
   "sidebar.delete.title": "{name} kaldırılsın mı?",
   "sidebar.delete.agentDescription":
     "Bu işlem ajanı ve OpenBot konuşmasını uygulamadan kaldırır. Kuyruğu, belleği, rutinleri ve çalışma alanı silinir. Bağlı CLI sağlayıcısının ayrıca sakladığı geçmiş silinmez.",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "Bu işlem ajanı ve OpenBot konuşmasını uygulamadan kaldırır. Kuyruğu, belleği, rutinleri ve çalışma alanı silinir. Bağlı CLI sağlayıcısının sakladığı sohbet geçmişi de silinir. Codex sohbetlerini yalnızca arşivler ve sağlayıcı geçmişinin bir kısmı kalabilir.",
   "sidebar.delete.channelDescription":
     "Bu işlem kanalı durdurur. Geçmişi yalnızca önizleme için Silinen kanallar'da kalır. Oradan geri yükleyebilirsiniz. Üye ajanlar korunur.",
   "sidebar.delete.sectionDescription":

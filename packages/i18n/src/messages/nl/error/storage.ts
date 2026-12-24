@@ -5,4 +5,5 @@ export const messages = {
   "error.storage.unsupported": "Deze server ondersteunt geen opslag.",
   "error.storage.agentMissing": "De agent bestaat niet.",
   "error.storage.unreadableFile": "OpenBot kan {path} niet lezen. Het bestand is beschadigd.",
+  "error.storage.studioToolsInUse": "App Studio gebruikt zijn hulpmiddelen nu. Probeer het opnieuw als het klaar is.",
 } as const satisfies PartialTranslation<typeof source>;

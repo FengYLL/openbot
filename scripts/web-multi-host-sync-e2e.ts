@@ -1,11 +1,18 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { AgentEvent, ClientAgentSummary, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol";
 import { teamCapabilityLists } from "@openbot/contracts/team-protocol/current";
+import {
+  FOLLOW_UP_CONTROLS_CAPABILITY,
+  FOLLOW_UP_CONTROLS_ROUTES,
+  type FollowUpControls,
+  isFollowUpControlsChange,
+} from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import {
   FOLLOW_UP_ROUTES,
   FOLLOW_UPS_CAPABILITY,
@@ -24,7 +31,12 @@ import {
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
 import type { WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
-import { requestAssistance, requestFollowUpServer, requestFollowUpStatus } from "@openbot/team-client/follow-ups";
+import {
+  requestAssistance,
+  requestFollowUpControls,
+  requestFollowUpServer,
+  requestFollowUpStatus,
+} from "@openbot/team-client/follow-ups";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { plugin } from "bun";
 import type { RemoteTeamHost } from "../packages/team-client/src/remote-directory";
@@ -99,7 +111,7 @@ interface WebHostConnectionsView {
 }
 
 interface WebRuntimeView {
-  followUpRequest?(hostId: string, assistance?: boolean): TeamApiRequest | undefined;
+  followUpRequest?(hostId: string, capability?: string): TeamApiRequest | undefined;
   hosts?: WebHostConnectionsView;
   syncLive?(): boolean;
   connect(host: RemoteTeamHost): Promise<string[]>;
@@ -267,7 +279,11 @@ function compatibility(host: FakeHost): TeamProtocolV2Json {
     ...teamCapabilityLists(
       host.sync ? 10 : 9,
       host.sync
-        ? [SYNC_CAPABILITY, FOLLOW_UPS_CAPABILITY, ...(host.info.hostId === "beta" ? [ASSISTANCE_CAPABILITY] : [])]
+        ? [
+            SYNC_CAPABILITY,
+            FOLLOW_UPS_CAPABILITY,
+            ...(host.info.hostId === "beta" ? [ASSISTANCE_CAPABILITY, FOLLOW_UP_CONTROLS_CAPABILITY] : []),
+          ]
         : [],
     ),
   };
@@ -315,6 +331,16 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
       resetAt: new Date().toISOString(),
     },
   };
+  const controls: FollowUpControls = {
+    revision: 1,
+    attention: "normal",
+    mailboxes: [],
+    calendars: [],
+    calendarAccounts: [],
+    calendarIssue: null,
+    events: [],
+    cleared: null,
+  };
   const dropped = new Set<FakePeer>();
   let peerSerial = 0;
 
@@ -357,6 +383,19 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
           assistance.revision++;
         }
         return { status: 200, body: JSON.parse(JSON.stringify(assistance)) };
+      }
+      if (
+        current.info.hostId === "beta" &&
+        method === "POST" &&
+        (path === FOLLOW_UP_CONTROLS_ROUTES.list || path === FOLLOW_UP_CONTROLS_ROUTES.change)
+      ) {
+        if (path === FOLLOW_UP_CONTROLS_ROUTES.change) {
+          if (!isFollowUpControlsChange(body) || body.kind !== "attention" || body.revision !== controls.revision)
+            return { status: 409, body: {} };
+          controls.attention = body.attention;
+          controls.revision++;
+        }
+        return { status: 200, body: JSON.parse(JSON.stringify(controls)) };
       }
       if (method === "POST" && path === FOLLOW_UP_ROUTES.server) {
         const change = body && typeof body === "object" && !Array.isArray(body) ? body.change : undefined;
@@ -611,7 +650,7 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
   async function checkFollowUpHosts(active: string) {
     const first = runtime.followUpRequest?.("alpha");
     const second = runtime.followUpRequest?.("beta");
-    const request = runtime.followUpRequest?.("beta", true);
+    const request = runtime.followUpRequest?.("beta", "proactive-assistance-v1");
     if (!request) throw new Error("Missing primary agent settings.");
     const before = await requestAssistance(request);
     const changed = await requestAssistance(request, {
@@ -626,11 +665,34 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
     });
     record(
       `Only the capable host can change proactive assistance while ${active} is selected`,
-      !runtime.followUpRequest?.("alpha", true) &&
-        !runtime.followUpRequest?.("legacy", true) &&
+      !runtime.followUpRequest?.("alpha", "proactive-assistance-v1") &&
+        !runtime.followUpRequest?.("legacy", "proactive-assistance-v1") &&
         changed.settings.contact !== before.settings.contact &&
         changed.revision === before.revision + 1 &&
         (await requestAssistance(request)).settings.contact === changed.settings.contact,
+    );
+    const controlsRequest = runtime.followUpRequest?.("beta", FOLLOW_UP_CONTROLS_CAPABILITY);
+    if (!controlsRequest) throw new Error("Missing proactivity controls.");
+    const oldControls = await requestFollowUpControls(controlsRequest);
+    const attention = {
+      kind: "attention",
+      revision: oldControls.revision,
+      attention: oldControls.attention === "low" ? "high" : "low",
+    } as const;
+    const newControls = await requestFollowUpControls(controlsRequest, attention);
+    const staleRefused = await requestFollowUpControls(controlsRequest, attention).then(
+      () => false,
+      () => true,
+    );
+    record(
+      `Only the capable host gives proactivity controls while ${active} is selected. It saves a change and refuses a stale one`,
+      !runtime.followUpRequest?.("alpha", FOLLOW_UP_CONTROLS_CAPABILITY) &&
+        !runtime.followUpRequest?.("legacy", FOLLOW_UP_CONTROLS_CAPABILITY) &&
+        !runtime.followUpRequest?.("missing", FOLLOW_UP_CONTROLS_CAPABILITY) &&
+        newControls.attention === attention.attention &&
+        newControls.revision === oldControls.revision + 1 &&
+        staleRefused &&
+        isDeepStrictEqual(await requestFollowUpControls(controlsRequest), newControls),
     );
     const preferences = defaultFollowUpPreferences("Europe/Warsaw");
     record(

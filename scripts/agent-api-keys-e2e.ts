@@ -676,6 +676,49 @@ try {
     assert.deepEqual([other.logins.length, other.cards.length, other.contacts.length], [1, 0, 0]);
     const own = vault.items.listForAgent("agent-3");
     assert.deepEqual([own.logins.length, own.cards.length, own.contacts.length], [2, 1, 1]);
+    assert.equal(vault.items.hiddenFromAgent(AGENT), 3);
+    assert.equal(vault.items.hiddenFromAgent("agent-3"), 0);
+    const vaultList = async (items: VaultService["items"], agentId: string) => {
+      const listing = new AttentionRegistry({ ...registryHost, apiKeys, vaultItems: items });
+      const result = await runCauseEffect(
+        listing.listVaultItems({
+          threadId: THREAD,
+          turnId: "turn-vault-list",
+          callId: "call-vault-list",
+          ownerAgentId: agentId,
+          namespace: "openbot_browser",
+          tool: "list_vault_items",
+          arguments: {},
+        }),
+      );
+      const content = result.contentItems[0];
+      assert.ok(content?.type === "inputText");
+      return content.text;
+    };
+    assert.doesNotMatch(await vaultList(vault.items, AGENT), /"next"/u);
+    const limited = new VaultService({
+      store: new VaultStore(join(root, "openbot-vault-limited.json"), REVERSING_CIPHER),
+      canPersist: () => true,
+    });
+    await Effect.runPromise(limited.load());
+    await Effect.runPromise(
+      limited.save({
+        kind: "login",
+        id: null,
+        website: site,
+        username: "chosen@example.com",
+        password: "e2e-chosen-password",
+        notes: "",
+        agents: ["agent-3"],
+      }),
+    );
+    const hiddenList = await vaultList(limited.items, AGENT);
+    assert.match(
+      hiddenList,
+      /^\{"available":true,"logins":\[\],"cards":\[\],"contacts":\[\],"next":"The Vault is connected and has 1 item that is not shared with this agent\./u,
+    );
+    assert.doesNotMatch(hiddenList, /example\.com/u);
+    assert.doesNotMatch(await vaultList(limited.items, "agent-3"), /"next"/u);
     assert.equal(vault.items.hasCards(AGENT), false);
     assert.equal(vault.items.hasContacts(AGENT), false);
     assert.equal(vault.items.hasCards("agent-3"), true);
@@ -1151,6 +1194,129 @@ try {
       for (const value of [VAULT_KEY, NEW_VAULT_KEY]) assert.ok(!raw.includes(value), "the key is in a result");
     return { lateAnswers: lateAnswers.length };
   });
+
+  await step("a new message keeps a login form open, and a later save goes to the agent (#33999)", async () => {
+    const vault = new VaultService({
+      store: new VaultStore(join(root, "openbot-vault-message.json"), REVERSING_CIPHER),
+      canPersist: () => true,
+    });
+    await Effect.runPromise(vault.load());
+    const lateAnswers: string[] = [];
+    const messageRegistry = new AttentionRegistry({
+      ...registryHost,
+      apiKeys: new AgentApiKeys(join(root, "message-api-keys"), vault.items),
+      vaultItems: vault.items,
+      agentName: () => "Coder",
+      lateAnswerTarget: () => ({}),
+      sendLateAnswer: (_agentId, _target, text) => lateAnswers.push(text),
+    });
+    const messageClient = new AnsweredClient("/nonexistent/codex");
+    const askLogin = async (turnId: string, answerBeforeMs?: number) => {
+      const id = nextRequest++;
+      const params = {
+        threadId: THREAD,
+        turnId,
+        callId: `call-${id}`,
+        namespace: "openbot_browser",
+        tool: "request_vault_item",
+        arguments: { kind: "login", title: "Example sign-in", website: "https://example.com" },
+      };
+      const refused = await runCauseEffect(
+        messageRegistry.requestVaultItem(
+          messageClient,
+          { id, method: "item/tool/call", params, ...(answerBeforeMs === undefined ? {} : { answerBeforeMs }) },
+          { ...params, ownerAgentId: AGENT },
+        ),
+      );
+      assert.equal(refused, null);
+      const card = snapshot.messages.at(-1)?.uiBlock;
+      assert.ok(card, "the form is not in the chat");
+      return { id, card };
+    };
+    const cardState = (blockId: string) =>
+      snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === blockId)?.uiBlock?.state;
+
+    const login = await askLogin("turn-login");
+    assert.equal(messageRegistry.hasAttentionFor(AGENT), true);
+    messageRegistry.releaseForUserMessage(AGENT, THREAD, "turn-login");
+    assert.equal(messageRegistry.hasAttentionFor(AGENT), false, "an open vault form after a message blocks the agent");
+    const waiting = agentAnswer(await messageClient.answered(login.id));
+    assert.equal(waiting.status, "waiting");
+    assert.match(waiting.next ?? "", /also after a new message/);
+    assert.equal(cardState(login.card.blockId)?.status, "pending");
+    messageRegistry.closeDetachedForUserMessage(AGENT, THREAD);
+    assert.equal(cardState(login.card.blockId)?.status, "pending");
+
+    await runCauseEffect(
+      messageRegistry.respondToPrompt(
+        {
+          requestId: login.id,
+          answers: uiBlockAnswersFromResponse(login.card.spec, {
+            actionId: "submit",
+            values: { website: "https://example.com", username: "ada@example.com", password: "e2e-late-password" },
+          }),
+        },
+        MEMBER,
+      ),
+    );
+    assert.equal(vault.state().items.length, 1);
+    assert.equal(cardState(login.card.blockId)?.status, "answered");
+    assert.equal(lateAnswers.length, 1);
+    assert.match(lateAnswers[0] ?? "", /^> Example sign-in/);
+    assert.ok(!lateAnswers[0]?.includes("e2e-late-password"), "the password is in the late answer");
+
+    const timed = await askLogin("turn-timed", 1);
+    assert.equal(agentAnswer(await messageClient.answered(timed.id)).status, "waiting");
+    assert.equal(messageRegistry.hasAttentionFor(AGENT), true, "a form the user still fills does not count");
+    messageRegistry.closeDetachedForUserMessage(AGENT, THREAD);
+    assert.equal(cardState(timed.card.blockId)?.status, "pending");
+    assert.equal(messageRegistry.hasAttentionFor(AGENT), false, "a form kept open by a message still blocks the agent");
+
+    const spoken = await askLogin("turn-spoken");
+    messageRegistry.releaseForUserMessage(AGENT, THREAD, "turn-spoken", true, true);
+    assert.match(agentAnswer(await messageClient.answered(spoken.id)).next ?? "", /also after a new message/);
+    assert.equal(cardState(spoken.card.blockId)?.status, "pending");
+
+    const first = await askLogin("turn-first");
+    messageRegistry.releaseForUserMessage(AGENT, THREAD, "turn-first");
+    const second = await askLogin("turn-second");
+    assert.equal(cardState(first.card.blockId)?.status, "expired");
+    messageRegistry.cancelRequest(messageClient, second.id);
+    assert.equal(cardState(second.card.blockId)?.status, "expired");
+    return { lateAnswers: lateAnswers.length };
+  });
+
+  await step(
+    "when one copy of a Vault key cannot be written, the agent still gets each key it can use (#23544)",
+    async () => {
+      const { vault, keys } = await vaultRegistry("blocked");
+      const vaultFolder = join(root, "blocked-api-keys", ".vault");
+      const saveKey = (name: string, key: string, agents?: string[]) =>
+        Effect.runPromise(
+          vault.save({ kind: "apiKey", id: null, name, notes: "", key, ...(agents ? { agents } : {}) }),
+        );
+      await saveKey("ALPHA_TOKEN", "e2e-alpha-line-91d2\r\ne2e-alpha-line-7b1c");
+      await saveKey("ZULU_TOKEN", "e2e-zulu-shared-4c7e");
+      await saveKey("ALPHA_TOKEN", "e2e-alpha-chosen-0b3f", ["agent-5", "agent-6"]);
+      await mkdir(join(vaultFolder, AGENT, "ALPHA_TOKEN"), { recursive: true });
+      await mkdir(join(vaultFolder, "agent-5", "ALPHA_TOKEN"), { recursive: true });
+      const listed = await Effect.runPromise(keys.list(AGENT));
+      assert.deepEqual(listed, [
+        { name: "ALPHA_TOKEN", path: join(vaultFolder, "ALPHA_TOKEN"), source: "vault" },
+        { name: "ZULU_TOKEN", path: join(vaultFolder, AGENT, "ZULU_TOKEN"), source: "vault" },
+      ]);
+      assert.equal(
+        await readFile(join(vaultFolder, "ALPHA_TOKEN"), "utf8"),
+        "e2e-alpha-line-91d2\ne2e-alpha-line-7b1c\n",
+      );
+      assert.equal(await readFile(join(vaultFolder, AGENT, "ZULU_TOKEN"), "utf8"), "e2e-zulu-shared-4c7e");
+      const chosen = await Effect.runPromise(keys.list("agent-5"));
+      assert.deepEqual(chosen, [
+        { name: "ZULU_TOKEN", path: join(vaultFolder, "agent-5", "ZULU_TOKEN"), source: "vault" },
+      ]);
+      return { listed: listed.map((key) => key.name), chosen: chosen.map((key) => key.name) };
+    },
+  );
 
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);
   process.stdout.write(`agent-api-keys-e2e: ${steps.length} steps passed\n`);

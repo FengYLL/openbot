@@ -13,6 +13,8 @@ import {
 
 export const SKILLS_ADMIN_CAPABILITY = "skills-admin-v1";
 
+export const SKILLS_ADMIN_LIST_ROWS = 1_000;
+
 export const SKILLS_ADMIN_ROUTES = {
   list: "/v1/admin/skills/list",
   install: "/v1/admin/skills/install",
@@ -41,7 +43,7 @@ const installedSkill = fields(
 );
 
 export const SKILLS_ADMIN_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
-  [SKILLS_ADMIN_ROUTES.list, adminRoute(fields({ agentId: identifier }), list(installedSkill, 1_000))],
+  [SKILLS_ADMIN_ROUTES.list, adminRoute(fields({ agentId: identifier }), list(installedSkill, SKILLS_ADMIN_LIST_ROWS))],
   [
     SKILLS_ADMIN_ROUTES.install,
     adminRoute(

@@ -3,14 +3,8 @@ import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import AgentSettingsPanel from "../src/features/conversation/AgentSettingsPanel";
-import {
-  STORY_AGENT,
-  STORY_AGENT_STATUS,
-  STORY_AGENTS,
-  STORY_MODELS,
-  STORY_SHARED_TABLES,
-  storyRuntimeSettings,
-} from "./fixtures";
+import { STORY_SHARED_TABLES } from "../src/preview/mock-shared-tables";
+import { STORY_AGENT, STORY_AGENT_STATUS, STORY_AGENTS, STORY_MODELS, storyRuntimeSettings } from "./fixtures";
 import { createMockOpenBot } from "./mock-openbot";
 
 const storyAgent = STORY_AGENT;

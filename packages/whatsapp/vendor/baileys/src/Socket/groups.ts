@@ -15,6 +15,9 @@ import {
 } from '../WABinary'
 import { makeChatsSocket } from './chats'
 
+// OPENBOT PATCH: see readLargeGroups. WhatsApp Web asks for at most this many participants at a time.
+const LARGE_GROUPS_REQUEST_PARTICIPANTS = 50_000
+
 export const makeGroupsSocket = (config: SocketConfig) => {
 	const sock = makeChatsSocket(config)
 	const { authState, ev, query, upsertMessage } = sock
@@ -33,6 +36,48 @@ export const makeGroupsSocket = (config: SocketConfig) => {
 	const groupMetadata = async (jid: string) => {
 		const result = await groupQuery(jid, 'get', [{ tag: 'query', attrs: { request: 'interactive' } }])
 		return extractGroupMetadata(result)
+	}
+
+	// OPENBOT PATCH: WhatsApp answers `participating` with a short entry for a large group: truncated="true", its id and
+	// its size, with no subject and no participants. Like WhatsApp Web, ask for these groups again by id. A group that
+	// WhatsApp does not give then keeps its short entry, so it stays in the list.
+	const readLargeGroups = async (groups: BinaryNode[]) => {
+		const requests: string[][] = []
+		let participants = 0
+		for (const { attrs } of groups) {
+			if (attrs.truncated !== 'true' || !attrs.id) continue
+			const size = Number(attrs.size) || 0
+			let request = requests.at(-1)
+			if (!request || participants + size > LARGE_GROUPS_REQUEST_PARTICIPANTS) {
+				request = []
+				requests.push(request)
+				participants = 0
+			}
+
+			request.push(attrs.id.includes('@') ? attrs.id : jidEncode(attrs.id, 'g.us'))
+			participants += size
+		}
+
+		const complete = new Map<string, BinaryNode>()
+		try {
+			for (const jids of requests) {
+				const result = await groupQuery('@g.us', 'get', [
+					{
+						tag: 'query',
+						attrs: { context: 'get_participating_groups_paginated' },
+						content: jids.map(jid => ({ tag: 'group', attrs: { jid } }))
+					}
+				])
+				for (const group of getBinaryNodeChildren(getBinaryNodeChild(result, 'groups'), 'group')) {
+					const { id, error, truncated } = group.attrs
+					if (id && !error && truncated !== 'true') complete.set(id, group)
+				}
+			}
+		} catch (error) {
+			config.logger.warn({ error }, 'failed to read the large groups')
+		}
+
+		return groups.map(group => complete.get(group.attrs.id ?? '') ?? group)
 	}
 
 	const groupFetchAllParticipating = async () => {
@@ -57,7 +102,8 @@ export const makeGroupsSocket = (config: SocketConfig) => {
 		const data: { [_: string]: GroupMetadata } = {}
 		const groupsChild = getBinaryNodeChild(result, 'groups')
 		if (groupsChild) {
-			const groups = getBinaryNodeChildren(groupsChild, 'group')
+			// OPENBOT PATCH: see readLargeGroups.
+			const groups = await readLargeGroups(getBinaryNodeChildren(groupsChild, 'group'))
 			for (const groupNode of groups) {
 				const meta = extractGroupMetadata({
 					tag: 'result',

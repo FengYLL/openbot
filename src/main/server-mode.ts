@@ -3,8 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { Socket } from "node:net";
 import { dirname, isAbsolute, join } from "node:path";
 import { parseHostedServerName } from "@openbot/contracts/hosted-servers";
-import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { CentralAuthState } from "@openbot/contracts/ipc";
+import { serverNameIssue } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect } from "effect";
 import QRCode from "qrcode";
@@ -15,6 +15,7 @@ import { readBodyWithin } from "./http-body";
 import { createHostedMobileConnect } from "./mobile-connect-host";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
 import type { ServerMemory } from "./server-memory";
+import { serverNameIssueText } from "./team-store";
 
 const CONTROL_SOCKET_FILE = "control.sock";
 const MAX_BODY_BYTES = 4096;
@@ -406,12 +407,8 @@ function failure(status: number, error: string, message: string | null = null): 
 }
 
 function nameFailure(name: string): Answer {
-  const length = name.trim().length;
-  const message =
-    length < INPUT_LIMITS.serverNameMin || length > INPUT_LIMITS.serverName
-      ? sourceText("error.team.serverNameLength", { min: INPUT_LIMITS.serverNameMin, max: INPUT_LIMITS.serverName })
-      : sourceText("error.team.serverNameHostname");
-  return failure(400, "invalid_name", message);
+  const issue = serverNameIssue(name);
+  return failure(400, "invalid_name", issue && serverNameIssueText(issue));
 }
 
 function issueFailure(state: CentralAuthState): Answer {

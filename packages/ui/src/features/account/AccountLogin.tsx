@@ -5,7 +5,18 @@ import { referralCodeFromInput } from "@openbot/contracts/referral";
 import { normalizeEmailAddress, normalizeOneTimeCode } from "@openbot/contracts/validation";
 import type { TranslatedLocale } from "@openbot/i18n";
 import { appLanguageOption } from "@openbot/i18n/languages";
-import { ArrowLeft, Button, Confetti, ErrorReference, Globe2, Input, Lock, RefreshCw } from "@openbot/ui";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Button,
+  Confetti,
+  ErrorReference,
+  Globe2,
+  Input,
+  Lock,
+  RefreshCw,
+  Spinner,
+} from "@openbot/ui";
 import { errorReference, type UserErrorDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, flush, onCleanup, Show, untrack } from "solid-js";
@@ -13,6 +24,8 @@ import { useText } from "../../text";
 import { HumanCheckFrame } from "./HumanCheckFrame";
 import { InviteCorner } from "./InviteCorner";
 import { OtpInput, type OtpInputStatus } from "./OtpInput";
+import { SignInCopy } from "./SignInCopy";
+import { createSignInTransition } from "./sign-in-transition";
 
 interface AccountLoginProps {
   variant: AppVariant;
@@ -31,11 +44,10 @@ interface AccountLoginProps {
   inviteField?: boolean;
   initialInviteCode?: string | undefined;
   revealed?: boolean;
+  scene?: () => JSX.Element;
 }
 
 type PendingAction = "retry" | "send" | "check" | "verify" | "resend" | "reset" | "company" | "humanCheck";
-type LoginStep = "email" | "code" | "company";
-type LoginTransition = "none" | "forward" | "back";
 
 const FIELD_ISSUES = new Set([
   "invalid_email",
@@ -52,13 +64,13 @@ const UNCERTAIN_EMAIL_DELIVERY_ISSUES = new Set([
 
 const PRODUCT_NAME = "OpenBot";
 const EMAIL_PLACEHOLDER = "you@example.com";
-const EMAIL_MARKER = "\u0000";
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
 const LONG_WAIT_DAY_THRESHOLD_SECONDS = 2 * DAY_SECONDS;
 
 export function AccountLogin(props: AccountLoginProps) {
   const { t, sourceText } = useText();
+  const transition = createSignInTransition(() => props.state);
   const [email, setEmail] = createSignal("");
   const [code, setCode] = createSignal("");
   const [inviteCode, setInviteCode] = createSignal(
@@ -78,7 +90,6 @@ export function AccountLogin(props: AccountLoginProps) {
   const [issueBlockedUntil, setIssueBlockedUntil] = createSignal(0);
   const [humanCheckFrameUrl, setHumanCheckFrameUrl] = createSignal<string | null>(null);
   const [now, setNow] = createSignal(Date.now());
-  const [loginTransition, setLoginTransition] = createSignal<LoginTransition>("none");
   let emailInput: HTMLInputElement | undefined;
   let emailShakeTimer: number | undefined;
   let emailRevertTimer: number | undefined;
@@ -93,7 +104,7 @@ export function AccountLogin(props: AccountLoginProps) {
     (revealed) => {
       if (!revealed || linkCelebrated) return;
       linkCelebrated = true;
-      celebrate(screen?.querySelector(".account-login-logo") ?? undefined);
+      celebrate(screen?.querySelector(".sign-in-scene, .account-login-logo") ?? undefined);
     },
   );
 
@@ -121,29 +132,38 @@ export function AccountLogin(props: AccountLoginProps) {
     },
   );
 
-  const codeSent = () => props.state.status === "code_sent";
-  const verified = () => props.state.status === "signed_in";
-  const companySignIn = () => (props.state.status === "company_sign_in" ? props.state : undefined);
-  const loginStep = (): LoginStep => (companySignIn() ? "company" : codeSent() || verified() ? "code" : "email");
-  const challenge = () => (props.state.status === "code_sent" ? props.state : undefined);
-  const connecting = () => props.state.status === "loading";
-  const keyringChanged = () => props.state.status === "signed_out" && props.state.reason === "keyring_changed";
+  const liveStep = () => {
+    if (props.state.status === "signed_in") return "verified";
+    if (props.state.status === "company_sign_in") return "company";
+    return props.state.status === "code_sent" ? "code" : "email";
+  };
+  const verified = () => transition.formState().status === "signed_in";
+  const companySignIn = () => transition.formState().status === "company_sign_in";
+  const challenge = () => {
+    const state = transition.formState();
+    return state.status === "code_sent" ? state : undefined;
+  };
+  const sentChallenge = createMemo<ReturnType<typeof challenge>>((previous) => challenge() ?? previous);
+  const connecting = () => transition.formState().status === "loading";
   const currentIssue = (): CentralAuthIssue | undefined => {
-    if (props.state.status === "error") return props.state.issue;
-    return props.state.status === "code_sent" || props.state.status === "company_sign_in"
-      ? props.state.issue
+    const state = transition.formState();
+    return state.status === "error" || state.status === "code_sent" || state.status === "company_sign_in"
+      ? state.issue
       : undefined;
   };
   const displayedIssue = () => (issueVisible() ? currentIssue() : undefined);
-  const unavailable = () => props.state.status === "error" && props.state.issue.code === "auth_api_unavailable";
-  const unavailableIssue = () => (unavailable() && props.state.status === "error" ? props.state.issue : undefined);
+  const unavailableIssue = () => {
+    const state = transition.formState();
+    return state.status === "error" && state.issue.code === "auth_api_unavailable" ? state.issue : undefined;
+  };
+  const unavailable = () => unavailableIssue() !== undefined;
   const codeNeedsReplacement = () => {
     const issue = currentIssue();
     return Boolean(issue && NEW_CODE_ISSUES.has(issue.code));
   };
   const resendAvailableIn = () => {
-    if (props.state.status !== "code_sent") return 0;
-    return secondsUntil(Math.max(props.state.resendAvailableAt, issueBlockedUntil()), now());
+    const resendAvailableAt = sentChallenge()?.resendAvailableAt;
+    return resendAvailableAt === undefined ? 0 : secondsUntil(Math.max(resendAvailableAt, issueBlockedUntil()), now());
   };
   const humanCheckUrl = () =>
     props.onOpenHumanCheck || props.embedHumanCheck ? displayedIssue()?.humanCheckUrl : undefined;
@@ -175,7 +195,10 @@ export function AccountLogin(props: AccountLoginProps) {
     return seconds > HOUR_SECONDS ? tryAgainLabel(seconds) : t(key, { time: formatTimer(seconds) });
   };
   const emailBusy = () =>
-    pendingAction() === "send" || pendingAction() === "check" || props.state.status === "signing_in";
+    pendingAction() === "send" ||
+    pendingAction() === "check" ||
+    props.state.status === "signing_in" ||
+    transition.leaving() === "all";
   const codeBusy = () => pendingAction() === "verify";
   const resendBusy = () => pendingAction() === "resend";
   const emailSuggestion = () => {
@@ -193,33 +216,14 @@ export function AccountLogin(props: AccountLoginProps) {
     if (visibleIssue?.code === "invalid_sign_in_code") return sourceText(visibleIssue.message);
     return issue && NEW_CODE_ISSUES.has(issue.code) ? sourceText(issue.message) : null;
   };
-  const companyDescriptionParts = () => {
-    const [before = "", after = ""] = t("account.login.companyDescription", { email: EMAIL_MARKER }).split(
-      EMAIL_MARKER,
-    );
-    return [before, after] as const;
-  };
-  const codeSentParts = () => {
-    const [before = "", after = ""] = t("account.login.codeSent", { email: EMAIL_MARKER }).split(EMAIL_MARKER);
-    return [before, after] as const;
-  };
-  const emailFormShown = () => !connecting() && !unavailable() && loginStep() === "email";
-  const languageButtonShown = () =>
-    (props.state.status === "signed_out" || props.state.status === "error") && pendingAction() === null;
+  const emailFormShown = () => !connecting() && !unavailable() && !companySignIn() && !challenge() && !verified();
+  const languageButtonShown = () => ["signed_out", "error"].includes(props.state.status) && pendingAction() === null;
   const otpStatus = (): OtpInputStatus => {
     if (verified()) return "success";
     if (codeBusy()) return "verifying";
     if (displayedCodeError()) return "error";
     return "idle";
   };
-
-  createEffect(
-    () => loginStep(),
-    (step, previousStep) => {
-      if (!previousStep || step === previousStep) return;
-      setLoginTransition(step === "email" ? "back" : "forward");
-    },
-  );
 
   createEffect(
     () => currentIssue(),
@@ -244,7 +248,7 @@ export function AccountLogin(props: AccountLoginProps) {
   );
 
   createEffect(
-    () => props.state.status,
+    () => transition.formState().status,
     (status, previousStatus) => {
       if (status === previousStatus) return;
       if (status === "signed_out" || (status === "error" && !unavailable())) {
@@ -364,7 +368,7 @@ export function AccountLogin(props: AccountLoginProps) {
     <Show when={humanCheckUrl()}>
       {(url) => (
         <div class="account-login-human-check">
-          <p class="account-login-hint">{t("account.login.humanCheckHint")}</p>
+          <p class="sign-in-hint">{t("account.login.humanCheckHint")}</p>
           <Show
             when={humanCheckFrameUrl() === url() ? url() : undefined}
             fallback={
@@ -372,7 +376,6 @@ export function AccountLogin(props: AccountLoginProps) {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="account-login-human-check-action"
                 disabled={pendingAction() !== null}
                 onClick={() => void openHumanCheck(url())}
               >
@@ -498,158 +501,137 @@ export function AccountLogin(props: AccountLoginProps) {
     }
   }
 
+  const localFailure = () => (
+    <Show when={localError()}>
+      {(failure) => (
+        <p class="sign-in-error" role="alert">
+          {failure().message}
+          <ErrorReference reference={failure().reference} />
+        </p>
+      )}
+    </Show>
+  );
+
+  const failures = () => (
+    <>
+      <Show when={formIssue()}>
+        {(issue) => (
+          <p class="sign-in-error" role="alert">
+            {sourceText(issue().message)}
+            <ErrorReference reference={issue().reference} />
+          </p>
+        )}
+      </Show>
+      {localFailure()}
+    </>
+  );
+
+  const waiting = (label: () => string) => (
+    <p class="sign-in-waiting" role="status">
+      <Spinner size="sm" /> {label()}
+    </p>
+  );
+
+  const backToEmail = (label: () => string) => (
+    <Button
+      type="button"
+      class="sign-in-back"
+      variant="ghost"
+      size="sm"
+      disabled={pendingAction() !== null}
+      data-cuelume-tap="navigate"
+      onClick={() => void resetEmail()}
+    >
+      <ArrowLeft aria-hidden="true" />
+      {label()}
+    </Button>
+  );
+
   return (
-    <main class="account-login-screen" ref={screen}>
-      <div class="account-login-shell">
-        <header class="account-login-brand-lockup">
-          <AppLogo variant={props.variant} animation="blink" interactive class="account-login-logo" />
-          <span class="account-login-wordmark">{PRODUCT_NAME}</span>
-        </header>
+    <main
+      class="account-login-screen sign-in"
+      ref={screen}
+      data-scene={props.scene ? "" : undefined}
+      data-step={liveStep()}
+    >
+      <Show when={props.scene}>
+        <div class="sign-in-scene" aria-hidden="true">
+          {props.scene?.()}
+        </div>
+      </Show>
+      <div class="sign-in-pane">
+        <div class="sign-in-bar">
+          <Show when={languageButtonShown() && props.onChangeLanguage && props.language}>
+            {(language) => (
+              <Button
+                type="button"
+                class="sign-in-language"
+                variant="ghost"
+                size="sm"
+                lang={appLanguageOption(language()).lang}
+                title={t("account.language.change")}
+                data-cuelume-tap="navigate"
+                onClick={() => props.onChangeLanguage?.()}
+              >
+                <Globe2 aria-hidden="true" />
+                {appLanguageOption(language()).label}
+              </Button>
+            )}
+          </Show>
+        </div>
 
         <section
-          class="account-login"
-          data-step={loginStep()}
-          data-transition={loginTransition()}
+          class="sign-in-content"
+          data-leaving={transition.leaving()}
           aria-labelledby="account-login-title"
           aria-describedby="account-login-description"
         >
-          <h1 id="account-login-title" class="account-login-title">
-            {connecting()
-              ? t("account.login.connectingTitle")
-              : unavailable()
-                ? t("account.login.unavailableTitle")
-                : verified()
-                  ? t("account.login.signedInTitle")
-                  : companySignIn()
-                    ? t("account.login.companyTitle")
-                    : codeSent()
-                      ? t("account.login.checkInboxTitle")
-                      : t("account.login.signInTitle")}
-          </h1>
-          <p id="account-login-description" class="account-login-description">
-            <Show
-              when={!companySignIn()}
-              fallback={
-                <>
-                  {companyDescriptionParts()[0]}
-                  <strong>{companySignIn()?.email}</strong>
-                  {companyDescriptionParts()[1]}
-                </>
-              }
-            >
-              <Show
-                when={challenge() || verified()}
-                fallback={
-                  connecting()
-                    ? t("account.login.connectingDescription")
-                    : unavailable()
-                      ? sourceText(currentIssue()?.message ?? t("account.login.unavailableDescription"))
-                      : keyringChanged()
-                        ? t("account.login.keyringChangedDescription")
-                        : t("account.login.signInDescription")
-                }
-              >
-                {verified() ? (
-                  t("account.login.codeAccepted")
-                ) : (
-                  <>
-                    {codeSentParts()[0]}
-                    <strong>{challenge()?.email}</strong>
-                    {codeSentParts()[1]}
-                  </>
-                )}
-              </Show>
-            </Show>
-          </p>
-
-          <Show when={connecting()}>
-            <div class="account-login-loader" role="status" aria-live="polite">
-              <span class="account-login-spinner" aria-hidden="true" />
-              <span>{t("account.login.connectingSecurely")}</span>
-            </div>
+          <Show when={!props.scene}>
+            <header class="account-login-brand-lockup">
+              <AppLogo variant={props.variant} animation="blink" interactive class="account-login-logo" />
+              <span class="account-login-wordmark">{PRODUCT_NAME}</span>
+            </header>
           </Show>
+          <SignInCopy state={transition.copyState()} />
+
+          <Show when={connecting()}>{waiting(() => t("account.login.connectingSecurely"))}</Show>
 
           <Show when={unavailableIssue()}>
             {(issue) => (
-              <>
+              <div class="sign-in-form">
                 <ErrorReference reference={issue().reference} />
-                <Show when={localError()}>
-                  {(failure) => (
-                    <p class="account-login-error" role="alert">
-                      {failure().message}
-                      <ErrorReference reference={failure().reference} />
-                    </p>
-                  )}
-                </Show>
+                {localFailure()}
                 <Button
-                  variant="default"
                   type="button"
-                  class="account-login-primary"
-                  disabled={pendingAction() === "retry"}
+                  class="sign-in-submit"
+                  loading={pendingAction() === "retry"}
+                  loadingLabel={t("common.connecting")}
                   onClick={() => void retryConnection()}
                 >
-                  <Show when={pendingAction() === "retry"} fallback={t("common.tryAgain")}>
-                    <span class="account-login-button-spinner" aria-hidden="true" />
-                    {t("common.connecting")}
-                  </Show>
+                  {t("common.tryAgain")}
                 </Button>
-              </>
+              </div>
             )}
           </Show>
 
           <Show when={companySignIn()}>
-            <div class="account-login-form" data-auth-panel="company" aria-busy={pendingAction() ? "true" : "false"}>
-              <Show
-                when={formIssue()}
-                fallback={
-                  <div class="account-login-loader" role="status" aria-live="polite">
-                    <span class="account-login-spinner" aria-hidden="true" />
-                    <span>{t("account.login.companyWaiting")}</span>
-                  </div>
-                }
-              >
-                {(issue) => (
-                  <p class="account-login-error" role="alert">
-                    {sourceText(issue().message)}
-                    <ErrorReference reference={issue().reference} />
-                  </p>
-                )}
-              </Show>
-              <Show when={localError()}>
-                {(failure) => (
-                  <p class="account-login-error" role="alert">
-                    {failure().message}
-                    <ErrorReference reference={failure().reference} />
-                  </p>
-                )}
-              </Show>
-              <Show when={props.onOpenCompanySignIn}>
-                <Button
-                  variant="default"
-                  type="button"
-                  class="account-login-primary"
-                  disabled={pendingAction() !== null}
-                  onClick={() => void openCompanySignIn()}
-                >
-                  <Show when={pendingAction() === "company"} fallback={t("account.login.companyOpenAgain")}>
-                    <span class="account-login-button-spinner" aria-hidden="true" />
-                    {t("account.login.companyOpening")}
-                  </Show>
-                </Button>
-              </Show>
-              <div class="account-login-code-actions">
-                <Button
-                  type="button"
-                  class="account-login-code-action account-login-code-action-change"
-                  variant="ghost"
-                  size="sm"
-                  disabled={pendingAction() !== null}
-                  data-cuelume-tap="navigate"
-                  onClick={() => void resetEmail()}
-                >
-                  <ArrowLeft size={14} aria-hidden="true" />
-                  {t("account.login.companyUseAnotherEmail")}
-                </Button>
+            <div class="sign-in-form" aria-busy={pendingAction() ? "true" : "false"}>
+              <Show when={!formIssue()}>{waiting(() => t("account.login.companyWaiting"))}</Show>
+              {failures()}
+              <div class="sign-in-actions">
+                {backToEmail(() => t("account.login.companyUseAnotherEmail"))}
+                <Show when={props.onOpenCompanySignIn}>
+                  <Button
+                    type="button"
+                    class="sign-in-submit"
+                    disabled={pendingAction() !== null}
+                    loading={pendingAction() === "company"}
+                    loadingLabel={t("account.login.companyOpening")}
+                    onClick={() => void openCompanySignIn()}
+                  >
+                    {t("account.login.companyOpenAgain")}
+                  </Button>
+                </Show>
               </div>
             </div>
           </Show>
@@ -659,8 +641,7 @@ export function AccountLogin(props: AccountLoginProps) {
               when={challenge() || verified()}
               fallback={
                 <form
-                  class="account-login-form"
-                  data-auth-panel="email"
+                  class="sign-in-form"
                   aria-busy={emailBusy() ? "true" : "false"}
                   novalidate
                   onSubmit={(event) => {
@@ -671,7 +652,7 @@ export function AccountLogin(props: AccountLoginProps) {
                   <label class="sr-only" for="account-email">
                     {t("account.login.email")}
                   </label>
-                  <div class={`account-login-email-field t-input-wrap${emailErrorActive() ? " is-error" : ""}`}>
+                  <div class={`sign-in-email t-input-wrap${emailErrorActive() ? " is-error" : ""}`}>
                     <Input
                       ref={(element) => (emailInput = element)}
                       class={`t-input${emailErrorActive() ? " is-error" : ""}${emailShaking() ? " is-shaking" : ""}`}
@@ -697,7 +678,7 @@ export function AccountLogin(props: AccountLoginProps) {
                     />
                     <p
                       id="account-email-error"
-                      class="account-login-field-error t-error-msg"
+                      class="sign-in-error t-error-msg"
                       role="alert"
                       aria-hidden={emailErrorActive() ? undefined : "true"}
                     >
@@ -708,7 +689,7 @@ export function AccountLogin(props: AccountLoginProps) {
                     {(suggestion) => (
                       <Button
                         type="button"
-                        class="account-login-suggestion"
+                        class="sign-in-suggestion"
                         variant="ghost"
                         size="sm"
                         disabled={pendingAction() !== null}
@@ -718,50 +699,29 @@ export function AccountLogin(props: AccountLoginProps) {
                       </Button>
                     )}
                   </Show>
-                  <Show when={formIssue()}>
-                    {(issue) => (
-                      <p class="account-login-error" role="alert">
-                        {sourceText(issue().message)}
-                        <ErrorReference reference={issue().reference} />
-                      </p>
-                    )}
-                  </Show>
-                  <Show when={localError()}>
-                    {(failure) => (
-                      <p class="account-login-error" role="alert">
-                        {failure().message}
-                        <ErrorReference reference={failure().reference} />
-                      </p>
-                    )}
-                  </Show>
+                  {failures()}
                   {humanCheckPrompt()}
-
-                  <Button
-                    variant="default"
-                    type="submit"
-                    class="account-login-primary"
-                    disabled={emailBusy() || !email().trim() || emailRetryIn() > 0}
-                  >
-                    <Show when={emailBusy()} fallback={emailSubmitLabel()}>
-                      <span class="account-login-button-spinner" aria-hidden="true" />
-                      {pendingAction() === "check"
-                        ? t("account.login.checkingDelivery")
-                        : t("account.login.sendingCode")}
-                    </Show>
-                  </Button>
                   {props.consent}
+                  <Button
+                    type="submit"
+                    class="sign-in-submit"
+                    disabled={!email().trim() || emailRetryIn() > 0}
+                    loading={emailBusy()}
+                    loadingLabel={
+                      pendingAction() === "check" ? t("account.login.checkingDelivery") : t("account.login.sendingCode")
+                    }
+                  >
+                    {emailSubmitLabel()}
+                    <ArrowRight aria-hidden="true" />
+                  </Button>
                 </form>
               }
             >
-              <div
-                class="account-login-form"
-                data-auth-panel="code"
-                aria-busy={codeBusy() || resendBusy() ? "true" : "false"}
-              >
+              <div class="sign-in-form" aria-busy={codeBusy() || resendBusy() ? "true" : "false"}>
                 <OtpInput
                   value={code()}
                   status={otpStatus()}
-                  hint={t("account.login.codeHint")}
+                  hint={t("account.login.spamHint")}
                   errorMessage={displayedCodeError()}
                   successMessage={t("account.login.verified")}
                   disabled={codeNeedsReplacement() || resendBusy()}
@@ -769,75 +729,22 @@ export function AccountLogin(props: AccountLoginProps) {
                   onChange={handleCodeInput}
                   onComplete={(value) => void submitCode(value)}
                 />
-
-                <Show when={challenge()?.developmentCode}>
+                <Show when={sentChallenge()?.developmentCode}>
                   {(developmentCode) => (
-                    <p class="account-login-development-code">
+                    <p class="sign-in-development-code">
                       {t("account.login.developmentCode", { code: developmentCode() })}
                     </p>
                   )}
                 </Show>
-                <Show when={!verified() && !displayedCodeError()}>
-                  <p class="account-login-hint">{t("account.login.spamHint")}</p>
-                </Show>
-                <Show when={formIssue()}>
-                  {(issue) => (
-                    <p class="account-login-error" role="alert">
-                      {sourceText(issue().message)}
-                      <ErrorReference reference={issue().reference} />
-                    </p>
-                  )}
-                </Show>
-                <Show when={localError()}>
-                  {(failure) => (
-                    <p class="account-login-error" role="alert">
-                      {failure().message}
-                      <ErrorReference reference={failure().reference} />
-                    </p>
-                  )}
-                </Show>
+                {failures()}
                 {humanCheckPrompt()}
-
-                <Show when={!verified()}>
-                  <Show when={codeNeedsReplacement()}>
-                    <Button
-                      variant="default"
-                      type="button"
-                      class="account-login-primary"
-                      disabled={pendingAction() !== null || resendAvailableIn() > 0}
-                      onClick={() => void resendCode()}
-                    >
-                      <Show
-                        when={resendBusy()}
-                        fallback={
-                          resendAvailableIn() > 0
-                            ? resendWaitLabel("account.login.sendNewCodeIn")
-                            : t("account.login.sendNewCode")
-                        }
-                      >
-                        <span class="account-login-button-spinner" aria-hidden="true" />
-                        {t("account.login.sendingNewCode")}
-                      </Show>
-                    </Button>
-                  </Show>
-
-                  <div class="account-login-code-actions">
-                    <Button
-                      type="button"
-                      class="account-login-code-action account-login-code-action-change"
-                      variant="ghost"
-                      size="sm"
-                      disabled={pendingAction() !== null}
-                      data-cuelume-tap="navigate"
-                      onClick={() => void resetEmail()}
-                    >
-                      <ArrowLeft size={14} aria-hidden="true" />
-                      {t("account.login.changeEmail")}
-                    </Button>
-                    <Show when={!codeNeedsReplacement()}>
+                <div class="sign-in-actions" data-finished={verified() ? "" : undefined} inert={verified()}>
+                  {backToEmail(() => t("account.login.changeEmail"))}
+                  <Show
+                    when={codeNeedsReplacement()}
+                    fallback={
                       <Button
                         type="button"
-                        class="account-login-code-action account-login-code-action-resend"
                         variant="ghost"
                         size="sm"
                         disabled={pendingAction() !== null || resendAvailableIn() > 0}
@@ -845,51 +752,43 @@ export function AccountLogin(props: AccountLoginProps) {
                         loadingLabel={t("common.sending")}
                         onClick={() => void resendCode()}
                       >
-                        <RefreshCw size={14} aria-hidden="true" />
+                        <RefreshCw aria-hidden="true" />
                         {resendAvailableIn() > 0
                           ? resendWaitLabel("account.login.resendIn")
                           : t("account.login.resend")}
                       </Button>
-                    </Show>
-                  </div>
-                </Show>
+                    }
+                  >
+                    <Button
+                      type="button"
+                      class="sign-in-submit"
+                      disabled={pendingAction() !== null || resendAvailableIn() > 0}
+                      loading={resendBusy()}
+                      loadingLabel={t("account.login.sendingNewCode")}
+                      onClick={() => void resendCode()}
+                    >
+                      {resendAvailableIn() > 0
+                        ? resendWaitLabel("account.login.sendNewCodeIn")
+                        : t("account.login.sendNewCode")}
+                    </Button>
+                  </Show>
+                </div>
               </div>
             </Show>
           </Show>
         </section>
-      </div>
 
-      <Show when={languageButtonShown() && props.onChangeLanguage && props.language}>
-        {(language) => (
-          <Button
-            type="button"
-            class="account-login-language"
-            variant="ghost"
-            size="sm"
-            lang={appLanguageOption(language()).lang}
-            title={t("account.language.change")}
-            data-cuelume-tap="navigate"
-            onClick={() => props.onChangeLanguage?.()}
-          >
-            <Globe2 size={14} aria-hidden="true" />
-            {appLanguageOption(language()).label}
-          </Button>
-        )}
-      </Show>
-      <footer class="account-login-page-footer" data-shown={emailFormShown() ? "true" : undefined}>
-        <div class="account-login-page-footer-start">
-          <Show when={props.inviteField}>
+        <footer class="sign-in-footer">
+          <Show when={emailFormShown() && props.inviteField}>
             <InviteCorner code={inviteCode()} onChange={setInviteCode} onAdded={celebrate} />
           </Show>
-        </div>
-        <div class="account-login-legal">
-          <p class="account-login-local-data">
+          <p class="sign-in-local-data">
             <Lock size={14} aria-hidden="true" />
             {t("account.login.localData")}
           </p>
-          {props.notice}
-        </div>
-      </footer>
+          <Show when={emailFormShown()}>{props.notice}</Show>
+        </footer>
+      </div>
       <For each={bursts()}>{(burst) => <Confetti origin={burst.origin} />}</For>
     </main>
   );

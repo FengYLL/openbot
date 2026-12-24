@@ -37,6 +37,10 @@ export const messages = {
     "Une étape précédente a échoué ou a été arrêtée lors de sa dernière exécution. Relance d’abord cette étape.",
   "error.workflow.checkInvalid": "La vérification de cette étape n’est pas valide. Corrigez-la, puis relancez l’étape.",
   "error.workflow.modelFailed": "Le modèle n’a pas pu répondre. Relancez l’étape.",
+  "error.workflow.modelNoAnswer":
+    "Le modèle n’a pas donné de réponse utilisable. Choisissez un autre modèle, ou relancez l’étape.",
+  "error.workflow.modelStopped":
+    "Le modèle s’est arrêté avant de répondre. Relancez l’étape, ou choisissez un autre modèle.",
   "error.workflow.modelTimedOut":
     "Le modèle n’a pas répondu à temps. Choisissez un effort plus bas ou un modèle plus rapide pour cette étape, puis relancez-la.",
   "error.workflow.modelToolUse":
@@ -47,6 +51,8 @@ export const messages = {
     "Une étape de modèle ne lit que les images PNG, JPEG, GIF et WebP. Connectez une image de l’un de ces types.",
   "error.workflow.modelUnavailable":
     "Le modèle de cette étape n’est pas disponible. Choisissez un autre modèle pour cette étape.",
+  "error.workflow.providerNoSteps":
+    "{provider} ne peut pas exécuter les étapes d’un workflow. Choisissez un modèle d’un autre fournisseur pour cette étape.",
   "error.workflow.providerBusy": "Le fournisseur est occupé. Attendez quelques minutes, puis relancez l’étape.",
   "error.workflow.providerOffline":
     "OpenBot n’a pas pu joindre le fournisseur. Vérifiez la connexion internet, puis relancez l’étape.",
@@ -160,6 +166,8 @@ export const messages = {
     "Ce modèle Higgsfield nécessite un forfait Higgsfield. Choisissez un forfait sur higgsfield.ai/pricing, ou sélectionnez un autre modèle.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield n'a pas créé le fichier, car son contrôle de contenu l'a arrêté. Modifiez le prompt ou les images d'entrée, puis relancez l'étape.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Ce modèle Higgsfield ne peut pas utiliser d'image de début ou de fin avec des médias de référence. Retirez les images ou les références, puis relancez l'étape.",
   "error.workflow.higgsfieldFailed": "Higgsfield n'a pas pu créer le fichier : {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield n'a pas terminé le fichier à temps. Consultez votre historique sur higgsfield.ai avant de relancer l'étape.",

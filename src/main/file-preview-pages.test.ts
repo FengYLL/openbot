@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHAT_VISUAL_PAGE_LIMIT } from "@openbot/contracts/chat-visual";
+import { PAGE_FILE_LIMIT } from "@openbot/contracts/chat-visual";
 import { afterEach, describe, expect, it } from "vitest";
 import { FilePreviewPages } from "./file-preview-pages";
 
@@ -48,7 +48,7 @@ describe("workspace preview protocol", () => {
 
   it("applies both the HTML size limit and the media type check before reserving space", () => {
     const { store, publish } = previewFixture(1);
-    const oversized = new Uint8Array(CHAT_VISUAL_PAGE_LIMIT + 1);
+    const oversized = new Uint8Array(PAGE_FILE_LIMIT + 1);
     for (const [type, content] of [
       ["image/svg+xml", html],
       ["text/plain", html],

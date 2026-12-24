@@ -30,7 +30,7 @@ import {
 import { FollowUpChangeError, HOUR, iso } from "./policy";
 import type { FollowUpPost, FollowUpsOptions } from "./service";
 import { reviewSchedule } from "./sources";
-import type { FollowUpState } from "./store";
+import { type FollowUpState, readsMailbox } from "./store";
 
 export interface AssistanceHost {
   now(): number;
@@ -214,7 +214,7 @@ export class Assistance {
     if (!id || !saved.offers.length || !state.pending.length) return blocked;
     const pending = state.pending.filter((signal) => signal.agentId === id);
     const incoming = pending.some((signal) => signal.mail);
-    const chat = pending.filter((signal) => !signal.mail);
+    const chat = pending.filter((signal) => !signal.mail && !signal.result);
     const texts = this.texts(
       memberId,
       id,
@@ -309,7 +309,7 @@ export class Assistance {
     const current = allowed && choice?.selection === settings.selection;
     const account =
       current && providerKey && this.options.sources?.owner?.(memberId) ? this.store.account(providerKey, now) : null;
-    const pending = state.pending.filter((signal) => signal.agentId === id).length;
+    const pending = state.pending.filter((signal) => signal.agentId === id && !signal.result).length;
     const blocked = current ? this.#blocked(memberId, state, saved) : new Set<string>();
     const schedule = this.#schedule(memberId, state, saved, blocked);
     const redact = this.options.redact;
@@ -576,8 +576,8 @@ export class Assistance {
     const before = current();
     if (
       !before?.settings.enabled ||
-      before.settings.mailboxId !== offer.mail.mailboxId ||
-      before.settings.mailAgentId !== saved.settings.agentId
+      !saved.settings.agentId ||
+      !readsMailbox(before, offer.mail.mailboxId, saved.settings.agentId)
     )
       return;
     const checked = yield* Effect.result(sources.readMail(offer.mail, true));

@@ -95,7 +95,7 @@ import { sessionTruth } from "./session-truth";
 import { signinStore } from "./signin-d1";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
-import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
+import { extensionTicketAllowance, SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
 import { truthAddBackCuts } from "./truth-add-back-cuts";
 import {
@@ -504,20 +504,19 @@ export const enforceGitHubTokenRateLimit = Effect.fn("GitHub.enforceTokenRateLim
   }
 });
 
-export const enforceFeedbackSearchRateLimit = Effect.fn("GitHub.enforceFeedbackSearchRateLimit")(function* (
+export const enforceFeedbackFollowUpRateLimit = Effect.fn("GitHub.enforceFeedbackFollowUpRateLimit")(function* (
   userId: string,
-  operation: "search" | "follow-up" = "search",
 ) {
   const limiter = requireWorkerBindings(env).FEEDBACK_RATE_LIMITER;
   const unavailable = () =>
     new GitHubInstallationTokensError(503, "feedback_unavailable", "Feedback is not available.");
   if (!limiter) return yield* unavailable();
   const result = yield* Effect.tryPromise({
-    try: () => limiter.limit({ key: `${operation}:${userId}` }),
+    try: () => limiter.limit({ key: `follow-up:${userId}` }),
     catch: unavailable,
   });
   if (!result.success) {
-    return yield* new GitHubInstallationTokensError(429, "rate_limited", "Too many searches. Try again later.");
+    return yield* new GitHubInstallationTokensError(429, "rate_limited", "Too many requests. Try again later.");
   }
 });
 
@@ -727,6 +726,20 @@ export const enforceInvitePreviewRateLimit = Effect.fn("RemoteInvites.enforcePre
   );
 });
 
+export const enforceExtensionTicketRateLimit = Effect.fn("RemoteSessionTicket.enforceExtensionRateLimit")(function* (
+  request: Request,
+  sessionId: string,
+) {
+  if (!request.headers.get("Origin")?.startsWith("chrome-extension://")) return;
+  if (yield* extensionTicketAllowance(requireWorkerBindings(env))(`extension-ticket:${sessionId}`)) return;
+  return yield* new AuthServiceError(
+    429,
+    "rate_limited",
+    "Too many requests. Try again later.",
+    SOURCE_IP_RETRY_AFTER_SECONDS,
+  );
+});
+
 export function requestContactMessageServices(): ContactMessageServices {
   const bindings = requireWorkerBindings(env);
   return {
@@ -839,6 +852,8 @@ export function remoteControlPlaneErrorResponse(error: unknown): Response {
   const response = apiError(error.status, error.code, error.message);
   if (error.code === HOST_TRUTH_UNAVAILABLE) {
     response.headers.set("Retry-After", String(HOST_TRUTH_UNAVAILABLE_RETRY_AFTER_S));
+  } else if (error.retryAfterSeconds !== undefined) {
+    response.headers.set("Retry-After", String(error.retryAfterSeconds));
   }
   return response;
 }

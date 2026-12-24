@@ -6,6 +6,7 @@ import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-pro
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { resolveCreationModel } from "@openbot/ui/features/agents/agent-creation-model";
 import { createMemo } from "solid-js";
+import { appPort } from "../../app-port";
 import { createSimpleContext } from "../../simple-context";
 import { useAgents } from "../agents/agents-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
@@ -34,7 +35,7 @@ const context = createSimpleContext({
   init: () => {
     const { activeServer, hostStatus } = useServers();
     const { publishLocalServer } = useServerSettings();
-    const { agentList, agentStatus, modelOptions, serverSetupChoice, developmentCreation } = useAgents();
+    const { agentList, agentStatus, modelOptions, creationPreference, developmentCreation } = useAgents();
     const { setupState } = useSetup();
     const endpoints = useCustomProviders();
     const localAgents = useCustomAgents();
@@ -46,7 +47,7 @@ const context = createSimpleContext({
         modelOptions: options,
         agentStatus: agentStatus(),
         initial: resolveCreationModel(
-          serverSetupChoice() ?? setupState(),
+          creationPreference() ?? setupState(),
           options,
           agentStatus(),
           developmentCreation(),
@@ -56,6 +57,7 @@ const context = createSimpleContext({
       };
     };
     const localMessaging = localMessagingApi();
+    const openLink = (url: string) => void appPort().openUrl(url);
     const publishFirst = async () => {
       if (hostStatus().phase !== "online") await publishLocalServer().catch(() => undefined);
     };
@@ -63,7 +65,7 @@ const context = createSimpleContext({
       ...localMessaging,
       connect: async (target) => {
         await publishFirst();
-        await localMessaging.connect(target);
+        return localMessaging.connect(target);
       },
       reconnect: async (platform, workspaceId) => {
         await publishFirst();
@@ -88,6 +90,7 @@ const context = createSimpleContext({
         onOrchestratorSection: (sectionId) => {
           if (activeServer()?.kind === "local") collapseSidebarSection(sectionId);
         },
+        openLink,
       },
     );
     const registry = (server: () => ServerSummary | undefined): ConnectorRegistry => {
@@ -101,6 +104,7 @@ const context = createSimpleContext({
         hostName: () =>
           (target() ?? onePasswordTarget() ?? bitwardenTarget() ?? whatsappTarget() ?? passwordManagersTarget())?.name,
         serverId: () => target()?.id,
+        openLink,
       };
       const github = hostGitHubConnectorPort(() => target()?.id);
       const onePassword = hostOnePasswordConnectorPort(() => onePasswordTarget()?.id);

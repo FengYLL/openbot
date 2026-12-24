@@ -23,6 +23,7 @@ import {
   SelectValue,
   SettingsSection,
   ShieldCheck,
+  Text,
   UsersRound,
   X,
 } from "@openbot/ui";
@@ -230,6 +231,40 @@ function AccessLevelSelect(props: {
   );
 }
 
+export function AppAgentsSection(props: {
+  access: MarketplaceMcpAccess;
+  agents: readonly MarketplaceAgent[];
+  rows: readonly AppAccessRow[];
+  note?: string | undefined;
+}) {
+  const { t } = useText();
+  return (
+    <SettingsSection title={t("server.roles.agents")}>
+      <ItemGroup class="settings-modal-card">
+        <For each={props.rows} keyed={(row) => row.id}>
+          {(row) => (
+            <Item class="settings-modal-row">
+              <ItemContent>
+                <ItemTitle>{t("marketplace.app.access.agentsOf", { name: row().name })}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <AccessAgentsButton access={props.access} agents={props.agents} row={row()} />
+              </ItemActions>
+            </Item>
+          )}
+        </For>
+      </ItemGroup>
+      <Show when={props.note}>
+        {(note) => (
+          <Text class="marketplace-app-agents-note" variant="caption" tone="muted">
+            {note()}
+          </Text>
+        )}
+      </Show>
+    </SettingsSection>
+  );
+}
+
 export function AppAccessSections(props: {
   access: MarketplaceMcpAccess;
   agents: readonly MarketplaceAgent[];
@@ -265,22 +300,7 @@ export function AppAccessSections(props: {
     });
   return (
     <>
-      <SettingsSection title={t("server.roles.agents")}>
-        <ItemGroup class="settings-modal-card">
-          <For each={props.rows} keyed={(row) => row.id}>
-            {(row) => (
-              <Item class="settings-modal-row">
-                <ItemContent>
-                  <ItemTitle>{t("marketplace.app.access.agentsOf", { name: row().name })}</ItemTitle>
-                </ItemContent>
-                <ItemActions>
-                  <AccessAgentsButton access={props.access} agents={props.agents} row={row()} />
-                </ItemActions>
-              </Item>
-            )}
-          </For>
-        </ItemGroup>
-      </SettingsSection>
+      <AppAgentsSection access={props.access} agents={props.agents} rows={props.rows} />
       <SettingsSection title={t("server.members.roles")}>
         <ItemGroup class="settings-modal-card">
           <Item class="settings-modal-row">

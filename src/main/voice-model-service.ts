@@ -151,6 +151,10 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 
+export function hasVoiceModelFiles(modelId: DownloadedModelId, directory: string): boolean {
+  return VOICE_MODEL_FILES[modelId].every((file) => existsSync(join(directory, file.name)));
+}
+
 const RETIRED_MODEL_FILES: Partial<Record<DownloadedModelId, readonly string[]>> = {
   "whisper-turbo": ["turbo-decoder.int8.onnx"],
 };
@@ -182,6 +186,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
   readonly #verified = new Map<string, VerifiedFile>();
   #status: Omit<VoiceModelStatus, "modelId"> = { phase: "missing", progress: null, message: null };
   #preparation: Fiber.Fiber<DownloadedModelStatus<Id>, VoiceOperationError> | null = null;
+  #completenessCheck: Fiber.Fiber<boolean, VoiceOperationError> | null = null;
   #removal: Fiber.Fiber<DownloadedModelStatus<Id>, VoiceOperationError> | null = null;
   readonly #scope = Scope.makeUnsafe();
   #abortController: AbortController | null = null;
@@ -422,12 +427,25 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
   #readStatus(): Effect.Effect<DownloadedModelStatus<Id>, VoiceOperationError> {
     return Effect.gen({ self: this }, function* () {
       const ready = yield* this.#isComplete();
+      if (!ready && (this.#preparation || this.#status.phase === "downloading")) return this.#copyStatus();
       this.#setStatus({ phase: ready ? "ready" : "missing", progress: ready ? 100 : null, message: null });
       return this.#copyStatus();
     });
   }
 
   #isComplete(): Effect.Effect<boolean, VoiceOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      if (this.#completenessCheck) return yield* Fiber.join(this.#completenessCheck);
+      const fiber = yield* Effect.forkIn(this.#verifyFiles(), this.#scope, { startImmediately: true });
+      this.#completenessCheck = fiber;
+      fiber.addObserver(() => {
+        if (this.#completenessCheck === fiber) this.#completenessCheck = null;
+      });
+      return yield* Fiber.join(fiber);
+    });
+  }
+
+  #verifyFiles(): Effect.Effect<boolean, VoiceOperationError> {
     return Effect.gen({ self: this }, function* () {
       for (const file of this.#files) if (!(yield* this.#isVerified(file))) return false;
       return true;

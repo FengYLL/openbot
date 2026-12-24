@@ -4,7 +4,7 @@ import type { messages as source } from "../en/connector";
 export const messages = {
   "connector.github.title": "GitHub",
   "connector.github.description":
-    "Elke agent op deze computer kan je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
+    "Agents op deze computer kunnen je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
   "connector.github.connect": "Verbind GitHub",
   "connector.github.pendingTitle": "Typ deze code op GitHub",
   "connector.github.pendingDescription": "GitHub is in je browser geopend. Typ daar de code om te verbinden.",
@@ -17,6 +17,8 @@ export const messages = {
   "connector.github.repositoriesTitle": "Repository’s",
   "connector.github.repositoriesDescription":
     "Agents kunnen alleen de repository’s gebruiken waarop de OpenBot GitHub App is geïnstalleerd.",
+  "connector.github.agentsNote":
+    "Geldt voor de GitHub-tools, gh en git. Een agent kan nog steeds een GitHub-aanmelding vinden die is opgeslagen op de computer waarop hij draait.",
   "connector.github.chooseRepositories": "Kies repository’s",
   "connector.github.repositoriesLoading": "Repository’s van GitHub lezen",
   "connector.github.repositoriesFailed": "OpenBot kan de repository’s van GitHub niet lezen.",
@@ -44,8 +46,8 @@ export const messages = {
   "connector.github.failedTitle": "GitHub is niet verbonden",
   "connector.github.cancelConnecting": "Verbinden met GitHub annuleren",
   "connector.github.connectedSummary": {
-    one: "{count} repository · elke agent op deze computer",
-    other: "{count} repository’s · elke agent op deze computer",
+    one: "{count} repository",
+    other: "{count} repository’s",
   },
   "connector.github.done": "Klaar",
   "connector.github.later": "Later",
@@ -56,11 +58,7 @@ export const messages = {
   "connector.github.disconnectEffectRevoke": "Daarna opent GitHub, waar je OpenBot kunt intrekken.",
   "connector.github.disconnectEffectKept": "Chats, bestanden en het geheugen van agents blijven op deze computer.",
   "connector.github.descriptionHost":
-    "Elke agent op {host} kan je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
-  "connector.github.connectedSummaryHost": {
-    one: "{count} repository · elke agent op {host}",
-    other: "{count} repository’s · elke agent op {host}",
-  },
+    "Agents op {host} kunnen je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
   "connector.github.disconnectConfirmDescriptionHost": "Loskoppelen verwijdert de aanmelding van @{login} van {host}.",
   "connector.github.disconnectEffectKeptHost": "Chats, bestanden en het geheugen van agents blijven op {host}.",
   "connector.github.keepConnected": "Verbonden houden",
@@ -94,6 +92,10 @@ export const messages = {
     other: "{count} werkruimten hebben aandacht nodig",
   },
   "connector.slack.attentionDescription": "De status hieronder zegt wat je moet doen.",
+  "connector.slack.noAgentTitle": {
+    one: "{count} werkruimte zonder agent",
+    other: "{count} werkruimten zonder agent",
+  },
   "connector.slack.connect": "Verbind Slack",
   "connector.slack.addAgent": "Agent toevoegen",
   "connector.slack.actionFailed": "Slack heeft de wijziging niet geaccepteerd",
@@ -129,6 +131,8 @@ export const messages = {
   "connector.slack.connectStepReturn": "Dit venster gaat verder als Slack klaar is",
   "connector.slack.connectInSlack": "Verbinden in Slack",
   "connector.slack.connectWaiting": "Wachten op Slack. Rond de installatie af in je browser.",
+  "connector.slack.connectFailed":
+    "De verbinding met Slack is niet voltooid. Kies de knop hieronder om het opnieuw te proberen.",
   "connector.slack.agentStepTitle": "Voeg de Slack Orchestrator toe",
   "connector.slack.agentStepDescription":
     "Deze nieuwe agent beantwoordt alles wat mensen naar @OpenBot sturen in {workspace}.",
@@ -173,6 +177,10 @@ export const messages = {
     other: "{count} Discord-servers hebben aandacht nodig",
   },
   "connector.discord.attentionDescription": "De status hieronder zegt wat je moet doen.",
+  "connector.discord.noAgentTitle": {
+    one: "{count} Discord-server zonder agent",
+    other: "{count} Discord-servers zonder agent",
+  },
   "connector.discord.connect": "Verbind Discord",
   "connector.discord.addAgent": "Agent toevoegen",
   "connector.discord.actionFailed": "Discord heeft de wijziging niet geaccepteerd",
@@ -207,6 +215,8 @@ export const messages = {
   "connector.discord.connectStepReturn": "Dit venster gaat verder als Discord klaar is",
   "connector.discord.connectInDiscord": "Verbinden in Discord",
   "connector.discord.connectWaiting": "Wachten op Discord. Rond de autorisatie af in je browser.",
+  "connector.discord.connectFailed":
+    "De verbinding met Discord is niet voltooid. Kies de knop hieronder om het opnieuw te proberen.",
   "connector.discord.agentStepTitle": "Voeg de Discord Orchestrator toe",
   "connector.discord.agentStepDescription":
     "Deze nieuwe agent beantwoordt alles wat mensen naar @OpenBot sturen in {workspace}.",
@@ -272,6 +282,10 @@ export const messages = {
     other: "{count} chats hebben aandacht nodig",
   },
   "connector.telegram.attentionDescription": "De status hieronder zegt wat je moet doen.",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} chat zonder agent",
+    other: "{count} chats zonder agent",
+  },
   "connector.telegram.connect": "Verbind Telegram",
   "connector.telegram.addAgent": "Agent toevoegen",
   "connector.telegram.actionFailed": "Telegram heeft de wijziging niet geaccepteerd",
@@ -314,10 +328,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Koppel een Telegram-chat",
   "connector.telegram.connectDescription":
     "Voeg de OpenBot-bot toe aan een groep, of open een directe chat ermee. Eén bot bedient al je chats.",
-  "connector.telegram.connectStepBrowser": "Telegram opent in je browser",
+  "connector.telegram.connectStepBrowser": "Je browser opent de Telegram-link",
   "connector.telegram.connectStepPick": "Kies de groep, of druk op Start in de directe chat",
   "connector.telegram.connectStepReturn": "Dit venster gaat verder als de chat is gekoppeld",
   "connector.telegram.connectWaiting": "Wachten op Telegram. Kies de chat in Telegram.",
+  "connector.telegram.qrLabel": "QR-code van de Telegram-link",
+  "connector.telegram.linkScan": "Opende Telegram niet? Scan deze code met de Telegram-app op je telefoon.",
+  "connector.telegram.copyLink": "Link kopiëren",
+  "connector.telegram.openAgain": "Opnieuw openen",
+  "connector.telegram.linkExpired": "De link is verlopen. Kies hieronder een knop voor een nieuwe link.",
   "connector.telegram.agentStepTitle": "Voeg de Telegram Orchestrator toe",
   "connector.telegram.agentStepDescription":
     "Deze nieuwe agent beantwoordt de berichten voor OpenBot in {chat} en in elke chat die je later koppelt.",
@@ -344,6 +363,7 @@ export const messages = {
     "Koppel een WhatsApp-nummer aan deze server. De WhatsApp Orchestrator vraagt de juiste agent en antwoordt.",
   "connector.whatsapp.statusConnected": "Verbonden",
   "connector.whatsapp.statusAttention": "Aandacht nodig",
+  "connector.whatsapp.statusReconnecting": "Verbindt opnieuw",
   "connector.whatsapp.summaryConnected": {
     one: "{count} nummer · WhatsApp Orchestrator antwoordt",
     other: "{count} nummers · WhatsApp Orchestrator antwoordt",
@@ -352,11 +372,16 @@ export const messages = {
     one: "{count} nummer · Nog geen agent antwoordt",
     other: "{count} nummers · Nog geen agent antwoordt",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot maakt opnieuw verbinding met WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} nummer heeft aandacht nodig",
     other: "{count} nummers hebben aandacht nodig",
   },
   "connector.whatsapp.attentionDescription": "De status hieronder zegt wat je moet doen.",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} nummer zonder agent",
+    other: "{count} nummers zonder agent",
+  },
   "connector.whatsapp.connect": "Koppel WhatsApp",
   "connector.whatsapp.addAgent": "Agent toevoegen",
   "connector.whatsapp.actionFailed": "WhatsApp heeft de wijziging niet geaccepteerd",
@@ -371,6 +396,8 @@ export const messages = {
     "WhatsApp heeft deze server uit de gekoppelde apparaten verwijderd. Koppel het nummer opnieuw.",
   "connector.whatsapp.helpError":
     "OpenBot kan WhatsApp op dit nummer niet bereiken. Verbind opnieuw of koppel het nummer los.",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot is de verbinding met WhatsApp kwijt en maakt zelf opnieuw verbinding. Berichten van agents wachten een paar minuten.",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot kan de opgeslagen sleutels van dit nummer niet lezen. Koppel het nummer opnieuw.",
   "connector.whatsapp.retryAt": "WhatsApp vroeg OpenBot te wachten. Het probeert het opnieuw om {time}.",
@@ -447,6 +474,8 @@ export const messages = {
   "connector.whatsapp.failedBusy":
     "Er loopt al een andere koppeling. Wacht tot die klaar is en probeer het dan opnieuw.",
   "connector.whatsapp.failedUnavailable": "OpenBot kan WhatsApp niet bereiken. Controleer de internetverbinding.",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp heeft de verbinding van OpenBot niet geaccepteerd. Wacht een paar minuten en probeer het dan opnieuw.",
   "connector.whatsapp.tryAgain": "Probeer opnieuw",
   "connector.whatsapp.agentStepTitle": "Voeg de WhatsApp Orchestrator toe",
   "connector.whatsapp.agentStepDescription":

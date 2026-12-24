@@ -30,6 +30,8 @@ export const messages = {
   "error.workflow.sourceNotDone": "فشلت خطوة سابقة أو توقفت في آخر مرة تم تشغيلها. شغّل تلك الخطوة مرة أخرى أولًا.",
   "error.workflow.checkInvalid": "شرط التحقق في هذه الخطوة غير صالح. صحّحه ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.modelFailed": "تعذّر على النموذج الإجابة. شغّل الخطوة مرة أخرى.",
+  "error.workflow.modelNoAnswer": "لم يقدّم النموذج إجابة قابلة للاستخدام. اختر نموذجًا آخر، أو شغّل الخطوة مرة أخرى.",
+  "error.workflow.modelStopped": "توقّف النموذج قبل أن يُجيب. شغّل الخطوة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.workflow.modelTimedOut":
     "لم يُجب النموذج في الوقت المحدد. اختر جهدًا أقل أو نموذجًا أسرع لهذه الخطوة، ثم شغّلها مرة أخرى.",
   "error.workflow.modelToolUse":
@@ -38,6 +40,7 @@ export const messages = {
     "لا يستطيع نموذج هذه الخطوة قراءة الصور. اختر نموذجًا يستطيع ذلك، أو أزل اتصال الصورة.",
   "error.workflow.modelImageType": "يمكن لخطوة النموذج قراءة صور PNG وJPEG وGIF وWebP فقط. صِل صورة من أحد هذه الأنواع.",
   "error.workflow.modelUnavailable": "نموذج هذه الخطوة غير متاح. اختر نموذجًا آخر لهذه الخطوة.",
+  "error.workflow.providerNoSteps": "لا يمكن لـ {provider} تشغيل خطوات سير العمل. اختر نموذجًا من مزوّد آخر لهذه الخطوة.",
   "error.workflow.providerBusy": "المزوّد مشغول. انتظر بضع دقائق، ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.providerOffline":
     "تعذّر على OpenBot الوصول إلى المزوّد. تحقّق من الاتصال بالإنترنت، ثم شغّل الخطوة مرة أخرى.",
@@ -133,6 +136,8 @@ export const messages = {
     "يحتاج نموذج Higgsfield هذا إلى خطة Higgsfield. اختر خطة من higgsfield.ai/pricing، أو اختر نموذجًا آخر.",
   "error.workflow.higgsfieldBlocked":
     "لم ينشئ Higgsfield الملف لأن فحص المحتوى أوقفه. غيّر الموجّه أو صور الإدخال، ثم شغّل الخطوة مرة أخرى.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "لا يمكن لنموذج Higgsfield هذا استخدام إطار البداية أو النهاية مع وسائط مرجعية معًا. أزِل الإطارات أو المراجع، ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.higgsfieldFailed": "تعذّر على Higgsfield إنشاء الملف: {reason}",
   "error.workflow.higgsfieldTimeout":
     "لم ينهِ Higgsfield الملف في الوقت المحدد. راجع سجلّك على higgsfield.ai قبل أن تشغّل الخطوة مرة أخرى.",

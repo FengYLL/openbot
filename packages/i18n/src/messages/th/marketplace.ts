@@ -91,6 +91,8 @@ export const messages = {
   "marketplace.app.reconnect": "เชื่อมต่อใหม่",
   "marketplace.app.connectNamed": "เชื่อมต่อ {name}",
   "marketplace.app.reconnectNamed": "เชื่อมต่อ {name} ใหม่",
+  "marketplace.app.addAgent": "เพิ่มเอเจนต์",
+  "marketplace.app.addAgentNamed": "เพิ่มเอเจนต์สำหรับ {name}",
   "marketplace.app.connected": "เชื่อมต่อแล้ว",
   "marketplace.app.attention": "ต้องตรวจสอบ",
   "marketplace.app.partialTitle": "{name} ยังไม่สมบูรณ์",
@@ -296,7 +298,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "ส่งมอบไฟล์ checkout: แสดงรายการหน้าจอ คอมโพเนนต์ และสไตล์",
   "marketplace.plugin.figma.prompt.audit": "ตรวจไฟล์นี้หาระยะห่างและการใช้สีที่ไม่สม่ำเสมอ",
   "marketplace.plugin.figma.prompt.assets": "ส่งออกไอคอนการตลาดที่ 2x สำหรับแพ็กเกจแอป",
-  "marketplace.plugin.paper.tagline": "ผืนผ้าใบออกแบบที่สร้างบน HTML และ CSS",
+  "marketplace.plugin.paper.tagline": "ใช้ Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper ช่วยให้เอเจนต์อ่านและเขียนไฟล์ออกแบบที่เปิดอยู่ใน Paper Desktop: ตรวจดู artboard ส่วนที่เลือก สไตล์ที่คำนวณแล้ว JSX และโทเค็น และสร้างหรือเปลี่ยนเฟรม ข้อความ และสไตล์ ติดตั้ง Paper Desktop เปิดหนึ่งครั้ง และเปิดไฟล์ก่อนเริ่ม OpenBot จะเริ่ม Paper CLI ที่ Paper Desktop ติดตั้งไว้ Paper ไม่ต้องใช้คีย์ เครื่องมือเขียนจะเปลี่ยนไฟล์ที่เปิดอยู่ ดังนั้นให้ตรวจสอบการเขียนแต่ละครั้งก่อนอนุมัติ",
   "marketplace.plugin.paper.app":
@@ -304,6 +306,12 @@ export const messages = {
   "marketplace.plugin.paper.prompt.implement": "สร้างเฟรม Paper ที่เลือกในโค้ดเบสนี้ ตามแนวทางการเขียนโค้ดของเรา",
   "marketplace.plugin.paper.prompt.codeToDesign": "ใช้สไตล์ในรีโพสิทอรีนี้และออกแบบหน้าการตั้งค่าใน Paper",
   "marketplace.plugin.paper.prompt.tokens": "แสดงรายการโทเค็นการออกแบบในไฟล์ Paper ที่เปิดอยู่และเปรียบเทียบกับธีมของเรา",
+  "marketplace.plugin.paperCloud.tagline": "ไม่ต้องใช้ Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper ช่วยให้เอเจนต์อ่านและเขียนไฟล์ออกแบบ Paper ของคุณ: ตรวจดู artboard ส่วนที่เลือก สไตล์ที่คำนวณแล้ว JSX และโทเค็น และสร้างหรือเปลี่ยนเฟรม ข้อความ และสไตล์ ลงชื่อเข้าใช้ด้วยบัญชี Paper ของคุณ OpenBot เชื่อมต่อกับเซิร์ฟเวอร์ MCP ระยะไกลของ Paper คุณจึงไม่ต้องใช้ Paper Desktop แม้เอเจนต์ของคุณจะทำงานบนเซิร์ฟเวอร์ Paper ระบุว่าเซิร์ฟเวอร์นี้เป็นการเข้าถึงก่อนเปิดตัว เครื่องมือเขียนจะเปลี่ยนไฟล์ของคุณ ดังนั้นให้ตรวจสอบการเขียนแต่ละครั้งก่อนอนุมัติ",
+  "marketplace.plugin.paperCloud.app":
+    "อ่านและเขียนไฟล์ Paper ของคุณ ผ่านเซิร์ฟเวอร์ MCP ระยะไกลของ Paper ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Paper ของตัวเอง",
+  "marketplace.plugin.paperCloud.prompt.tokens": "แสดงรายการโทเค็นการออกแบบในไฟล์ Paper ของฉันและเปรียบเทียบกับธีมของเรา",
   "marketplace.plugin.higgsfield.tagline": "รูปภาพ วิดีโอ และเสียงด้วย AI",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield ช่วยให้เอเจนต์สร้างรูปภาพ วิดีโอ ตัวละคร และเสียงด้วยโมเดลของ Higgsfield เช่น Seedance, Kling, Veo และ MiniMax Hailuo ตรวจสอบยอดเครดิต และเรียกดู Asset Library ผลลัพธ์จะบันทึกไว้ใน Higgsfield Assets ของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Higgsfield ของตัวเองผ่านเบราว์เซอร์ การสร้างทุกครั้งใช้เครดิตของบัญชีนั้นในอัตรามาตรฐาน แม้ในแพ็กเกจไม่จำกัด",
@@ -438,7 +446,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.recall": "โน้ตของฉันบอกอะไรเกี่ยวกับการตัดสินใจในโปรเจกต์นี้บ้าง",
   "marketplace.plugin.obsidian.prompt.save": "บันทึกการตัดสินใจนี้เป็นโน้ตใหม่ในห้องนิรภัยของฉัน",
   "marketplace.plugin.obsidian.prompt.log": "เพิ่มสรุปงานของวันนี้ลงในโน้ต Work log ของฉัน",
-  "marketplace.plugin.obsidian.hint.apiKey": "ใน Obsidian ให้เปิด Settings > Local REST API แล้วคัดลอกคีย์ API",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    'ใน Obsidian ให้เปิด การตั้งค่า > ปลั๊กอินโดยชุมชน > เลือกดู แล้วติดตั้งและเปิดใช้ "Local REST API with MCP" โดย Adam Coddington จากนั้นคัดลอกคีย์ API จากการตั้งค่าของปลั๊กอิน',
   "marketplace.plugin.resend.tagline": "อีเมลธุรกรรม",
   "marketplace.plugin.resend.description":
     "Resend ช่วยให้เอเจนต์ส่งอีเมลธุรกรรมและตรวจสอบการนำส่งผ่าน API เดียว คีย์ API จากแดชบอร์ด Resend จะส่งไปยังเซิร์ฟเวอร์ในเครื่องเป็นตัวแปรสภาพแวดล้อมหนึ่งตัว",
@@ -675,6 +684,7 @@ export const messages = {
   "marketplace.skills.github.openName": "เปิด {repository} บน GitHub",
   "marketplace.skills.status.notAdded": "ยังไม่ได้เพิ่ม",
   "marketplace.skills.status.on": "อยู่ใน {agents}",
+  "marketplace.skills.status.newAgents": "อยู่ในเอเจนต์ใหม่",
   "marketplace.skills.agentCount": { other: "เอเจนต์ {count} ตัว" },
   "marketplace.skills.allAgents": "เอเจนต์ทั้งหมด",
   "marketplace.skills.agentsTitle": "เอเจนต์ · {total}",
@@ -693,6 +703,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "เพิ่มให้เอเจนต์",
   "marketplace.skills.onOf": "อยู่ใน {have} จาก {total}",
   "marketplace.skills.chooseAgents": "{name} อยู่ใน {agents} เลือกเอเจนต์",
+  "marketplace.skills.newAgents.choice": "เพิ่มให้เอเจนต์ใหม่ด้วย",
+  "marketplace.skills.newAgents.title": "เอเจนต์ใหม่",
+  "marketplace.skills.newAgents.description": "เอเจนต์ที่สร้างภายหลังจะได้สกิลนี้",
+  "marketplace.skills.newAgents.inline": "เอเจนต์ใหม่",
+  "marketplace.skills.newAgents.removeName": "นำ {name} ออกจากเอเจนต์ใหม่",
   "marketplace.skills.dialog.list": "เอเจนต์ที่มี {name}",
   "marketplace.skills.dialog.search": { other: "ค้นหาเอเจนต์ {count} ตัว" },
   "marketplace.skills.dialog.all": { other: "ทั้งหมด {count} ตัว" },
@@ -731,6 +746,8 @@ export const messages = {
   "marketplace.notice.skillRemoved": {
     other: "นำ {name} ออกจากเอเจนต์ {count} ตัวแล้ว",
   },
+  "marketplace.notice.newAgentsOn": "จะเพิ่ม {name} ให้เอเจนต์ใหม่ทุกตัว",
+  "marketplace.notice.newAgentsOff": "จะไม่เพิ่ม {name} ให้เอเจนต์ใหม่อีก",
   "marketplace.error.skillPartial": "{name} ไม่ได้เปลี่ยนในเอเจนต์เหล่านี้: {agents} {reason}",
   "marketplace.error.openLink": "ไม่สามารถเปิดลิงก์ได้",
   "marketplace.error.copyLink": "ไม่สามารถคัดลอกลิงก์ได้",

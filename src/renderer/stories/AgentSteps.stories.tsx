@@ -99,7 +99,7 @@ export const Finished: Story = {
       <AgentStepsDisclosure
         steps={[...STEPS, ...MEMORY]}
         defaultOpen={false}
-        facts={{ durationMs: 74_000, failed: 1 }}
+        facts={{ durationMs: 74_000, failed: 1, closesTurn: true }}
       />
     </div>
   ),
@@ -146,7 +146,7 @@ export const FailedSteps: Story = {
           },
         ]}
         defaultOpen
-        facts={{ durationMs: 42_000, failed: 2 }}
+        facts={{ durationMs: 42_000, failed: 2, closesTurn: true }}
       />
     </div>
   ),

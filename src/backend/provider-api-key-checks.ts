@@ -44,7 +44,7 @@ function proxyAddress(value: string): string {
   return protocol === "http:" || protocol === "https:" ? address : "";
 }
 
-function proxyDispatcher(url: string, variables: ProviderVariables): EnvHttpProxyAgent | null {
+export function proxyDispatcher(url: string, variables: ProviderVariables): EnvHttpProxyAgent | null {
   const noProxy = proxyVariable(variables, "NO_PROXY");
   if (noProxy === "*") return null;
   const protocol = URL.parse(url)?.protocol;

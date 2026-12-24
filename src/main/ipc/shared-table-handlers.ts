@@ -1,6 +1,16 @@
-import { isDeleteSharedTableInput, isSharedTable, type SharedTable } from "@openbot/contracts/ipc";
+import {
+  isDeleteSharedTableInput,
+  isReadSharedTableInput,
+  isSharedTable,
+  isSharedTablePage,
+  type SharedTable,
+} from "@openbot/contracts/ipc";
 import { guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import {
+  SHARED_TABLE_ROWS_CAPABILITY,
+  SHARED_TABLE_ROWS_ROUTE,
+} from "@openbot/contracts/team-protocol/shared-table-rows-v1";
 import { SHARED_TABLES_CAPABILITY, SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-tables-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
@@ -13,6 +23,8 @@ import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 const parseDeleteSharedTable = guardedDecoder(isDeleteSharedTableInput, "table deletion request");
+const parseReadSharedTable = guardedDecoder(isReadSharedTableInput, "table read request");
+const decodeRemoteTablePage = guardedDecoder(isSharedTablePage, "remote shared table page");
 const decodeRemoteTables = guardedListDecoder(isSharedTable, "remote shared tables");
 
 interface SharedTableRemoteServers {
@@ -47,6 +59,19 @@ export function sharedTableIpcHandlers({
                 }),
               )
             : [],
+      }),
+      readTable: scopedHandler(parseReadSharedTable, {
+        local: (input) => runCauseEffect(service.readTable(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, SHARED_TABLE_ROWS_CAPABILITY))
+            throw new Error(sourceText("error.team.sharedDataUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, SHARED_TABLE_ROWS_ROUTE, decodeRemoteTablePage, {
+              method: "POST",
+              body: input,
+            }),
+          );
+        },
       }),
       deleteTable: scopedHandler(parseDeleteSharedTable, {
         local: (input) => runCauseEffect(service.deleteTable(input)),

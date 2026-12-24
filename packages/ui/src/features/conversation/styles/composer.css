@@ -1,4 +1,5 @@
 .composer-wrap {
+  container: composer / inline-size;
   position: relative;
   flex: 0 0 auto;
   padding: 0 var(--openbot-space-1-5) var(--openbot-space-1-5);
@@ -198,7 +199,7 @@
 }
 
 .composer[data-compact] {
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   min-height: 48px;
   align-items: center;
   gap: 8px;
@@ -253,10 +254,17 @@
   color: var(--openbot-text-primary);
 }
 
+.composer-add-actions,
 .composer-primary-actions {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+@container composer (width < 520px) {
+  .composer:has(.voice-recording-status, .voice-model-progress, .composer-upload-cancel) .composer-attach-button {
+    display: none;
+  }
 }
 
 .voice-model-progress {
@@ -587,7 +595,7 @@
   display: contents;
 }
 
-.composer[data-compact] .composer-toolbar > .composer-button {
+.composer[data-compact] .composer-toolbar > .composer-add-actions {
   grid-column: 1;
   grid-row: 1;
 }
@@ -1037,6 +1045,17 @@
 .mention-picker-skill-icon > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
+}
+
+.mention-picker-app-icon {
+  overflow: hidden;
+  border-radius: var(--openbot-radius-sm);
+}
+
+.mention-picker-app-icon > .skills-marketplace-icon {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 
 .mention-picker-option > strong {

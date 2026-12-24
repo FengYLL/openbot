@@ -1,0 +1,13 @@
+.agent-accent {
+  --openbot-question-option: oklch(from var(--agent-accent-color) clamp(0.74, l, 0.86) min(c, 0.15) h);
+  --openbot-question-badge-text: oklch(from var(--agent-accent-color) clamp(0.83, l, 0.92) min(c, 0.11) h);
+  --openbot-question-option-soft: color-mix(in srgb, var(--openbot-question-option) 14%, transparent);
+  --openbot-question-option-hover: color-mix(in srgb, var(--openbot-question-option) 20%, transparent);
+  --openbot-question-option-pressed: color-mix(in srgb, var(--openbot-question-option) 26%, transparent);
+  --openbot-question-badge-soft: color-mix(in srgb, var(--openbot-question-option) 16%, transparent);
+}
+
+:root[data-openbot-color-scheme="light"] .agent-accent {
+  --openbot-question-option: oklch(from var(--agent-accent-color) clamp(0.58, l, 0.68) min(c, 0.17) h);
+  --openbot-question-badge-text: oklch(from var(--agent-accent-color) clamp(0.38, l, 0.46) min(c, 0.13) h);
+}

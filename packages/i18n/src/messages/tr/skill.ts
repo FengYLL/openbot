@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} hakkında ayrıntılar",
   "skill.assignedDescription": "{name} için atanmış beceriler",
   "skill.addFromMarketplace": "Mağazadan ekle",
+  "skill.showLocal": "Yerel becerileri göster",
   "skill.limitReached":
     "Bu ajan {limit} beceri sınırına ulaştı. Başka bir beceri eklemeden önce bir beceriyi kaldırın.",
   "skill.managedOnHost": "Bu ajanın becerilerini ana makine yönetir.",
@@ -58,6 +59,9 @@ export const messages = {
   "skill.local.add": "Beceriyi ekle",
   "skill.local.loading": "Yerel beceriler getiriliyor…",
   "skill.local.empty": "Şimdilik yerel beceri yok.",
+  "skill.local.deleteDescription":
+    "Bu, beceriyi beceri kitaplığından ve ona sahip her ajandan yerel değişiklikleriyle birlikte siler. Geri alınamaz.",
+  "skill.local.deleteFailed": "Beceri silinemedi. Yeniden deneyin.",
   "skill.preview.label": "{name} için önizleme",
   "skill.preview.creator": "Oluşturan: {name}",
   "skill.preview.examplePrompt": "Bu beceriyi nasıl kullanacağımı göster.",

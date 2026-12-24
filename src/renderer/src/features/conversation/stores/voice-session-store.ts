@@ -9,17 +9,28 @@ type VoiceConversation =
   | ReturnType<typeof createGeminiLiveConversation>
   | ReturnType<typeof createVoiceConversation>;
 
-interface VoiceSession {
+export interface VoiceChat {
   readonly agentId: string;
+  readonly taskId: string | null;
+}
+
+interface VoiceSession {
+  readonly chat: VoiceChat;
   readonly kind: VoiceConversationKind;
   readonly conversation: VoiceConversation;
   readonly dispose: () => void;
 }
 
+function sameChat(first: VoiceChat | null | undefined, second: VoiceChat): boolean {
+  return first?.agentId === second.agentId && first.taskId === second.taskId;
+}
+
 export function createVoiceSessions() {
   const owner = getOwner();
   let session: VoiceSession | undefined;
-  const [activeAgentId, setActiveAgentId] = createSignal<string | null>(null);
+  const [activeChat, setActiveChat] = createSignal<VoiceChat | null>(null);
+  const [ownVoiceChat, setOwnVoiceChat] = createSignal<VoiceChat | null>(null);
+  let carriedMute = false;
 
   function end(ended: VoiceSession | undefined = session): void {
     if (!ended || ended !== session) return;
@@ -28,30 +39,48 @@ export function createVoiceSessions() {
   }
 
   return {
-    active(agentId: string): boolean {
-      return activeAgentId() === agentId;
+    active(chat: VoiceChat): boolean {
+      return sameChat(activeChat(), chat);
     },
-    start(agentId: string): void {
-      if (activeAgentId() === agentId) return;
-      if (session?.agentId !== agentId) end();
-      setActiveAgentId(agentId);
+    start(chat: VoiceChat): void {
+      if (sameChat(activeChat(), chat)) return;
+      if (!sameChat(session?.chat, chat)) end();
+      setOwnVoiceChat(null);
+      carriedMute = false;
+      setActiveChat(chat);
     },
-    stop(agentId: string): void {
-      if (activeAgentId() !== agentId) return;
-      setActiveAgentId(null);
-      if (session?.agentId === agentId) end();
+    stop(chat: VoiceChat): void {
+      if (!sameChat(activeChat(), chat)) return;
+      setOwnVoiceChat(null);
+      carriedMute = false;
+      setActiveChat(null);
+      if (sameChat(session?.chat, chat)) end();
     },
-    running(agentId: string): VoiceConversationKind | null {
-      return session?.agentId === agentId ? session.kind : null;
+    ownVoice(chat: VoiceChat): boolean {
+      return sameChat(ownVoiceChat(), chat);
     },
-    open(agentId: string, kind: VoiceConversationKind, create: () => VoiceConversation): VoiceConversation {
-      if (session?.agentId === agentId && session.kind === kind) return session.conversation;
+    switchToOwnVoice(chat: VoiceChat, muted: boolean): void {
+      if (!sameChat(activeChat(), chat)) return;
+      carriedMute = muted;
+      setOwnVoiceChat(chat);
+    },
+    running(chat: VoiceChat): VoiceConversationKind | null {
+      return session && sameChat(session.chat, chat) ? session.kind : null;
+    },
+    open(
+      chat: VoiceChat,
+      kind: VoiceConversationKind,
+      create: (startMuted: boolean) => VoiceConversation,
+    ): VoiceConversation {
+      if (session && sameChat(session.chat, chat) && session.kind === kind) return session.conversation;
       end();
+      const startMuted = carriedMute;
+      carriedMute = false;
       const next = runWithOwner(owner, () =>
         createRoot((dispose): VoiceSession => {
-          const opened: VoiceSession = { agentId, kind, conversation: create(), dispose };
+          const opened: VoiceSession = { chat, kind, conversation: create(startMuted), dispose };
           createEffect(
-            () => activeAgentId() === agentId,
+            () => sameChat(activeChat(), chat),
             (on) => {
               if (!on) queueMicrotask(() => end(opened));
             },
@@ -62,7 +91,7 @@ export function createVoiceSessions() {
       session = next;
       return next.conversation;
     },
-    activeAgentId,
+    activeChat,
     release(): void {
       end();
     },

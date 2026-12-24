@@ -29,7 +29,7 @@ export const messages = {
   "customProvider.error.modelsLimit": "אפשר להוסיף עד {max} מודלים.",
   "customProvider.error.modelIdRequired": "יש להזין מזהה מודל.",
   "customProvider.error.modelIdDuplicate": "הספק הזה כבר כולל את {id}.",
-  "customProvider.error.modelIdInvalid": "לא ניתן להשתמש במזהה המודל הזה. יש להסיר רווחים, מרכאות וסימני פיסוק אחרים.",
+  "customProvider.error.modelIdInvalid": "לא ניתן להשתמש במזהה המודל הזה. יש להסיר מרכאות וסימני פיסוק אחרים.",
   "customProvider.error.contextWindowInvalid": "יש להזין מספר שלם של אסימונים בין {min} ל-{max}.",
   "customProvider.error.maxOutputInvalid": "יש להזין מספר שלם של אסימונים בין {min} ל-{max}.",
   "customProvider.error.maxOutputNeedsWindow": "פלט מרבי דורש חלון הקשר.",
@@ -262,9 +262,25 @@ export const messages = {
   "customProvider.list.label": "נקודות קצה מותאמות אישית",
   "customProvider.list.apiKeySaved": "מפתח API נשמר",
   "customProvider.list.runsOn": "פועל על {name}",
+  "customProvider.list.tooManyModels":
+    "בנקודת קצה יכולים להיות עד {max} מודלים. יש לערוך את נקודת הקצה הזו ולהסיר את המודלים שאינם נחוצים.",
   "customProvider.list.editLabel": "עריכת {name}",
   "customProvider.list.deleteLabel": "מחיקת {name}",
   "customProvider.list.confirmTitle": "להסיר את {name}?",
   "customProvider.list.confirmDescription":
     "מפתח ה-API שלו יימחק, המודלים שלו ייעלמו מהבורר, וכל סוכן שמשתמש באחד מהם יחזור למודל ברירת מחדל.",
+  "customProvider.unreadable.unnamed": "נקודת קצה ללא שם",
+  "customProvider.unreadable.summary": "לא ניתן לקרוא: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot לא יכול לקרוא את נקודת הקצה השמורה הזו, ולכן סוכנים לא יכולים להשתמש במודלים שלה. יש להסיר אותה ואז להוסיף אותה שוב.",
+  "customProvider.unreadable.confirmDescription":
+    "הכתובת, המודלים ומפתח ה-API השמורים שלה יימחקו. אי אפשר לבטל את הפעולה.",
+  "customProvider.unreadableList.title": "לא ניתן לקרוא את נקודות הקצה השמורות",
+  "customProvider.unreadableList.description":
+    "OpenBot לא יכול לקרוא את הקובץ עם נקודות הקצה השמורות, ולכן סוכנים לא יכולים להשתמש במודלים שלהן. יש להתחיל רשימה חדשה ואז להוסיף שוב את נקודות הקצה. OpenBot שומר את הקובץ הישן.",
+  "customProvider.unreadableList.start": "התחלת רשימה חדשה",
+  "customProvider.unreadableList.confirmTitle": "להתחיל רשימה חדשה?",
+  "customProvider.unreadableList.confirmDescription":
+    "הרשימה החדשה ריקה, ולכן צריך להוסיף שוב את נקודות הקצה ואת מפתחות ה-API שלהן. OpenBot שומר את הקובץ הישן.",
+  "customProvider.unreadableList.failed": "לא ניתן היה להתחיל רשימה חדשה.",
 } as const satisfies PartialTranslation<typeof source>;

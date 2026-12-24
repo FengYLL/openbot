@@ -2,10 +2,16 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { createServer as createNetServer } from "node:net";
+import { connect as connectNet, createServer as createNetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { RemoteAuthEvent } from "@openbot/contracts/signal-protocol/auth-events";
+import {
+  type DiscordApiRequest,
+  decodeDiscordChannels,
+  decodeDiscordMessageId,
+} from "@openbot/contracts/signal-protocol/discord-api";
+import { DISCORD_API_PATH, DISCORD_ROUTE_AUDIENCE } from "@openbot/contracts/signal-protocol/discord-route";
 import {
   REMOTE_TICKET_AUDIENCE,
   REMOTE_TICKET_PROTOCOL_VERSION,
@@ -19,8 +25,12 @@ import {
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { createOpenBotLogger } from "@openbot/logging";
+import { Effect } from "effect";
 import { exportJWK, type JWTPayload, SignJWT } from "jose";
 import { WebSocketServer } from "ws";
+import { DiscordApiError } from "../src/backend/messaging/messaging-types";
+import { RemoteWorkflowError } from "../src/main/remote-service-effects";
+import { SignalIngress } from "../src/main/signal-ingress";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build/signal-handoff");
@@ -180,6 +190,8 @@ function startControlPlane(port: number): Promise<Server> {
     }
     if (path === "/v2/remote/webhook-route/validate")
       return answer(200, { routes: payload.routes.map((route: { id: string }) => route.id) });
+    if (path === "/v2/remote/discord-route/validate")
+      return answer(200, { guilds: payload.guilds.map((guild: { id: string }) => guild.id) });
     if (path === "/v2/remote/discord-route/reconcile") return answer(200, {});
     if (path === "/v2/remote/auth-events") {
       if (!authEventsAvailable) return answer(404);
@@ -207,6 +219,29 @@ interface GatewayConnection {
 const gatewayConnections: GatewayConnection[] = [];
 let gatewayOpen = 0;
 let gatewayMaximumOpen = 0;
+let discordPosts = 0;
+const DISCORD_CHANNEL_SUFFIX = "77";
+const READER_GUILD_ID = "100000000000001";
+const WRITER_GUILD_ID = "100000000000002";
+
+function discordRestAnswer(method: string, path: string): string | null {
+  const guildId = /^\/guilds\/(\d+)\//u.exec(path)?.[1];
+  if (guildId && path.endsWith("/roles")) return JSON.stringify([{ id: guildId, permissions: String(1n << 3n) }]);
+  if (guildId && path.includes("/members/")) return JSON.stringify({ roles: [] });
+  if (guildId && path.endsWith("/channels"))
+    return JSON.stringify([{ id: `${guildId}${DISCORD_CHANNEL_SUFFIX}`, type: 0, name: "general" }]);
+  if (guildId && path.endsWith("/threads/active")) return JSON.stringify({ threads: [], members: [] });
+  const channelId = /^\/channels\/(\d+)/u.exec(path)?.[1];
+  if (!channelId) return null;
+  if (method === "GET")
+    return JSON.stringify({
+      id: channelId,
+      guild_id: channelId.slice(0, -DISCORD_CHANNEL_SUFFIX.length),
+      name: "general",
+    });
+  discordPosts += 1;
+  return JSON.stringify({ id: String(discordPosts) });
+}
 
 function startDiscord(port: number): Promise<Server> {
   const server = createServer((request, response) => {
@@ -221,8 +256,9 @@ function startDiscord(port: number): Promise<Server> {
       );
       return;
     }
-    response.writeHead(404, { "Content-Type": "application/json" });
-    response.end("{}");
+    const found = discordRestAnswer(request.method ?? "GET", (request.url ?? "").replace("/api/v10", ""));
+    response.writeHead(found ? 200 : 404, { "Content-Type": "application/json" });
+    response.end(found ?? "{}");
   });
   const gateway = new WebSocketServer({ server });
   gateway.on("connection", (socket) => {
@@ -248,7 +284,7 @@ function startDiscord(port: number): Promise<Server> {
           session_id: DISCORD_SESSION_ID,
           resume_gateway_url: `ws://127.0.0.1:${port}`,
           user: { id: "900000000000000001", username: "openbot", discriminator: "0", avatar: null },
-          guilds: [],
+          guilds: [READER_GUILD_ID, WRITER_GUILD_ID].map((id) => ({ id, unavailable: true })),
           application: { id: DISCORD_APPLICATION_ID, flags: 0 },
           shard: [0, 1],
         });
@@ -384,6 +420,14 @@ interface ReportCounts {
     drainMilliseconds: number | null;
   };
   hungOldDrainDiscord?: { maximumOpen: number; openAtEnd: number };
+  refusedDiscordSession?: {
+    parallelReads: string[];
+    socketsOpenedByReads: number;
+    refusedPost: string;
+    postsAfterRefusal: number;
+    nextPost: string;
+    postsAtEnd: number;
+  };
   slowPeerDrain?: { stoppedMilliseconds: number; closedWhilePaused: number; pausedMilliseconds: number | null };
   snapshotWrites?: StateSize & {
     snapshotBytes: number;
@@ -770,6 +814,93 @@ function startSlowJoinProxy(port: number, targetPort: number, onJoinAnswered: ()
     });
   });
   return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+async function startCuttableLink(targetPort: number) {
+  const sockets = new Set<Socket>();
+  const track = (socket: Socket) => {
+    sockets.add(socket);
+    socket.on("error", () => undefined);
+    socket.on("close", () => sockets.delete(socket));
+  };
+  const server = createNetServer((incoming) => {
+    const outgoing = connectNet(targetPort, "127.0.0.1");
+    track(incoming);
+    track(outgoing);
+    incoming.on("close", () => outgoing.destroy());
+    outgoing.on("close", () => incoming.destroy());
+    incoming.pipe(outgoing).pipe(incoming);
+  });
+  return {
+    listen: (port: number) => new Promise<void>((listening) => server.listen(port, "127.0.0.1", listening)),
+    cut: () => {
+      server.close();
+      for (const socket of sockets) socket.destroy();
+    },
+  };
+}
+
+function discordDesktop(hostId: string, guildId: string) {
+  let socketsOpened = 0;
+  let online = false;
+  const unused = () => Effect.fail(new RemoteWorkflowError({ cause: new Error("Not used.") }));
+  const ingress = new SignalIngress({
+    hostId: () => hostId,
+    signedIn: () => true,
+    issueTicket: () =>
+      Effect.promise(async () => {
+        socketsOpened += 1;
+        return { ticket: await ticket(hostId, "host", `session-${randomUUID()}`), signalUrl };
+      }),
+    issueDiscordRoute: () =>
+      Effect.promise(() => sign({ hid: hostId, guilds: [{ id: guildId, linkedAt: 1_000 }] }, DISCORD_ROUTE_AUDIENCE)),
+    issueSlackRoute: unused,
+    issueWebhookRoute: unused,
+    issueGitHubRoute: unused,
+  });
+  ingress.onState((state) => {
+    online = state === "online";
+  });
+  ingress.acquire("discord");
+  const call = <A>(request: DiscordApiRequest, decode: (value: unknown) => A, describe: (value: A) => string) =>
+    Effect.runPromise(
+      ingress.discord(request, decode).pipe(
+        Effect.match({
+          onSuccess: describe,
+          onFailure: ({ cause }) => (cause instanceof DiscordApiError ? cause.code : String(cause)),
+        }),
+      ),
+    );
+  return {
+    online: () => online,
+    socketsOpened: () => socketsOpened,
+    readChannels: () =>
+      call({ op: "listChannels", guildId }, decodeDiscordChannels, ({ channels }) =>
+        channels.map(({ name }) => name).join(","),
+      ),
+    post: () =>
+      call(
+        {
+          op: "createMessage",
+          guildId,
+          channelId: `${guildId}${DISCORD_CHANNEL_SUFFIX}`,
+          content: "Hello",
+          replyTo: null,
+          buttons: [],
+        },
+        decodeDiscordMessageId,
+        () => "posted",
+      ),
+    dispose: () => Effect.runPromise(ingress.dispose()),
+  };
+}
+
+function unknownSessionCallStatus() {
+  return fetch(`http://127.0.0.1:${signalPort}${DISCORD_API_PATH}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${randomBytes(32).toString("base64url")}`, "content-type": "application/json" },
+    body: JSON.stringify({ op: "listChannels", guildId: "1" }),
+  }).then((response) => response.status);
 }
 
 function startOlderNewPeer(port: number, answering: () => boolean, onPing: (answered: boolean) => void) {
@@ -1248,6 +1379,73 @@ try {
     expect(gatewayOpen === 1, `open gateways at the end: ${gatewayOpen}`);
     expect(said(next, "takes the Discord gateway"), "M did not log that it takes the Discord gateway.");
     return `L stopped for ${HUNG_PEER_WAIT_MS / 1_000} s or less during a ${SLOW_DRAIN_INGRESS} s ingress drain; M waited until L stopped its gateway; at most ${gatewayMaximumOpen} gateway open`;
+  });
+
+  phase = "refused-discord-session";
+  await check("A desktop on an unlinked draining process gets a new Discord session", async () => {
+    const slowDrain = { REMOTE_DRAIN_INGRESS_PER_SECOND: "1", REMOTE_MAX_CONNECTIONS_PER_IP: "256" };
+    await stopRunningSlots();
+    authEventsAvailable = true;
+    const [oldToNewPort, newToOldPort] = await Promise.all([freePort(), freePort()]);
+    const oldToNew = await startCuttableLink(healthB);
+    const newToOld = await startCuttableLink(healthA);
+    const old = startSignal("R", healthA, oldToNewPort, slowDrain);
+    await waitReady(old);
+    const caseIngress: Member[] = [];
+    for (let index = 0; index < SLOW_DRAIN_INGRESS; index += 1) {
+      const member = await newMember("ingress", `host-refused-session-${index}`, `refused-session-ingress-${index}`);
+      await admit(member, member.firstTicket);
+      caseIngress.push(member);
+    }
+    const reader = discordDesktop("host-discord-reader", READER_GUILD_ID);
+    const writer = discordDesktop("host-discord-writer", WRITER_GUILD_ID);
+    try {
+      await waitFor(() => reader.online() && writer.online(), "both desktops online on R");
+      const firstRead = await reader.readChannels();
+      expect(firstRead === "general", `The first read on R: ${firstRead}`);
+      await Promise.all([oldToNew.listen(oldToNewPort), newToOld.listen(newToOldPort)]);
+      const next = startSignal("S", healthB, newToOldPort, slowDrain);
+      await waitReady(next);
+      expect(said(next, "joined the running process"), "S did not join R.");
+      const drainAnswer = await handoffRequest(healthA, "/handoff/drain");
+      expect(drainAnswer.status === 202, `drain: ${drainAnswer.status}`);
+      oldToNew.cut();
+      newToOld.cut();
+      await waitFor(() => said(old, "peer is gone") && said(next, "peer is gone"), "R and S unlink");
+      let refusedStatus = 0;
+      const refusedBy = Date.now() + WAIT_MS;
+      while (refusedStatus !== 401 && Date.now() < refusedBy) refusedStatus = await unknownSessionCallStatus();
+      expect(refusedStatus === 401, `S answers an unknown Discord session with ${refusedStatus}.`);
+      expect(reader.socketsOpened() === 1 && writer.socketsOpened() === 1, "A desktop left R before its first call.");
+      const postsBefore = discordPosts;
+      const parallelReads = await Promise.all([reader.readChannels(), reader.readChannels(), reader.readChannels()]);
+      const refusedPost = await writer.post();
+      const postsAfterRefusal = discordPosts - postsBefore;
+      const nextPost = await writer.post();
+      const result = {
+        parallelReads,
+        socketsOpenedByReads: reader.socketsOpened() - 1,
+        refusedPost,
+        postsAfterRefusal,
+        nextPost,
+        postsAtEnd: discordPosts - postsBefore,
+      };
+      counts.refusedDiscordSession = result;
+      const evidence = JSON.stringify(result);
+      expect(
+        parallelReads.every((read) => read === "general"),
+        `A read failed: ${evidence}`,
+      );
+      expect(result.socketsOpenedByReads === 1, `The reads did not share one new socket: ${evidence}`);
+      expect(refusedPost === "unauthorized" && postsAfterRefusal === 0, `A refused post was sent again: ${evidence}`);
+      expect(nextPost === "posted" && result.postsAtEnd === 1, `The next post did not work: ${evidence}`);
+      return evidence;
+    } finally {
+      oldToNew.cut();
+      newToOld.cut();
+      await Promise.all([reader.dispose(), writer.dispose()]);
+      for (const member of caseIngress) member.peer?.socket.close();
+    }
   });
 
   phase = "slow-peer-drain";

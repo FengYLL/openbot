@@ -9,8 +9,7 @@ export const messages = {
   "mcp.connect.getKey": "Sleutel ophalen",
   "mcp.connect.useKey": "Liever een API-sleutel",
   "mcp.connect.useSignIn": "Liever inloggen",
-  "mcp.connect.keyDescription":
-    "Plak een inloggegeven van je {name}-account. OpenBot verbindt ermee en bewaart het op {host}.",
+  "mcp.connect.keyDescription": "Plak het inloggegeven voor {name}. OpenBot verbindt ermee en bewaart het op {host}.",
   "mcp.connect.thisComputer": "deze computer",
   "mcp.connect.noCredentialDescription":
     "{name} vraagt geen inloggegevens. OpenBot verbindt één keer om te zien welke tools het biedt.",
@@ -49,7 +48,7 @@ export const messages = {
   "mcp.status.didNotStart": "Niet gestart",
   "mcp.status.unreachable": "Onbereikbaar",
   "mcp.server.providerLimitNote":
-    "Alleen Claude en Codex: een server met een werkmap wordt niet aan de andere aanbieders gegeven.",
+    "Sommige aanbieders krijgen deze server niet, omdat ze hem niet in een werkmap kunnen starten.",
   "mcp.server.runtimeDownloading":
     "De runtime waarmee een STDIO-server start, wordt gedownload. Zo’n server start mogelijk pas als dit klaar is.",
   "mcp.server.runtimeDownloadingProgress":
@@ -87,7 +86,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "Doorgegeven variabele {position} verwijderen",
   "mcp.panel.workingDirectory": "Werkmap",
   "mcp.panel.workingDirectoryDescription":
-    "Claude- en Codex-agents en de verbindingstest starten de server hier. Laat dit leeg om deze server aan elke aanbieder te geven: de andere aanbieders kunnen geen map instellen, dus die slaan een server met een map over.",
+    "Agents en de verbindingstest starten de server hier. Laat dit leeg om deze server aan elke aanbieder te geven: sommige aanbieders kunnen geen map instellen, dus die slaan een server met een map over.",
   "mcp.panel.endpointTitle": "Endpoint",
   "mcp.panel.endpointDescription": "Elke aanbieder kan een HTTP-MCP-server gebruiken.",
   "mcp.panel.serverUrl": "Server-URL",
@@ -105,10 +104,19 @@ export const messages = {
   "mcp.panel.notTested": "Nog niet getest.",
   "mcp.panel.signIn": "Inloggen",
   "mcp.panel.signOut": "Uitloggen",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot is al ingelogd bij {name}. Kies “Uitloggen” en daarna “Inloggen” om opnieuw in te loggen.",
   "mcp.panel.cancelSignIn": "Inloggen annuleren",
   "mcp.panel.useAddress": "Dit adres gebruiken",
   "mcp.panel.signInTo": "Inloggen bij {name}",
   "mcp.panel.noSignInNeeded": "{name} heeft geen inlog nodig. Het werkt al.",
+  "mcp.panel.signInAppNeeded":
+    "De inlogserver kan OpenBot niet als app registreren. Voeg een inlog-app toe in het onderdeel Inlog-app om in te loggen.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "De server antwoordt en heeft {count} tool. De inlogserver kan OpenBot niet als app registreren. Voeg een inlog-app toe in het onderdeel Inlog-app om in te loggen.",
+    other:
+      "De server antwoordt en heeft {count} tools. De inlogserver kan OpenBot niet als app registreren. Voeg een inlog-app toe in het onderdeel Inlog-app om in te loggen.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuut.",
     other: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuten.",
@@ -117,6 +125,7 @@ export const messages = {
     one: "De inlogpagina wordt geopend op {host}. OpenBot stopt met wachten na {count} minuut.",
     other: "De inlogpagina wordt geopend op {host}. OpenBot stopt met wachten na {count} minuten.",
   },
+  "mcp.panel.addSignInApp": "Inlog-app toevoegen",
   "mcp.panel.appTitle": "Inlog-app",
   "mcp.panel.appDescription":
     "Gebruik een OAuth-app die je hebt geregistreerd bij de aanbieder van de server. OpenBot gebruikt die als de server OpenBot niet zelf kan registreren. Laat leeg om OpenBot zelf te laten registreren.",
@@ -157,4 +166,23 @@ export const messages = {
   "mcp.signIn.relaySend": "Versturen",
   "mcp.panel.callbackUrlRelayed":
     "De inlogpagina opent in je browser, en OpenBot op je computer stuurt de login naar {host}. Voeg precies deze URL toe aan de toegestane redirect-URL’s van de app.",
+  "mcp.installLink.title": "MCP-server toevoegen via een link",
+  "mcp.installLink.refusedTitle": "OpenBot kan deze MCP-link niet gebruiken",
+  "mcp.installLink.description":
+    "Een app buiten OpenBot stuurde deze link. OpenBot vult het formulier in. Er wordt niets opgeslagen tot je de waarden controleert en Opslaan kiest.",
+  "mcp.installLink.noServer":
+    "Je kunt geen MCP-servers toevoegen op je OpenBot-servers. Vraag een beheerder van de server om toegang.",
+  "mcp.installLink.server": "Server om aan toe te voegen",
+  "mcp.installLink.noticeTitle": "Deze waarden komen uit een link",
+  "mcp.installLink.notice":
+    "Een app buiten OpenBot stuurde deze naam en dit adres. Controleer ze voordat je opslaat. Voeg alleen servers toe die je vertrouwt.",
+  "mcp.installLink.refused.config": "De link is beschadigd of onvolledig.",
+  "mcp.installLink.refused.name": "De naam in de link ontbreekt, is te lang of wordt al door OpenBot gebruikt.",
+  "mcp.installLink.refused.stdio":
+    "De link vraagt OpenBot een opdracht uit te voeren. OpenBot voegt via een link alleen HTTP-MCP-servers toe.",
+  "mcp.installLink.refused.transport":
+    "De server gebruikt SSE. OpenBot maakt alleen verbinding met Streamable HTTP-MCP-servers.",
+  "mcp.installLink.refused.credentials":
+    "De link bevat headers of omgevingsvariabelen. OpenBot neemt geen sleutels uit een link over. De server moet inloggen gebruiken.",
+  "mcp.installLink.refused.url": "Het serveradres in de link is geen geldig http- of https-adres.",
 } as const satisfies PartialTranslation<typeof source>;

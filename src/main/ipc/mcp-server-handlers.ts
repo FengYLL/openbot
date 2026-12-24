@@ -38,7 +38,7 @@ import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "../../backend/mcp-probe";
 import { type McpToolRuntimes, needsManagedRuntime } from "../../backend/mcp-provider-shapes";
-import { type McpAccessControl, mcpAccessSnapshot } from "../mcp-access-store";
+import { type McpAccessControl, mcpAccessIds, mcpAccessSnapshot } from "../mcp-access-store";
 import { manageOpenBotMcp } from "../mcp-management";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
 import type { ResponseDecoder } from "../remote-host-decoding";
@@ -93,12 +93,14 @@ export interface McpToolRuntimePreparation {
   startToolRuntimes: () => void;
   ensureToolRuntimesReady: OmitThisParameter<ProviderRuntimeManager["ensureToolRuntimesReady"]>;
   toolRuntimes: () => McpToolRuntimes;
+  loadCatalogApp?: (config: McpServerConfig) => Effect.Effect<void>;
 }
 
 export const prepareToolRuntimeForTest = Effect.fn("Mcp.prepareToolRuntimeForTest")(function* (
   config: McpServerConfig,
   preparation: McpToolRuntimePreparation,
 ) {
+  if (preparation.loadCatalogApp) yield* preparation.loadCatalogApp(config);
   if (yield* needsManagedRuntime(config, preparation.toolRuntimes())) {
     yield* preparation.ensureToolRuntimesReady().pipe(
       Effect.timeout(TOOL_RUNTIME_TEST_WAIT_MS),
@@ -152,13 +154,7 @@ export function mcpServerIpcHandlers({
   }
 
   function localAccess(): McpAccessSnapshot {
-    return mcpAccessSnapshot(
-      mcpAccess,
-      service.listMcpServers().map((server) => server.id),
-      LOCAL_OWNER,
-      [],
-      () => true,
-    );
+    return mcpAccessSnapshot(mcpAccess, mcpAccessIds(service.listMcpServers(), true), LOCAL_OWNER, [], () => true);
   }
 
   function requireRemoteSignIn(serverId: string): void {
@@ -270,7 +266,7 @@ export function mcpServerIpcHandlers({
       }),
       setMcpAccess: scopedHandler(parseSetMcpAccessInput, {
         local: async (parsed) => {
-          const existing = new Set(service.listMcpServers().map((server) => server.id));
+          const existing = new Set(mcpAccessIds(service.listMcpServers(), true));
           if (!existing.has(parsed.mcpServerId)) throw new Error("Invalid MCP access change.");
           const saved = await Effect.runPromise(Effect.result(mcpAccess.set(parsed, existing)));
           if (Result.isFailure(saved)) {

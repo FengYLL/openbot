@@ -55,7 +55,7 @@ export const messages = {
   "settings.iconAnimations.description":
     "Pictogrammen springen op als je de aanwijzer over een bedieningselement beweegt.",
   "settings.startupAnimation.title": "Startanimatie",
-  "settings.startupAnimation.description": "Toon de agentanimatie terwijl OpenBot opent.",
+  "settings.startupAnimation.description": "Toon een animatie terwijl OpenBot opent.",
   "settings.logoColor.title": "Logokleur",
   "settings.logoColor.description": "Te zien in het Dock, de taakbalk en het Dynamic Island.",
   "settings.logoColor.buildNote": "Deze build houdt een eigen logokleur. De keuze geldt voor de release-app.",
@@ -160,6 +160,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Gebruik",
   "settings.externalLinks.fallback.title": "Kan {name} niet openen",
   "settings.externalLinks.fallback.description": "De link is in de standaardbrowser geopend.",
+  "settings.linkSource.title": "Sites laten weten dat je van OpenBot komt",
+  "settings.linkSource.description": "Voegt utm_source=openbot toe aan weblinks die je vanuit een chat opent.",
   "settings.sendShortcut.title": "Sneltoets voor verzenden",
   "settings.sendShortcut.description": "Kies de toetsen die een bericht verzenden op dit apparaat en in deze browser.",
   "settings.chatOrder.description":
@@ -195,6 +197,39 @@ export const messages = {
   "settings.agentDefaults.setAllLabel": "Stel {setting} in voor alle agents",
   "settings.agentDefaults.agentLabel": "{setting} voor {agent}",
   "settings.agentDefaults.loadFailed": "De agents konden niet worden gelezen.",
+  "settings.agentModels.section": "Modellen",
+  "settings.agentModels.title": "Model en inspanning",
+  "settings.agentModels.inUse": { one: "{count} model in gebruik", other: "{count} modellen in gebruik" },
+  "settings.agentModels.agentLabel": "Model voor {name}",
+  "settings.agentModels.changeAll": "Alles wijzigen",
+  "settings.agentModels.changeAllLabel": "Het model van meerdere agents wijzigen",
+  "settings.agentModels.shown": { one: "{count} agent getoond", other: "{count} agents getoond" },
+  "settings.agentModels.onModel": "Agents op {model}",
+  "settings.agentModels.changeOnModel": "Agents op {model} wijzigen",
+  "settings.agentModels.change": { one: "{count} agent wijzigen", other: "{count} agents wijzigen" },
+  "settings.agentModels.newModel": "Nieuw model",
+  "settings.agentModels.keepEffort": "Huidig behouden",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} agent krijgt {effort}, omdat {model} het huidige denkniveau niet heeft.",
+    other: "{count} agents krijgen {effort}, omdat {model} hun huidige denkniveau niet heeft.",
+  },
+  "settings.agentModels.alreadyUse": {
+    one: "{count} agent gebruikt het al.",
+    other: "{count} agents gebruiken het al.",
+  },
+  "settings.agentModels.cannotUse": {
+    one: "{count} agent werkt alleen in zijn eigen map en kan het niet gebruiken.",
+    other: "{count} agents werken alleen in hun eigen map en kunnen het niet gebruiken.",
+  },
+  "settings.agentModels.changed": {
+    one: "{count} agent gewijzigd naar {model}",
+    other: "{count} agents gewijzigd naar {model}",
+  },
+  "settings.agentModels.changeFailed": {
+    one: "{count} agent kon niet worden gewijzigd.",
+    other: "{count} agents konden niet worden gewijzigd.",
+  },
+  "settings.agentModels.loadFailed": "De modellen konden niet worden gelezen.",
   "settings.commitCoAuthor.sectionTitle": "Git-commits",
   "settings.commitCoAuthor.title": "OpenBot vermelden in commits",
   "settings.commitCoAuthor.description":
@@ -369,10 +404,13 @@ export const messages = {
   "settings.notch.xwayland.title": "Herstart nodig",
   "settings.notch.xwayland.description":
     "Onder Wayland moet OpenBot XWayland gebruiken om het Dynamic Island boven andere apps te tonen. Tot dan is het eiland niet te zien.",
+  "settings.notch.xwayland.unsupportedTitle": "Niet zichtbaar op deze desktop",
   "settings.notch.xwayland.unsupported": "Op deze Wayland-desktop kan het Dynamic Island niet boven andere apps staan.",
   "settings.notch.xwayland.restart": "Herstarten",
   "settings.notch.idle.title": "Toon inactief eiland",
   "settings.notch.idle.description": "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is.",
+  "settings.notch.idle.descriptionNotch":
+    "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is. Op een scherm met een notch beweeg je de aanwijzer naar de notch om ze te zien.",
   "settings.notch.displays.title": "Toon op extra schermen",
   "settings.notch.displays.description": "Toon het Dynamic Island op aangesloten externe schermen.",
   "settings.notch.haptics.title": "Haptische feedback",
@@ -877,7 +915,7 @@ export const messages = {
   "settings.voice.language.automatic": "Automatisch",
   "settings.voice.pause.title": "Pauze voor verzenden",
   "settings.voice.pause.description":
-    "In een spraakgesprek verstuurt OpenBot je woorden als je zo lang niet spreekt. Kies een langere pauze als je langzaam spreekt of stopt om na te denken. Codex live spraak vindt het einde zelf.",
+    "In een spraakgesprek verstuurt OpenBot je woorden als je zo lang niet spreekt. Kies een langere pauze als je langzaam spreekt of stopt om na te denken. Codex en Gemini live spraak vinden het einde zelf.",
   "settings.voice.pause.seconds": "{seconds} s",
   "settings.voice.pause.custom": "Aangepast",
   "settings.voice.pause.range": "Voer een waarde van {min} tot {max} seconden in.",
@@ -930,8 +968,20 @@ export const messages = {
   "settings.voice.talkKey.recording": "Druk de toetsen in",
   "settings.voice.talkKey.refused": "Voeg een extra toets toe",
   "settings.voice.talkKey.reset": "Opnieuw instellen",
+  "settings.voice.talkKey.typesNote":
+    "Deze toets typt tekst. Hij start het praten niet terwijl de cursor in een tekstvak staat. Voeg een extra toets toe, zoals Ctrl, of stel hem opnieuw in.",
+  "settings.voice.talkKey.pressesNote":
+    "Deze toets typt tekst en drukt op knoppen. Hij start het praten niet terwijl de cursor in een tekstvak of op een knop staat. Voeg een extra toets toe, zoals Ctrl, of stel hem opnieuw in.",
   "settings.tab.keyboard.title": "Toetsenbord",
   "settings.tab.keyboard.description": "Wijzig de sneltoetsen op dit apparaat.",
+  "settings.tab.readAloud.title": "Voorlezen",
+  "settings.tab.readAloud.description": "Luister naar tekst die je selecteert in een app op deze computer.",
+  "settings.readAloud.voice.title": "Voorleesstem",
+  "settings.readAloud.cloudNotice":
+    "OpenBot stuurt de tekst waarnaar je luistert naar {provider}. Herkende wachtwoorden en API-sleutels worden eerst verwijderd.",
+  "settings.readAloud.checkKey": "Controleer de API-sleutel van {provider} in Instellingen > Voorlezen.",
+  "settings.readAloud.keepLoaded.title": "Model geladen houden",
+  "settings.readAloud.keepLoaded.description": "Het voorlezen begint sneller, maar OpenBot gebruikt meer geheugen.",
   "settings.shortcuts.section": "Sneltoetsen",
   "settings.shortcuts.fixed.section": "Vaste sneltoetsen",
   "settings.shortcuts.command.readSelection": "Geselecteerde tekst voorlezen",
@@ -975,6 +1025,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automatisch",
   "settings.voice.live.accountDescription":
     "Het ChatGPT-account dat live spraak gebruikt. Kies een account waarvan het abonnement spraak bevat.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Automatisch",
+  "settings.voice.live.modelDescription":
+    "Geldt voor je volgende spraakgesprek. Automatisch behoudt het standaardmodel. Een server met een oudere OpenBot-versie gebruikt ook het standaardmodel.",
   "settings.voice.recognition.title": "Spraakherkenning",
   "settings.voice.recognition.changeLabel": "Spraakherkenningsmodel wijzigen",
   "settings.voice.replyVoice.title": "Antwoordstem",
@@ -1022,7 +1076,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.languages.title": "Voorkeurstalen",
-  "settings.voice.languages.description": "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld.",
+  "settings.voice.languages.description":
+    "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld. Codex live spraak verwacht ook deze talen.",
   "settings.voice.languages.edit": "Voorkeurstalen bewerken",
   "settings.voice.languages.dialogDescription": "OpenBot stelt de spraakmodellen voor die deze talen het best kennen.",
   "settings.voice.languages.search": "Talen zoeken",
@@ -1064,6 +1119,7 @@ export const messages = {
     "De berichten van de kanalen waarin de geëxporteerde agents zitten, met hun bestanden en de rungeschiedenis van de kanaalroutines.",
   "settings.transfer.part.files": "Werkruimtebestanden",
   "settings.transfer.part.filesDescription": "Bestanden die je agents hebben gemaakt, en de map Shared.",
+  "settings.transfer.part.filesSize": "{size} aan bestanden die je agents hebben gemaakt, plus de map Shared.",
   "settings.transfer.part.preferences": "Servervoorkeuren",
   "settings.transfer.part.preferencesDescription":
     "Naam, logo, tijdzone, persoonlijkheid, standaarden voor agents, modelkeuzes, instellingen voor herinneringen en vaardigheden, en de meldingsniveaus en vastgezette items van elke persoon.",
@@ -1074,6 +1130,7 @@ export const messages = {
   "settings.transfer.export.agentsLabel": "Agents om te exporteren",
   "settings.transfer.export.save": "Exportbestand opslaan…",
   "settings.transfer.export.saving": "Exporteren…",
+  "settings.transfer.export.preparing": "De server maakt het bestand klaar…",
   "settings.transfer.export.failed": "De export is niet voltooid",
   "settings.transfer.export.saved": "Export opgeslagen",
   "settings.transfer.export.step1": "Kopieer het bestand naar de computer van de nieuwe server",
@@ -1095,6 +1152,9 @@ export const messages = {
   "settings.transfer.upload.etaSoon": "Minder dan een minuut over",
   "settings.transfer.upload.etaMinutes": "Nog ongeveer {minutes} min",
   "settings.transfer.upload.etaHours": "Nog ongeveer {hours} u {minutes} min",
+  "settings.transfer.download.label": "Download van de server",
+  "settings.transfer.download.receiving": "Bestand downloaden…",
+  "settings.transfer.download.received": "{sent} van {total} gedownload",
   "settings.transfer.import.openFailed": "Het bestand kon niet worden geopend",
   "settings.transfer.import.contains": "Dit bestand bevat",
   "settings.transfer.import.source": "OpenBot {version} · geëxporteerd op {date}",
@@ -1141,6 +1201,12 @@ export const messages = {
     "{server} heeft al agents met deze namen: {names}. De kopie voegt voor elk een tweede agent toe. Elke kopie is een aparte agent met eigen chats, bestanden en herinneringen.",
   "settings.transfer.copy.duplicatesConfirm": "Dubbele kopiëren",
   "settings.transfer.copy.copying": "Kopiëren…",
+  "settings.transfer.copy.preparing": "Agents voorbereiden op {server}…",
+  "settings.transfer.copy.downloading": "Agents ontvangen van {server}…",
+  "settings.transfer.copy.uploading": "Agents verzenden naar {server}…",
+  "settings.transfer.copy.installing": "Agents toevoegen aan {server}…",
+  "settings.transfer.copy.stalled":
+    "Al 30 seconden komen er geen gegevens. OpenBot probeert het opnieuw. Als de server niet antwoordt, stopt de kopie met een fout.",
   "settings.transfer.copy.done": {
     one: "{count} agent gekopieerd naar {server}.",
     other: "{count} agents gekopieerd naar {server}.",

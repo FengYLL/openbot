@@ -141,20 +141,16 @@ export function sideThreadToOpen(
   );
 }
 
-export function createNewestThreadLoading(input: {
+export function createMissingThreadListLoading(input: {
   tasks: () => AgentTasks | undefined;
-  agents: () => readonly AgentThread[];
+  agentIds: () => readonly string[];
 }): void {
   const requested = new Set<string>();
   createEffect(
     () => {
       const tasks = input.tasks();
       if (!tasks?.available()) return;
-      const ids = input
-        .agents()
-        .filter((agent) => opensNewestThread(agent) && !tasks.snapshot(agent.id))
-        .map((agent) => agent.id);
-      return { tasks, ids };
+      return { tasks, ids: input.agentIds().filter((agentId) => !tasks.snapshot(agentId)) };
     },
     (pending) => {
       if (!pending) return;
@@ -166,6 +162,20 @@ export function createNewestThreadLoading(input: {
       }
     },
   );
+}
+
+export function createNewestThreadLoading(input: {
+  tasks: () => AgentTasks | undefined;
+  agents: () => readonly AgentThread[];
+}): void {
+  createMissingThreadListLoading({
+    tasks: input.tasks,
+    agentIds: () =>
+      input
+        .agents()
+        .filter(opensNewestThread)
+        .map((agent) => agent.id),
+  });
 }
 
 export function createSideThreadWaitLoading(input: {

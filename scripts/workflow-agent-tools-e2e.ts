@@ -3,9 +3,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { Effect } from "effect";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { Effect, JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
 import { z } from "zod";
-import { deferredCallArgumentsError, discoverTools, resolveDeferredTool } from "../src/backend/agent/tool-catalog";
+import {
+  deferredCallArgumentsError,
+  discoverTools,
+  resolveDeferredTool,
+  visibleDynamicTools,
+} from "../src/backend/agent/tool-catalog";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import type { DynamicToolCallParams } from "../src/backend/protocol";
@@ -22,6 +28,16 @@ const AGENTS = new Set(["agent-research"]);
 const TITLE_ANSWER = "A red bicycle at dawn";
 const CALLER = "agent-builder";
 const REQUESTER_TIMEZONE = "Europe/Warsaw";
+
+function strictClientRefusal(provider: "acp" | "opencode" | "kimi", input: unknown): string | null {
+  const tools = visibleDynamicTools(provider).find((namespace) => namespace.name === "openbot")?.tools ?? [];
+  const inputSchema = tools.find((tool) => tool.name === "tool_call")?.inputSchema;
+  assert.ok(inputSchema, `${provider} has no tool_call`);
+  const document = JsonSchema.fromSchemaDraft07(inputSchema);
+  const codec = Schema.make<Schema.Codec<unknown>>(SchemaRepresentation.fromJsonSchemaDocument(document).ast);
+  const decoded = Schema.decodeUnknownResult(codec)(input, { errors: "all" });
+  return Result.isSuccess(decoded) ? null : String(decoded.failure);
+}
 
 const created = z.object({ workflowId: z.string(), ids: z.record(z.string(), z.string()) });
 const workflowRead = z.object({
@@ -255,6 +271,10 @@ try {
     mcpName?.tool === "list_workflows" && JSON.stringify(mcpName.arguments) === "{}",
     mcpName,
   );
+  for (const provider of ["acp", "opencode", "kimi"] as const) {
+    const refusal = strictClientRefusal(provider, { name: "openbot.read_agent" });
+    check(`a strict ${provider} client accepts a tool_call with only a name`, refusal === null, refusal);
+  }
   const bareName = params("tool_call", { name: "list_workflows", arguments: {} });
   const bareError = resolveDeferredTool(bareName, "acp") ? null : deferredCallArgumentsError(bareName, "acp");
   check(
@@ -514,6 +534,19 @@ try {
       newsAfterModel.fields.model !== "grok-4.7",
     badModel.value,
   );
+  const beforeWrongField = (await runCauseEffect(workflows.get(workflowId))).revision;
+  const wrongField = await call("failure-unknown-field", "edit_workflow", {
+    workflowId,
+    ops: [{ op: "add", ref: "wrong", kind: "agent", fields: { agentId: "agent-research", instructions: "Find news" } }],
+  });
+  check(
+    "a field name that a step does not have is refused with the valid names, and nothing is saved",
+    !wrongField.ok &&
+      JSON.stringify(wrongField.value).includes("instructions is not a field of agent steps") &&
+      JSON.stringify(wrongField.value).includes("Use: agentId, task, answer, stepName.") &&
+      (await runCauseEffect(workflows.get(workflowId))).revision === beforeWrongField,
+    wrongField.value,
+  );
   const lockedDetail = await runCauseEffect(workflows.get(workflowId));
   const saved = await runCauseEffect(
     workflows.saveGraph({
@@ -553,6 +586,93 @@ try {
     libraryAfter,
   });
 
+  const notes = (count: number) => Array.from({ length: count }, () => ({ op: "add", kind: "note" }));
+  const refusedWith = (result: { ok: boolean; value: unknown }, text: string) =>
+    !result.ok && JSON.stringify(result.value).includes(text);
+  const board = await call("board", "edit_workflow", {
+    title: "Board",
+    ops: [...notes(INPUT_LIMITS.workflowNodes - 1), { op: "add", ref: "last", kind: "prompt" }],
+  });
+  check("a workflow with the most nodes is accepted", board.ok, board.value);
+  const { workflowId: boardId, ids: boardIds } = created.parse(board.value);
+  const boardBefore = await runCauseEffect(workflows.get(boardId));
+  const tooMany = await call("failure-nodes", "edit_workflow", { workflowId: boardId, ops: notes(6) });
+  check(
+    "an edit over the node limit is refused with the limit, the count and what counts",
+    refusedWith(tooMany, "at most 200 nodes, and this edit makes 206. Notes, texts and shapes count."),
+    tooMany.value,
+  );
+  const longText = await call("failure-text", "edit_workflow", {
+    workflowId: boardId,
+    ops: [{ op: "update", node: boardIds.last, fields: { text: "x".repeat(INPUT_LIMITS.workflowNodeText + 1) } }],
+  });
+  check(
+    "a text over the limit is refused with the node, the field, the limit and the count",
+    refusedWith(longText, `Node ${boardIds.last}: text holds at most 20000 characters, and this edit gives 20001.`),
+    longText.value,
+  );
+  const manyFields = await call("failure-fields", "edit_workflow", {
+    title: "Many fields",
+    ops: [
+      {
+        op: "add",
+        ref: "wide",
+        kind: "prompt",
+        fields: Object.fromEntries(
+          Array.from({ length: INPUT_LIMITS.workflowNodeFields + 1 }, (_, index) => [`field${index}`, "x"]),
+        ),
+      },
+    ],
+  });
+  check(
+    "a node with too many fields is refused with its ref, the limit and the count",
+    refusedWith(manyFields, "Node wide: a node holds at most 32 fields, and this edit makes 33."),
+    manyFields.value,
+  );
+  const badName = await call("failure-field-name", "edit_workflow", {
+    title: "Bad name",
+    ops: [{ op: "add", kind: "prompt", fields: { ["x".repeat(65)]: "x" } }],
+  });
+  check(
+    "an invalid field gives no limit as the cause",
+    refusedWith(badName, "The workflow has an invalid node or field."),
+    badName.value,
+  );
+  check(
+    "an edit over a limit saves nothing",
+    (await runCauseEffect(workflows.get(boardId))).revision === boardBefore.revision,
+  );
+  const swapped = await call("swap", "edit_workflow", {
+    workflowId: boardId,
+    ops: [...notes(1), { op: "remove", node: boardIds.last }],
+  });
+  check("one edit can replace a node of a full workflow", swapped.ok, swapped.value);
+  const sources = Array.from({ length: 21 }, (_, index) => ({ op: "add", ref: `from${index}`, kind: "prompt" }));
+  const targets = Array.from({ length: 21 }, (_, index) => ({ op: "add", ref: `to${index}`, kind: "llm" }));
+  const mesh = await call("mesh", "edit_workflow", { title: "Mesh", ops: [...sources, ...targets] });
+  const { workflowId: meshId, ids: meshIds } = created.parse(mesh.value);
+  const links = sources.flatMap((from) =>
+    targets.map((to) => ({ op: "connect", from: meshIds[from.ref], to: meshIds[to.ref] })),
+  );
+  const half = INPUT_LIMITS.workflowEdges / 2;
+  for (const start of [0, half]) {
+    const linked = await call(`mesh-${start}`, "edit_workflow", {
+      workflowId: meshId,
+      ops: links.slice(start, start + half),
+    });
+    check(`${start + half} edges are accepted`, linked.ok, linked.value);
+  }
+  const tooManyEdges = await call("failure-edges", "edit_workflow", {
+    workflowId: meshId,
+    ops: links.slice(INPUT_LIMITS.workflowEdges, INPUT_LIMITS.workflowEdges + 1),
+  });
+  check(
+    "an edit over the edge limit is refused with the limit and the count",
+    refusedWith(tooManyEdges, "at most 400 edges, and this edit makes 401."),
+    tooManyEdges.value,
+  );
+
+  const libraryBeforeEvents = (await runCauseEffect(workflows.list())).length;
   const badEvent = await call("failure-event", "edit_workflow", {
     title: "Pull request review",
     ops: [{ op: "add", kind: "trigger", fields: { trigger: "github", event: "pull_request.opened" } }],
@@ -562,7 +682,7 @@ try {
     !badEvent.ok &&
       JSON.stringify(badEvent.value).includes("pull_request.opened") &&
       JSON.stringify(badEvent.value).includes("pr.opened") &&
-      (await runCauseEffect(workflows.list())).length === libraryBefore,
+      (await runCauseEffect(workflows.list())).length === libraryBeforeEvents,
     badEvent.value,
   );
   const noEvent = await call("failure-no-event", "edit_workflow", {
@@ -573,7 +693,7 @@ try {
     "a messaging trigger without an event is refused, and makes no workflow",
     !noEvent.ok &&
       JSON.stringify(noEvent.value).includes("mention") &&
-      (await runCauseEffect(workflows.list())).length === libraryBefore,
+      (await runCauseEffect(workflows.list())).length === libraryBeforeEvents,
     noEvent.value,
   );
   const review = await call("event", "edit_workflow", {

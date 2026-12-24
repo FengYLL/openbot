@@ -8,6 +8,8 @@ export const messages = {
   "error.email.auth": "O servidor de e-mail não aceita este nome de usuário e senha.",
   "error.email.appPassword":
     "Este provedor precisa de uma senha de app, não da sua senha normal. Crie uma senha de app nas configurações da sua conta e use-a aqui.",
+  "error.email.appPasswordRefused":
+    "O provedor não aceitou o nome de usuário ou a senha de app. Verifique os dois: uma senha normal não funciona, e o nome de usuário em “Configurações do servidor” pode ser diferente do seu endereço de e-mail.",
   "error.email.oauthOnly":
     "Este provedor aceita apenas o próprio login, não uma senha. O OpenBot ainda não consegue se conectar a ele.",
   "error.email.network":

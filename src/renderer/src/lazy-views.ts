@@ -15,11 +15,23 @@ export const CrmPage = lazy(() => import("./features/crm/CrmPage").then((module)
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),
 );
+export const TablesPage = lazy(() =>
+  import("./features/tables/TablesPage").then((module) => ({ default: module.TablesPage })),
+);
+export const TablesScreen = lazy(() =>
+  import("./features/tables/TablesScreen").then((module) => ({ default: module.TablesScreen })),
+);
 export const DashboardPage = lazy(() =>
   import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardPage })),
 );
 export const DashboardScreen = lazy(() =>
   import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardScreen })),
+);
+export const GameStudioPage = lazy(() =>
+  import("./features/game-studio/GameStudioPage").then((module) => ({ default: module.GameStudioPage })),
+);
+export const GameStudioScreen = lazy(() =>
+  import("./features/game-studio/GameStudioScreen").then((module) => ({ default: module.GameStudioScreen })),
 );
 export const EmailPage = lazy(() =>
   import("./features/email/EmailPage").then((module) => ({ default: module.EmailPage })),
@@ -63,8 +75,8 @@ export const InstallServerDialog = lazy(() =>
 export const JoinServerDialog = lazy(() =>
   import("@openbot/ui/features/servers/JoinServerDialog").then((module) => ({ default: module.JoinServerDialog })),
 );
-export const FirstRunFlow = lazy(() =>
-  import("./features/onboarding/FirstRunFlow").then((module) => ({ default: module.FirstRunFlow })),
+export const WorkspaceFirstRun = lazy(() =>
+  import("./features/onboarding/WorkspaceFirstRun").then((module) => ({ default: module.WorkspaceFirstRun })),
 );
 export const LanguageStep = lazy(() =>
   import("./features/onboarding/LanguageStep").then((module) => ({ default: module.LanguageStep })),

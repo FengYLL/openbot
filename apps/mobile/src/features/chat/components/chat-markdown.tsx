@@ -1,13 +1,10 @@
-import {
-  type FileReferenceTone,
-  fileReferenceBadge,
-  fileReferenceName,
-  fileReferenceTone,
-} from "@openbot/brand/file-reference";
+import { fileReferenceBadge, fileReferenceName, fileReferenceTone } from "@openbot/brand/file-reference";
 import { type ChatChartSpec, chatChartHeading, chatChartSource } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
+import { isChatPageToken, splitChatPages } from "@openbot/contracts/chat-page-links";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
+import { dashboardPageActionId, dashboardPageLinkId } from "@openbot/contracts/ipc";
 import {
   isWordStarEmphasis,
   markdownInlinePlainText,
@@ -48,8 +45,8 @@ import { ChartView } from "@/shared/components/chart-view";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { graphemes } from "@/shared/lib/graphemes";
 import { haptics } from "@/shared/lib/haptics";
-import { useMotionPreference } from "@/shared/lib/motion";
-import { hasTallScript, withoutLineHeight } from "@/shared/lib/tall-script";
+import { useLoopingMotionPreference } from "@/shared/lib/motion";
+import { hasComplexScript, hasTallScript, withoutLineHeight } from "@/shared/lib/tall-script";
 import { currentText, useText } from "@/shared/lib/text";
 import {
   CODE_LAYOUT_STYLE,
@@ -61,7 +58,7 @@ import {
   textDirection,
   textDirectionStyle,
 } from "@/shared/lib/text-direction";
-import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
+import { Blocks, Check, Copy, FileText, Globe, LayoutDashboard, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
 import {
   chatChartReferenceToken,
@@ -76,12 +73,14 @@ import {
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
 import { storeCodePreview } from "../model/code-preview-store";
+import { FILE_TONE_COLORS } from "../model/file-tone-colors";
 import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
 import { createReplyReveal, finishedReplyReveal, receivedTable } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
 import { ChatCodeBlock } from "./chat-code-block";
 import { ChatCodePreview } from "./chat-code-preview";
+import { useDashboardPageLink, useMarkdownActions } from "./chat-dashboard-links";
 import { useOpenMessageFile } from "./chat-file-actions";
 import { ChatMath } from "./chat-math";
 import { useOpenTaggedTab } from "./chat-tag-actions";
@@ -143,12 +142,18 @@ interface TextPresentation {
   tableFrame: ((card: ReactNode) => ReactNode) | undefined;
   align: "start" | "end";
   literalWordStars: boolean;
+  math: boolean;
   tallScript: boolean;
+  linkLabel: boolean;
+  codeAsText: boolean;
 }
 
 function withTallScript(presentation: TextPresentation, source: string): TextPresentation {
   const tallScript = hasTallScript(source);
-  return tallScript === presentation.tallScript ? presentation : { ...presentation, tallScript };
+  const codeAsText = tallScript || hasComplexScript(source);
+  return tallScript === presentation.tallScript && codeAsText === presentation.codeAsText
+    ? presentation
+    : { ...presentation, tallScript, codeAsText };
 }
 
 function blockTextStyle(type: ChatTextType, presentation: TextPresentation): TextStyle {
@@ -191,7 +196,7 @@ function textContainerStyle(source: string, presentation: TextPresentation): Tex
         reference.kind === "tab",
     ) ||
       plainMentionParts(source, presentation.agents).some((part) => part.agent));
-  return hasMention || source.includes("`") || chatMathStart(source) !== undefined
+  return hasMention || source.includes("`") || (presentation.math && chatMathStart(source) !== undefined)
     ? { ...presentation.style, paddingBottom: presentation.mentionOffset, overflow: "visible" }
     : presentation.style;
 }
@@ -235,17 +240,6 @@ function sourceEntries<T>(values: T[], source: (value: T) => string) {
   });
 }
 
-const FILE_TONE_COLORS: Record<FileReferenceTone, [string, string]> = {
-  source: ["--openbot-file-blue", "--openbot-file-blue-soft"],
-  script: ["--openbot-file-yellow", "--openbot-file-yellow-soft"],
-  markup: ["--openbot-file-orange", "--openbot-file-orange-soft"],
-  style: ["--openbot-file-teal", "--openbot-file-teal-soft"],
-  data: ["--openbot-file-green", "--openbot-file-green-soft"],
-  document: ["--openbot-file-red", "--openbot-file-red-soft"],
-  media: ["--openbot-file-pink", "--openbot-file-pink-soft"],
-  default: ["--openbot-file-default", "--openbot-file-default-soft"],
-};
-
 function CodeFileReference({
   text,
   presentation,
@@ -275,13 +269,17 @@ function LinkFileReference({
   inRow = false,
 }: {
   href: string;
-  token: Tokens.Link;
+  token: Tokens.Link | Tokens.Image;
   presentation: TextPresentation;
   inRow?: boolean;
 }) {
-  const open = useOpenMessageFile()?.link(href) ?? null;
+  const actions = useOpenMessageFile();
+  const image = tokenIs(token, "image");
+  const open = (image ? actions?.image(href) : actions?.link(href)) ?? null;
   if (!open) {
-    const text = inline(token.tokens, { ...presentation, agents: [] });
+    const text = image
+      ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
+      : inline(token.tokens, { ...presentation, agents: [], linkLabel: true });
     return inRow ? (
       <Text
         selectable={presentation.selectable}
@@ -293,16 +291,9 @@ function LinkFileReference({
       text
     );
   }
-  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
-  return (
-    <FileReference
-      name={fileReferenceName(messageLinkFilePath(href))}
-      label={label}
-      open={open}
-      presentation={presentation}
-      inRow={inRow}
-    />
-  );
+  const name = fileReferenceName(messageLinkFilePath(href));
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || (image ? name : token.href);
+  return <FileReference name={name} label={label} open={open} presentation={presentation} inRow={inRow} />;
 }
 
 function FileReference({
@@ -423,7 +414,7 @@ function CodeHighlight({ text, presentation }: { text: string; presentation: Tex
 function CodeSpan({ text, presentation, row }: { text: string; presentation: TextPresentation; row?: TextDirection }) {
   const inRow = row !== undefined;
   if (isMessageFileReference(text)) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
-  if (presentation.tallScript && !inRow) return <CodeHighlight text={text} presentation={presentation} />;
+  if (presentation.codeAsText && !inRow) return <CodeHighlight text={text} presentation={presentation} />;
   const pieces = codePieces(text);
   const chipStyle = inlineChipStyle(presentation, codeChipHeight(presentation), inRow);
   const chips = sourceEntries(pieces, (piece) => piece).map(({ value: piece, offset }, index) => (
@@ -513,6 +504,72 @@ function SkillMention({ name, app, presentation }: { name: string; app: boolean;
       />
       <Text style={chip.label}>{name}</Text>
     </View>
+  );
+}
+
+function DashboardPageLink({
+  pageId,
+  name,
+  presentation,
+}: {
+  pageId: string;
+  name: string;
+  presentation: TextPresentation;
+}) {
+  const openPage = useDashboardPageLink();
+  const chip = mentionChip(presentation);
+  if (!openPage) return name;
+  return (
+    <Pressable
+      collapsable={false}
+      className={chip.className}
+      style={chip.style}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={`${presentation.t("dashboard.tabs.open")}: ${name}`}
+      onPress={() => openPage(pageId)}
+    >
+      <LayoutDashboard
+        color={presentation.style.color === undefined ? undefined : String(presentation.style.color)}
+        size={chip.mark - 2 * presentation.fontScale}
+      />
+      <Text style={chip.label}>{name}</Text>
+    </Pressable>
+  );
+}
+
+function MarkdownAction({
+  action,
+  label,
+  presentation,
+}: {
+  action: string;
+  label: string;
+  presentation: TextPresentation;
+}) {
+  const actions = useMarkdownActions();
+  const [chosenBackground, chosenText] = useThemeColor(["foreground", "background"]);
+  const chip = mentionChip(presentation);
+  if (!actions || actions.disabled) return label;
+  const state = actions.state(action);
+  const chosen = state === "chosen";
+  return (
+    <Pressable
+      collapsable={false}
+      className={chip.className}
+      style={[
+        chip.style,
+        { paddingHorizontal: 8 * presentation.fontScale, opacity: state === "other" ? 0.5 : 1 },
+        chosen ? { backgroundColor: String(chosenBackground) } : null,
+      ]}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityState={{ selected: chosen }}
+      accessibilityLabel={label}
+      onPress={() => actions.choose(action, label)}
+    >
+      <Text style={[chip.label, chosen ? { color: chosenText } : null]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -669,11 +726,17 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
     }
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
       const url = webLink(token.href);
+      const pageId = tokenIs(token, "link") ? dashboardPageLinkId(token.href) : null;
+      const action = tokenIs(token, "link") ? dashboardPageActionId(token.href) : null;
+      const plainLabel = pageId || action ? decodeHtmlEntities(markdownInlinePlainText(token.text)) : "";
+      if (pageId)
+        return <DashboardPageLink key={offset} pageId={pageId} name={plainLabel} presentation={presentation} />;
+      if (action) return <MarkdownAction key={offset} action={action} label={plainLabel} presentation={presentation} />;
       const label = tokenIs(token, "image")
         ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
-        : inline(token.tokens, { ...presentation, agents: [] });
+        : inline(token.tokens, { ...presentation, agents: [], linkLabel: true });
       if (!url) {
-        if (isFileLink(token))
+        if (isFileLink(token) && !(presentation.linkLabel && tokenIs(token, "image")))
           return <LinkFileReference key={offset} href={token.href} token={token} presentation={presentation} />;
         return <Fragment key={offset}>{label}</Fragment>;
       }
@@ -701,8 +764,8 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
   });
 }
 
-function isFileLink(token: Token): token is Tokens.Link {
-  return tokenIs(token, "link") && isMessageFileLink(token.href);
+function isFileLink(token: Token): token is Tokens.Link | Tokens.Image {
+  return (tokenIs(token, "link") || tokenIs(token, "image")) && isMessageFileLink(token.href);
 }
 
 function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation: TextPresentation }) {
@@ -1281,7 +1344,10 @@ const MarkdownBlock = memo(function MarkdownBlock({
       </Text>
     );
   }
-  if (tokenIs(token, "blockMath") || (tokenIs(token, "code") && token.lang?.trim().toLowerCase() === "math")) {
+  if (
+    tokenIs(token, "blockMath") ||
+    (presentation.math && tokenIs(token, "code") && token.lang?.trim().toLowerCase() === "math")
+  ) {
     return (
       <StreamingBlock enabled={presentation.animateTail}>
         <ChatMath
@@ -1382,17 +1448,26 @@ const MarkdownBlock = memo(function MarkdownBlock({
 
 const NO_AGENTS: readonly MobileAgent[] = [];
 
-function parseChatBody(body: string, finished: boolean, looseTables: boolean): Token[] {
-  return finished ? parseFinishedChatMarkdown(body, looseTables) : parseStreamingChatMarkdown(body, looseTables);
+function parseChatBody(body: string, finished: boolean, looseTables: boolean, agentReply: boolean): Token[] {
+  const parse = finished ? parseFinishedChatMarkdown : parseStreamingChatMarkdown;
+  return parse(body, looseTables, agentReply);
 }
 
-export function chatMarkdownHasTable(body: string, finished: boolean, looseTables = false): boolean {
+export function chatMarkdownHasTable(
+  body: string,
+  finished: boolean,
+  looseTables = false,
+  agentReply = false,
+): boolean {
   if (!body.includes("|") && !body.includes("```") && !body.includes("~~~")) return false;
-  return parseChatBody(body, finished, looseTables).some((token) => token.type === "table" || isClosedChart(token));
+  return parseChatBody(body, finished, looseTables, agentReply).some(
+    (token) => token.type === "table" || isClosedChart(token),
+  );
 }
 
 interface BlockGroup {
   table: boolean;
+  page: string | undefined;
   tokens: Token[];
   offset: number;
 }
@@ -1405,15 +1480,25 @@ function blockGroups(tokens: Token[]): BlockGroup[] {
   const groups: BlockGroup[] = [];
   for (const { value: token, offset } of sourceEntries(tokens, (entry) => entry.raw)) {
     const last = groups.at(-1);
-    if (token.type === "table" || isClosedChart(token)) groups.push({ table: true, tokens: [token], offset });
-    else if (last && !last.table) last.tokens.push(token);
-    else groups.push({ table: false, tokens: [token], offset });
+    const page = isChatPageToken(token) ? token.messageId : undefined;
+    const table = token.type === "table" || isClosedChart(token);
+    if (table || page !== undefined) groups.push({ table, page, tokens: [token], offset });
+    else if (last && !last.table && last.page === undefined) last.tokens.push(token);
+    else groups.push({ table: false, page: undefined, tokens: [token], offset });
   }
-  return groups.filter((group) => group.table || group.tokens.some((token) => token.type !== "space"));
+  return groups.filter(
+    (group) => group.table || group.page !== undefined || group.tokens.some((token) => token.type !== "space"),
+  );
+}
+
+export function ChatDataTable({ token }: { token: Tokens.Table }) {
+  const tokens = useMemo(() => [token], [token]);
+  return <ChatMarkdown body="" blocks={tokens} color={undefined} compact finished selectable={false} />;
 }
 
 export const ChatMarkdown = memo(function ChatMarkdown({
   body,
+  blocks,
   color,
   compact = false,
   streaming = false,
@@ -1429,22 +1514,31 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   tone,
   renderText,
   renderTable,
+  pageIds,
+  renderPage,
   tableFrame,
   chartWidth,
   align = "start",
   literalWordStars = false,
   looseTables = false,
+  agentReply = false,
+  math = true,
 }: {
   body: string;
+  blocks?: Token[];
   color: ColorValue | undefined;
   tone?: BubbleTone;
   renderText?: (children: ReactNode, key: string) => ReactNode;
   renderTable?: (table: ReactNode, key: string) => ReactNode;
+  pageIds?: ReadonlySet<string>;
+  renderPage?: (messageId: string) => ReactNode;
   tableFrame?: (card: ReactNode) => ReactNode;
   chartWidth?: number;
   align?: "start" | "end";
   literalWordStars?: boolean;
   looseTables?: boolean;
+  agentReply?: boolean;
+  math?: boolean;
   fontWeight?: TextStyle["fontWeight"];
   inline?: boolean;
   compact?: boolean;
@@ -1457,12 +1551,21 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   linkFavicons?: boolean;
   remoteContent?: boolean;
 }) {
-  const textReveal = useMotionPreference("textReveal");
+  const textReveal = useLoopingMotionPreference("textReveal");
   const fontScale = useFontScale();
   const { t } = useText();
   const tokens = useMemo(
-    () => (inlineOnly ? parseInlineChatMarkdown(body) : parseChatBody(body, finished, looseTables)),
-    [body, finished, inlineOnly, looseTables],
+    () =>
+      blocks ??
+      (inlineOnly
+        ? parseInlineChatMarkdown(body, math)
+        : splitChatPages(
+            math
+              ? parseChatBody(body, finished, looseTables, agentReply)
+              : parseFinishedChatMarkdown(body, looseTables, agentReply, false),
+            pageIds,
+          )),
+    [blocks, body, finished, inlineOnly, looseTables, agentReply, math, pageIds],
   );
   const reveal = useMemo(
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
@@ -1496,7 +1599,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       tableFrame: undefined,
       align,
       literalWordStars,
+      math,
       tallScript: false,
+      linkLabel: false,
+      codeAsText: false,
     }),
     [
       linkFavicons,
@@ -1516,6 +1622,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       chipBackground,
       align,
       literalWordStars,
+      math,
     ],
   );
   const screenPresentation = useMemo<TextPresentation>(
@@ -1544,7 +1651,9 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   return (
     <StreamRevealProvider>
       {groups.map((group) =>
-        group.table ? (
+        group.page !== undefined ? (
+          <Fragment key={`page-${group.page}`}>{renderPage?.(group.page)}</Fragment>
+        ) : group.table ? (
           renderTable ? (
             renderTable(
               group.tokens.map((token) => (

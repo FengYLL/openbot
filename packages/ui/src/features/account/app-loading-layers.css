@@ -1,0 +1,71 @@
+.app-loading[data-scene="layers"] {
+  background: var(--openbot-bg-frame);
+  user-select: none;
+}
+
+.app-loading-slow-status {
+  position: absolute;
+  inset: auto 0 40px;
+  margin: 0;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  opacity: 0;
+  text-align: center;
+  transition: opacity var(--openbot-duration-zoom) var(--openbot-ease-out);
+}
+
+.app-loading[data-slow][data-phase="loading"] .app-loading-slow-status {
+  opacity: 1;
+}
+
+.app-loading-room {
+  position: absolute;
+  inset: 0;
+}
+
+.app-loading[data-scene="layers"]:not([data-shown]) .app-loading-room {
+  visibility: hidden;
+}
+
+.app-loading-canvas {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100%;
+}
+
+.app-loading-room::before {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--openbot-duration-zoom) var(--openbot-ease-out);
+}
+
+.app-loading[data-phase="land"] .app-loading-room::before {
+  opacity: 0;
+}
+
+.app-loading[data-look="blueprint"] .app-loading-room::before {
+  background:
+    linear-gradient(color-mix(in srgb, var(--openbot-splash-lilac) 11%, transparent) 1px, transparent 1px) center / 32px
+    32px,
+    linear-gradient(90deg, color-mix(in srgb, var(--openbot-splash-lilac) 11%, transparent) 1px, transparent 1px) center
+    / 32px 32px;
+  content: "";
+  mask: radial-gradient(ellipse 75% 75% at 50% 50%, var(--openbot-splash-shine) 60%, transparent);
+}
+
+.app-loading[data-look="sketch"] .app-loading-room::before {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--openbot-text-primary) 20%, transparent) 1px, transparent 1.5px)
+    center / 26px 26px;
+  content: "";
+}
+
+.app-loading[data-look="contour"] .app-loading-room::before {
+  background: radial-gradient(
+    ellipse 55% 50% at 50% 58%,
+    color-mix(in srgb, var(--openbot-splash-asked) 16%, transparent),
+    transparent
+  );
+  content: "";
+}

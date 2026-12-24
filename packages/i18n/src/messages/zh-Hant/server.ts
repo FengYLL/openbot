@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "請求和回覆會經過 OpenBot。OpenBot 不會儲存它們。",
   "server.connection.planEnded": "{name} 的方案已到期",
   "server.connection.wakeFailed": "{name} 啟動失敗",
   "server.connection.startTimeout": "{name} 未能按時啟動",
@@ -29,6 +30,7 @@ export const messages = {
   "server.connection.panelsFailed": "部分工作區面板無法載入。請重試。",
   "server.connection.retry": "再試一次",
   "server.connection.manage": "前往設定",
+  "server.connection.switchAccount": "切換帳戶",
   "server.connection.restored": "與 {name} 的連線已恢復",
   "server.connection.details": "檢視詳情",
   "server.status.steps": "連線過程",
@@ -366,6 +368,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "向所有者和管理員顯示 CRM 頁面，允許智慧體讀取 CRM，並同步 Stripe。關閉後資料仍會保留。",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "向此伺服器的所有成員顯示 App Studio。他們可以透過聊天製作應用。關閉後應用仍會保留。其他電腦上的成員在重新連線後會看到更改。",
+  "server.settings.appStudioLoadFailed": "無法載入此伺服器的 App Studio 設定。",
   "server.settings.backgroundCompaction": "背景壓縮",
   "server.settings.backgroundCompactionDescription":
     "Claude 和 Pi 助手會在工作時準備壓縮，這樣長對話無需等待壓縮。每次準備的壓縮都會多一次模型呼叫。",
@@ -472,6 +478,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "關閉",
   "server.settings.memoryReviewTurns": { other: "每 {count} 輪" },
   "server.settings.memoryReviewLoadFailed": "無法載入記憶整理設定。",
+  "server.settings.skillLimit": "每個助手的技能數",
+  "server.settings.skillLimitDescription": "此伺服器上每個助手最多可擁有的技能數量。",
+  "server.settings.skillLimitLoadFailed": "無法載入此伺服器的技能上限。",
   "server.settings.skillLearning": "技能學習",
   "server.settings.skillLearningDescription": "此伺服器上的智慧體是否將學到的內容儲存為技能。",
   "server.settings.skillLearningAutomatic": "自動",
@@ -505,13 +514,23 @@ export const messages = {
   "server.settings.hostKeyChanged": "上次更改",
   "server.settings.hostKeyChangedDescription": "{date}。之前的金鑰和新金鑰都為這次更改簽了名。",
   "server.settings.hostKeyOwnerOnly": "只有所有者可以更改伺服器金鑰。",
+  "server.settings.newServerTitle": "設為新伺服器",
+  "server.settings.newServerDescription":
+    "如果這台電腦是從另一台電腦複製而來（例如使用遷移助理），並且兩台電腦看不到對方的伺服器，請使用此項。",
+  "server.settings.newServerAction": "設為新伺服器",
+  "server.settings.newServerConfirmTitle": "將這台電腦設為新伺服器？",
+  "server.settings.newServerConfirmDescription":
+    "這台電腦會獲得新的伺服器身份。它的智慧體、聊天和檔案保留在這裡。舊伺服器及其成員、邀請、點數、已上線的站點、webhook 連結、與其他伺服器的連結以及 Slack、Discord 和 Telegram 連線保留在另一台電腦上。請在新伺服器上重新邀請成員、重新發布站點，並重新連線伺服器和聊天應用。",
+  "server.settings.newServerDone": "這台電腦現在是新伺服器",
   "server.settings.removeTitle": "移除此伺服器",
   "server.settings.removeDescription": "從帳號服務中為所有成員移除此伺服器。當它所在的電腦不再可用時使用。",
   "server.settings.removeConfirmTitle": "要移除 {name} 嗎？",
   "server.settings.removeConfirmDescription":
-    "這會從帳號服務中為所有成員移除該伺服器，並結束遠端訪問。其所在電腦上的檔案和聊天保持不變。要再次使用，請在那台電腦上重新註冊。",
+    "這會在你的所有裝置上為所有成員從你的帳號中移除該伺服器，並結束遠端訪問。其所在電腦上的檔案和對話保持不變。要再次使用，請在那台電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。其他成員需要新的邀請。",
   "server.settings.removing": "移除中…",
   "server.settings.removedTitle": "{name} 已移除",
+  "server.settings.removedDescription":
+    "要再次使用，請在其所在電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。",
   "server.settings.leaveTitle": "離開伺服器",
   "server.settings.leaveDescription": "把此伺服器從你的伺服器清單中移除。伺服器及其他成員不受影響。",
   "server.settings.leaveConfirmTitle": "離開 {name}？",
@@ -772,6 +791,7 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "下載準備中…",
   "server.update.dialog.downloadRunning": "{progress} · 助手繼續工作。",
   "server.update.dialog.downloadDone": "下載完畢。",
+  "server.update.dialog.downloadFailed": "上次下載失敗。如果再次失敗，請聯絡主機管理員。",
   "server.update.dialog.restartStep": "重新啟動 {name}",
   "server.update.dialog.restartPending": "成員會斷開連線約一分鐘。",
   "server.update.dialog.restartWaiting": "正在等待{reasons}完成。",

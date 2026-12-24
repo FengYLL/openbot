@@ -1,7 +1,8 @@
-import { Button, Check, ChevronRight, Spinner, TriangleAlert } from "@openbot/ui";
+import { Button, Check, Spinner, TriangleAlert } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createUniqueId, Match, Show, Switch } from "solid-js";
-import { useText } from "../../text";
+import { Match, Show, Switch } from "solid-js";
+import { cx } from "../../utils";
+import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 export interface ChatActionCardAction {
   label: string;
@@ -28,46 +29,22 @@ export interface ChatActionCardProps {
 }
 
 export function ChatActionCard(props: ChatActionCardProps) {
-  const { t } = useText();
-  const titleId = createUniqueId();
+  const openable = () => (props.onOpen && !props.removed ? () => props.onOpen?.() : undefined);
   return (
-    <article
-      class={[
-        "conversation-interaction-card",
-        "chat-action-card",
-        props.class,
-        { "chat-action-card-removed": props.removed === true },
-      ]}
-      aria-labelledby={titleId}
-      ref={(element) => props.elementRef?.(element)}
+    <UiBlockCard
+      class={cx("chat-action-card", props.class, props.removed && "chat-action-card-removed")}
+      status="pending"
+      report
+      icon={props.icon}
+      title={props.title}
+      subtitle={props.eyebrow}
+      onOpen={openable()}
+      openLabel={props.openLabel}
+      elementRef={props.elementRef}
     >
-      <header class="chat-action-card-header">
-        <span class="chat-action-card-icon" aria-hidden="true">
-          {props.icon}
-        </span>
-        <div class="chat-action-card-heading">
-          <span class="chat-action-card-eyebrow">{props.eyebrow}</span>
-          <h3 id={titleId} class="chat-action-card-title">
-            {props.title}
-          </h3>
-        </div>
-        <Show when={props.onOpen && !props.removed}>
-          <Button
-            variant="ghost"
-            size="xs"
-            type="button"
-            class="chat-action-card-open"
-            aria-label={props.openLabel}
-            onClick={() => props.onOpen?.()}
-          >
-            {t("chat.actionCard.open")}
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </Show>
-      </header>
       {props.children}
       <ChatActionCardFooter status={props.status} />
-    </article>
+    </UiBlockCard>
   );
 }
 

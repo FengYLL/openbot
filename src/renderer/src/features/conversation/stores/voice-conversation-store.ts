@@ -6,16 +6,16 @@ import {
   type SpeechModelStatus,
   VOICE_AUDIO_LIMITS,
   VOICE_MODELS,
-  VOICE_STREAM_LIMITS,
   type VoiceModelId,
   type VoiceModelStatus,
 } from "@openbot/contracts/ipc";
+import { GOODBYE_LIMIT_MS, type VoiceCallEnding, voiceCallEnding } from "@openbot/contracts/voice-call-ending";
 import type { VoicePhase } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
-import { encodePcm16, recordingToSamples, recordingToWav } from "@openbot/ui/voice-recording";
+import { isDigitallySilent, recordingToWav } from "@openbot/ui/voice-recording";
 import { createEffect, createStore, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
-import { holdSpeech, releaseSpeech, SPEECH_LEVEL_COUNT, speechReading } from "../../speech/speech-playback";
+import { holdSpeech, releaseSpeech, type SpeechAgent, speechReading } from "../../speech/speech-playback";
 import { speechPort } from "../../speech/speech-port";
 import {
   dropDictatedReply,
@@ -23,6 +23,7 @@ import {
   noteDictatedMessage,
   onDictatedReplyEnd,
   onDictatedReplyStart,
+  sayGoodbye,
 } from "../../speech/speech-replies";
 import { EMPTY_DRAFT } from "../composer-draft";
 import type { ConversationRuntime } from "../conversation-runtime";
@@ -36,8 +37,8 @@ import {
 } from "../voice-status";
 import { createTalkControl } from "../voice-talk-mode";
 import type { VoiceSend } from "./composer-actions";
+import { LEVEL_INTERVAL_MS, quietLevels } from "./live-voice-levels";
 
-const LEVEL_INTERVAL_MS = 80;
 const SPEECH_LOUDNESS = 0.3;
 const SPEECH_START_MS = 240;
 const REPLY_SPEECH_LOUDNESS = 0.5;
@@ -67,10 +68,6 @@ function currentRecording(turn: Recording): Recording {
   return { recorder: turn.recorder, chunks: turn.chunks, startedAt: turn.startedAt, heldCheck: turn.heldCheck };
 }
 
-function quietLevels(): number[] {
-  return new Array(SPEECH_LEVEL_COUNT).fill(0);
-}
-
 type VoiceConversationStep = "starting" | "listening" | "transcribing" | "waiting";
 
 interface VoiceConversationState {
@@ -86,6 +83,8 @@ interface VoiceConversationState {
 
 export interface VoiceConversationDeps {
   agentId: string;
+  taskId: string | null;
+  startMuted: boolean;
   serverId: string;
   voice: ConversationRuntime["voice"];
   agent: Pick<ConversationRuntime["agent"], "importAttachmentData" | "discardDraftAttachment">;
@@ -100,6 +99,8 @@ export interface VoiceConversationDeps {
   progressUpdate: (message: ConversationMessage) => boolean;
   keepsRecording: boolean;
   inChannel: boolean;
+  agentName: () => string | undefined;
+  end: () => void;
 }
 
 interface Recording {
@@ -119,10 +120,12 @@ interface Turn extends Recording {
 }
 
 export function createVoiceConversation(deps: VoiceConversationDeps) {
-  const target = { agentId: deps.agentId, serverId: deps.serverId };
+  const target = { agentId: deps.agentId, serverId: deps.serverId, taskId: deps.taskId ?? undefined };
+  const isTarget = (agent: SpeechAgent) =>
+    agent.serverId === target.serverId && agent.agentId === target.agentId && agent.taskId === target.taskId;
   const [state, setState] = createStore<VoiceConversationState>({
     phase: "starting",
-    muted: false,
+    muted: deps.startMuted,
     offline: false,
     heard: "",
     error: null,
@@ -135,11 +138,10 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let turn: Turn | undefined;
   let preparation: "idle" | "loading" | "ready" = "idle";
   let releaseWhenListening = false;
-  let streamed = false;
   let cloud = false;
   let turnEndSilenceMs: number = DEFAULT_SPEECH_SETTINGS.turnPauseMs;
   let step: VoiceConversationStep = "starting";
-  let muted = false;
+  let muted = deps.startMuted;
   let online = true;
   let held = false;
   let heldAt: number | undefined;
@@ -151,6 +153,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let sending = 0;
   const startedAt = performance.now();
   let sentTurns = 0;
+  let leaving = false;
   const serverKind = deps.serverId === LOCAL_SERVER_ID ? "local" : "remote";
   let ownServer = false;
   const downloadListeners: Array<() => void> = [];
@@ -168,6 +171,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     },
     pressed() {
       releaseWhenListening = false;
+      if (leaving) return;
       if (step === "waiting" && sending === 0) holdReply();
       if (muted) applyMute(false);
     },
@@ -211,9 +215,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     });
   }
 
-  function showSilentMicrophone(current: Turn): void {
+  function showSilentMicrophone(stream: MediaStream): void {
     if (state.error !== null) return;
-    const notice = silentMicrophoneText(microphoneName(current.stream));
+    const notice = silentMicrophoneText(microphoneName(stream));
     silentMicrophoneNotice = notice;
     setState((draft) => {
       draft.error = notice;
@@ -231,7 +235,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   const stopReplyStart = onDictatedReplyStart((agent) => {
-    if (agent.serverId !== deps.serverId || agent.agentId !== deps.agentId) return;
+    if (!isTarget(agent)) return;
     if (held) {
       if (heldReplyEnded) heldReplyEnded = false;
       else followingReplies += 1;
@@ -256,7 +260,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   });
 
   const stopReplyEnd = onDictatedReplyEnd((agent, end) => {
-    if (agent.serverId !== deps.serverId || agent.agentId !== deps.agentId) return;
+    if (!isTarget(agent)) return;
     if (followingReplies > 0) followingReplies -= 1;
     else if (held) heldReplyEnded = true;
     else if (step === "waiting") resumeListening();
@@ -378,11 +382,11 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       if (own !== generation || disposed) return;
       if (model.phase !== "ready")
         throw new Error(currentText().errorMessage(model.message, currentText().t("composer.voice.prepareFailed")));
-      if (!deps.inChannel) void speech.prepareAgent(deps.agentId, deps.serverId).catch(() => undefined);
+      if (!deps.inChannel && deps.taskId === null)
+        void speech.prepareAgent(deps.agentId, deps.serverId).catch(() => undefined);
       const selected = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
       ownServer = server?.routes.dictation === true;
       cloud = !ownServer && selected?.kind === "cloud";
-      streamed = selected?.kind === "cloud" && selected.provider === "elevenlabs" && !ownServer;
       preparation = "ready";
       analytics.track("voice_conversation_action", {
         action: "start",
@@ -424,6 +428,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   function resumeListening(): void {
+    if (leaving) return;
     if (!turn) {
       void listen();
       return;
@@ -482,7 +487,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   async function openTurn(own: number): Promise<void> {
-    if (muted || disposed || !online) return;
+    if (muted || disposed || !online || leaving) return;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -525,11 +530,15 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     startMeter(current);
     current.timers.push(
       setInterval(() => {
-        if (turn !== current || performance.now() - current.startedAt < (TURN_MAXIMUM_SECONDS - 2) * 1_000) return;
+        if (turn !== current || performance.now() - current.startedAt < (turnMaximumSeconds() - 2) * 1_000) return;
         if (current.spoke || talk.holding()) endTurn(current);
         else restartRecording(current);
       }, 1_000),
     );
+  }
+
+  function turnMaximumSeconds() {
+    return talk.holding() ? VOICE_AUDIO_LIMITS.maximumSeconds : TURN_MAXIMUM_SECONDS;
   }
 
   function record(current: Turn, recorder: MediaRecorder): void {
@@ -596,16 +605,15 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           db > DIGITAL_SILENCE_DB || current.spoke || talk.push() || step !== "listening"
             ? 0
             : digitalSilenceFor + LEVEL_INTERVAL_MS;
-        if (digitalSilenceFor >= SILENT_MICROPHONE_MS) showSilentMicrophone(current);
+        if (digitalSilenceFor >= SILENT_MICROPHONE_MS) showSilentMicrophone(current.stream);
         const range = Math.max(MIN_RANGE_DB, peakDb - noiseDb - NOISE_MARGIN_DB);
         const loudness = Math.min(1, Math.max(0, (db - noiseDb - NOISE_MARGIN_DB) / range));
         const level = loudness * loudness;
         shown += (level - shown) * (level > shown ? 0.7 : 0.45);
         const value = shown;
-        if (step === "listening")
-          setState((draft) => {
-            draft.levels = [...draft.levels.slice(1), value];
-          });
+        setState((draft) => {
+          draft.levels = [...draft.levels.slice(1), value];
+        });
         silentFor = loudness >= SPEECH_LOUDNESS ? 0 : silentFor + LEVEL_INTERVAL_MS;
         if (
           !current.spoke &&
@@ -739,11 +747,26 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         duration_ms: transcribedMs,
         failure_code: "no_speech",
       });
+      const silent = await isDigitallySilent(recording);
+      if (own !== generation || disposed) return;
+      if (silent) showSilentMicrophone(current.recorder.stream);
       if (held) await resumeReply();
       else resumeListening();
       return;
     }
     if (held) interruptByVoice();
+    const ending = voiceCallEnding(text, deps.agentName());
+    if (ending) {
+      discardRecording(heardId);
+      analytics.track("voice_turn", {
+        ...turnProperties,
+        result: "succeeded",
+        duration_ms: transcribedMs,
+        recording_kept: false,
+      });
+      await leave(text, ending);
+      return;
+    }
     setStep("waiting");
     waitingSend = own;
     sentHeard = text;
@@ -797,6 +820,28 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     notSent();
   }
 
+  async function leave(text: string, ending: VoiceCallEnding): Promise<void> {
+    leaving = true;
+    generation += 1;
+    releaseTurn();
+    dropReply();
+    setStep("waiting");
+    setState((draft) => {
+      draft.heard = text;
+      draft.error = null;
+      draft.levels = quietLevels();
+    });
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      sayGoodbye(target, ending),
+      new Promise<void>((resolve) => {
+        limit = setTimeout(resolve, GOODBYE_LIMIT_MS);
+      }),
+    ]);
+    clearTimeout(limit);
+    if (!disposed) deps.end();
+  }
+
   async function heardRecording(recording: Blob): Promise<string | undefined> {
     if (!deps.keepsRecording || !deps.hearsAudio()) return undefined;
     try {
@@ -828,26 +873,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   async function transcribe(recording: Blob): Promise<string> {
-    const result = streamed
-      ? await transcribeStreamed(recording)
-      : await deps.voice.transcribe({ audio: await recordingToWav(recording) });
+    const result = await deps.voice.transcribe({ audio: await recordingToWav(recording) });
     return result.text.trim();
-  }
-
-  async function transcribeStreamed(recording: Blob): Promise<{ text: string }> {
-    const pcm = encodePcm16(await recordingToSamples(recording));
-    const { streamId } = await deps.voice.startStream();
-    try {
-      for (let offset = 0; offset < pcm.byteLength; offset += VOICE_STREAM_LIMITS.maximumChunkBytes)
-        await deps.voice.appendStream({
-          streamId,
-          pcm: pcm.slice(offset, offset + VOICE_STREAM_LIMITS.maximumChunkBytes),
-        });
-    } catch (error) {
-      void deps.voice.cancelStream({ streamId }).catch(() => {});
-      throw error;
-    }
-    return deps.voice.finishStream({ streamId });
   }
 
   function stopCapture(current: Turn): void {
@@ -863,6 +890,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     if (!current) return;
     turn = undefined;
     clearSilentMicrophone();
+    setState((draft) => {
+      draft.levels = quietLevels();
+    });
     stopCapture(current);
     if (current.recorder.state !== "inactive") current.recorder.stop();
   }

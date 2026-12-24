@@ -9,8 +9,9 @@ only after a `SIGNIN_DB` miss or failure.
 The account service moves `email_login_challenges` and `auth_rate_limits` from the main D1 to a
 second database, `openbot-signin` (binding `SIGNIN_DB`, migrations in
 `apps/auth-api/migrations-signin/`). This is part C3 of the
-[main D1 split plan](main-d1-split-plan.md#6-cutover-openbot-signin-signin_d1_mode). The rows live
-15 minutes or less, so the move drains: no backfill, no outbox and no fence.
+[main D1 split plan](main-d1-split-plan.md#6-cutover-openbot-signin-signin_d1_mode). A code
+is valid for 60 minutes and a rate window for 15, so the move drains: no backfill, no outbox and no
+fence. An expired code stays for one more day only to give the correct answer.
 
 ## Settings
 
@@ -44,6 +45,16 @@ It does not read the main rate count.
 - Each `SIGNIN_DB` call has a limit of 1.5 s. After a timeout, the isolate sends no `SIGNIN_DB` call
   for 10 s. An error or a timeout falls back to the main D1 for reads and writes. Sign-in never fails
   because of `SIGNIN_DB`.
+- A code is good for 60 minutes. When a code does not match the challenge that the app names, the
+  Worker looks for an earlier open challenge with the same code, email and source address hash, on
+  `SIGNIN_DB` (`shadow = 0`, in `compare` and `write`) and then on the main D1. A wrong code counts only
+  on the named challenge, and a match uses up the named challenge first, so the limit of 5 tries also
+  holds for parallel guesses. After a sign-in, the Worker sets `source_ip_hash` to `id_hash` on the
+  other open challenges of that email and source address hash up to the named one, on both databases.
+  Such a code works only with its own challenge ID, so a second device on the network keeps its code.
+- Expired challenges stay for one more day (`EXPIRED_CHALLENGE_KEEP_MS`), so a late code gets
+  `sign_in_code_expired`. An expired code from an earlier email gets `invalid_sign_in_code` with its own
+  text: the released apps lock the code field on `sign_in_code_expired`.
 - While `SIGNIN_DB` is down, one rate-limit window can allow up to 2 times the limit, and the 60 s
   resend wait can miss a code that is on `SIGNIN_DB`. The developer accepted this.
 - SCIM deactivation reads the email of the user on the main D1, consumes the open codes of that
@@ -61,8 +72,9 @@ It does not read the main rate count.
    makes sure that only one of them gives a session.
 2. With `SIGNIN_D1_MAIN_READS: off`, a lookup that misses on `SIGNIN_DB` still reads the main D1. A
    code that the fallback wrote while `SIGNIN_DB` was down is found after recovery. This costs one
-   primary key read per miss plus the guard read per sign-in. `write` with main reads off thus makes
-   0 main writes on these tables, but not 0 main statements.
+   primary key read per miss, plus the guard read and the statement that limits earlier codes per
+   sign-in. `write` with main reads off thus makes 0 main writes on these tables when no code is on
+   the main D1, but not 0 main statements.
 3. The counters stay in memory per isolate. The `*/1` cron adds them to `signin_d1_counts` on
    `SIGNIN_DB` (per day and name, kept 60 days).
 
@@ -85,7 +97,7 @@ Every statement on the two tables, also SQL built at run time:
 | `apps/auth-api/migrations-signin/0001_signin_tables.sql` | `SIGNIN_DB` schema | new |
 
 Test scripts that write to the main tables with mode `off`: `auth-retention-e2e.ts`,
-`d1-write-cuts-e2e.ts`, `billing-object-e2e.ts`, `session-truth-shadow-e2e.ts`,
+`billing-object-e2e.ts`, `session-truth-shadow-e2e.ts`,
 `activity-truth-e2e.ts` and `scripts/owner-transfer-e2e.ts`.
 
 ## Migrations

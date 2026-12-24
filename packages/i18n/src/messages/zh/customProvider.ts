@@ -27,7 +27,7 @@ export const messages = {
   "customProvider.error.modelsLimit": "最多只能添加 {max} 个模型。",
   "customProvider.error.modelIdRequired": "输入模型 ID。",
   "customProvider.error.modelIdDuplicate": "该服务商已列出 {id}。",
-  "customProvider.error.modelIdInvalid": "无法使用此模型 ID。请删除空格、引号和其他标点。",
+  "customProvider.error.modelIdInvalid": "无法使用此模型 ID。请删除引号和其他标点。",
   "customProvider.error.contextWindowInvalid": "请输入 {min} 到 {max} 之间的整数个 token。",
   "customProvider.error.maxOutputInvalid": "请输入 {min} 到 {max} 之间的整数个 token。",
   "customProvider.error.maxOutputNeedsWindow": "最大输出需要上下文窗口。",
@@ -259,9 +259,23 @@ export const messages = {
   "customProvider.list.apiKeySaved": "已保存 API 密钥",
 
   "customProvider.list.runsOn": "运行于 {name}",
+  "customProvider.list.tooManyModels": "一个端点的模型数量上限为 {max} 个。请编辑此端点，移除不需要的模型。",
   "customProvider.list.editLabel": "修改 {name}",
   "customProvider.list.deleteLabel": "移除 {name}",
   "customProvider.list.confirmTitle": "要移除 {name} 吗？",
   "customProvider.list.confirmDescription":
     "它的 API 密钥会被丢弃，它的模型会从选择器中消失，使用其中任一模型的助手会改用默认模型。",
+  "customProvider.unreadable.unnamed": "未命名的端点",
+  "customProvider.unreadable.summary": "无法读取：{names}",
+  "customProvider.unreadable.description":
+    "OpenBot 无法读取这个已保存的端点，因此助手无法使用它的模型。请移除它，然后重新添加。",
+  "customProvider.unreadable.confirmDescription": "它已保存的地址、模型和 API 密钥会被删除。你无法撤销此操作。",
+  "customProvider.unreadableList.title": "无法读取已保存的端点",
+  "customProvider.unreadableList.description":
+    "OpenBot 无法读取保存端点的文件，因此助手无法使用它们的模型。请新建列表，然后重新添加你的端点。OpenBot 会保留旧文件。",
+  "customProvider.unreadableList.start": "新建列表",
+  "customProvider.unreadableList.confirmTitle": "要新建列表吗？",
+  "customProvider.unreadableList.confirmDescription":
+    "新列表是空的，因此你需要重新添加端点及其 API 密钥。OpenBot 会保留旧文件。",
+  "customProvider.unreadableList.failed": "无法新建列表。",
 } as const satisfies PartialTranslation<typeof source>;

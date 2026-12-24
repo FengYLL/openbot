@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
-import { PLUGIN_DETAIL_ROUTE, pluginTags, type SitePlugin } from "../../lib/plugins";
+import { PLUGIN_DETAIL_ROUTE } from "../../lib/plugin-links";
+import { pluginTags, type SitePlugin } from "../../lib/plugins";
 import { ArticleGradient } from "../content/ArticleGradient";
 import { PluginIcon } from "./PluginIcon";
 import { hasPluginLogo, PluginLogo } from "./PluginLogo";

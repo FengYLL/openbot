@@ -1,6 +1,6 @@
 import type { ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
-import { mergeImportedMessage } from "./conversation-writer";
+import { mergeImportedMessage, mergeLiveMessage } from "./conversation-writer";
 import { objectValue } from "./database-rows";
 import { currentConversationMessage } from "./legacy-conversation-message";
 
@@ -97,7 +97,7 @@ export class ThreadMessageFold {
         .filter((message) => !removed.has(message.id))
         .map((message) => {
           const changed = changedById.get(message.id);
-          return changed ? mergeReplayedLiveMessage(message, changed) : message;
+          return changed ? mergeLiveMessage(message, changed) : message;
         });
       const shown = new Set(latest.messages.map((message) => message.id));
       for (const message of event.changedMessages) {
@@ -143,20 +143,5 @@ export function conversationSnapshotValue(value: DynamicRecord | null): Conversa
     activeTurnId: value.activeTurnId,
     revision: value.revision,
     messages,
-  };
-}
-
-export function mergeReplayedLiveMessage(
-  existing: ConversationMessage,
-  updated: ConversationMessage,
-): ConversationMessage {
-  const turnId = updated.turnId ?? existing.turnId;
-  return {
-    ...existing,
-    ...updated,
-    id: existing.id,
-    author: existing.author,
-    createdAt: updated.delivery ? updated.createdAt : existing.createdAt,
-    ...(turnId === undefined ? {} : { turnId }),
   };
 }

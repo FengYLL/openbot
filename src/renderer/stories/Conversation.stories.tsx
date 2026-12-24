@@ -1,5 +1,12 @@
 import { serializeAttachmentReference } from "@openbot/contracts/attachment-references";
-import type { AgentEvent, AttachmentSummary, DraftAttachment, QueueSnapshot } from "@openbot/contracts/ipc";
+import {
+  type AgentEvent,
+  type AgentTask,
+  type AttachmentSummary,
+  DEFAULT_SPEECH_SETTINGS,
+  type DraftAttachment,
+  type QueueSnapshot,
+} from "@openbot/contracts/ipc";
 import {
   type UiBlockResponse,
   type UiBlockSpec,
@@ -9,10 +16,12 @@ import {
 } from "@openbot/contracts/ui-blocks";
 import type { AgentMessage as RendererAgentMessage } from "@openbot/ui/data";
 import { BrowserTakeoverCard } from "@openbot/ui/features/conversation/ConversationPrompts";
+import { threadLists } from "@openbot/ui/features/conversation/threads/thread-items";
+import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import type { VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { currentText } from "@openbot/ui/text";
 import { Portal } from "@solidjs/web";
-import { createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { clipboardFiles } from "../../preload/clipboard-files";
@@ -20,6 +29,7 @@ import { Conversation, createConversationController } from "../src/features/conv
 import { ConversationView } from "../src/features/conversation/ConversationView";
 import { ConversationControllerProvider } from "../src/features/conversation/conversation-controller-context";
 import { composerDraftKey } from "../src/features/conversation/conversation-keys";
+import type { ConversationThreads } from "../src/features/conversation/conversation-types";
 import browserTakeoverPreviewUrl from "./assets/browser-takeover-preview.svg";
 import {
   CONVERSATION_STORY_ARGS,
@@ -859,6 +869,7 @@ const promptChatMessages: RendererAgentMessage[] = [
   },
   {
     id: "prompt-chat-agent",
+    turnId: "turn-prompt-questions",
     author: "agent",
     body: "I have a few decisions to confirm before I finish the setup.",
     time: "10:01",
@@ -1068,9 +1079,21 @@ function MockedConversation(props: {
   takeoverStateGallery?: boolean;
   conversationError?: string;
   replyToMessageId?: string;
+  liveVoice?: LiveVoiceProvider;
 }) {
   const previousApi = window.openbot;
-  const mock = createMockOpenBot();
+  const mock = createMockOpenBot(
+    props.liveVoice
+      ? {
+          speechSettings: {
+            ...DEFAULT_SPEECH_SETTINGS,
+            codexLive: props.liveVoice === "gpt",
+            geminiLive: props.liveVoice === "gemini",
+          },
+        }
+      : {},
+  );
+  if (props.liveVoice === "gemini") void mock.api.voice.setGeminiLiveKey({ key: "story-key" });
   const controller = createConversationController({ onTypingChange: props.args.onTypingChange });
   const previewUrls = new Set<string>();
   let storyFrameElement: HTMLDivElement | undefined;
@@ -1680,6 +1703,240 @@ export const ReplyBurstWhileReadingLongHistory: Story = {
   render: (storyArgs) => <ReplyBurstConversation args={storyArgs} history={longReadingHistory} />,
 };
 
+type LiveVoiceProvider = "gpt" | "gemini";
+type LiveCallRow = "long-reply" | "short-reply" | "request" | "member-message" | "routine";
+
+declare global {
+  interface DocumentEventMap {
+    "story:live-call-rows": CustomEvent<LiveCallRow[]>;
+    "story:live-call-thread": CustomEvent<boolean>;
+  }
+}
+
+function liveCallMessage(row: LiveCallRow, index: number): RendererAgentMessage {
+  const id = `live-call-${index}-${row}`;
+  const base = { id, time: "10:02", kind: "text" as const };
+  switch (row) {
+    case "long-reply":
+      return {
+        ...base,
+        author: "agent",
+        body: Array.from(
+          { length: 48 },
+          (_, step) => `Step ${step + 1}: the owner checks the release plan, notes each open risk and sets a date.`,
+        ).join("\n\n"),
+      };
+    case "short-reply":
+      return { ...base, author: "agent", body: "The note is ready for you to check." };
+    case "request":
+      return { ...base, author: "you", body: "Please send the note to the team." };
+    case "member-message":
+      return {
+        ...base,
+        author: "you",
+        body: "I also need the plan.",
+        senderMember: { id: "live-call-member", name: "Noor" },
+      };
+    case "routine":
+      return {
+        ...base,
+        author: "you",
+        body: "Check the release plan.",
+        routine: { routineId: "routine-1", runId: id, name: "Plan check", scheduledFor: "2026-12-24T10:00:00.000Z" },
+      };
+  }
+}
+
+const liveCallThread: AgentTask = {
+  id: "live-call-thread",
+  threadId: "live-call-thread",
+  agentId: "chief",
+  title: "Release notes",
+  origin: "user",
+  state: "idle",
+  outcome: null,
+  hold: null,
+  activeTurnId: null,
+  progress: null,
+  error: null,
+  queuedMessages: [],
+  createdAt: "2026-12-24T10:00:00.000Z",
+  updatedAt: "2026-12-24T10:00:00.000Z",
+  closedAt: null,
+};
+
+function liveCallThreads(open: boolean, onOpen: (open: boolean) => void): ConversationThreads {
+  const back = () => onOpen(false);
+  const none = () => undefined;
+  return {
+    header: {
+      ...threadLists({
+        tasks: [liveCallThread],
+        open: open ? [liveCallThread.id] : [],
+        mainUpdatedAt: liveCallThread.updatedAt,
+        draft: false,
+        draftTitle: "",
+        hidden: new Set(),
+        waitsFor: none,
+      }),
+      activeId: open ? liveCallThread.id : MAIN_THREAD_ID,
+      canStartNew: false,
+      onOpen: (id) => onOpen(id === liveCallThread.id),
+      onNew: none,
+      onClose: back,
+      onCloseOthers: none,
+      onCloseToTheLeft: none,
+      onCloseToTheRight: none,
+      onMove: none,
+      onRestore: none,
+    },
+    side: { tabs: [], thread: none, onToSide: none, onToChat: back, onClose: back, onMove: none },
+    open: open ? liveCallThread : undefined,
+    tasks: [liveCallThread],
+    limit: 4,
+    running: 0,
+    conversation: open
+      ? { agentId: "chief", threadId: liveCallThread.threadId, activeTurnId: null, revision: 1, messages: [] }
+      : undefined,
+    olderMessages: undefined,
+    newerMessages: undefined,
+    approval: undefined,
+    acceptsFiles: false,
+    acceptsReplies: false,
+    onSend: async () => true,
+    onStop: none,
+    onRead: undefined,
+    onRespondApproval: async () => true,
+    contextState: undefined,
+    branchSource: none,
+    routineThread: none,
+    onOpenRoutineThread: async () => false,
+    onOpenRoutineRun: async () => false,
+    focusMessage: null,
+    onOpenMessage: async () => false,
+  };
+}
+
+function LiveVoiceCallConversation(props: { args: Parameters<typeof Conversation>[0]; provider: LiveVoiceProvider }) {
+  const [rows, setRows] = createSignal<RendererAgentMessage[]>([]);
+  const addRows = (event: CustomEvent<LiveCallRow[]>) =>
+    setRows((current) => [
+      ...current,
+      ...event.detail.map((row, offset) => liveCallMessage(row, current.length + offset)),
+    ]);
+  const [threadOpen, setThreadOpen] = createSignal(false);
+  const threads = createMemo(() => liveCallThreads(threadOpen(), setThreadOpen));
+  const showThread = (event: CustomEvent<boolean>) => setThreadOpen(event.detail);
+  document.addEventListener("story:live-call-rows", addRows);
+  document.addEventListener("story:live-call-thread", showThread);
+  onCleanup(() => {
+    document.removeEventListener("story:live-call-rows", addRows);
+    document.removeEventListener("story:live-call-thread", showThread);
+  });
+  return (
+    <MockedConversation
+      args={{ ...props.args, threads: threads() }}
+      messages={[...longReadingHistory, ...rows()]}
+      liveVoice={props.provider}
+    />
+  );
+}
+
+const liveVoiceCallArgs: Partial<Parameters<typeof Conversation>[0]> = {
+  presence: { ...STORY_PRESENCE, serverId: null },
+  isOwnSender: (senderId) => senderId === STORY_PRESENCE.members[0]?.id,
+  messages: longReadingHistory,
+  activeTurnId: null,
+  unreadCount: 0,
+  firstUnreadMessageId: null,
+};
+
+export const GptLiveVoiceCall: Story = {
+  args: liveVoiceCallArgs,
+  render: (storyArgs) => <LiveVoiceCallConversation args={storyArgs} provider="gpt" />,
+};
+
+export const GeminiLiveVoiceCall: Story = {
+  args: liveVoiceCallArgs,
+  render: (storyArgs) => <LiveVoiceCallConversation args={storyArgs} provider="gemini" />,
+};
+
+const progressReplyTurn = "progress-reply-turn";
+const progressReplyAnswerId = `${progressReplyTurn}:assistant`;
+const progressReplyUpdates = Array.from(
+  { length: 10 },
+  (_, index) =>
+    `I check part ${index + 1} of the release plan. I compare each owner with the team list, I look at the date of each step, and I write down each open risk that I find so that the final answer can name it.`,
+);
+const progressReplyMessages: RendererAgentMessage[] = [
+  {
+    id: `thinking:${progressReplyTurn}`,
+    author: "agent",
+    body: "",
+    time: "10:05",
+    turnId: progressReplyTurn,
+    kind: "thinking",
+    items: progressReplyUpdates,
+    itemIds: progressReplyUpdates.map((_, index) => `${progressReplyTurn}:narration:${index}`),
+  },
+  {
+    id: progressReplyAnswerId,
+    author: "agent",
+    body: "The release plan is ready. Each step has an owner and a date.",
+    time: "10:05",
+    turnId: progressReplyTurn,
+    kind: "text",
+  },
+];
+
+function ProgressReplyWhileReadingHistoryConversation(props: {
+  args: Parameters<typeof Conversation>[0];
+  history: RendererAgentMessage[];
+}) {
+  const [replied, setReplied] = createSignal(false);
+  const [focusRequest, setFocusRequest] = createSignal<Parameters<typeof Conversation>[0]["messageFocusRequest"]>(null);
+  const messages = () => (replied() ? [...props.history, ...progressReplyMessages] : props.history);
+  const replyAtTop = (event: Event) => {
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.matches(".conversation-scroll") &&
+      event.target.scrollTop < 200
+    )
+      setReplied(true);
+  };
+  document.addEventListener("scroll", replyAtTop, true);
+  onCleanup(() => document.removeEventListener("scroll", replyAtTop, true));
+  const openMessage = async (messageId: string) => {
+    const agentId = props.args.agent?.id;
+    if (!agentId || !messages().some((message) => message.id === messageId)) return;
+    setFocusRequest({ agentId, messageId, nonce: Date.now() });
+  };
+
+  return (
+    <MockedConversation
+      args={{
+        ...props.args,
+        responseStyle: "natural",
+        unreadCount: replied() ? 1 : 0,
+        firstUnreadMessageId: replied() ? progressReplyAnswerId : null,
+        messageFocusRequest: focusRequest(),
+        onOpenSearchMessage: openMessage,
+      }}
+      messages={messages()}
+    />
+  );
+}
+
+export const ProgressReplyWhileReadingLongHistory: Story = {
+  args: {
+    messages: longReadingHistory,
+    activeTurnId: null,
+    unreadCount: 0,
+    firstUnreadMessageId: null,
+  },
+  render: (storyArgs) => <ProgressReplyWhileReadingHistoryConversation args={storyArgs} history={longReadingHistory} />,
+};
+
 export const ComparisonTableInChat: Story = {
   name: "Comparison table in chat",
   args: {
@@ -1777,8 +2034,8 @@ export const AnsweredQuestionsInChat: Story = {
     messages: [
       ...promptChatMessages,
       {
-        id: "question-prompt:turn-answered:answered-auth",
-        turnId: "turn-answered",
+        id: "question-prompt:turn-prompt-questions:answered-auth",
+        turnId: "turn-prompt-questions",
         author: "agent",
         body: "",
         time: "10:02",
@@ -1792,6 +2049,7 @@ export const AnsweredQuestionsInChat: Story = {
       },
       {
         id: "answered-chat-agent",
+        turnId: "turn-prompt-questions",
         author: "agent",
         body: "Session cookies it is. I will keep the secrets where they are and ship to everyone.",
         time: "10:03",

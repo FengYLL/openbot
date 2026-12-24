@@ -18,4 +18,15 @@ export const messages = {
   "sharedTable.records": {
     other: "共 {count} 条记录",
   },
+  "sharedTable.openName": "打开 {name}",
+  "sharedTable.search": "搜索记录",
+  "sharedTable.loadingRecords": "正在加载记录…",
+  "sharedTable.readFailed": "无法加载记录。",
+  "sharedTable.noRecords": "此表还没有记录。",
+  "sharedTable.noMatch": "没有匹配的记录。",
+  "sharedTable.record": "记录",
+  "sharedTable.previousRecord": "上一条记录",
+  "sharedTable.nextRecord": "下一条记录",
+  "sharedTable.closeRecord": "关闭记录",
+  "sharedTable.emptyValue": "空",
 } as const satisfies PartialTranslation<typeof source>;

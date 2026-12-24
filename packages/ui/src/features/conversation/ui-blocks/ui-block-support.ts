@@ -6,6 +6,10 @@ import {
 } from "@openbot/contracts/ui-blocks";
 import type { UiBlockCardProps } from "./UiBlockCard";
 
+export function textColumns(text: string): number {
+  return Array.from(text).reduce((columns, character) => columns + (character >= "\u2e80" ? 2 : 1), 0);
+}
+
 export interface UiBlockProps<Spec extends UiBlockSpec>
   extends Pick<UiBlockCardProps, "busy" | "error" | "elementRef" | "class" | "onSkip"> {
   spec: Spec;
@@ -66,13 +70,38 @@ export function createBlockInteraction(props: UiBlockProps<UiBlockSpec>) {
   return { card, state, frozen, locked, respond };
 }
 
-const shortcuts = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const LAST_SHORTCUT = 9;
+const UI_BLOCK_EARLY_POINTER_MS = 500;
 
-export function optionLetter(index: number) {
-  return shortcuts[index] ?? String.fromCharCode("A".charCodeAt(0) + index);
+export function ignoreEarlyPointerAnswers(element: HTMLElement, pending: () => boolean): void {
+  const shownAt = performance.now();
+  const early = (event: Event): boolean => pending() && event.timeStamp - shownAt < UI_BLOCK_EARLY_POINTER_MS;
+  const ignore = (event: Event): void => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  element.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (early(event)) ignore(event);
+    },
+    { capture: true },
+  );
+  element.addEventListener(
+    "click",
+    (event) => {
+      if (event.detail > 0 && early(event)) ignore(event);
+    },
+    { capture: true },
+  );
+}
+
+export function lastOptionShortcut(count: number) {
+  return Math.min(LAST_SHORTCUT, count);
 }
 
 export function optionIndexForKey(key: string) {
-  if (!/^[a-z]$/iu.test(key)) return -1;
-  return shortcuts.indexOf(key.toUpperCase());
+  if (/^[1-9]$/u.test(key)) return Number(key) - 1;
+  if (/^[a-z]$/iu.test(key)) return key.toLowerCase().charCodeAt(0) - "a".charCodeAt(0);
+  return -1;
 }

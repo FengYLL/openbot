@@ -1,4 +1,4 @@
-import { serverCreditBalances } from "@openbot/contracts/credits";
+import { creditsMovable, serverCreditBalances } from "@openbot/contracts/credits";
 import {
   GOOGLE_APPS,
   GOOGLE_APPS_DEFAULT_LIMIT,
@@ -12,8 +12,10 @@ import {
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
+import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { HostSettingSection } from "@/features/servers/components/host-setting-section";
 import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
@@ -30,6 +32,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { Calendar, Coins, Gauge, HardDrive, Mail, type OpenBotIcon, Plus } from "@/shared/ui/icons";
 
 const APP_ROWS: Record<GoogleApp, { label: MobileTextKey; icon: OpenBotIcon }> = {
@@ -179,6 +182,12 @@ function MonthBar({ month, freeCalls }: { month: GoogleAppsMonth; freeCalls: num
 function CreditsSection({ serverId }: { serverId: string }) {
   const text = useText();
   const credits = useCreditsState();
+  const signedIn = Boolean(useMobileSession().session);
+  const foreground = useAppForeground();
+  const { refetch: refetchCredits } = credits;
+  useEffect(() => {
+    if (signedIn && foreground) void refetchCredits({ cancelRefetch: false });
+  }, [foreground, refetchCredits, signedIn]);
   if (!credits.data?.available) return null;
   const wallet = credits.data.servers.find((item) => item.serverId === serverId);
   if (!wallet) return null;
@@ -187,6 +196,7 @@ function CreditsSection({ serverId }: { serverId: string }) {
   return (
     <SettingsSection
       title={text.t(shared ? "mobile.server.googleApps.creditsSection" : "mobile.settings.credits.title")}
+      footer={text.t("mobile.server.googleApps.noBuyInApp")}
     >
       {shared || balances.server > 0 ? (
         <SettingsRow leading={<RowIcon icon={Coins} />} disclosure={false} value={creditsText(text, balances.server)}>
@@ -200,7 +210,7 @@ function CreditsSection({ serverId }: { serverId: string }) {
           <Typography.Paragraph>{text.t("mobile.settings.credits.yours")}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
-      {shared && wallet.role === "owner" ? (
+      {shared && wallet.role === "owner" && creditsMovable(credits.data) > 0 ? (
         <SettingsRow
           leading={<RowIcon icon={Plus} />}
           supportingText={text.t("mobile.server.googleApps.addCreditsHint")}

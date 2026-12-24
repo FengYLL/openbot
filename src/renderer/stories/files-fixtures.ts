@@ -1,4 +1,6 @@
+import { GAME_STUDIO_PROFILE } from "@openbot/contracts/game-studio";
 import type { AttachmentKind, AttachmentPreviewKind, RemovableRuntimes } from "@openbot/contracts/ipc";
+import type { AgentProfile } from "@openbot/ui/data";
 import type {
   AgentStorageRow,
   ConversationStorageRow,
@@ -16,6 +18,17 @@ const MB = 1024 * KB;
 const GB = 1024 * MB;
 
 export const FILES_AGENTS = STORY_AGENTS;
+
+const gameAgent = requireFixture(STORY_AGENTS[0], "the first story agent");
+
+export const FILES_GAMES: AgentProfile[] = ["Hop Home", "Lantern Fox", "Penguin Slide"].map((name, index) => ({
+  ...gameAgent,
+  id: `game-${index}`,
+  name,
+  title: "",
+  description: GAME_STUDIO_PROFILE,
+  avatarSeed: name,
+}));
 
 export const FILES_CONVERSATIONS: ConversationStorageRow[] = [
   {
@@ -337,7 +350,7 @@ export const FILES_BREAKDOWN: StorageBreakdown[] = (
     { category: "chats", bytes: 94 * MB, removable: false },
     { category: "downloads", bytes: 412 * MB, removable: false },
     { category: "caches", bytes: 286 * MB, removable: true },
-    { category: "runtimes", bytes: 1.1 * GB, removable: false },
+    { category: "runtimes", bytes: 1.4 * GB, removable: false },
     { category: "logs", bytes: 38 * MB, removable: true },
   ] satisfies StorageBreakdown[]
 ).map((entry) => ({ ...entry, bytes: Math.round(entry.bytes) }));
@@ -346,6 +359,8 @@ export const FILES_REMOVABLE_RUNTIMES: RemovableRuntimes = {
   bytes: Math.round(840 * MB),
   providers: ["claude", "opencode"],
 };
+
+export const FILES_GAME_ENGINE_BYTES = Math.round(302 * MB);
 
 export const FILES_BREAKDOWN_LARGE: StorageBreakdown[] = (
   [
@@ -364,6 +379,12 @@ export const FILES_AGENT_USAGE: AgentStorageRow[] = [
   { agentId: "chief", bytes: Math.round(2.9 * GB), fileCount: 21, conversationCount: 3 },
   { agentId: "research", bytes: Math.round(1.2 * GB), fileCount: 13, conversationCount: 2 },
   { agentId: "sales", bytes: Math.round(354 * MB), fileCount: 8, conversationCount: 2 },
+];
+
+export const FILES_GAME_USAGE: AgentStorageRow[] = [
+  { agentId: "game-0", bytes: 28 * MB, fileCount: 3, conversationCount: 1 },
+  { agentId: "game-1", bytes: 12 * MB, fileCount: 0, conversationCount: 1 },
+  { agentId: "game-2", bytes: 9 * MB, fileCount: 0, conversationCount: 1 },
 ];
 
 export const FILES_CHIEF_BREAKDOWN: StorageBreakdown[] = [

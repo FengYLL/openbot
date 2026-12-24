@@ -20,6 +20,8 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CAPABILITIES_REQUIRED_CODE } from "@openbot/contracts/team-protocol/capability-session-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { CLIENT_BROWSER_CAPABILITY, CLIENT_BROWSER_ROUTES } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { CLIENT_COMPUTER_ROUTES } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { INLINE_FILE_BODY_MAX_BYTES } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import { CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
@@ -38,6 +40,7 @@ import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type Ws from "ws";
+import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -45,7 +48,10 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
+import { ClientBrowserHub } from "../src/main/client-browser-hub";
+import { ClientComputerHub } from "../src/main/client-computer-hub";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import type { TeamWebRtcLinkReading } from "../src/main/team-webrtc-bridge";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/remote-server-sync-webrtc-e2e");
 const APP_VERSION = "0.0.0-e2e";
@@ -325,6 +331,8 @@ class ClientLoopbackBridge extends TeamWebRtcBridge {
 
   override readonly send = (hostId: string, channel: Channel, data: string | ArrayBuffer, deflate = false) =>
     this.link.fromClient(hostId, channel, data, deflate);
+
+  override readonly readLink = () => Effect.sync(() => this.link.linkReading());
 }
 
 function stripInlineAuthComplete(data: string | ArrayBuffer): string | ArrayBuffer {
@@ -365,6 +373,8 @@ class LoopbackLink {
   readonly hostEvents: TeamProtocolV2EventFrame[] = [];
   recordHostEvents = false;
   eventGate: Promise<void> | null = null;
+  answerGate: Promise<void> | null = null;
+  linkReading: () => TeamWebRtcLinkReading | null = () => null;
   resetReceipt: Promise<void> | null = null;
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
@@ -428,7 +438,7 @@ class LoopbackLink {
     const deliver = Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
     const receipt = this.resetReceipt;
     if (frame?.type === "event-reset" && receipt) return deliver.pipe(Effect.andThen(Effect.promise(() => receipt)));
-    const gate = channel === "events" ? this.eventGate : null;
+    const gate = channel === "events" ? this.eventGate : channel === "rpc" ? this.answerGate : null;
     return gate ? Effect.promise(() => gate).pipe(Effect.andThen(deliver)) : deliver;
   }
 
@@ -522,7 +532,7 @@ class LoopbackLink {
     this.host.emit("disconnected", peerId);
     const peer = this.peers.get(peerId);
     this.peers.delete(peerId);
-    if (peer) void Effect.runPromise(peer.dispose()).catch(() => undefined);
+    if (peer) void Effect.runPromise(peer.drop()).catch(() => undefined);
   }
 
   cut(): void {
@@ -631,6 +641,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  clearSiteData: unused,
   answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
@@ -648,6 +659,7 @@ const teamBrowser: TeamApiBrowser = {
   dispatchViewInput: unused,
   copyViewSelection: unused,
   answerViewDialog: unused,
+  answerViewFileChooser: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
   changeElementNotes: unused,
@@ -664,9 +676,39 @@ const agentStore = new AgentStore(userData, join(root, "home"), database);
 const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.database);
 const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
 const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
+interface ExtensionLinkModule {
+  createClientBrowserLink(options: {
+    capabilities: readonly string[];
+    request: <T>(
+      method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+      path: string,
+      decode: (value: unknown) => T,
+      body?: unknown,
+    ) => Promise<T>;
+  }): { stop(): Promise<void> };
+}
+const EXTENSION_LINK_MODULE: string = resolve(
+  import.meta.dirname,
+  "../apps/browser-extension/src/client-browser-link.ts",
+);
+class ObservedChromeHub extends ClientBrowserHub {
+  lost = 0;
+  readonly ends: string[] = [];
+  override connectionLost(sessionId: string): void {
+    if (this.shares(sessionId)) this.lost += 1;
+    super.connectionLost(sessionId);
+  }
+  override sessionEnded(sessionId: string, end?: Parameters<ClientBrowserHub["sessionEnded"]>[1]): void {
+    if (this.shares(sessionId)) this.ends.push(end ?? "ended");
+    super.sessionEnded(sessionId, end);
+  }
+}
+const chromeHub = new ObservedChromeHub({ commandMs: 8_000, presenceMs: 60_000, reconnectMs: 1_500 });
+const computerHub = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 1_500, waitMs: () => 8_000 });
 let manager: Manager | undefined;
 let link: LoopbackLink | undefined;
 let clientTransport: InstanceType<typeof TeamWebRtcClientTransport> | undefined;
+let onSessionStart = () => {};
 let agents: AgentService | undefined;
 let server: InstanceType<typeof TeamApiServer> | undefined;
 let hostAgentCount = 1;
@@ -739,6 +781,8 @@ try {
         appVersion: APP_VERSION,
         channels: service.channels,
         agentCount: () => hostAgentCount,
+        clientBrowser: chromeHub,
+        clientComputer: computerHub,
       });
       const hostPort = await Effect.runPromise(server.start());
       const serverId = identity.serverId;
@@ -778,7 +822,10 @@ try {
             },
           ]),
         startSession: (hostId) =>
-          Effect.succeed({ sessionId: randomUUID(), hostId, expiresAt: Date.now() + 3_600_000 }),
+          Effect.sync(() => {
+            onSessionStart();
+            return { sessionId: randomUUID(), hostId, expiresAt: Date.now() + 3_600_000 };
+          }),
         issueTicket: (sessionId, clientPublicKey) =>
           Effect.sync(() => {
             const ticket = `ticket-${randomUUID()}`;
@@ -1068,6 +1115,24 @@ try {
     },
   );
 
+  await step("reply steps over WebRTC: a read and the synced log carry the steps, and no command", async () => {
+    const times = { startedAt: new Date(baseTime).toISOString(), endedAt: new Date(baseTime + 1000).toISOString() };
+    const shown = { id: "read", kind: "tool" as const, text: "Reading the notes", ...times };
+    writeAgentMessages([
+      {
+        ...conversationMessage("webrtc-steps", "assistant", "Done."),
+        trace: { ...times, costUsd: 0.4242, steps: [{ ...shown, command: "cat private.txt" }] },
+      },
+    ]);
+    const traceIn = (page: ConversationPage | null) =>
+      page?.messages.find((message) => message.id === "webrtc-steps")?.trace ?? null;
+    const read = traceIn(await overRpc());
+    const log = await until(client, () => traceIn(synced()));
+    const expected = { ...times, steps: [shown] };
+    assert.deepEqual({ read, log }, { read: expected, log: expected });
+    return { read, log };
+  });
+
   await step("agent-messages.v1 over WebRTC: after a drop and a reconnect, the client gets only the diff", async () => {
     loopback.cut();
     await until(client, () => (synced() === null ? true : null));
@@ -1089,6 +1154,112 @@ try {
     await syncedEqualsHost();
     return { messages: page.messages.length, logChanges: changes.length, rows };
   });
+
+  const wakeWithBusyHost = async (linkReading: () => TeamWebRtcLinkReading | null, holdMs: number | null) => {
+    const transport = clientTransport;
+    assert.ok(transport);
+    const answers = Promise.withResolvers<void>();
+    const dialsBefore = loopback.counts.dials;
+    loopback.answerGate = answers.promise;
+    loopback.linkReading = linkReading;
+    const release = () => {
+      loopback.answerGate = null;
+      answers.resolve();
+    };
+    const startedAt = performance.now();
+    const dropped = new Promise<number>((resolve) => {
+      transport.once("disconnected", () => resolve(Math.round(performance.now() - startedAt)));
+    });
+    try {
+      await runCauseEffect(client.wake());
+      const droppedAfterMs = await (holdMs === null
+        ? dropped
+        : Promise.race([dropped, new Promise<null>((resolve) => setTimeout(() => resolve(null), holdMs))]));
+      release();
+      await until(client, () => (client.sync.channels.values(serverId) ? true : null));
+      return { droppedAfterMs, dials: loopback.counts.dials - dialsBefore };
+    } finally {
+      release();
+      loopback.linkReading = () => null;
+    }
+  };
+
+  await step("A wake keeps a link that still receives packets while the host does not answer", async () => {
+    let received = 100;
+    const outcome = await wakeWithBusyHost(() => {
+      received += 40;
+      return { pairId: "pair", received };
+    }, 7_500);
+    assert.deepEqual(outcome, { droppedAfterMs: null, dials: 0 });
+    return outcome;
+  });
+
+  await step("A wake replaces a link after 3 s when no packet arrives, or when the link cannot be read", async () => {
+    const silent = await wakeWithBusyHost(() => ({ pairId: "pair", received: 100 }), null);
+    const unreadable = await wakeWithBusyHost(() => null, null);
+    for (const outcome of [silent, unreadable]) {
+      assert.equal(outcome.dials, 1);
+      assert.ok(outcome.droppedAfterMs !== null && outcome.droppedAfterMs < 5_500);
+    }
+    return { silent, unreadable };
+  });
+
+  await step("A link that goes silent during the longer wait is replaced in the next round", async () => {
+    let reads = 0;
+    const outcome = await wakeWithBusyHost(() => ({ pairId: "pair", received: ++reads === 1 ? 100 : 140 }), null);
+    assert.equal(outcome.dials, 1);
+    assert.ok(outcome.droppedAfterMs !== null && outcome.droppedAfterMs >= 5_900 && outcome.droppedAfterMs < 8_500);
+    return outcome;
+  });
+
+  await step("A link that moves to a new candidate pair after a wake stays for one more round", async () => {
+    let reads = 0;
+    const outcome = await wakeWithBusyHost(() => ({ pairId: ++reads === 1 ? "old" : "new", received: 100 }), null);
+    assert.equal(outcome.dials, 1);
+    assert.ok(outcome.droppedAfterMs !== null && outcome.droppedAfterMs >= 5_900 && outcome.droppedAfterMs < 8_500);
+    return outcome;
+  });
+
+  await step(
+    "A session that ended during the sleep connects again, however long the new connection takes",
+    async () => {
+      const transport = clientTransport;
+      assert.ok(transport);
+      const realNow = Date.now;
+      const dialsBefore = loopback.counts.dials;
+      let failures = 0;
+      const countFailure = () => {
+        failures += 1;
+      };
+      const started = Promise.withResolvers<void>();
+      let sessions = 0;
+      onSessionStart = () => {
+        Date.now = realNow;
+        sessions += 1;
+        started.resolve();
+      };
+      transport.on("connectFailed", countFailure);
+      loopback.down = true;
+      try {
+        Date.now = () => realNow() + 3_600_000;
+        await runCauseEffect(client.wake());
+        await started.promise;
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        const waiting = { sessions, failures, connected: transport.isConnected(serverId) };
+        loopback.restore();
+        await until(client, () => (client.sync.channels.values(serverId) ? true : null));
+        assert.deepEqual(waiting, { sessions: 1, failures: 0, connected: false });
+        assert.deepEqual({ sessions, failures }, { sessions: 1, failures: 0 });
+        assert.equal(loopback.counts.dials - dialsBefore, 1);
+        return { sessions, failures, dials: 1 };
+      } finally {
+        Date.now = realNow;
+        onSessionStart = () => {};
+        transport.off("connectFailed", countFailure);
+        loopback.restore();
+      }
+    },
+  );
 
   await step("Above 100 agents, an updated client keeps its events after it connects again", async () => {
     hostAgentCount = 101;
@@ -1379,6 +1550,178 @@ try {
     assert.ok(resets() - before >= 2, "The host forgot the second reset while it sent the first.");
     return { resets: resets() - before, channels: synced.length };
   });
+
+  await step(
+    "A WebRTC drop keeps the shared Chrome tabs, a long drop tells the agent that the connection dropped, and a revoke ends them at once",
+    async () => {
+      const ownerId = team.getOwnerMemberId();
+      assert.ok(ownerId, "The host has no owner.");
+      const tab = { id: "41", url: "https://example.com/", title: "Example", active: true };
+      const share = () =>
+        runCauseEffect(
+          transport.requestResponse(serverId, CLIENT_BROWSER_ROUTES.presence, {
+            method: "POST",
+            body: { sharing: true, tabs: [tab] },
+          }),
+        );
+      const sent: { sessionId: string; id: string }[] = [];
+      const stopRecording = chromeHub.subscribe((_memberId, sessionId, event) => {
+        sent.push({ sessionId, id: event.id });
+        return false;
+      });
+      const runTool = (tool: string, args: unknown) =>
+        Effect.runPromise(runClientBrowserTool(chromeHub, [ownerId], { id: agentId, name: "Agent" }, tool, args));
+      const textOf = (result: { contentItems: readonly { type: string; text?: string }[] }) =>
+        result.contentItems.map((item) => item.text ?? "").join("\n");
+      try {
+        await share();
+        const listed = withClientTabs({ success: true, contentItems: [] }, chromeHub, [ownerId]).contentItems[0];
+        const tabId = JSON.parse(listed?.type === "inputText" ? listed.text : "{}").chromeTabs?.[0]?.id;
+        assert.ok(typeof tabId === "string", "The shared tab is not listed.");
+
+        const lostBefore = chromeHub.lost;
+        const endsBefore = chromeHub.ends.length;
+        loopback.cut();
+        await until(client, () => (chromeHub.lost > lostBefore ? true : null));
+        assert.ok(chromeHub.tabs(ownerId) !== null, "A WebRTC drop ended the shared tabs at once.");
+        assert.equal(chromeHub.ends.length, endsBefore, "A WebRTC drop ended the shared tabs at once.");
+        const sentBefore = sent.length;
+        const held = runTool("snapshot", { tabId });
+        await until(client, () => sent[sentBefore] ?? null);
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        const tries = await until(client, () => {
+          const id = sent[sentBefore]?.id;
+          const attempts = sent.filter((attempt) => attempt.id === id);
+          return attempts.length >= 2 ? attempts : null;
+        });
+        const delivered = tries[tries.length - 1];
+        assert.ok(delivered);
+        const answered = chromeHub.resolve(ownerId, delivered.sessionId, {
+          id: delivered.id,
+          ok: true,
+          result: { text: "after the drop", image: null, tab: null },
+        });
+        const afterDrop = await held;
+        assert.ok(
+          answered && afterDrop.success,
+          `The held command did not run after the reconnect: ${textOf(afterDrop)}`,
+        );
+
+        loopback.cut();
+        await until(client, () => (chromeHub.tabs(ownerId) === null ? true : null));
+        const longDrop = await runTool("snapshot", { tabId });
+        assert.equal(chromeHub.ends.at(-1), "dropped", "A long WebRTC drop did not end as a drop.");
+        assert.ok(
+          !longDrop.success && textOf(longDrop).startsWith("The connection to the person's Chrome dropped"),
+          `A long WebRTC drop gave: ${textOf(longDrop)}`,
+        );
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        await share();
+        assert.ok(chromeHub.tabs(ownerId) !== null, "The tabs did not come back after the long drop.");
+
+        const scriptFrom = sent.length;
+        const script = runTool("run_script", {
+          tabId,
+          script: 'await snapshot();\nawait sleep(4000);\nawait snapshot();\nreturn "done";',
+          finalSnapshot: false,
+        });
+        const firstStep = await until(client, () => sent[scriptFrom] ?? null);
+        chromeHub.resolve(ownerId, firstStep.sessionId, {
+          id: firstStep.id,
+          ok: true,
+          result: { text: "[e1] heading", image: null, tab: null },
+        });
+        loopback.cut();
+        const scriptResult = await script;
+        assert.ok(
+          !scriptResult.success &&
+            textOf(scriptResult).includes("The connection to the person's Chrome dropped") &&
+            !textOf(scriptResult).includes("Share browser tabs"),
+          `A script step after a drop gave: ${textOf(scriptResult)}`,
+        );
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        await share();
+        await runCauseEffect(
+          transport.requestResponse(serverId, CLIENT_COMPUTER_ROUTES.presence, {
+            method: "POST",
+            body: {
+              sharing: true,
+              computer: {
+                id: "machine-owner",
+                name: "owner-pc",
+                platform: "linux",
+                home: "/home/owner",
+                shell: "/bin/bash",
+                access: "ask",
+              },
+            },
+          }),
+        );
+        assert.ok(computerHub.computers(ownerId).length === 1, "The shared computer is not listed.");
+        const lostBeforeComputer = chromeHub.lost;
+        loopback.cut();
+        await until(client, () => (chromeHub.lost > lostBeforeComputer ? true : null));
+        assert.equal(
+          computerHub.computers(ownerId).length,
+          0,
+          "A WebRTC drop kept the shared computer; only shared Chrome tabs wait for a reconnect.",
+        );
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        await share();
+
+        const listeners = new Set<unknown>();
+        const presenceStored = Promise.withResolvers<void>();
+        Reflect.set(globalThis, "chrome", {
+          runtime: {
+            sendMessage: async () => ({ sharing: true, tabs: [tab] }),
+            onMessage: {
+              addListener: (listener: unknown) => listeners.add(listener),
+              removeListener: (listener: unknown) => listeners.delete(listener),
+            },
+          },
+          storage: { local: { set: async () => presenceStored.resolve() } },
+        });
+        const { createClientBrowserLink }: ExtensionLinkModule = await import(EXTENSION_LINK_MODULE);
+        const extension = createClientBrowserLink({
+          capabilities: [CLIENT_BROWSER_CAPABILITY],
+          request: async (method, path, decode, body) =>
+            decode((await runCauseEffect(transport.requestResponse(serverId, path, { method, body }))).body),
+        });
+        await presenceStored.promise;
+        await extension.stop();
+        const endedBySignOut = chromeHub.tabs(ownerId) === null && chromeHub.ends.at(-1) === "ended";
+        loopback.cut();
+        const afterSignOut = await runTool("snapshot", { tabId });
+        assert.ok(
+          endedBySignOut && listeners.size === 0 && textOf(afterSignOut).includes("Share browser tabs"),
+          `A sign-out in the extension kept the shared tabs: ${textOf(afterSignOut)}`,
+        );
+        loopback.restore();
+        await runCauseEffect(client.wake());
+        await share();
+
+        const lostBeforeRevoke = chromeHub.lost;
+        loopback.cut();
+        await until(client, () => (chromeHub.lost > lostBeforeRevoke ? true : null));
+        await runCauseEffect(team.revokeSession(delivered.sessionId));
+        server?.refreshPresence();
+        const endedAtOnce = chromeHub.tabs(ownerId) === null && chromeHub.ends.at(-1) === "ended";
+        const afterRevoke = await runTool("snapshot", { tabId });
+        assert.ok(endedAtOnce, "A revoke during the wait did not end the shared tabs at once.");
+        assert.ok(
+          textOf(afterRevoke).includes("Share browser tabs"),
+          `A revoke during the wait gave: ${textOf(afterRevoke)}`,
+        );
+        return { heldAndSent: true, longDrop: "dropped", revokeEnded: true, sessionId: delivered.sessionId };
+      } finally {
+        stopRecording();
+      }
+    },
+  );
 
   report.passed = true;
 } finally {

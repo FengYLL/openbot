@@ -10,6 +10,9 @@ export const TELEGRAM_CALLBACK_PREFIXES = { accept: "a:", decline: "d:", stop: "
 
 export const TELEGRAM_DIRECT_THREAD = "dm";
 
+const GENERAL_TOPIC_ID = 1;
+const GENERAL_THREAD = "t0";
+
 const START_COMMAND = /^\/start(?:@[A-Za-z0-9_]{1,64})?(?:\s+(\S+))?\s*$/u;
 
 export type TelegramUpdateEvent =
@@ -224,7 +227,8 @@ export function telegramPlacement(target: MessageTarget): {
   message_thread_id?: number;
   reply_parameters?: TelegramReplyParameters;
 } {
-  const [threadKey = "", replyTo = ""] = (target.replyThreadId ?? "").split(":");
+  const [, replyTo = ""] = (target.replyThreadId ?? "").split(":");
+  const threadKey = telegramThreadKey(target);
   const topic = threadKey.startsWith("t") ? Number(threadKey.slice(1)) : 0;
   const replyId = /^[0-9]+$/u.test(replyTo) ? Number(replyTo) : /^[0-9]+$/u.test(threadKey) ? Number(threadKey) : 0;
   return {
@@ -236,7 +240,8 @@ export function telegramPlacement(target: MessageTarget): {
 }
 
 export function telegramThreadKey(target: MessageTarget): string {
-  return (target.replyThreadId ?? TELEGRAM_DIRECT_THREAD).split(":")[0] ?? TELEGRAM_DIRECT_THREAD;
+  const threadKey = (target.replyThreadId ?? TELEGRAM_DIRECT_THREAD).split(":")[0] ?? TELEGRAM_DIRECT_THREAD;
+  return threadKey === `t${GENERAL_TOPIC_ID}` ? GENERAL_THREAD : threadKey;
 }
 
 function withoutMention(

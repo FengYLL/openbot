@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Le richieste e le risposte passano da OpenBot. OpenBot non le memorizza.",
   "server.connection.planEnded": "Il piano di {name} è scaduto",
   "server.connection.wakeFailed": "Non è stato possibile avviare {name}",
   "server.connection.startTimeout": "{name} non è partito in tempo",
@@ -30,6 +31,7 @@ export const messages = {
   "server.connection.panelsFailed": "Non è stato possibile caricare alcuni pannelli del workspace. Riprova.",
   "server.connection.retry": "Prova di nuovo",
   "server.connection.manage": "Apri impostazioni",
+  "server.connection.switchAccount": "Cambia account",
   "server.connection.restored": "Il collegamento a {name} è stato ripristinato",
   "server.connection.details": "Dettagli",
 
@@ -371,6 +373,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Mostra la pagina CRM a proprietari e amministratori, consente agli agenti di leggere il CRM e sincronizza Stripe. Se lo disattivi, i dati restano.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "Mostra App Studio a tutti i membri di questo server. Possono creare app via chat. Se lo disattivi, le app restano. I membri su altri computer vedono la modifica quando si connettono di nuovo.",
+  "server.settings.appStudioLoadFailed": "Impossibile caricare l'impostazione App Studio di questo server.",
   "server.settings.backgroundCompaction": "Compattazione in background",
   "server.settings.backgroundCompactionDescription":
     "Gli agenti Claude e Pi preparano una compattazione mentre lavorano, così una chat lunga non deve aspettarla. Ogni compattazione preparata è una chiamata al modello in più.",
@@ -487,6 +493,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "Disattivata",
   "server.settings.memoryReviewTurns": { one: "Ogni {count} turno", other: "Ogni {count} turni" },
   "server.settings.memoryReviewLoadFailed": "Impossibile caricare l'impostazione della revisione delle memorie.",
+  "server.settings.skillLimit": "Skill per agente",
+  "server.settings.skillLimitDescription": "Quante skill può avere ogni agente su questo server.",
+  "server.settings.skillLimitLoadFailed": "Impossibile caricare il limite di skill di questo server.",
   "server.settings.skillLearning": "Apprendimento delle skill",
   "server.settings.skillLearningDescription": "Se gli agenti di questo server salvano ciò che imparano come skill.",
   "server.settings.skillLearningAutomatic": "Automatico",
@@ -519,14 +528,24 @@ export const messages = {
   "server.settings.hostKeyChangedDescription":
     "{date}. La chiave precedente e la nuova chiave hanno firmato questa modifica.",
   "server.settings.hostKeyOwnerOnly": "Solo il proprietario può cambiare la chiave del server.",
+  "server.settings.newServerTitle": "Rendilo un nuovo server",
+  "server.settings.newServerDescription":
+    "Usalo quando questo computer è stato copiato da un altro computer, ad esempio con Assistente Migrazione, e i due computer non vedono il server l'uno dell'altro.",
+  "server.settings.newServerAction": "Nuovo server",
+  "server.settings.newServerConfirmTitle": "Rendere questo computer un nuovo server?",
+  "server.settings.newServerConfirmDescription":
+    "Questo computer riceve una nuova identità di server. I suoi agenti, chat e file restano qui. Il vecchio server resta sull'altro computer con i suoi membri, inviti, crediti, siti online, link webhook, collegamenti ad altri server e connessioni a Slack, Discord e Telegram. Sul nuovo server, invita di nuovo le persone, pubblica di nuovo i siti e ricollega i server e le app di chat.",
+  "server.settings.newServerDone": "Questo computer ora è un nuovo server",
   "server.settings.removeTitle": "Rimuovi server",
   "server.settings.removeDescription":
     "Elimina questo server dal servizio account per tutti i membri. Fallo quando il suo computer non è più disponibile.",
   "server.settings.removeConfirmTitle": "Vuoi rimuovere {name}?",
   "server.settings.removeConfirmDescription":
-    "Questo rimuove il server dal servizio account per tutti i membri e termina l’accesso remoto. File e chat sul suo computer restano intatti. Per usarlo di nuovo, registralo da quel computer.",
+    "Questo rimuove il server dal tuo account su tutti i tuoi dispositivi e per tutti i membri e termina l’accesso remoto. File e chat sul suo computer restano intatti. Per usarlo di nuovo, attiva Pubblica il server in Impostazioni server > Membri nell’app OpenBot su quel computer. Se quel computer non ha una finestra di OpenBot, esegui openbot mobile-connect su di esso. Gli altri membri hanno bisogno di un nuovo invito.",
   "server.settings.removing": "Rimozione in corso…",
   "server.settings.removedTitle": "{name} è stato rimosso",
+  "server.settings.removedDescription":
+    "Per usarlo di nuovo, attiva Pubblica il server in Impostazioni server > Membri nell’app OpenBot sul suo computer. Se quel computer non ha una finestra di OpenBot, esegui openbot mobile-connect su di esso.",
   "server.settings.leaveTitle": "Lascia il server",
   "server.settings.leaveDescription": "Rimuovi questo server dal tuo elenco. Il server e gli altri membri restano.",
   "server.settings.leaveConfirmTitle": "Lasciare {name}?",
@@ -781,6 +800,8 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "Preparazione del download…",
   "server.update.dialog.downloadRunning": "{progress} · Gli agenti continuano a lavorare.",
   "server.update.dialog.downloadDone": "Scaricato.",
+  "server.update.dialog.downloadFailed":
+    "L’ultimo download non è riuscito. Se non riesce di nuovo, contatta l’amministratore dell’host.",
   "server.update.dialog.restartStep": "Riavvia {name}",
   "server.update.dialog.restartPending": "I membri perdono la connessione per circa un minuto.",
   "server.update.dialog.restartWaiting": "In attesa della fine di {reasons}.",

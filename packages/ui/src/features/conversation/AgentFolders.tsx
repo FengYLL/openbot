@@ -7,6 +7,7 @@ import {
   agentExclusionPlace,
   agentFolderName,
   agentFolderParent,
+  isWholeDrivePath,
 } from "@openbot/contracts/ipc";
 import {
   Button,
@@ -25,6 +26,7 @@ import {
 import { SettingsLinkGroup, SettingsLinkRow } from "@openbot/ui/components/SettingsPanel";
 import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
+import { carriesFiles } from "./file-drag";
 
 export interface AgentFolderCalls {
   list: (agentId: string) => Promise<AgentFolderList>;
@@ -60,10 +62,6 @@ export function droppedFolders(transfer: DataTransfer | null): File[] | null {
     folders.push(file);
   }
   return folders.length > 0 ? folders : null;
-}
-
-export function carriesFiles(event: DragEvent): boolean {
-  return event.dataTransfer?.types.includes("Files") === true;
 }
 
 export function createAgentFolders(source: () => AgentFolderSource | undefined) {
@@ -201,12 +199,13 @@ export function createAgentFolders(source: () => AgentFolderSource | undefined) 
         return;
       case "refused":
         if (change.refusal === "limit") toast.error(t("agentSettings.folders.limit", { count: AGENT_FOLDER_LIMIT }));
-        else
+        else if (change.refusal === "protected")
           toast.error(
-            t(change.refusal === "protected" ? "agentSettings.folders.protected" : "agentSettings.folders.missing", {
+            t(isWholeDrivePath(change.path) ? "agentSettings.folders.wholeDrive" : "agentSettings.folders.protected", {
               folder,
             }),
           );
+        else toast.error(t("agentSettings.folders.missing", { folder }));
         return;
     }
   }

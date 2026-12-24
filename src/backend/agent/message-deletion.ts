@@ -1,19 +1,13 @@
-import {
-  type ConversationMessage,
-  type ConversationSnapshot,
-  type DeleteConversationMessageInput,
-  isAgentAnswer,
-  withDashboardPageLinkTitles,
-} from "@openbot/contracts/ipc";
+import type { ConversationMessage, ConversationSnapshot, DeleteConversationMessageInput } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentStore } from "../agent-store";
 import type { AgentTasks } from "../agent-tasks/agent-tasks";
 import type { MailboxStore } from "../mailbox-store";
 import { type MessageDeleteAccess, MessageDeleteRefused } from "../message-delete";
 import { type StoredStateFailure, storedSync } from "../stored-state-effects";
+import { isPreviewMessage, messagePreview } from "./agent-previews";
 import type { ConversationRuntime } from "./conversation-runtime";
-import { requestPreview } from "./delivery-content";
-import { isNoUpdateAnswer } from "./routine-quiet-runs";
+import { agentNamesById } from "./delivery-content";
 
 export interface MessageDeletionOptions {
   store: AgentStore;
@@ -24,6 +18,7 @@ export interface MessageDeletionOptions {
 }
 
 const MESSAGE_DELETED_EVENT = "conversation.message-deleted";
+const MESSAGES_EXPIRED_EVENT = "conversation.messages-expired";
 
 interface DeletionTarget {
   agentId: string;
@@ -87,11 +82,78 @@ export class MessageDeletion {
     if (mailbox === "busy") return yield* new MessageDeleteRefused({ reason: "busy" });
   }, Effect.uninterruptible);
 
+  readonly expire = Effect.fn("MessageDeletion.expire")(function* (
+    this: MessageDeletion,
+    input: { agentId: string; threadId: string; messageIds: readonly string[]; expired: () => boolean },
+  ): Effect.fn.Return<"busy" | "deleted", StoredStateFailure> {
+    const { agentId, threadId } = input;
+    const allowed = () => !this.#threadBusy(agentId, threadId) && input.expired();
+    if (!(yield* storedSync(allowed))) return "busy";
+    const messageIds = input.messageIds.filter((id) => {
+      const delivery = this.#mailbox.getDelivery(id)?.delivery;
+      return !(delivery && isActiveStatus(delivery.status));
+    });
+    if (messageIds.length === 0) return "deleted";
+    return yield* this.#mailbox.deleteShownMessages(
+      agentId,
+      messageIds,
+      `mailbox:messages-expired:${agentId}`,
+      () => {
+        if (!allowed()) throw new Error("The chat changed before its old messages were deleted.");
+        const main = this.#store.get(agentId)?.threadId === threadId;
+        const newest = () => this.#store.database.findLastConversationMessage(agentId, threadId, isPreviewMessage);
+        const shown = main ? newest()?.id : undefined;
+        const revision = this.#store.database.persistConversationChanges({
+          agentId,
+          threadId,
+          activeTurnId: null,
+          changedMessages: [],
+          deletedMessageIds: messageIds,
+          scrubEvents: false,
+          eventType: MESSAGES_EXPIRED_EVENT,
+          detail: { count: messageIds.length },
+        });
+        const next = main ? newest() : undefined;
+        const applyPreview =
+          main && (!next || next.id !== shown)
+            ? this.#store.stagePreview(agentId, next ? messagePreview(next, agentNamesById(this.#store.list())) : "")
+            : undefined;
+        return () => {
+          applyPreview?.();
+          let published: ConversationSnapshot | undefined;
+          for (const messageId of messageIds)
+            published = this.#conversation.forgetDeletedMessage(agentId, threadId, messageId, revision) ?? published;
+          if (published) this.#conversation.publishConversation(published);
+          if (applyPreview) this.#agentsChanged();
+        };
+      },
+      { keepFiles: true, threadId },
+    );
+  }, Effect.uninterruptible);
+
+  publishExpired(agentId: string, threadId: string): void {
+    if (this.#store.get(agentId)?.threadId === threadId) {
+      this.#conversation.publishConversation(this.#conversation.ensureSnapshot(agentId, threadId));
+      return;
+    }
+    const taskId = this.#tasks.taskForThread(threadId);
+    if (!taskId) return;
+    this.#conversation.publishConversation(this.#tasks.read(agentId, taskId));
+    this.#tasks.changed(agentId);
+  }
+
+  #threadBusy(agentId: string, threadId: string): boolean {
+    const main = this.#conversation.loadedSnapshot(agentId);
+    return Boolean(
+      this.#conversation.loadedExecutionSnapshot(threadId)?.activeTurnId ||
+        (main?.threadId === threadId && main.activeTurnId) ||
+        this.#store.database.readActiveTurnId(agentId, threadId),
+    );
+  }
+
   #stagePreview(current: ConversationSnapshot, message: ConversationMessage): (() => void) | undefined {
-    const preview = (item: ConversationMessage) =>
-      item.author === "user"
-        ? requestPreview(item.text, item.attachments ?? [], this.#store.list())
-        : withDashboardPageLinkTitles(item.text);
+    const names = agentNamesById(this.#store.list());
+    const preview = (item: ConversationMessage) => messagePreview(item, names);
     const latest = current.messages.findLast(isPreviewMessage);
     const deletingLatest = latest?.id === message.id;
     const cached = deletingLatest
@@ -99,7 +161,7 @@ export class MessageDeletion {
       : latest;
     const next =
       cached ?? this.#store.database.findLastConversationMessage(current.agentId, current.threadId, isPreviewMessage);
-    return this.#store.stageDeletedPreview(
+    return this.#store.stagePreview(
       current.agentId,
       next ? preview(next) : "",
       deletingLatest || !next ? undefined : preview(message),
@@ -133,11 +195,6 @@ export class MessageDeletion {
     const delivery = this.#mailbox.getDelivery(message.id)?.delivery;
     return delivery !== undefined && isActiveStatus(delivery.status);
   }
-}
-
-function isPreviewMessage(message: ConversationMessage): boolean {
-  if (message.author === "user") return message.source !== "routine" && !message.itemType;
-  return message.status === "completed" && isAgentAnswer(message) && !isNoUpdateAnswer(message.text);
 }
 
 function isActiveStatus(status: string): boolean {

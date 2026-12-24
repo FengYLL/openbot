@@ -35,6 +35,27 @@ Isolated components are checked in Storybook under `Foundations`. Full flows, di
 - Several peer views: `Tabs`; a list of actions next to a trigger: `DropdownMenu`; a right-click context menu: `ContextMenu`.
 - Light information anchored to an element: `Tooltip` or `Popover`; a task that needs focus: `Dialog`; an irreversible confirmation: `AlertDialog`.
 
+## Chat cards
+
+Each card in the chat that asks for an answer or shows a result uses `UiBlockCard` (`packages/ui/src/features/conversation/ui-blocks/UiBlockCard.tsx`). `QuestionPromptBubble` keeps its own pages and steps, but uses the same option rows, padding and closed state.
+
+- Surface: the muted bubble, at most 440 px wide, with 16 px of space at the edge. A card does not set its own surface, padding, width or shadow, and it has no box inside it. Only a real input field has a border.
+- Columns: a 20 px column for the mark, an 8 px gap, then the text. The icon, the option numbers, the checkboxes and the pencil of the free answer are in the mark column. The title, the text, the facts and the fields start on the same line.
+- Corners: 20 px (`--openbot-radius-bubble`), as each chat bubble. A card that follows a message of the same agent in the same turn joins it: the gap is `--openbot-chat-sender-gap` and the top start corner is `--openbot-radius-sm`. `data-grouped="sender"` on the row or on `.conversation-live` sets this in `timeline.css`; a card does not set it. A card with no message above it keeps 20 px on all corners.
+- Color: `CardAgent` gives the agent to all cards inside it. Only the icon and the check use the color of the agent. A danger card has a red icon. The surface, the text and the buttons stay neutral.
+- Text: the title is 14 px and semibold. The detail is muted and on its own line. A step such as "Question 1 of 3" follows the title as muted text, not at the other side of the card.
+- Option rows: no surface and no border. The hover area is 6 px from the edge of the card and has a 14 px radius. The row shows a number, or a checkbox when more than one answer is possible.
+- Actions: `size="sm"` buttons at the end of the card, with round ends. One filled button for the next step, last in the row. All others are `ghost`. "Skip" becomes "Next" or "Done" after an answer.
+- Actions that do not fit: use `UiBlockActions`. When the buttons do not fit on one line, all of them stack at full width: the filled button first, then the others with a quiet fill, "Skip" last with no fill. The buttons never wrap to a second line. A report card has its one quiet action at the start of the text column.
+- Fields: inputs, text areas and `UiBlockSelect` have the canvas fill, the `--openbot-border-grouped` border and the same height. Use `UiBlockSelect` for each choice from a list, never the native select. In a row of facts it has no field: only the value and the chevron. A long label or value puts the label above the value.
+- Notes about a field, such as "This value is not added to chat.", are under the field, not beside the buttons.
+- Report: a card that only tells what happened (`report`) has a grey icon. When it opens a page, the full top line is the button and shows a chevron.
+- Closed: a card becomes a record of one line, only as wide as its text: a check, an X or a clock, the muted title, then the answer. A chevron opens the details. Do not show a disabled control.
+- Other surfaces: files, the task list, subagents, routine runs, Meet transcripts and failed or interrupted media are not `UiBlockCard`, but use the same surface, width, corners, mark column and text styles. They have no border.
+- Channels: a card starts in line with the bubbles, after the avatar column. `data-authors` on `.virtual-chat-list` and `.conversation-live` sets this in `timeline.css`; a new kind of card must be in that rule.
+- Buy credits: `CreditsBuyButton` is the only button with its own look. Use it only to buy OpenBot credits, as the one main action of the card. All other buttons, also an approval that shows a price, are normal buttons.
+- Words: "Skip" continues without an answer, "Deny" refuses a permission, "Not now" closes an offer. A question has no X: "Skip" does that work.
+
 ## Dependency boundaries
 
 `@kobalte/core@2.0.0-alpha.0` is pinned exactly and reachable only through `@openbot/ui`. The curated adapters in `packages/ui/src/complex.tsx` keep their public names regardless of the upstream structure and compensate for the alpha's lost focus after dialogs, menus and popovers close. A local Solid 2 RC compatibility fix is maintained by Bun in `patches/`; once Kobalte moves to a stable API, remove the patch first and confirm the wrappers behave without changing feature imports. Use the shared OpenBot icon set in `packages/ui/src/icons.ts`. The logo, avatars and product artwork are separate assets.

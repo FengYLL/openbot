@@ -83,29 +83,34 @@ export function createWebServerSettings(options: {
       draft.loading = true;
       draft.error = null;
     });
+    const showLoadError = (error: unknown): undefined => {
+      if (current !== request) return;
+      setState((draft) => {
+        draft.error = currentText().errorMessage(error, currentText().t("server.settings.loadFailed"));
+        draft.loading = false;
+      });
+    };
     try {
       const { server, admin } = requireAdmin();
       const canManage = serverRoleCanAdminister(server);
       const [presence, members, invites] = await Promise.all([
         admin.team.getPresence(),
-        canManage ? admin.team.listMembers() : Promise.resolve(null),
-        canManage ? admin.team.listInvites() : Promise.resolve([]),
+        canManage ? admin.team.listMembers().catch(showLoadError) : null,
+        canManage ? admin.team.listInvites().catch(showLoadError) : [],
       ]);
       if (current !== request) return;
       const presenceById = new Map(presence.members.map((member) => [member.id, member]));
       setState((draft) => {
-        draft.members = (members ?? presence.members).map((member) => ({
+        const keepShownMembers = members === undefined && draft.members.length > 0;
+        draft.members = (keepShownMembers ? draft.members : (members ?? presence.members)).map((member) => ({
           ...member,
           online: presenceById.get(member.id)?.online ?? false,
           typingAgentId: presenceById.get(member.id)?.typingAgentId ?? null,
         }));
-        draft.invites = invites;
+        if (invites) draft.invites = invites;
       });
     } catch (error) {
-      if (current === request)
-        setState((draft) => {
-          draft.error = currentText().errorMessage(error, currentText().t("server.settings.loadFailed"));
-        });
+      showLoadError(error);
     } finally {
       if (current === request)
         setState((draft) => {

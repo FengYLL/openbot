@@ -11,6 +11,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "歷史記錄引數不正確：{detail} 請更正引數後重試。openbot.tool_describe 可提供架構。",
   "error.agent.toolRequestInvalid": "工具發現的引數無效。請使用宣告的結構和原始的限定工具名稱。",
+  "error.agent.mcpTaskToolsOff":
+    "工具未執行。在其他伺服器或應用傳送的任務中，OpenBot 工具已關閉。只有傳送方的存取權限允許時，委派才會執行。不要在該任務中嘗試其他 OpenBot 工具。以文字給出你的回答。如果傳送該任務的伺服器有接受檔案的工具，你可以用它傳送檔案。",
   "error.agent.toolCallArgumentsNotObject":
     "工具未執行。在 tool_call 中，arguments 必須是 JSON 物件，而不是文字。請將 arguments 作為物件，再次傳送呼叫。",
   "error.agent.toolCallDiscoveryTool":
@@ -70,6 +72,12 @@ export const messages = {
     "所選的助手模型「{model}」不可用：{provider} 未列出該模型。請使用 {provider} 為該模型列出的以下值之一：{models}。",
   "error.agent.modelProviderMismatch": "所選模型不屬於該供應商。",
   "error.agent.modelNotListed": "模型「{model}」不可用。可用的模型：{models}。",
+  "error.agent.modelEndpointLoading": "模型「{model}」暫時不可用。{reason}之後請重試。",
+  "error.agent.endpointLoading": "{runner} 會在目前任務結束後讀取該端點的最新更改。",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} 在 {agents} 的對話中仍有背景任務（背景命令或子助手）。{runner} 會在這些任務結束時讀取該端點的最新更改，最遲在任務停止後 30 分鐘內。在 {settings} 中重新啟動 {runner} 會立即讀取更改並停止這些任務。",
+  "error.agent.endpointWaitsForWork":
+    "{runner} 在自己的對話中仍有背景任務（背景命令或子助手）。{runner} 會在這些任務結束時讀取該端點的最新更改，最遲在任務停止後 30 分鐘內。在 {settings} 中重新啟動 {runner} 會立即讀取更改並停止這些任務。",
   "error.agent.providerNotListed": "目前沒有可用的 {provider} 模型。呼叫 list_models 檢視可用的模型。",
   "error.agent.providerNotReady": "{provider} 現在無法執行：{reason} 使用者可在 {settings} 中解決。",
   "error.agent.providerOff": "{provider} 已關閉。使用者可在 {settings} 中開啟。",
@@ -77,6 +85,7 @@ export const messages = {
     "你的模型「{model}」目前不在模型清單中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型「{model}」不支援「{effort}」推理強度。可用的強度有：{efforts}。",
   "error.agent.reasoningEffortNotConfigurable": "模型「{model}」沒有推理強度設定，因此無法更改其推理強度。",
+  "error.agent.providerNotConnected": "{provider} 未連線。請在「伺服器設定 > 供應商」中連線。",
   "error.agent.noStartingModelInSettings":
     "{provider} 沒有可用的模型，其他已登入的供應商也沒有。請登入一個供應商，或在「伺服器設定 > 供應商」中更改預設供應商。",
   "error.agent.noStartingModel":
@@ -84,6 +93,8 @@ export const messages = {
   "error.agent.waitBeforeProviderChange": "請等目前輪次和佇列完成後，再更改供應商。",
   "error.agent.waitForTasksBeforeProviderChange": "該助手的任務正在執行。請等它們完成或停止它們，再更改供應商。",
   "error.agent.waitBeforeClearContext": "請等目前輪次和佇列完成後，再開始新對話。",
+  "error.agent.stopBeforeClearContext":
+    "助手正在工作，或佇列中有等待的訊息。請停止助手並移除等待的訊息，或等待它完成。然後再開始新對話。",
   "error.agent.waitBeforeCompactContext": "請等目前輪次和佇列完成後，再壓縮上下文。",
   "error.agent.waitBeforeDeleteHistory": "請等目前輪次和佇列結束後再刪除歷史記錄。",
   "error.agent.compactContextUnavailable": "該助手目前無法壓縮上下文。",
@@ -101,13 +112,21 @@ export const messages = {
   "error.agent.copyNameFailed": "OpenBot 無法為助手副本建立唯一的名稱。",
   "error.agent.endpointRemoved": "該助手使用的端點已被移除。請為它選擇其他模型。",
   "error.agent.turnStalled": "{provider} 停止了響應，因此 OpenBot 結束了這一輪。請重新發送訊息，或選擇其他模型。",
+  "error.agent.endpointUnreachable":
+    "執行此助手的電腦無法連線到 {provider}，因此 OpenBot 結束了該輪次。請確認 {provider} 正在執行且此電腦可以訪問它，或選擇其他模型。",
   "error.agent.stepStalled": "步驟「{detail}」長時間沒有進展，因此 OpenBot 結束了該輪次。請重新發送訊息。",
   "error.agent.promptCancelled": "{provider} 在開始處理前取消了這條訊息。請重新發送訊息。",
   "error.agent.toolLoopStopped":
     "{provider} 多次重複了一個失敗的步驟，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
   "error.agent.repeatedStepStopped":
     "{provider} 多次重複了同一個步驟，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
+  "error.agent.repetitionStopped":
+    "{provider} 反覆寫出相同的文字，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
   "error.agent.answerCutOff": "智慧體在完成回答之前停止了，因此回答不完整。請重新發送訊息。",
+  "error.agent.routineProviderStopped":
+    "由於 {provider} 意外停止，此自動化任務已停止。它的工作可能沒有完成。請讓智慧體完成它，或再次執行此自動化任務。",
+  "error.agent.routineRestarted":
+    "由於 OpenBot 已重新啟動，此自動化任務已停止。它的工作可能沒有完成。請讓智慧體完成它，或再次執行此自動化任務。",
   "error.agent.compactionConnectionLost":
     "助手壓縮上下文時連線中斷，因此任務已停止。請檢查網路連線，然後傳送訊息以繼續。",
   "error.agent.compactionConnectionLostAddress":
@@ -130,14 +149,20 @@ export const messages = {
   "error.agent.profileNotStarted": "供應商未能開始生成資料。",
   "error.agent.deletionBusy": "智慧體正在刪除中。",
   "error.agent.stopBeforeDelete": "請先停止該助手並取消其排隊訊息，再刪除它。",
+  "error.agent.setupGuideProtected": "你可以隱藏或移動 OpenBot 助手，但無法將其刪除。",
   "error.agent.deleteIncomplete": "無法完全移除該助手的資料。請重試刪除該助手。",
+  "error.agent.deleteDataDamaged":
+    "執行此助手的電腦上的 OpenBot 資料已損壞，因此無法刪除此助手。重試也沒有用。此助手的部分檔案可能已被刪除。請保留那台電腦上 OpenBot 資料資料夾的副本。",
+  "error.agent.deleteRepairLater":
+    "執行此助手的電腦上的 OpenBot 資料已損壞，OpenBot 現在無法修復。此助手未被刪除，但它的部分檔案可能已被刪除。請確保那台電腦有可用的磁碟空間且不繁忙，稍後再次刪除此助手。",
   "error.agent.deleteFolderInUse":
     "另一個助手的工作仍在使用此助手的資料夾。請在該工作結束後，或重新啟動 OpenBot 後，再次刪除此助手。",
   "error.agent.deleteFolderLocked":
     "另一個程式（例如助手啟動的程式）仍在使用此助手的資料夾。請關閉該程式或重新啟動執行此助手的電腦，然後再次刪除此助手。",
   "error.agent.deleteFolderNoPermission":
     "OpenBot 沒有權限刪除此助手資料夾中的部分檔案。請讓執行此助手的電腦的管理員刪除這些檔案，然後再次刪除此助手。",
-  "error.agent.deleteWhenFolderFree": "另一個助手的工作仍在使用此助手的資料夾。該工作結束後，OpenBot 會刪除此助手。",
+  "error.agent.deleteWhenFolderFree":
+    "OpenBot 中的其他工作仍在使用此助手的資料夾。該工作結束後，OpenBot 會刪除此助手。如果 OpenBot 在此之前關閉或重新啟動，請再次刪除此助手。",
   "error.agent.duplicationBusy": "該智慧體正在複製中。",
   "error.agent.waitBeforeDuplicate": "請等助手完成並清空其佇列後，再複製它。",
   "error.agent.saveOtherAgent": "此次儲存屬於另一個助手。",
@@ -155,12 +180,20 @@ export const messages = {
   "error.agent.webSearchSignIn": "網頁搜尋需要使用 ChatGPT 帳號登入 Codex。",
   "error.agent.webSearchBusy": "正在執行的搜尋和旁支問題過多。請稍後重試。",
   "error.agent.webSearchFailed": "網頁搜尋未完成。請重試。",
+  "error.agent.webSearchAccount": "此 {provider} 帳戶無法使用網頁搜尋。請檢查其方案，或使用其他帳戶登入 {provider}。",
+  "error.agent.webSearchRefused":
+    "{provider} 拒絕了網頁搜尋。它可能遮蔽了此網路：某些服務會遮蔽 VPN、代理或某些國家/地區。該帳戶也可能不允許搜尋。請關閉 VPN 或使用其他網路，然後再次搜尋。如果仍然失敗，請檢查 {provider} 帳戶。",
+  "error.agent.webSearchProviderBusy": "{provider} 正忙。請等待幾分鐘，然後再次搜尋。",
+  "error.agent.webSearchOffline": "OpenBot 無法連線到 {provider} 進行網頁搜尋。請檢查網路連線，然後再次搜尋。",
+  "error.agent.webSearchUnavailable": "{provider} 無法完成網頁搜尋。",
   "error.agent.busyMessageModeLocalOnly": "助手工作期間訊息的處理方式只能在執行該助手的電腦上設定。",
   "error.agent.backupModelsLocalOnly": "備用模型只能在執行該智慧體的電腦上設定。",
   "error.agent.backupModelsAtLimit":
     "現在沒有備用模型可以接手：每個備用模型都已達到使用上限，或剛剛失敗。同一帳號的模型可能共用一個上限。要現在繼續，請新增來自其他供應商或其他帳號的備用模型，或等待上限重置。",
   "error.agent.backupModelsWorkspaceOnly":
     "現在沒有備用模型可以接手：在 Windows 和 Linux 上，此智慧體的備用模型不支援「僅工作區」。要現在繼續，請在智慧體設定中將權限改為「完全訪問」，新增來自 Claude 或 ChatGPT 的備用模型，或等待上限重置。",
+  "error.agent.backupModelsProviderPaused":
+    "現在沒有備用模型可以接手：一個備用模型的供應商連續多次啟動失敗。OpenBot 會再次嘗試啟動它。啟動後，請重新發送你的訊息。如果仍無法啟動，請重新整理供應商或等待重置。",
   "error.agent.taskLimitLocalOnly": "任務上限只能在執行該助手的電腦上設定。",
   "error.agent.localScriptsOff": "該助手不允許本機指令碼。",
   "error.agent.localScriptsRateLimited":
@@ -172,10 +205,16 @@ export const messages = {
   "error.agent.lowMemory":
     "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體空閒後開始。更大的方案會給伺服器更多記憶體。",
   "error.agent.lowMemoryServer": "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體空閒後開始。",
+  "error.agent.lowMemoryComputer":
+    "這台電腦記憶體不足。你的訊息會在佇列中等待，記憶體釋放後自動開始。請關閉不用的應用以釋放記憶體。",
   "error.agent.workspaceOnlyToolMissing":
     "「僅工作區」需要 {tool}，但 OpenBot 沒有找到它。請安裝它，或在助手設定中選擇「完全訪問」。",
   "error.agent.codexSandboxUnavailable":
     "「僅工作區」需要 Codex 沙盒，但 Codex 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇先詢問或完全訪問。",
+  "error.agent.codexSandboxFolderRefused":
+    "「僅限工作區」無法使用資料夾「{folder}」：Windows 不允許 Codex 保護它。OpenBot 已排除該資料夾，請重新發送你的訊息。要讓助手更改其中的檔案，請在助手設定中選擇「先詢問」或「完全訪問」。",
+  "error.agent.codexSandboxFoldersFailed":
+    "「僅限工作區」無法準備此助手的資料夾，所以它的命令會失敗。請在助手設定中移除不在這台電腦磁碟上的資料夾，或選擇「先詢問」或「完全訪問」。",
   "error.agent.codexSandboxLinkRefused":
     "此助手的一個資料夾路徑經過一個「僅工作區」助手可以更改的連結，因此「僅工作區」無法使用它。請刪除該連結，或在助手設定中選擇「先詢問」或「完全訪問」。",
   "error.agent.claudeSandboxUnavailable":
@@ -184,6 +223,11 @@ export const messages = {
     "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeSandboxBlocked":
     "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他供應商。",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "有命令無法連線到另一台電腦。在「僅工作區」下，Claude 沙盒不允許命令直接連線其他電腦，例如透過 ssh 或連線資料庫。要允許這些連線，請在助手設定中選擇完全訪問或其他供應商。",
+  "error.agent.claudeModelRestricted": "你的組織不允許使用 {requested}，因此 Claude 使用 {effective}。",
+  "error.agent.claudeSkillsBlocked":
+    "你所在組織的 Claude 設定不允許此智慧體在這台電腦上使用其技能。智慧體仍可聊天並使用其他工具。",
   "error.agent.screenCaptureOff": "該助手的螢幕擷取已關閉。使用者可以在助手設定中開啟 Computer Use。",
   "error.agent.screenCaptureUnavailable": "這台電腦無法使用螢幕擷取。",
   "error.agent.screenCaptureShared": "在 Slack、Discord 或 Telegram 對話中無法使用螢幕擷取，因為其他人會拿到它的檔案。",
@@ -214,6 +258,7 @@ export const messages = {
     "Windows 返回了空影像。請讓使用者解鎖電腦並關閉受保護的內容。組織的策略也可能阻止螢幕擷取。",
   "error.agent.screenCaptureFailed": "螢幕擷取失敗。請重試。",
   "error.agent.screenCaptureDenied": "桌面沒有允許 OpenBot 截圖。在桌面的隱私設定中允許 OpenBot 截圖，然後重試。",
+  "error.agent.screenCaptureMonitorUnknown": "OpenBot 無法判斷系統擷取的是哪個顯示器。請改為將截圖附加到對話中。",
   "error.agent.terminalNoAgent": "此助手的資料夾不在這台電腦上。",
   "error.agent.terminalFailed": "無法啟動終端。",
   "error.agent.retryUnavailable": "現在無法重試此輪。",

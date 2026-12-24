@@ -151,8 +151,9 @@ first output, startup, failed turns, error codes per 1,000 turns, update failure
 (event loop, stalls, database, memory, renderer crashes, crash loops). Startup and first output show
 only when both releases send them. Shares and error rates are red or yellow only when the rise is
 also significant (one-sided z of 3.09 or 1.645). An error code counts only when it has 5 events on
-3 computers in the new release. When fewer than two releases have 30 computers, the run sends
-nothing and does not fail.
+3 computers in the new release. A release counts when 30 computers with 30 different device IDs
+started it. It starts when the 30th computer starts it, so a test fleet on one machine or a wrong
+clock does not count. When fewer than two releases count, the run sends nothing and does not fail.
 
 The repository is public, so the log must show no data: keep `--quiet`, do not upload the report,
 and do not open issues from it. Run it locally without `--discord` to see the table, or with

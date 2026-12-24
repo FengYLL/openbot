@@ -1,13 +1,17 @@
 import { isGithubSkillId } from "@openbot/contracts/ipc";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
-import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
+import {
+  SKILLS_ADMIN_CAPABILITY,
+  SKILLS_ADMIN_LIST_ROWS,
+  SKILLS_ADMIN_ROUTES,
+} from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseInstallSkill, parseSetEnabledSkill, parseUninstallSkill } from "../ipc/app-inputs";
 import type { TeamApiAdmin } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireAdmin, requireVisibleBodyAgent, stringField } from "./request-helpers";
+import { readJson, requireAdmin, requireVisibleBodyAgent, skillListForPeer, stringField } from "./request-helpers";
 
 export async function routeSkillsAdmin(
   context: TeamApiRequestContext,
@@ -28,7 +32,10 @@ export async function routeSkillsAdmin(
   const body = await readJson(request);
   requireVisibleBodyAgent(body, hiddenAgentIds);
   try {
-    if (list) return json(200, await runCauseEffect(skills.listInstalled(stringField(body, "agentId"))));
+    if (list) {
+      const installed = await runCauseEffect(skills.listInstalled(stringField(body, "agentId")));
+      return json(200, skillListForPeer(installed, capabilities, SKILLS_ADMIN_LIST_ROWS));
+    }
     if (install) {
       const input = parseInstallSkill(body);
       if (isGithubSkillId(input.skillId) && !capabilities.has(GITHUB_SKILLS_CAPABILITY))

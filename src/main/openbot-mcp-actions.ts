@@ -430,7 +430,7 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
   };
   register("channels", "list_channels", "List shared channels and their agents.", {}, false, () =>
     mcpSync(() => {
-      const channelIds = linked ? agents.channels.store.ids() : [...selected];
+      const channelIds = linked ? agents.channels.store.listedIds() : [...selected];
       const channels = agents.channels.store.summaries(sender.id, channelIds);
       return {
         channels: channels
@@ -604,6 +604,7 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
           avatarSeed: key,
           avatarHue: null,
           workspaceOnly: true,
+          newAgentSkills: true,
         });
         return { agent: profile(created) };
       }),

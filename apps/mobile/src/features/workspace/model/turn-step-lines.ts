@@ -18,11 +18,13 @@ export function appendTurnStepLine(
   text: string,
   after: string | null,
   error?: string,
+  step?: number,
 ): TurnStepLines {
   const turn = lines[turnId] ?? [];
   const last = turn.at(-1);
   if (!text.trim() || (last?.text === text && last.error === error)) return lines;
-  const sequence = last ? Number(last.id.slice(last.id.lastIndexOf(":") + 1)) + 1 : 0;
+  const sequence = step ?? (last ? Number(last.id.slice(last.id.lastIndexOf(":") + 1)) + 1 : 0);
+  if (step !== undefined && turn.some((line) => line.id === `${turnId}:${step}`)) return lines;
   const next: Record<string, readonly TurnStepLine[]> = { ...lines };
   delete next[turnId];
   next[turnId] = [...turn, { id: `${turnId}:${sequence}`, text, after, ...(error ? { error } : {}) }].slice(

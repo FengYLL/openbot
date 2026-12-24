@@ -17,7 +17,9 @@ export type WindowPage =
   | "workflows"
   | "usage"
   | "library"
+  | "game-studio"
   | "crm"
+  | "tables"
   | "email"
   | "dashboard"
   | "marketplace"
@@ -250,6 +252,16 @@ const context = createSimpleContext({
         leavePricing();
         const serverId = activeServerId();
         if (serverId) usage.openCrm(serverId, source, connectors);
+      },
+      openGameStudio(source: HTMLElement | null) {
+        leavePricing();
+        const serverId = activeServerId();
+        if (serverId) usage.openGameStudio(serverId, source);
+      },
+      openTables(source: HTMLElement | null, name?: string) {
+        leavePricing();
+        const serverId = activeServerId();
+        if (serverId) usage.openTables(serverId, source, name);
       },
       openEmail(source: HTMLElement | null) {
         leavePricing();

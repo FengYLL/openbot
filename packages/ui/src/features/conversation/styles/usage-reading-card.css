@@ -1,0 +1,7 @@
+.usage-reading-card.ui-bubble {
+  width: min(480px, 100%);
+}
+
+.usage-reading-card .usage-reading-unread {
+  grid-column: 2 / -1;
+}

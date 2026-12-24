@@ -9,7 +9,7 @@ Use vanilla HTML, CSS, and JavaScript by default. Prefer semantic HTML, CSS vari
 
 Use Astro only for a site with multiple pages, shared layouts, or repeated components. Astro must use `output: "static"`. Do not add a server adapter, SSR, API routes, server actions, React integration, or client hydration by default. Publish only the existing `dist/` output. Do not install a dependency unless the user explicitly approves it.
 
-Hosting is public. A user can have 10 active sites. One site can contain at most 20 files and 2 MB in total. One file can be at most 1 MB. A successful publish or replacement expires after 30 days. Replacement keeps the hostname and starts a new 30-day period.
+Hosting is public. A user can have 10 active sites. One site can contain at most 20 files and 10 MB in total. A successful publish or replacement expires after 30 days. Replacement keeps the hostname and starts a new 30-day period.
 
 Give each HTML page a link preview. In `<head>`, add `<title>`, `<meta name="description">`, `og:type`, `og:title`, `og:description`, and `twitter:card`. When the site has a preview picture, add `og:image` and `og:image:alt` with an absolute `https://` URL, and set `twitter:card` to `summary_large_image`; otherwise use `summary`. A 1200 x 630 PNG or JPEG is best. The site URL is known only after the first publish. For a new site, publish without `og:image`, and then add it with `openbot.replace_site`, which keeps the URL. Do not put private data in these tags: chat apps show them to each person who gets the link.
 

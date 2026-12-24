@@ -46,6 +46,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
+  gap: var(--openbot-space-1-5);
 }
 
 .tasks-page-composer .composer[data-compact] {
@@ -60,6 +61,12 @@
 .tasks-page-composer .composer[data-compact] .tasks-page-composer-agent {
   grid-column: 1;
   grid-row: 1;
+}
+
+@container composer (width < 360px) {
+  .tasks-page-composer .composer[data-compact] .composer-add-actions {
+    display: none;
+  }
 }
 
 .tasks-page-agent.ui-button {

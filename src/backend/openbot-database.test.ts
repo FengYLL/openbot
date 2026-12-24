@@ -208,6 +208,7 @@ describe("OpenBotDatabase", () => {
       { version: 85 },
       { version: 86 },
       { version: 87 },
+      { version: 88 },
     ]);
     database.close();
   });
@@ -718,6 +719,14 @@ describe("OpenBotDatabase", () => {
       status: "completed",
       ...fields,
     });
+    const outgoing = (messageId: string): NonNullable<ConversationMessage["exchange"]> => ({
+      direction: "outgoing",
+      messageId,
+      replyToMessageId: null,
+      senderAgentId: agent.id,
+      recipientAgentIds: ["agent-teammate"],
+      deliveries: [],
+    });
     const messages: ConversationMessage[] = [];
     for (let turn = 0; turn < 12; turn += 1) {
       const start = turn * 100;
@@ -744,6 +753,13 @@ describe("OpenBotDatabase", () => {
       message("skewed-question", 1_502, { author: "user", turnId: "skewed" }),
     );
     messages.push(message("tie-z", 1_600), message("tie-a", 1_600));
+    messages.push(
+      message("asked-request", 1_700, { author: "user", turnId: "asked" }),
+      message("asked-before", 1_701, { author: "agent", turnId: "asked", exchange: outgoing("asked-before") }),
+      message("asked-card", 1_702, { author: "system", turnId: "asked", itemType: "question_prompt" }),
+      message("asked-forwarded", 1_703, { author: "agent", turnId: "asked", exchange: outgoing("asked-forwarded") }),
+      message("asked-result", 1_704, { turnId: "asked" }),
+    );
     messages.push(
       message("large-question", 2_999, { author: "user", turnId: "large" }),
       message("large-answer", 3_200, { turnId: "large" }),
@@ -796,6 +812,13 @@ describe("OpenBotDatabase", () => {
       database.readConversation(agent.id, agent.threadId).messages.find((item) => item.id === "steer")?.createdAt,
     ).toBe(at(2_010));
     expect(database.readConversation(agent.id, agent.threadId).messages.map(({ id }) => id)).toEqual(expected);
+    expect(expected.filter((id) => id.startsWith("asked-"))).toEqual([
+      "asked-request",
+      "asked-before",
+      "asked-card",
+      "asked-forwarded",
+      "asked-result",
+    ]);
     expect(expected.indexOf("turn-1-question")).toBeGreaterThan(expected.indexOf("turn-0-answer"));
     expect(expected.indexOf("steer")).toBeGreaterThan(expected.indexOf("steered-thought"));
     expect(expected.indexOf("skewed-answer")).toBeGreaterThan(expected.indexOf("skewed-question"));
@@ -1570,6 +1593,7 @@ describe("OpenBotDatabase", () => {
       { version: 85 },
       { version: 86 },
       { version: 87 },
+      { version: 88 },
     ]);
     expect(migrated.connection.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     migrated.close();
@@ -2030,6 +2054,7 @@ describe("OpenBotDatabase", () => {
       { version: 85 },
       { version: 86 },
       { version: 87 },
+      { version: 88 },
     ]);
     migrated.close();
   });
@@ -2175,6 +2200,7 @@ describe("OpenBotDatabase", () => {
       { version: 85 },
       { version: 86 },
       { version: 87 },
+      { version: 88 },
     ]);
     retried.close();
   });

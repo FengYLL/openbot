@@ -21,8 +21,8 @@ import { scheduleOnRN } from "react-native-worklets";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import { knownChannelIcon } from "@/features/channels/model/channel-icons";
-import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { updatePull } from "@/shared/lib/pull-haptics";
 import { useText } from "@/shared/lib/text";
 import type { ChatTarget } from "../model/chat-target";
 import type { ChatMotion } from "./use-chat-motion";
@@ -35,9 +35,8 @@ const ANDROID_START = 6;
 const ANDROID_HOLD_MS = 350;
 const ANDROID_MOVE = 2;
 const ANDROID_CANCEL = 12;
+const ANDROID_TAP_TRAVEL = 20;
 const ANDROID_SETTLE = { duration: 350, dampingRatio: 1, reduceMotion: ReduceMotion.System };
-const PULL_STEPS = 12;
-const DISARM_AT = 0.8;
 const RESET = { duration: 200, reduceMotion: ReduceMotion.System };
 
 const RING_SIZE = 44;
@@ -48,12 +47,6 @@ const AVATAR_SIZE = 26;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const POP_UP = { duration: 110, reduceMotion: ReduceMotion.System };
 const POP_DOWN = { duration: 260, dampingRatio: 0.6, reduceMotion: ReduceMotion.System };
-
-function pullHaptic(step: number) {
-  if (step >= PULL_STEPS) void haptics.impact("heavy");
-  else if (step > 0) void haptics.selection();
-  else void haptics.impact("soft");
-}
 
 export function useChatEndPull({
   motion,
@@ -73,26 +66,27 @@ export function useChatEndPull({
   const openAction = useRef(onOpen);
   openAction.current = onOpen;
   const open = useCallback(() => openAction.current(), []);
+  const touchedPress = useRef<(() => void) | null>(null);
+  const setTouchedPress = useCallback((press: (() => void) | null) => {
+    touchedPress.current = press;
+  }, []);
+  const pressTouched = useCallback(() => {
+    const press = touchedPress.current;
+    touchedPress.current = null;
+    press?.();
+  }, []);
   const { dragging, atEnd, scrollOffset } = motion;
   const shift = useSharedValue(0);
   const touchStart = useSharedValue({ x: 0, y: 0, at: 0, moving: false });
-  const pullStart = useSharedValue(0);
+  const pullStart = useSharedValue({ x: 0, y: 0, travel: 0 });
+  const pullTravel = useSharedValue(0);
   const pulling = useSharedValue(false);
   const endOffset = useSharedValue<number | null>(null);
 
   const update = useCallback(
     (moved: number) => {
       "worklet";
-      const next = Math.min(1, Math.max(0, (moved - PULL_DEAD_ZONE) / PULL_DISTANCE));
-      const previousStep = Math.floor(progress.get() * PULL_STEPS);
-      const step = Math.floor(next * PULL_STEPS);
-      const wasArmed = armed.get();
-      const nowArmed = next >= 1 || (wasArmed && next >= DISARM_AT);
-      progress.set(next);
-      armed.set(nowArmed);
-      if (nowArmed && !wasArmed) scheduleOnRN(pullHaptic, PULL_STEPS);
-      else if (wasArmed && !nowArmed) scheduleOnRN(pullHaptic, 0);
-      else if (step > previousStep && step < PULL_STEPS) scheduleOnRN(pullHaptic, step);
+      updatePull(progress, armed, (moved - PULL_DEAD_ZONE) / PULL_DISTANCE);
     },
     [progress, armed],
   );
@@ -162,32 +156,39 @@ export function useChatEndPull({
           touchStart.set({ ...start, moving: true });
         }
         if (Math.abs(side) > ANDROID_CANCEL || up < -ANDROID_CANCEL) GestureStateManager.fail(event.handlerTag);
-        else if (up > ANDROID_START && atEnd.get()) GestureStateManager.activate(event.handlerTag);
+        else if (up > ANDROID_START && atEnd.get()) {
+          pullTravel.set(Math.hypot(up, side));
+          GestureStateManager.activate(event.handlerTag);
+        }
       },
       onActivate: (event) => {
         "worklet";
         pulling.set(true);
-        pullStart.set(event.translationY);
+        pullStart.set({ x: event.translationX, y: event.translationY, travel: pullTravel.get() });
       },
       onUpdate: (event) => {
         "worklet";
-        const travel = Math.max(0, pullStart.get() - event.translationY);
+        const start = pullStart.get();
+        const distance = Math.hypot(event.translationX - start.x, event.translationY - start.y);
+        pullTravel.set(Math.max(pullTravel.get(), start.travel + distance));
+        const travel = Math.max(0, start.y - event.translationY);
         const moved = ANDROID_BAND * (1 - 1 / ((travel * ANDROID_BAND_FACTOR) / ANDROID_BAND + 1));
         shift.set(moved);
         update(moved);
       },
-      onFinalize: () => {
+      onFinalize: (event) => {
         "worklet";
+        if (pulling.get() && !event.canceled && pullTravel.get() <= ANDROID_TAP_TRAVEL) scheduleOnRN(pressTouched);
         pulling.set(false);
         if (shift.get() > 0) shift.set(withSpring(0, ANDROID_SETTLE));
         release();
       },
     }),
-    [on, atEnd, update, release, shift, touchStart, pullStart, pulling],
+    [on, atEnd, update, release, shift, touchStart, pullStart, pullTravel, pulling, pressTouched],
   );
   const gesture = usePanGesture(config);
 
-  return { progress, armed, gesture, shift };
+  return { progress, armed, gesture, shift, setTouchedPress };
 }
 
 const MAX_RING_COLORS = 4;

@@ -40,6 +40,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Vous avez utilisé toute la limite de votre forfait {provider}. Vos agents utilisent vos crédits jusqu’à sa réinitialisation {reset}.",
   "composer.usageLimit.creditsTitle": "Crédits utilisés",
+  "composer.usageLimit.groupResets":
+    "Vous avez utilisé toute votre limite {provider} pour {group}. Elle se réinitialise {reset}.",
+  "composer.usageLimit.groupSelectModel":
+    "Vous avez utilisé toute votre limite {provider} pour {group}. Sélectionnez un autre modèle pour continuer.",
   "composer.usageLimit.resets": "Vous avez utilisé toute votre limite {provider}. Elle se réinitialise {reset}.",
   "composer.usageLimit.selectModel":
     "Vous avez utilisé toute votre limite {provider}. Sélectionnez un autre modèle pour continuer.",
@@ -73,6 +77,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Serveur MCP indisponible {name}",
   "composer.voice.stop": "Arrêter l’enregistrement vocal",
   "composer.voice.cancel": "Annuler l’enregistrement vocal",
+  "composer.voice.cancelStart": "Annuler la saisie vocale",
   "composer.voice.preparing": "Téléchargement du modèle vocal",
   "composer.voice.starting": "Démarrage de l’enregistrement vocal",
   "composer.voice.requesting": "Demande d’accès au microphone",
@@ -91,6 +96,8 @@ export const messages = {
   "composer.reply.cancel": "Annuler la réponse",
   "composer.attachment.remove": "Retirer {name}",
   "composer.attachment.adding": "Ajout de {name}",
+  "composer.attachment.missing": "N’est plus disponible. Joignez-le à nouveau.",
+  "composer.attachment.attachAgain": "Joindre à nouveau {name}",
   "composer.placeholder.hostSetup": "Terminez la configuration du fournisseur sur votre hôte pour commencer",
   "composer.placeholder.connectHost": "Connectez-vous à votre hôte pour commencer",
   "composer.placeholder.hostSleeping": "Ce serveur est en veille. Appuyez sur une touche ou cliquez pour le réveiller",
@@ -140,6 +147,7 @@ export const messages = {
   "composer.error.editEnded": "La modification du message en attente est terminée.",
   "composer.error.keepAttachments": "Impossible de conserver ces pièces jointes avec la modification.",
   "composer.error.attachmentLimit": "Vous pouvez joindre au maximum {limit} fichiers.",
+  "composer.error.folderNotAttached": "Impossible de joindre des dossiers : {name}. Joignez les fichiers du dossier.",
   "composer.error.queuedUnavailable": "Ce message en attente n’est plus disponible.",
   "composer.error.holdQueued": "Impossible de réserver le message en attente pour le modifier.",
   "composer.error.cancelEdit": "Impossible d’annuler la modification du message en attente. Réessayez.",
@@ -154,6 +162,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Impossible de préparer le modèle vocal. Réessayez.",
   "composer.voice.noSpeechRecorded": "Aucune parole n’a été enregistrée.",
   "composer.voice.noSpeechDetected": "Aucune parole n’a été détectée.",
+  "composer.voice.transcriptTooShort": "Seule une petite partie de cet enregistrement a été transcrite.",
   "composer.voice.silentMicrophone": "Le microphone « {microphone} » n’a envoyé aucun son.",
   "composer.voice.silentMicrophoneUnnamed": "Le microphone n’a envoyé aucun son.",
   "composer.voice.silentMicrophoneHelp.mac":

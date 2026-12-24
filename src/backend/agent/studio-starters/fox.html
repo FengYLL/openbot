@@ -1,0 +1,1401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title></title>
+<style>
+:root {
+  --ink: #2b1b3a;
+  --cream: #fff6e2;
+  --sand: #f3dcb8;
+  --orange: #ff8b2c;
+  --orange-light: #ffb257;
+  --orange-deep: #c24d17;
+  --gap: clamp(8px, 2vmin, 18px);
+  --spring: cubic-bezier(.3, 1.5, .5, 1);
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  margin: 0; color: var(--ink); background: #7cbaee;
+  font: 16px/1.25 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; pointer-events: auto; touch-action: none; }
+button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+
+.tray, .round, .score div, kbd { background: var(--cream); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.top {
+  position: absolute; display: flex; justify-content: space-between; align-items: center;
+  inset: var(--gap) var(--gap) auto;
+}
+.tray {
+  display: flex; gap: 8px; padding: 8px 12px; border-radius: 999px;
+  transition: transform .35s var(--spring), opacity .2s;
+}
+.slot { position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--sand); box-shadow: inset 0 3px 0 rgba(43, 27, 58, .18); }
+.slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transform: scale(0); }
+.slot.full canvas { transform: scale(1.06); animation: pop .45s var(--spring); }
+.flying { position: absolute; left: 0; top: 0; width: 28px; height: 28px; image-rendering: pixelated; }
+.round {
+  width: 48px; height: 48px; padding: 9px; border-radius: 50%; margin-inline-start: auto;
+  transition: .12s;
+}
+.round:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
+.round:active { transform: translateY(4px); box-shadow: none; }
+svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.solid { fill: currentColor; }
+#sound[data-muted] .waves, #sound:not([data-muted]) .cross { display: none; }
+
+.hint {
+  position: absolute; top: calc(var(--gap) + 66px); left: 50%; width: max-content; max-width: calc(100% - 32px);
+  padding: 10px 20px; border-radius: 22px; background: var(--ink); color: var(--cream);
+  font-size: clamp(16px, 2.4vmin, 22px); font-weight: 700; text-align: center;
+  transform: translate(-50%, -12px) scale(.9); opacity: 0; transition: transform .3s var(--spring), opacity .2s;
+}
+.hint.show { opacity: 1; transform: translate(-50%, 0); }
+
+.menu {
+  position: absolute; inset: 0 0 39.5% 0; padding: 40px 20px 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: safe center; gap: clamp(8px, 2.2vmin, 22px); text-align: center;
+  transition: opacity .25s, transform .4s cubic-bezier(.4, 0, .2, 1), visibility 0s;
+}
+.menu.away { opacity: 0; visibility: hidden; transform: translateY(-40px); transition-delay: 0s, 0s, .4s; }
+.menu > * { flex: none; }
+.title {
+  --one-line: calc(150vw / var(--letters));
+  --more-lines: min(13vw, calc((100vw - 56px) / (.64 * var(--longest))));
+  max-width: 100%; font-size: clamp(28px, min(14vh, calc(190vh / var(--letters)), max(var(--one-line), var(--more-lines))), 136px); line-height: 1; font-weight: 900; letter-spacing: -.02em;
+  color: var(--cream); -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; text-shadow: 0 .09em 0 var(--ink);
+  overflow-wrap: anywhere; text-wrap: balance; padding: .06em .1em .1em;
+}
+:lang(ar) .title, [dir="rtl"] .title { letter-spacing: 0; line-height: 1.25; }
+.goal {
+  max-width: min(560px, 100%); font-size: clamp(16px, 2.9vmin, 25px); font-weight: 800; line-height: 1.25; text-wrap: balance;
+  padding: .4em 1em; border-radius: 1.4em; background: rgba(255, 246, 226, .88);
+}
+.big {
+  display: inline-flex; align-items: center; gap: .45em; max-width: 100%; padding: .42em 1.15em .46em; border-radius: 999px;
+  font-size: clamp(24px, 5.2vmin, 44px); font-weight: 900; color: #fff; text-shadow: 0 .06em 0 var(--orange-deep);
+  background: var(--orange); border: 4px solid var(--ink);
+  box-shadow: inset 0 .14em 0 var(--orange-light), inset 0 -.14em 0 #e86a1a, 0 .2em 0 var(--ink);
+  transition: .14s var(--spring);
+}
+.big svg { width: .72em; height: .8em; flex: none; stroke-width: 4; }
+.big:hover { background: #ff9a3f; transform: translateY(-3px); }
+.big:active { transform: translateY(.18em); box-shadow: 0 .02em 0 var(--ink); }
+.keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 26px; font-size: clamp(15px, 2.2vmin, 19px); font-weight: 800; }
+.keys div { display: flex; align-items: center; gap: 6px; }
+.keys b { padding: .15em .7em; border-radius: 1em; background: rgba(255, 246, 226, .88); }
+kbd { display: block; width: 38px; height: 36px; padding: 5px; border-radius: 10px; }
+kbd.wide { width: 88px; padding: 5px 28px; }
+[dir="rtl"] kbd + kbd { order: -1; }
+.touch .keys { display: none; }
+.score { display: flex; gap: 14px; font-size: clamp(22px, 4vmin, 34px); font-weight: 900; }
+.score div { display: flex; align-items: center; gap: .4em; padding: .28em .8em; border-radius: 999px; }
+.score canvas, .score svg { width: 1.1em; height: 1.1em; image-rendering: pixelated; }
+#finish:not(.away) > * { animation: rise .5s var(--spring) backwards; }
+#finish:not(.away) > :nth-child(2) { animation-delay: .12s; }
+#finish:not(.away) > :nth-child(3) { animation-delay: .24s; }
+
+.pad { position: absolute; inset: auto 0 0 0; display: none; justify-content: space-between; align-items: flex-end; padding: 0 16px 18px; }
+.touch .pad { display: flex; }
+.pad div { display: flex; gap: 12px; }
+.pad button {
+  width: 72px; height: 72px; padding: 18px; border-radius: 24px; background: rgba(255, 246, 226, .82);
+  border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); transition: .08s;
+}
+.pad .jump { width: 88px; height: 88px; padding: 22px; border-radius: 50%; background: var(--orange); color: #fff; }
+.pad button.down { transform: translateY(5px); box-shadow: none; background: var(--orange-light); }
+#hud:not([data-mode="playing"]) .pad { display: none; }
+#hud[data-mode="menu"] .tray { opacity: 0; transform: translateY(-80px); }
+@media (max-height: 460px) { .menu { padding-top: 10px; gap: 8px; } }
+@keyframes pop { 0% { transform: scale(0); } 55% { transform: scale(1.6); } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.85); } }
+@media (prefers-reduced-motion: reduce) {
+  .menu, .tray, .hint, .big, .round { transition-duration: .01s; }
+  .slot.full canvas, #finish:not(.away) > * { animation: none; }
+}
+</style>
+</head>
+<body>
+<script id="words" type="application/json">{}</script>
+<canvas id="game" role="img"></canvas>
+<div id="hud" data-mode="menu">
+  <div class="top">
+    <div id="tray" class="tray" role="img"></div>
+    <button type="button" id="sound" class="round">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path class="solid" d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5z"/><path class="waves" d="M15.5 9.5q2 2.5 0 5M18.5 7q4 5 0 10"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+    </button>
+  </div>
+  <p id="hint" class="hint" role="status"></p>
+  <section id="start" class="menu">
+    <h1 class="title" data-word="title">Fox Jump</h1>
+    <p id="goal" class="goal"></p>
+    <button type="button" id="play" class="big">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path class="solid" d="M6 4l14 8-14 8z"/></svg><span data-word="play"></span>
+    </button>
+    <div class="keys">
+      <div>
+        <kbd><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></kbd>
+        <kbd><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg></kbd>
+        <b data-word="move"></b>
+      </div>
+      <div>
+        <kbd class="wide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 11v6h22v-6"/></svg></kbd>
+        <b data-word="jump"></b>
+      </div>
+    </div>
+  </section>
+  <section id="finish" class="menu away">
+    <h2 class="title" data-word="win">…</h2>
+    <div class="score">
+      <div id="finalCoins" role="img"><span></span></div>
+      <div id="finalTime" role="img"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 1.5h5"/></svg><span></span></div>
+    </div>
+    <button type="button" id="again" class="big">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.5-5.6M20 2.5v5h-5"/></svg><span data-word="again"></span>
+    </button>
+  </section>
+  <div id="pad" class="pad" dir="ltr">
+    <div>
+      <button type="button" data-action="left"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+      <button type="button" data-action="right"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+    </div>
+    <button type="button" class="jump" data-action="jump"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button>
+  </div>
+</div>
+<script>
+const { abs, ceil, cos, exp, floor, hypot, max, min, PI, round, sin, sqrt } = Math;
+const RUN_SPEED = 112;
+const GROUND_ACCELERATION = 900;
+const AIR_ACCELERATION = 640;
+const JUMP_SPEED = 288;
+const BOUNCE_SPEED = 432;
+const RISE_GRAVITY = 780;
+const FALL_GRAVITY = 980;
+const MAX_FALL_SPEED = 330;
+const COYOTE_TIME = 0.11;
+const JUMP_BUFFER_TIME = 0.14;
+const SHORTEST_JUMP_TIME = 0.12;
+const SHORT_JUMP_FACTOR = 0.5;
+const RETURN_TIME = 0.75;
+const LOOK_AHEAD = 34;
+const WIN_CAMERA_SHIFT = 0.2;
+const HAPPY_HOP_SPEED = 150;
+const FOX_START_X = 128;
+const FOX_HALF_WIDTH = 4;
+const CLOUD_SEA_Y = 66;
+const FALL_LIMIT_Y = 104;
+const VIEW_MIN_WIDTH = 208;
+const VIEW_MIN_HEIGHT = 178;
+const PLAY_HORIZON = 0.63;
+const MENU_HORIZON = 0.77;
+const SOUND_VOLUME = 0.22;
+
+const ISLANDS = [
+  { x: -196, y: 0, width: 378, depth: 58, trees: [[-40, "pink"], [-120, "green"], [44, "green"]], bushes: [2, 84] },
+  { x: 216, y: -18, width: 92, depth: 40, bushes: [240] },
+  { x: 346, y: 6, width: 78, depth: 34, trees: [[398, "pink"]] },
+  { x: 598, y: -8, width: 172, depth: 50, trees: [[640, "green"]], bushes: [700] },
+  { x: 806, y: 12, width: 140, depth: 44, bushes: [916] },
+  { x: 814, y: -94, width: 94, depth: 34, bushes: [836] },
+  { x: 1036, y: -74, width: 126, depth: 46, trees: [[1064, "pink"]], bushes: [1140] },
+  { x: 1198, y: -50, width: 46, depth: 26 },
+  { x: 1280, y: -26, width: 46, depth: 26 },
+  { x: 1362, y: 0, width: 300, depth: 58, trees: [[1420, "green"], [1634, "pink"]], bushes: [1456] },
+];
+const LIFTS = [
+  { from: [440, 0], to: [540, -4], width: 44, period: 6.4 },
+  { from: [969, 8], to: [969, -72], width: 44, period: 6 },
+];
+const COINS = [[262, -42], [512, -40], [860, -116], [1112, -116], [1262, -98]];
+const MUSHROOMS = [[746, -8]];
+const FLAG_X = 1516;
+const DEN_X = 1572;
+const HOME_ISLAND = ISLANDS.length - 1;
+
+const INK = "#2b1b3a";
+const SKY_COLORS = ["#3c80d6", "#559be3", "#78b8ee", "#9fd1f3", "#c6e6f3", "#f2efdc", "#ffe0b8"];
+const SUN_COLOR = "#fffbe6";
+const HAZE_COLOR = "#a9d3f1";
+const CLOUD_TONES = ["#a9bfe8", "#c5d5f3", "#e2ebfa", "#f7f8fb", "#fffdf2"];
+const GROUND_COLORS = {
+  grass: ["#d9f26b", "#98d84c", "#55b34d", "#2f8556"],
+  soil: ["#cf8f55", "#ad6b43", "#87493b", "#61333b"],
+  stone: ["#e8cfa4", "#c09a7c", "#8c6660"],
+  outline: ["#3d2138"],
+};
+const LEAF_TONES = {
+  green: ["#1f6a55", "#2f8a54", "#4cab4d", "#86cf4b", "#c8ec62"],
+  pink: ["#a8457f", "#cf5f92", "#ee86a8", "#ffb0bd", "#ffd9d2"],
+};
+const CONFETTI_COLORS = ["#ff8b2c", "#ffd23f", "#ff6f91", "#6fd36a", "#57b6ff", "#fff6e2"];
+const FLOWER_COLORS = [["#ff7d9c", "#ffe27a"], ["#fff6e2", "#ffb12e"], ["#ffd23f", "#e8792b"], ["#a78bff", "#fff0a8"]];
+const BUTTERFLY_COLORS = [["#ffe15c", "#ff9d2e"], ["#ff9ec4", "#e8588f"], ["#b7ecff", "#4f9df0"]];
+const BUTTERFLY_HOMES = [[158, -34], [262, -48], [668, -34], [880, -122], [1096, -96], [1470, -28]];
+const FOX_COLORS = {
+  o: "#f4781f", l: "#ffa340", d: "#c74d1c", c: "#fff4de", s: "#eac7a0",
+  k: INK, b: "#5c2a3a", e: "#ffb9a0", w: "#ffffff", p: "#ff9a86",
+};
+
+const FOX_HEADS = {
+  open: [
+    "..b.........b....",
+    ".bbb.......bbb...",
+    ".bebo.....obeb...",
+    ".oeeoo...ooeeo...",
+    ".oeeollllllleeo..",
+    ".ooollllllllloo..",
+    "doollllllllllloo.",
+    "doolllwkllllwkloo",
+    "doolllkkllllkkloo",
+    "cccollkkcccckkocc",
+    "cccpccccckkkccpcc",
+    ".cccccccccckcccc.",
+    "..scccccccccccs..",
+    "....sssssssss....",
+  ],
+  shut: { 7: "doolllllllllllloo", 9: "cccollllccccllocc" },
+  happy: { 7: "doolllllllllllloo", 8: "doolllkllllllkloo", 9: "cccolklkcccckckcc" },
+};
+const FOX_BODY = [
+  "..ooooooooooo.",
+  ".oolllllllloo.",
+  "oollllllloocc.",
+  "ooooooooooccc.",
+  "doooooooocccc.",
+  "dooooooooccc..",
+  ".ddooooodss...",
+];
+const FOX_LEGS = {
+  idle: [".ooo.d..oo..d...", ".ooo.d..oo..d...", "..oo.d..oo..d...", "..bb.k..bb..k...", "..bbbk..bbb.kk.."],
+  run0: ["ooo.........ooo.", "oo.dd......dd.oo", "bb..dk.......dbb", "b....k........k."],
+  run1: [".ooo.......ooo..", "..oo.dd....doo..", "...bb.dk..kd.bb.", "...b...k..k...b."],
+  run2: ["..ooo.d...doo...", "...oo.dd.d.oo...", "....oo.kk..bb...", "....bb.k...bb...", "....bbb....bbb.."],
+  run3: ["..ooo.....ooo...", "....oodd.ooo....", ".....bbkkbb.....", "......bbkb......"],
+  run4: [".ooo......doo...", ".oo.d....dd.oo..", ".bb.dk..k...bb..", ".bb..kk.......b.", ".bbb............"],
+  jump: ["ooo........dooo.", "oo.d........ddoo", "bb.dd.........bb", ".b..kk.........."],
+  fall: [".ooo.d...oo.d...", ".oo..d...oo.dd..", ".bb..k...bb..k..", ".b...k....b..k.."],
+  land: ["", ".ooo.d..ooo.d...", "oooo.dd.ooo.dd..", "bbbb.kk.bbb.kk..", "bbbbbkk.bbbbkkk."],
+};
+const FOX_POSES = {
+  idle: { body: 0, head: [0, 0], tail: [-2.05, 0.2] },
+  breathe: { body: 0, head: [0, 1], tail: [-2.05, 0.2] },
+  run0: { body: -1, head: [2, -1], tail: [-2.95, 0.04] },
+  run1: { body: 0, head: [2, 0], tail: [-2.85, 0.06] },
+  run2: { body: 0, head: [1, 1], tail: [-2.75, 0.08] },
+  run3: { body: -1, head: [0, 0], tail: [-2.7, 0.08] },
+  run4: { body: -1, head: [1, -1], tail: [-2.85, 0.06] },
+  jump: { body: 0, head: [2, -2], tail: [-3.6, 0.1] },
+  fall: { body: 0, head: [1, 1], tail: [-2.0, -0.05] },
+  land: { body: 2, head: [1, 3], tail: [-2.5, 0.16] },
+};
+const TAIL_STEPS = 10;
+const FOX_FRAME = { width: 48, height: 42, floorY: 40 };
+
+const MUSHROOM_MAP = [
+  "......rrrrrrrrrr......",
+  "....rrrrrrrrrrhhrr....",
+  "..rrrwwwrrrrrrrhhhrr..",
+  ".rrrwwwwwrrrrwwwrhhrr.",
+  "rrrrwwwwwrrrwwwwwrhrrr",
+  "Rrrrrwwwrrrrwwwwwrrrrr",
+  "RRwwrrrrrrrrrwwwrrrwwr",
+  "RRwwwrrrwwrrrrrrrrrwwr",
+  ".RRRRRRRRRRRRRRRRRRRR.",
+  "...SSSSSSSSSSSSSSSS...",
+  "......Sscccccccc......",
+  "......Sscccccccc......",
+  "......Sssccccccc......",
+  ".....SSsssccccccc.....",
+];
+const MUSHROOM_COLORS = { r: "#f0474f", R: "#b52d4e", h: "#ff8a78", w: "#fff6e2", c: "#ffeccb", s: "#e9c49c", S: "#b9847a" };
+const FLOWER_MAP = [".aaa.", "aabaa", "abbba", "aabaa", ".aaa.", "..g..", ".gg..", "..gg.", "..g.."];
+const TUFT_MAP = ["l...l..", "g.l.g.l", "g.g.gg.", ".gggg..", ".ggg..."];
+const BUTTERFLY_MAPS = [
+  ["aa...aa", "aaa.aaa", ".aakaa.", ".bakab.", ".bbkbb."],
+  [".aa.aa.", ".aa.aa.", "..aka..", "..bkb..", "..bkb.."],
+  ["...a...", "..aa...", "..aak..", "...bk..", "...bk.."],
+];
+const ARROW_MAP = [".....a....", ".....aa...", "aaaaaaaa..", "aaaaaaaaa.", "aaaaaaaaaa", "bbbbbaaab.", "bbbbbaab..", ".....ab...", ".....b...."];
+const PAW_MAP = ["..cc.cc..", "..cc.cc..", "cc.....cc", "cc.ccc.cc", ".ccccccc.", "..ccccc..", "..cc.cc.."];
+
+const element = (id) => document.getElementById(id);
+const words = JSON.parse(element("words").textContent);
+const fillCount = (text, count) => text.replace("{number}", count);
+const clamp = (value, low, high) => min(high, max(low, value));
+const mix = (from, to, amount) => from + (to - from) * amount;
+const approach = (value, target, step) => (value < target ? min(target, value + step) : max(target, value - step));
+const ease = (rate, dt) => 1 - exp(-rate * dt);
+const smooth = (value) => value * value * (3 - 2 * value);
+const wrap = (value, size) => ((value % size) + size) % size;
+const times = (count, make) => Array.from({ length: count }, (_, index) => make(index));
+const elements = (selector) => document.querySelectorAll(selector);
+const setLabel = (target, text) => target.setAttribute("aria-label", text);
+const between = (low, high) => low + Math.random() * (high - low);
+const pick = (list) => list[floor(Math.random() * list.length)];
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const canvas = element("game");
+const context = canvas.getContext("2d", { alpha: false });
+const hud = element("hud");
+const view = {};
+const camera = { x: FOX_START_X, y: 0, horizon: MENU_HORIZON };
+
+function hash(x, y, seed) {
+  let value = Math.imul(x + 374761, 668265263) ^ Math.imul(y + 982451, 1274126177) ^ Math.imul(seed + 7919, 1911520717);
+  value = Math.imul(value ^ (value >>> 13), 1274126177);
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+}
+
+function noise(x, y, seed) {
+  const left = floor(x);
+  const top = floor(y);
+  const across = smooth(x - left);
+  return mix(
+    mix(hash(left, top, seed), hash(left + 1, top, seed), across),
+    mix(hash(left, top + 1, seed), hash(left + 1, top + 1, seed), across),
+    smooth(y - top),
+  );
+}
+
+const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((step) => (step + 0.5) / 16 - 0.5);
+const ditherAt = (x, y) => DITHER[(y & 3) * 4 + (x & 3)];
+const channels = (color) => [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+const blendColor = (from, to, amount) => {
+  const target = channels(to);
+  return `#${channels(from).map((part, index) => round(mix(part, target[index], amount)).toString(16).padStart(2, "0")).join("")}`;
+};
+
+const hazed = (haze) => (color) => blendColor(color, HAZE_COLOR, haze);
+const toneAt = (tones, light) => tones[clamp(floor(light), 0, tones.length - 1)];
+
+function makeCanvas(width, height) {
+  const sprite = document.createElement("canvas");
+  sprite.width = width;
+  sprite.height = height;
+  return sprite;
+}
+
+function paintSprite(width, height, colorAt) {
+  const sprite = makeCanvas(width, height);
+  const brush = sprite.getContext("2d");
+  const image = brush.createImageData(width, height);
+  const known = new Map();
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const color = colorAt(x, y);
+      if (!color) continue;
+      if (!known.has(color)) known.set(color, channels(color));
+      image.data.set(known.get(color), (y * width + x) * 4);
+      image.data[(y * width + x) * 4 + 3] = 255;
+    }
+  }
+  brush.putImageData(image, 0, 0);
+  return sprite;
+}
+
+const mapSprite = (rows, colors) => paintSprite(max(...rows.map((row) => row.length)), rows.length, (x, y) => colors[rows[y][x]]);
+
+function outlineSprite(source, color = INK) {
+  const { width, height } = source;
+  const alpha = source.getContext("2d").getImageData(0, 0, width, height).data;
+  const isSolid = (x, y) => x >= 0 && y >= 0 && x < width && y < height && alpha[(y * width + x) * 4 + 3] > 0;
+  const result = paintSprite(width + 2, height + 2, (x, y) =>
+    isSolid(x - 2, y - 1) || isSolid(x, y - 1) || isSolid(x - 1, y - 2) || isSolid(x - 1, y) ? color : null);
+  result.getContext("2d").drawImage(source, 1, 1);
+  return result;
+}
+
+function reliefAt([centerX, centerY, radius], x, y) {
+  const across = (x + 0.5 - centerX) / radius;
+  const down = (y + 0.5 - centerY) / radius;
+  return { across, down, bulge: 1 - across * across - down * down };
+}
+
+function puffSprite(width, height, blobs, tones, roughness, seed) {
+  return paintSprite(width, height, (x, y) => {
+    let relief = null;
+    let nearestDepth = -Infinity;
+    for (const blob of blobs) {
+      const { across, down, bulge } = reliefAt(blob, x, y);
+      const depth = sqrt(bulge) * blob[2] + blob[1] * 0.6;
+      if (bulge < 0 || depth <= nearestDepth) continue;
+      nearestDepth = depth;
+      relief = across * 0.38 - down * 0.62 + sqrt(bulge) * 0.3;
+    }
+    if (relief === null) return null;
+    const grain = roughness * (noise(x / 2.2, y / 1.8, seed) - 0.5) + ditherAt(x, y) * 0.07;
+    return toneAt(tones, (relief + 0.42 - (y / height) * 0.42 + grain) * tones.length);
+  });
+}
+
+function cloudSprite(width, height, blobs, haze) {
+  const tones = CLOUD_TONES.map(hazed(haze));
+  return paintSprite(width, height, (x, y) => {
+    let light = 0;
+    let weight = 0;
+    for (const blob of blobs) {
+      const { across, down, bulge } = reliefAt(blob, x, y);
+      if (bulge <= 0) continue;
+      light += bulge * (across * 0.3 - down * 0.75);
+      weight += bulge;
+    }
+    if (weight === 0) return null;
+    return toneAt(tones, (light / weight + 0.95 - (y / height) * 0.62 + ditherAt(x, y) * 0.1) * tones.length);
+  });
+}
+
+const ISLAND_TOP = 4;
+
+function islandSprite(width, depth, seed, colors) {
+  const bottomAt = (x) => {
+    const side = abs((x + 0.5) / width - 0.5) * 2;
+    const taper = max(0, 1 - side ** 2.6) ** 0.75;
+    const crags = 0.5 + 0.5 * noise(x / (9 + width / 16), 0, seed) + 0.18 * (noise(x / 4, 5, seed) - 0.5);
+    return round(8 + (depth - 8) * taper * crags);
+  };
+  const stones = times(round(width / 17), (index) => {
+    const x = round(8 + hash(index, 1, seed) * (width - 16));
+    return { x, y: round(14 + hash(index, 2, seed) * max(0, bottomAt(x) - 22)), across: 2.5 + hash(index, 3, seed) * 2.5, down: 1.8 + hash(index, 4, seed) * 1.2 };
+  });
+  const roots = times(round(width / 15), (index) => ({
+    x: round(6 + hash(index, 6, seed) * (width - 12)), length: 4 + hash(index, 7, seed) * 8, leafy: hash(index, 8, seed) > 0.5,
+  }));
+  const stoneAt = (x, y) => {
+    for (const stone of stones) {
+      const across = (x - stone.x) / stone.across;
+      const down = (y - stone.y) / stone.down;
+      if (across * across + down * down > 1) continue;
+      return toneAt(colors.stone, 1.4 + down * 1.1 - across * 0.7);
+    }
+    return null;
+  };
+  const rootAt = (x, y) => {
+    for (const root of roots) {
+      const start = bottomAt(root.x) - 2;
+      if (y < start || y > start + root.length) continue;
+      const bend = round(sin((y - start) * 0.55 + root.x) * 0.9);
+      if (x === root.x + bend) return root.leafy ? colors.grass[y - start > root.length - 2 ? 1 : 3] : colors.soil[2];
+      if (root.leafy && (y - start) % 4 === 3 && abs(x - root.x - bend) === 1) return colors.grass[2];
+    }
+    return null;
+  };
+  return paintSprite(width, depth + ISLAND_TOP + 14, (x, row) => {
+    const y = row - ISLAND_TOP;
+    const edge = min(x, width - 1 - x);
+    const crown = edge === 0 ? 2 : edge < 3 ? 1 : 0;
+    if (y < 0) return edge > 3 && hash(x, 9, seed) < 0.3 && y >= -1 - floor(hash(x, 10, seed) * 2.4) ? colors.grass[1] : null;
+    if (y < crown) return null;
+    const turf = 6 + round(noise(x / 2.6, 3, seed) * 6) - (edge < 3 ? 1 : 0);
+    if (y <= turf) {
+      if (y === crown) return colors.grass[0];
+      if (y === turf) return colors.grass[3];
+      if (y >= turf - 2 || edge === 0) return colors.grass[2];
+      return y === crown + 1 && hash(x >> 1, 4, seed) > 0.35 ? colors.grass[0] : colors.grass[hash(x, y, seed) > 0.86 ? 2 : 1];
+    }
+    const bottom = bottomAt(x);
+    if (y > bottom || edge < 2) return rootAt(x, y);
+    if (y === bottom || edge === 2 || y > min(bottomAt(x - 1), bottomAt(x + 1))) return colors.outline[0];
+    if (y <= turf + 2) return colors.soil[3];
+    const stone = stoneAt(x, y);
+    if (stone) return stone;
+    return toneAt(colors.soil, (y / bottom) * 1.7 + noise(x / 7, y / 3.2, seed) * 1.9 - (x / width) * 0.7 - 0.15 + ditherAt(x, y) * 0.5);
+  });
+}
+
+const TREE_BLOBS = [[15, 17, 11], [28, 12, 11.5], [40, 18, 10.5], [9, 26, 8.5], [22, 26, 12], [36, 28, 11], [46, 27, 7]];
+
+function treeSprite(kind, haze = 0, size = 1) {
+  const soften = hazed(haze);
+  const bark = ["#5a3040", "#85493f", "#b2724a"].map(soften);
+  const width = round(54 * size);
+  const tree = paintSprite(width, round(60 * size), (column, row) => {
+    const x = column / size;
+    const y = row / size;
+    const spread = max(0, y - 55);
+    const left = 24 - spread - sin(y / 9);
+    const right = 31 + spread - sin(y / 9);
+    if (y < 30 || x < left || x > right) return null;
+    return toneAt(bark, ((x - left) / (right - left)) * 2.4 + noise(x / 2, y / 6, 3) * 0.9);
+  });
+  const blobs = TREE_BLOBS.map((blob) => blob.map((part) => part * size));
+  tree.getContext("2d").drawImage(puffSprite(width, round(42 * size), blobs, LEAF_TONES[kind].map(soften), 0.42, kind.length), 0, 0);
+  return outlineSprite(tree, soften(kind === "pink" ? "#5a2350" : "#173f45"));
+}
+
+function backdropIsland(width, depth, seed, haze, trees) {
+  const ground = Object.fromEntries(Object.entries(GROUND_COLORS).map(([name, tones]) => [name, tones.map(hazed(haze))]));
+  const sprite = makeCanvas(width, depth + 60);
+  const brush = sprite.getContext("2d");
+  brush.drawImage(islandSprite(width, depth, seed, ground), 0, 38);
+  for (const [kind, x, size] of trees) {
+    const tree = treeSprite(kind, haze, size);
+    brush.drawImage(tree, round(x - tree.width / 2), 44 - tree.height);
+  }
+  return sprite;
+}
+
+const BIG_CLOUD = [[22, 34, 14], [42, 24, 18], [66, 20, 19], [90, 28, 16], [108, 36, 11], [58, 36, 18], [80, 38, 15], [34, 40, 13]];
+const SMALL_CLOUD = [[12, 17, 8], [26, 12, 11], [40, 15, 9], [50, 20, 6], [32, 20, 9]];
+
+const SEA_WIDTH = 256;
+function seaSprite(haze) {
+  const blobs = times(15, (index) => [index * 17 + 8, 22 + hash(index, 2, 41) * 9, 13 + hash(index, 1, 41) * 7]);
+  const wrapped = blobs.flatMap(([x, y, radius]) => [[x - SEA_WIDTH, y, radius], [x, y, radius], [x + SEA_WIDTH, y, radius]]);
+  const crest = cloudSprite(SEA_WIDTH, 46, wrapped, haze);
+  const sprite = makeCanvas(SEA_WIDTH, 46);
+  const brush = sprite.getContext("2d");
+  brush.fillStyle = blendColor(CLOUD_TONES[1], HAZE_COLOR, haze);
+  brush.fillRect(0, 30, SEA_WIDTH, 16);
+  brush.drawImage(crest, 0, 0);
+  return sprite;
+}
+
+function coinSprite(turn) {
+  const across = max(1.4, 6 * abs(cos(turn)));
+  return outlineSprite(paintSprite(12, 12, (x, y) => {
+    const dx = (x - 5.5) / across;
+    const dy = (y - 5.5) / 6;
+    const distance = dx * dx + dy * dy;
+    if (distance > 1.02) return null;
+    if (distance > 0.56) return dx - dy > 0.35 ? "#fff3a6" : dx - dy < -0.7 ? "#c9741a" : "#f2a526";
+    if (abs(dx) < 0.24 && abs(dy) < 0.42) return "#d98a1f";
+    return dx - dy > 0.45 ? "#fff3a6" : "#ffcf3d";
+  }));
+}
+
+function liftSprite(width) {
+  return outlineSprite(paintSprite(width - 2, 8, (x, y) => {
+    const board = x % 14;
+    if (board === 13 && y < 7) return "#6b3a3c";
+    if (y === 0) return "#ffe0a0";
+    if (y > 5) return "#7d463d";
+    if (y === 3 && (board === 2 || board === 10)) return "#6b3a3c";
+    return noise(x / 6, y * 1.7, 12) > 0.56 ? "#d99a58" : "#edb56d";
+  }));
+}
+
+function denSprite(isLit) {
+  const { grass, soil, stone, outline: [outline] } = GROUND_COLORS;
+  return outlineSprite(paintSprite(70, 44, (x, y) => {
+    const across = (x - 34.5) / 35;
+    const hill = 1 - abs(across) ** 2.4;
+    const top = 44 - round(43 * hill ** 0.55 - noise(x / 3, 0, 8) * 2);
+    if (y < top) return null;
+    const doorAcross = x - 34.5;
+    const doorDown = min(0, y - 26.5);
+    const door = hypot(doorAcross, doorDown);
+    if (door < 11) {
+      if (!isLit) return door > 9 || y < 22 ? "#3a2036" : "#4d2a3e";
+      return door > 9.5 ? "#b2542e" : y > 35 - abs(doorAcross) * 0.4 ? "#ffe89a" : y > 26 ? "#ffc65a" : "#f0913a";
+    }
+    if (door < 15) {
+      const angle = Math.atan2(doorDown, doorAcross);
+      const gap = doorDown < 0 ? abs((angle * 4.2) % 1) < 0.16 : y % 6 === 0;
+      return gap || door > 14.3 ? outline : stone[door < 12.5 ? 1 : doorAcross > 0 || y < 18 ? 0 : 1];
+    }
+    const turf = y - top;
+    const tone = turf < 2 ? 0 : turf < 6 + noise(x / 3, 2, 8) * 7 ? 1 : turf < 14 + noise(x / 4, 4, 8) * 12 ? 2 : 3;
+    return y > 40 && tone === 3 ? soil[3] : grass[tone];
+  }));
+}
+
+function tailSprite([startAngle, curl], phase) {
+  const radii = [2, 2.7, 3.4, 4, 4.2, 4, 3.3, 2.3, 1.2];
+  let x = 13.5;
+  let y = 30;
+  let angle = startAngle;
+  const joints = radii.map((radius, index) => {
+    angle += curl + sin(phase * PI * 2 - index * 0.7) * 0.15;
+    x += cos(angle) * 1.75;
+    y += sin(angle) * 1.75;
+    return [x, y, radius];
+  });
+  return paintSprite(FOX_FRAME.width, FOX_FRAME.height, (column, row) => {
+    let color = null;
+    joints.forEach((joint, index) => {
+      const { across, down, bulge } = reliefAt(joint, column, row);
+      if (bulge < 0) return;
+      const light = -down - across * 0.2;
+      if (index > 5) color = light < -0.45 ? FOX_COLORS.s : FOX_COLORS.c;
+      else color = light > 0.25 ? FOX_COLORS.l : light < -0.5 ? FOX_COLORS.d : FOX_COLORS.o;
+    });
+    return color;
+  });
+}
+
+const foxFrames = new Map();
+function foxFrame(poseName, eyes, tailStep) {
+  const key = `${poseName} ${eyes} ${tailStep}`;
+  if (!foxFrames.has(key)) {
+    const pose = FOX_POSES[poseName];
+    const headRows = FOX_HEADS.open.map((row, index) => (eyes === "open" ? row : FOX_HEADS[eyes][index] ?? row));
+    const frame = makeCanvas(FOX_FRAME.width, FOX_FRAME.height);
+    const brush = frame.getContext("2d");
+    brush.drawImage(tailSprite(pose.tail, tailStep / TAIL_STEPS), 0, 0);
+    brush.drawImage(mapSprite(FOX_LEGS[poseName] ?? FOX_LEGS.idle, FOX_COLORS), 13, 34);
+    brush.drawImage(mapSprite(FOX_BODY, FOX_COLORS), 13, 28 + pose.body);
+    brush.drawImage(outlineSprite(mapSprite(headRows, FOX_COLORS), FOX_COLORS.d), 18 + pose.head[0], 15 + pose.head[1]);
+    foxFrames.set(key, outlineSprite(frame));
+  }
+  return foxFrames.get(key);
+}
+
+const art = {
+  trees: { green: treeSprite("green"), pink: treeSprite("pink") },
+  bush: outlineSprite(puffSprite(30, 16, [[8, 11, 7], [16, 8, 8], [24, 11, 6.5]], LEAF_TONES.green, 0.4, 9), "#173f45"),
+  islands: ISLANDS.map((island, index) => islandSprite(island.width, island.depth, index + 11, GROUND_COLORS)),
+  lifts: LIFTS.map((lift) => liftSprite(lift.width)),
+  coins: times(8, (index) => coinSprite((index * PI) / 8)),
+  mushroom: outlineSprite(mapSprite(MUSHROOM_MAP, MUSHROOM_COLORS)),
+  flowers: FLOWER_COLORS.map(([a, b]) => mapSprite(FLOWER_MAP, { a, b, g: "#2f8556" })),
+  tuft: mapSprite(TUFT_MAP, { l: "#c8ec62", g: "#55b34d" }),
+  butterflies: BUTTERFLY_COLORS.map(([a, b]) => BUTTERFLY_MAPS.map((map) => mapSprite(map, { a, b, k: INK }))),
+  arrow: outlineSprite(mapSprite(ARROW_MAP, { a: "#ffd23f", b: "#e8922b" })),
+  flag: outlineSprite(paintSprite(28, 12, (x, y) => {
+    if (x > 22 + abs(y - 6)) return null;
+    if (PAW_MAP[y - 2]?.[x - 8] === "c") return "#fff6e2";
+    return y === 0 ? "#ff9080" : y === 11 ? "#c93a55" : "#ff5d5d";
+  })),
+  den: { dark: denSprite(false), lit: denSprite(true) },
+  sea: { near: seaSprite(0), far: seaSprite(0.45) },
+};
+
+const farIsland = backdropIsland(74, 28, 71, 0.62, [["green", 26, 0.5], ["green", 48, 0.36]]);
+const wideIsland = backdropIsland(112, 38, 72, 0.46, [["pink", 34, 0.62], ["green", 72, 0.52], ["pink", 92, 0.36]]);
+const tinyIsland = backdropIsland(44, 20, 73, 0.7, [["pink", 22, 0.4]]);
+const hazyCloud = cloudSprite(120, 48, BIG_CLOUD, 0.38);
+const hazyPuff = cloudSprite(58, 26, SMALL_CLOUD, 0.45);
+const brightCloud = cloudSprite(120, 48, BIG_CLOUD, 0.08);
+const brightPuff = cloudSprite(58, 26, SMALL_CLOUD, 0.12);
+const BACKDROPS = [
+  { parallax: 0.06, drift: 1.6, period: 460, props: [[hazyCloud, 20, 0.36], [hazyPuff, 170, 0.12], [hazyCloud, 250, 0.52], [hazyPuff, 390, 0.3], [hazyPuff, 120, 0.62]] },
+  { parallax: 0.14, drift: 0, period: 430, props: [[tinyIsland, 96, 0.3], [farIsland, 268, 0.4], [tinyIsland, 390, 0.62]] },
+  { parallax: 0.24, drift: 3, period: 520, props: [[brightCloud, 330, 0.04], [brightPuff, 60, 0.2], [brightCloud, 90, 0.6], [brightPuff, 470, 0.46]] },
+  { parallax: 0.36, drift: 0, period: 610, props: [[wideIsland, 330, 0.46], [farIsland, 40, 0.56]] },
+];
+
+const plants = ISLANDS.flatMap(({ x, width }, island) =>
+  times(round(width / 15), (number) => ({
+    island, x: round(x + 8 + hash(number, 20, island) * (width - 16)), isFront: hash(number, 23, island) > 0.72,
+    sprite: hash(number, 21, island) > 0.42 ? art.flowers[floor(hash(number, 22, island) * 4)] : art.tuft,
+  })));
+const butterflies = BUTTERFLY_HOMES.map(([x, y], index) => ({ x, y, frames: art.butterflies[index % 3], phase: index * 2.3 }));
+
+const sound = { context: null, output: null, isMuted: false };
+
+function wakeSound() {
+  if (!sound.context) {
+    sound.context = new AudioContext();
+    sound.output = sound.context.createGain();
+    sound.output.gain.value = sound.isMuted ? 0 : SOUND_VOLUME;
+    sound.output.connect(sound.context.destination);
+  }
+  if (sound.context.state === "suspended") sound.context.resume();
+}
+
+function playTone(from, to, length, volume, delay = 0) {
+  if (!sound.context || sound.isMuted) return;
+  const { context: audio, output } = sound;
+  const start = audio.currentTime + delay;
+  const oscillator = audio.createOscillator();
+  const envelope = audio.createGain();
+  oscillator.type = "triangle";
+  oscillator.frequency.setValueAtTime(from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
+  envelope.gain.setValueAtTime(0.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(volume, start + 0.012);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  oscillator.connect(envelope).connect(output);
+  oscillator.start(start);
+  oscillator.stop(start + length + 0.02);
+}
+
+const playMelody = (notes, spacing, volume) => notes.forEach((note, index) => { playTone(note, note, 0.22, volume, index * spacing); });
+const sounds = {
+  jump: () => playTone(300, 620, 0.16, 0.4),
+  land: () => playTone(170, 80, 0.09, 0.45),
+  bounce: () => playTone(210, 880, 0.3, 0.55),
+  coin: (count) => playMelody([784, 1175].map((note) => note * 1.06 ** count), 0.07, 0.4),
+  fall: () => playTone(520, 140, 0.4, 0.35),
+  back: () => playMelody([392, 523], 0.08, 0.4),
+  flag: () => playMelody([523, 659, 784, 1047], 0.09, 0.35),
+  win: () => playMelody([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.45),
+  click: () => playTone(440, 660, 0.09, 0.35),
+};
+
+const input = { left: new Set(), right: new Set(), jump: new Set() };
+const game = { mode: "menu", clock: 0 };
+let particles, platforms, coins, mushrooms, fox;
+
+const FOX_AT_REST = { speedX: 0, carrySpeed: 0, speedY: 0, coyote: 0, jumpBuffer: 0, isJumping: false };
+
+function resetWorld() {
+  platforms = [
+    ...ISLANDS.map(({ x, y, width }, index) => ({ x, y, width, index, isIsland: true })),
+    ...LIFTS.map(({ from: [x, y], width }, index) => ({ x, y, width, index, isIsland: false })),
+  ].map((platform) => ({ ...platform, dip: 0, dipSpeed: 0, speedX: 0 }));
+  coins = COINS.map(([x, y], index) => ({ x, y, index, isTaken: false }));
+  mushrooms = MUSHROOMS.map(([x, y]) => ({ x, y, squash: 0 }));
+  fox = {
+    ...FOX_AT_REST, x: FOX_START_X, y: 0, facing: 1, ground: platforms[0], safeGround: platforms[0], safeX: FOX_START_X,
+    jumpTime: 0, stride: 0, squash: 0, squashSpeed: 0, landTime: 0, returnTime: 0, returnFrom: null, blinkIn: 2,
+  };
+  particles = [];
+  Object.assign(game, { elapsed: 0, coinCount: 0, modeTime: 0, flagRise: 0 });
+}
+
+const isPlaying = () => game.mode === "playing";
+const hasAllCoins = () => game.coinCount === COINS.length;
+const isMissingCoins = () => isPlaying() && fox.x > ISLANDS[HOME_ISLAND].x + 60 && !hasAllCoins();
+const coinScore = () => `${game.coinCount}/${COINS.length}`;
+const surfaceY = (platform) => platform.y + platform.dip;
+
+function addParticle(options) {
+  particles.push({ speedX: 0, speedY: 0, gravity: 0, drag: 2, age: 0, life: 0.5, size: 2, color: "#fff6e2", shape: "puff", ...options });
+}
+
+function burstAt(x, y, count, force, colors = ["#fff6e2"], shape = "puff") {
+  times(count, (index) => {
+    const angle = (index / count) * PI * 2;
+    const speed = force * between(0.7, 1);
+    addParticle({ x, y, speedX: cos(angle) * speed, speedY: sin(angle) * speed, size: between(2, 4.5), life: between(0.35, 0.65), drag: 4.5, color: pick(colors), shape });
+  });
+}
+
+function dustAt(x, y, count, direction) {
+  times(count, (index) => {
+    const side = direction || (index % 2 ? 1 : -1);
+    addParticle({ x: x + side * 3, y: y - 1, speedX: side * between(14, 48), speedY: -between(4, 22), size: between(1.2, 3), life: between(0.25, 0.5), color: pick(["#fff0cc", "#e9cf9f", "#d9f26b"]) });
+  });
+}
+
+function throwConfetti(count) {
+  times(count, (index) => {
+    const side = index % 2 ? 1 : -1;
+    addParticle({
+      x: fox.x - side * between(40, 90), y: fox.y + 6, speedX: side * between(5, 95), speedY: -between(150, 330),
+      gravity: 210, drag: 1.3, size: pick([2, 3]), life: between(2, 3.6), color: pick(CONFETTI_COLORS), shape: "confetti",
+    });
+  });
+}
+
+function movePlatforms(dt) {
+  for (const platform of platforms) {
+    platform.dipSpeed += (-platform.dip * 190 - platform.dipSpeed * 15) * dt;
+    platform.dip += platform.dipSpeed * dt;
+    if (platform.isIsland) continue;
+    const lift = LIFTS[platform.index];
+    const travel = clamp(0.5 - 0.58 * cos((game.clock / lift.period) * PI * 2), 0, 1);
+    const nextX = mix(lift.from[0], lift.to[0], travel);
+    platform.speedX = (nextX - platform.x) / dt;
+    platform.x = nextX;
+    platform.y = mix(lift.from[1], lift.to[1], travel);
+  }
+}
+
+const isAbove = (platform, x) => x > platform.x - FOX_HALF_WIDTH && x < platform.x + platform.width + FOX_HALF_WIDTH;
+
+function leap(speed) {
+  Object.assign(fox, { speedY: -speed, ground: null, coyote: 0, jumpBuffer: 0, jumpTime: 0, squashSpeed: -9 });
+}
+
+function jump() {
+  dustAt(fox.x, fox.y, 6, 0);
+  if (fox.ground) fox.ground.dipSpeed += 26;
+  leap(JUMP_SPEED);
+  fox.isJumping = true;
+  sounds.jump();
+}
+
+function landOn(platform, impact) {
+  Object.assign(fox, { ground: platform, y: surfaceY(platform), speedY: 0, isJumping: false });
+  if (impact < 60) return;
+  const strength = clamp(impact / MAX_FALL_SPEED, 0.3, 1);
+  fox.landTime = 0.13;
+  fox.squashSpeed = 11 * strength;
+  platform.dipSpeed += 62 * strength;
+  dustAt(fox.x, fox.y, round(4 + strength * 7), 0);
+  sounds.land();
+}
+
+function steerFox(dt) {
+  const canSteer = isPlaying();
+  const direction = canSteer ? min(1, input.right.size) - min(1, input.left.size) : 0;
+  const acceleration = fox.ground ? GROUND_ACCELERATION : AIR_ACCELERATION;
+  if (direction && direction !== fox.facing) {
+    if (fox.ground && abs(fox.speedX) > 60) dustAt(fox.x, fox.y, 5, fox.facing);
+    fox.facing = direction;
+  }
+  fox.speedX = approach(fox.speedX, direction * RUN_SPEED, acceleration * dt);
+  fox.coyote = fox.ground ? COYOTE_TIME : fox.coyote - dt;
+  fox.jumpBuffer -= dt;
+  fox.jumpTime += dt;
+  if (canSteer && fox.jumpBuffer > 0 && fox.coyote > 0) jump();
+  if (fox.isJumping && !input.jump.size && fox.jumpTime > SHORTEST_JUMP_TIME && fox.speedY < 0) {
+    fox.speedY *= SHORT_JUMP_FACTOR;
+    fox.isJumping = false;
+  }
+}
+
+function moveFox(dt) {
+  if (fox.ground) fox.carrySpeed = fox.ground.speedX;
+  fox.x += (fox.speedX + fox.carrySpeed) * dt;
+  if (fox.ground && isAbove(fox.ground, fox.x)) {
+    fox.y = surfaceY(fox.ground);
+    runOnGround(dt);
+    return;
+  }
+  fox.ground = null;
+  const gravity = fox.speedY < 0 ? RISE_GRAVITY : FALL_GRAVITY;
+  const before = fox.y;
+  fox.y += fox.speedY * dt + 0.5 * gravity * dt * dt;
+  fox.speedY = min(MAX_FALL_SPEED, fox.speedY + gravity * dt);
+  if (fox.speedY <= 0) return;
+  if (bounceOnMushroom(before)) return;
+  const landing = platforms.find((platform) => isAbove(platform, fox.x) && before <= surfaceY(platform) + 2 && fox.y >= surfaceY(platform));
+  if (landing) landOn(landing, fox.speedY);
+}
+
+function runOnGround(dt) {
+  if (fox.ground.isIsland) {
+    fox.safeGround = fox.ground;
+    fox.safeX = clamp(fox.x, fox.ground.x + 16, fox.ground.x + fox.ground.width - 16);
+  }
+  const strideBefore = floor(fox.stride / 42);
+  fox.stride += abs(fox.speedX) * dt;
+  if (floor(fox.stride / 42) !== strideBefore) dustAt(fox.x - fox.facing * 6, fox.y, 2, -fox.facing);
+}
+
+function bounceOnMushroom(before) {
+  const mushroom = mushrooms.find(({ x, y }) => abs(fox.x - x) < 16 && before <= y - 11 && fox.y >= y - 14);
+  if (!mushroom) return false;
+  leap(BOUNCE_SPEED);
+  fox.isJumping = false;
+  mushroom.squash = 1;
+  burstAt(mushroom.x, mushroom.y - 14, 8, 60, ["#ffd9d2"]);
+  sounds.bounce();
+  return true;
+}
+
+function animateFox(dt) {
+  fox.squashSpeed += (-fox.squash * 420 - fox.squashSpeed * 22) * dt;
+  fox.squash = clamp(fox.squash + fox.squashSpeed * dt, -0.32, 0.32);
+  fox.landTime -= dt;
+  fox.blinkIn -= dt;
+  if (fox.blinkIn < -0.13) fox.blinkIn = between(1.4, 3.8);
+}
+
+function startReturn() {
+  burstAt(fox.x, CLOUD_SEA_Y + 8, 14, 90);
+  fox.returnTime = RETURN_TIME;
+  fox.returnFrom = { x: fox.x, y: fox.y };
+  sounds.fall();
+}
+
+function returnFox(dt) {
+  fox.returnTime -= dt;
+  const progress = smooth(1 - max(0, fox.returnTime) / RETURN_TIME);
+  const targetY = surfaceY(fox.safeGround) - 22;
+  fox.x = mix(fox.returnFrom.x, fox.safeX, progress);
+  fox.y = mix(fox.returnFrom.y, targetY, progress);
+  if (fox.returnTime > 0) return;
+  Object.assign(fox, FOX_AT_REST, { x: fox.safeX, y: targetY, ground: null, squash: -0.2 });
+  burstAt(fox.x, fox.y - 10, 12, 70);
+  sounds.back();
+}
+
+function collectCoins() {
+  for (const coin of coins) {
+    if (coin.isTaken || abs(coin.x - fox.x) > 15 || abs(coin.y - (fox.y - 11)) > 19) continue;
+    coin.isTaken = true;
+    burstAt(coin.x, coin.y, 10, 100, ["#fff3a6", "#ffcf3d", "#ffffff"], "star");
+    sounds.coin(game.coinCount);
+    flyCoinToTray(coin, game.coinCount);
+    game.coinCount += 1;
+    labelTray();
+    if (hasAllCoins()) sounds.flag();
+  }
+}
+
+function checkHome(dt) {
+  if (hasAllCoins()) game.flagRise = min(1, game.flagRise + dt * 1.4);
+  if (hasAllCoins() && fox.x > FLAG_X - 8 && fox.ground === platforms[HOME_ISLAND]) win();
+  element("hint").classList.toggle("show", isMissingCoins());
+}
+
+function celebrate(dt) {
+  const before = game.modeTime;
+  game.modeTime += dt;
+  if (fox.ground && fox.landTime < -0.12) {
+    leap(HAPPY_HOP_SPEED);
+    fox.facing = sin(game.modeTime * 2.2) >= 0 ? 1 : -1;
+  }
+  if (floor(before / 1.3) !== floor(game.modeTime / 1.3) && game.modeTime < 9) throwConfetti(calmMotion.matches ? 14 : 60);
+  if (before < 1 && game.modeTime >= 1) showFinish();
+}
+
+function moveParticles(dt) {
+  for (const particle of particles) {
+    const slow = exp(-particle.drag * dt);
+    particle.age += dt;
+    particle.speedX *= slow;
+    particle.speedY = (particle.speedY + particle.gravity * dt) * slow;
+    particle.x += particle.speedX * dt;
+    particle.y += particle.speedY * dt;
+  }
+  particles = particles.filter(({ age, life }) => age < life);
+}
+
+function moveCamera(dt) {
+  const targetX = isPlaying() ? fox.x + fox.facing * LOOK_AHEAD * clamp(abs(fox.speedX) / 60, 0.35, 1) : fox.x - (game.mode === "won" ? view.width * WIN_CAMERA_SHIFT : 0);
+  const restingY = fox.ground ? fox.ground.y : camera.y;
+  const targetY = fox.y > camera.y + 26 ? min(fox.y - 26, 20) : fox.y < camera.y - 62 ? fox.y + 62 : restingY;
+  camera.x += (targetX - camera.x) * ease(3.4, dt);
+  camera.y += (targetY - camera.y) * ease(fox.ground ? 4.2 : 6, dt);
+  camera.horizon += ((isPlaying() ? PLAY_HORIZON : MENU_HORIZON) - camera.horizon) * ease(3, dt);
+}
+
+function step(dt) {
+  game.clock += dt;
+  movePlatforms(dt);
+  if (fox.returnTime > 0) {
+    returnFox(dt);
+  } else {
+    steerFox(dt);
+    moveFox(dt);
+    if (fox.y > FALL_LIMIT_Y) startReturn();
+  }
+  animateFox(dt);
+  for (const mushroom of mushrooms) mushroom.squash *= exp(-5 * dt);
+  if (isPlaying()) {
+    game.elapsed += dt;
+    if (fox.returnTime <= 0) collectCoins();
+    checkHome(dt);
+  } else if (game.mode === "won") {
+    celebrate(dt);
+  }
+  moveParticles(dt);
+  moveCamera(dt);
+}
+
+const snap = (value) => round(value * view.scale) / view.scale;
+const screenX = (x) => x - camera.x + view.width / 2;
+const screenY = (y) => y - camera.y + view.height * camera.horizon;
+
+function draw(sprite, x, y) {
+  if (x > view.width || x + sprite.width < 0 || y > view.height || y + sprite.height < 0) return;
+  context.drawImage(sprite, snap(x), snap(y));
+}
+
+const drawAt = (sprite, x, y) => draw(sprite, screenX(x), screenY(y));
+
+function drawFacing(sprite, x, y, facing, width = sprite.width, height = sprite.height) {
+  context.save();
+  context.translate(snap(screenX(x)), snap(screenY(y)));
+  context.scale(facing, 1);
+  context.drawImage(sprite, -round(width / 2), 0, width, height);
+  context.restore();
+}
+
+function fillPixels(x, y, width, height, color) {
+  context.fillStyle = color;
+  context.fillRect(snap(screenX(x)), snap(screenY(y)), width, height);
+}
+
+let skySprite = null;
+function paintSky() {
+  const sunX = view.width * 0.82;
+  const sunY = view.height * 0.2;
+  const reach = max(view.width, view.height) * 0.4;
+  skySprite = paintSprite(ceil(view.width), ceil(view.height), (x, y) => {
+    const distance = hypot(x - sunX, y - sunY);
+    if (distance < 13) return SUN_COLOR;
+    const glow = max(0, 1 - distance / reach) ** 1.7;
+    const level = (y / view.height) * 5.6 + glow * 4.4;
+    const band = floor(level);
+    const blend = clamp((level - band - 0.5) * 3 + 0.5, 0, 1);
+    return SKY_COLORS[clamp(band + (blend > ditherAt(x, y) + 0.5 ? 1 : 0), 0, SKY_COLORS.length - 1)];
+  });
+}
+
+function drawBackdrops() {
+  const calm = calmMotion.matches ? 0.35 : 1;
+  for (const { parallax, drift, period, props } of BACKDROPS) {
+    for (const [sprite, x, height] of props) {
+      const offset = x - camera.x * parallax * calm + game.clock * drift * calm;
+      const start = wrap(offset + sprite.width, period) - sprite.width;
+      const top = height * view.height - sprite.height / 2 - camera.y * parallax * calm;
+      for (let left = start; left < view.width; left += period) draw(sprite, left, top);
+    }
+  }
+}
+
+function drawSea(sprite, top, gap, parallax, drift) {
+  for (let row = 0; top + row * gap < view.height; row += 1) {
+    const start = wrap(game.clock * (drift + row * 2) - camera.x * (parallax + row * 0.1), SEA_WIDTH) - SEA_WIDTH;
+    const y = top + row * gap + sin(game.clock * 0.8 + row) * 1.5;
+    for (let left = start; left < view.width; left += SEA_WIDTH) draw(sprite, left, y);
+  }
+}
+
+function drawPlant({ sprite, x, island }) {
+  const { width, height } = sprite;
+  const left = screenX(x) - width / 2;
+  if (left < -10 || left > view.width) return;
+  const top = screenY(surfaceY(platforms[island])) - height + 1;
+  const push = abs(fox.x - x) < 9 && fox.y > ISLANDS[island].y - 6 ? fox.facing * 1.5 : 0;
+  const lean = round(sin(game.clock * 1.7 + x * 0.07) * 0.8 + push);
+  const half = floor(height * 0.6);
+  context.drawImage(sprite, 0, 0, width, half, snap(left + lean), snap(top), width, half);
+  context.drawImage(sprite, 0, half, width, height - half, snap(left), snap(top + half), width, height - half);
+}
+
+function drawIslands() {
+  for (const platform of platforms) {
+    if (!platform.isIsland) continue;
+    const { trees = [], bushes = [] } = ISLANDS[platform.index];
+    const y = surfaceY(platform);
+    for (const [x, kind] of trees) drawAt(art.trees[kind], x - 28, y - 60);
+    if (platform.index === HOME_ISLAND) drawHome(y);
+    for (const x of bushes) drawAt(art.bush, x - 16, y - 15);
+    drawAt(art.islands[platform.index], platform.x, y - ISLAND_TOP);
+  }
+}
+
+function drawHome(y) {
+  drawAt(game.flagRise >= 1 ? art.den.lit : art.den.dark, DEN_X - 36, y - 44);
+  const top = y - 64;
+  const pole = [[-2, 0, 4, 66, INK], [-1, 0, 1, 65, "#fff0cc"], [0, 0, 1, 65, "#cf9a62"], [-3, -5, 6, 6, INK], [-2, -4, 4, 4, "#ffcf3d"]];
+  for (const [x, down, width, height, color] of pole) fillPixels(FLAG_X + x, top + down, width, height, color);
+  const flagTop = screenY(top + 35 - smooth(game.flagRise) * 32);
+  for (let column = 0; column < art.flag.width; column += 1) {
+    const wave = round(sin(game.clock * 5 - column * 0.26) * (column / 15));
+    context.drawImage(art.flag, column, 0, 1, art.flag.height, snap(screenX(FLAG_X) + 1 + column), snap(flagTop + wave), 1, art.flag.height);
+  }
+}
+
+function drawLifts() {
+  for (const { from, to, width } of LIFTS) {
+    const length = hypot(to[0] - from[0], to[1] - from[1]);
+    for (let distance = 0; distance <= length; distance += 10) {
+      fillPixels(mix(from[0], to[0], distance / length) + width / 2 - 1, mix(from[1], to[1], distance / length) + 4, 2, 2, "#ffffff");
+    }
+  }
+  for (const platform of platforms) {
+    if (platform.isIsland) continue;
+    const top = surfaceY(platform);
+    for (const center of [platform.x + 10, platform.x + platform.width - 10]) {
+      const reach = [7, 4, 1, 4][floor(game.clock * 18) % 4];
+      fillPixels(center - 1, top + 9, 2, 5, INK);
+      fillPixels(center - reach - 1, top + 12, reach * 2 + 2, 4, INK);
+      fillPixels(center - reach, top + 13, reach * 2, 2, "#ffd23f");
+    }
+    drawAt(art.lifts[platform.index], platform.x, top - 1);
+  }
+}
+
+function drawCoins() {
+  for (const coin of coins) {
+    if (coin.isTaken) continue;
+    const frame = floor(game.clock * 10 + coin.index * 3) % 8;
+    const y = coin.y + sin(game.clock * 2.6 + coin.index) * 2;
+    drawAt(art.coins[frame], coin.x - 7, y - 7);
+    const beat = (game.clock * 0.9 + coin.index * 0.37) % 2;
+    const twinkle = beat % 1;
+    if (twinkle < 0.45) drawStar(coin.x + (beat < 1 ? -6 : 6), y - 5, sin((twinkle / 0.45) * PI) * 3.4, "#ffffff");
+  }
+}
+
+function drawStar(x, y, size, color) {
+  const reach = round(size);
+  fillPixels(x - reach, y, reach * 2 + 1, 1, color);
+  fillPixels(x, y - reach, 1, reach * 2 + 1, color);
+  if (reach > 1) fillPixels(x - 1, y - 1, 3, 3, color);
+}
+
+function drawPuff(x, y, size, color) {
+  const radius = max(1, round(size));
+  fillPixels(x - radius, y - radius + 1, radius * 2, max(1, radius * 2 - 2), color);
+  fillPixels(x - radius + 1, y - radius, max(1, radius * 2 - 2), radius * 2, color);
+}
+
+function drawParticles() {
+  for (const { x, y, age, life, size, color, shape } of particles) {
+    const left = 1 - age / life;
+    if (shape === "star") drawStar(x, y, size * left, color);
+    else if (shape === "puff") drawPuff(x, y, size * sqrt(left), color);
+    else fillPixels(x, y, max(1, round(abs(sin(age * 9 + size)) * size)), size, color);
+  }
+}
+
+function drawButterflies() {
+  for (const { x, y, frames, phase } of butterflies) {
+    const time = game.clock * 0.6 + phase;
+    const flap = [0, 1, 2, 1][floor(game.clock * 11 + phase) % 4];
+    drawAt(frames[flap], x + sin(time) * 26 + sin(time * 2.7) * 7, y + sin(time * 1.9) * 9 + sin(game.clock * 7 + phase) * 1.5);
+  }
+}
+
+function foxPose() {
+  if (!fox.ground) return fox.speedY < 40 ? "jump" : "fall";
+  if (fox.landTime > 0 && abs(fox.speedX) < 70) return "land";
+  if (abs(fox.speedX) > 12) return `run${floor(fox.stride / 8) % 5}`;
+  return sin(game.clock * 3.4) > 0 ? "idle" : "breathe";
+}
+
+function drawFox() {
+  if (fox.returnTime > 0) return;
+  const eyes = game.mode === "won" ? "happy" : fox.blinkIn < 0 ? "shut" : "open";
+  const tailSpeed = game.mode === "won" || abs(fox.speedX) > 12 ? 18 : 8;
+  const frame = foxFrame(foxPose(), eyes, floor(game.clock * tailSpeed) % TAIL_STEPS);
+  const footY = round(FOX_FRAME.floorY * (1 - fox.squash));
+  drawFacing(frame, fox.x, fox.y + 1 - footY, fox.facing, round(frame.width * (1 + fox.squash)), round(frame.height * (1 - fox.squash)));
+}
+
+function render() {
+  context.setTransform(view.scale, 0, 0, view.scale, 0, 0);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(skySprite, 0, 0);
+  drawBackdrops();
+  drawSea(art.sea.far, view.height * camera.horizon + 34 - camera.y * 0.5, 26, 0.5, 3);
+  drawIslands();
+  for (const plant of plants) if (!plant.isFront) drawPlant(plant);
+  for (const { x, y, squash } of mushrooms) {
+    const wobble = squash * cos((1 - squash) * 14) * 0.4;
+    const height = round(art.mushroom.height * (1 - wobble));
+    drawFacing(art.mushroom, x, y + platforms[3].dip + 1 - height, 1, round(art.mushroom.width * (1 + wobble)), height);
+  }
+  drawLifts();
+  drawButterflies();
+  drawCoins();
+  drawFox();
+  for (const plant of plants) if (plant.isFront) drawPlant(plant);
+  drawParticles();
+  drawSea(art.sea.near, screenY(CLOUD_SEA_Y) - 14, 24, 1, 5);
+  if (isMissingCoins()) drawFacing(art.arrow, fox.x - 26 - sin(game.clock * 7) * 2, fox.y - 20, -1);
+}
+
+function fitWindow() {
+  const pixelRatio = min(2, devicePixelRatio || 1);
+  const width = max(1, round(innerWidth * pixelRatio));
+  const height = max(1, round(innerHeight * pixelRatio));
+  if (skySprite && canvas.width === width && canvas.height === height) return;
+  canvas.width = width;
+  canvas.height = height;
+  view.pixelRatio = pixelRatio;
+  view.scale = max(1, round(min(width / VIEW_MIN_WIDTH, height / VIEW_MIN_HEIGHT)));
+  view.width = width / view.scale;
+  view.height = height / view.scale;
+  paintSky();
+}
+
+function coinIcon() {
+  const icon = makeCanvas(14, 14);
+  icon.getContext("2d").drawImage(art.coins[0], 0, 0);
+  return icon;
+}
+
+function buildTray() {
+  element("tray").replaceChildren(...COINS.map(() => {
+    const slot = document.createElement("div");
+    slot.className = "slot";
+    slot.append(coinIcon());
+    return slot;
+  }));
+  labelTray();
+}
+
+function labelTray() {
+  setLabel(element("tray"), `${words.coins}: ${coinScore()}`);
+  element("hint").textContent = fillCount(words.hint, COINS.length - game.coinCount);
+}
+
+function flyCoinToTray(coin, slotIndex) {
+  const slot = element("tray").children[slotIndex];
+  const target = slot.getBoundingClientRect();
+  const toPage = view.scale / view.pixelRatio;
+  const startX = screenX(coin.x) * toPage - 14;
+  const startY = screenY(coin.y) * toPage - 14;
+  const icon = coinIcon();
+  icon.className = "flying";
+  hud.append(icon);
+  const place = (x, y, scale) => `translate(${x}px, ${y}px) scale(${scale})`;
+  const flight = icon.animate([
+    { transform: place(startX, startY, 1.6), easing: "cubic-bezier(.2, .8, .4, 1)" },
+    { transform: place(startX, startY - 60, 2.2), offset: 0.35, easing: "cubic-bezier(.6, 0, .8, .6)" },
+    { transform: place(target.left, target.top, 1.1) },
+  ], { duration: 620 });
+  flight.onfinish = () => {
+    icon.remove();
+    if (game.coinCount > slotIndex) slot.classList.add("full");
+  };
+}
+
+function setMode(mode) {
+  game.mode = mode;
+  game.modeTime = 0;
+  hud.dataset.mode = mode;
+}
+
+function startGame() {
+  resetWorld();
+  buildTray();
+  releaseAll();
+  element("start").classList.add("away");
+  element("finish").classList.add("away");
+  setMode("playing");
+  document.activeElement?.blur();
+  sounds.click();
+}
+
+function win() {
+  setMode("won");
+  releaseAll();
+  sounds.win();
+  throwConfetti(calmMotion.matches ? 20 : 110);
+}
+
+function showResult(target, name, result) {
+  target.lastElementChild.textContent = result;
+  setLabel(target, `${name}: ${result}`);
+}
+
+function showFinish() {
+  const seconds = floor(game.elapsed);
+  const time = `${floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  showResult(element("finalCoins"), words.coins, coinScore());
+  showResult(element("finalTime"), words.time, time);
+  element("finish").classList.remove("away");
+}
+
+function press(action, source) {
+  if (action === "jump" && !input.jump.has(source)) fox.jumpBuffer = JUMP_BUFFER_TIME;
+  input[action].add(source);
+}
+
+const release = (source) => Object.values(input).forEach((sources) => { sources.delete(source); });
+
+function releaseAll() {
+  Object.values(input).forEach((sources) => { sources.clear(); });
+  padButtons.forEach((button) => { button?.classList.remove("down"); });
+  padButtons.clear();
+}
+
+const KEY_ACTIONS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "jump", KeyW: "jump", Space: "jump" };
+
+function handleKeyDown(event) {
+  const { code } = event;
+  const isButtonFocused = document.activeElement?.tagName === "BUTTON";
+  const isSpace = code === "Space";
+  if (code.startsWith("Arrow") || (isSpace && (isPlaying() || !isButtonFocused))) event.preventDefault();
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  wakeSound();
+  if (isPlaying()) {
+    if (KEY_ACTIONS[code]) press(KEY_ACTIONS[code], code);
+  } else if ((isSpace || code === "Enter") && !isButtonFocused && (game.mode === "menu" || game.modeTime > 1.8)) {
+    startGame();
+  }
+}
+
+const padButtons = new Map();
+
+function followPad(event) {
+  const button = document.elementFromPoint(event.clientX, event.clientY)?.closest("#pad button") ?? null;
+  const previous = padButtons.get(event.pointerId);
+  if (event.type === "pointermove" && (previous === undefined || previous === button)) return;
+  liftFinger(event);
+  padButtons.set(event.pointerId, button);
+  if (!button) return;
+  button.classList.add("down");
+  press(button.dataset.action, event.pointerId);
+}
+
+function liftFinger({ pointerId }) {
+  release(pointerId);
+  padButtons.get(pointerId)?.classList.remove("down");
+  padButtons.delete(pointerId);
+}
+
+function toggleSound() {
+  sound.isMuted = !sound.isMuted;
+  wakeSound();
+  sound.output.gain.value = sound.isMuted ? 0 : SOUND_VOLUME;
+  labelSound();
+  sounds.click();
+  element("sound").blur();
+}
+
+function labelSound() {
+  element("sound").toggleAttribute("data-muted", sound.isMuted);
+  setLabel(element("sound"), sound.isMuted ? words.soundOn : words.soundOff);
+}
+
+function connectInput() {
+  addEventListener("keydown", handleKeyDown);
+  addEventListener("keyup", (event) => release(event.code));
+  addEventListener("blur", releaseAll);
+  addEventListener("contextmenu", (event) => event.preventDefault());
+  addEventListener("pointerdown", (event) => {
+    focus();
+    wakeSound();
+    if (event.pointerType === "touch") hud.classList.add("touch");
+  }, true);
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, liftFinger);
+  canvas.addEventListener("pointerdown", (event) => {
+    if (isPlaying()) press("jump", event.pointerId);
+  });
+  element("pad").addEventListener("pointerdown", followPad);
+  addEventListener("pointermove", followPad);
+  element("play").addEventListener("click", startGame);
+  element("again").addEventListener("click", startGame);
+  element("sound").addEventListener("click", toggleSound);
+}
+
+function fillWords() {
+  document.title = words.title;
+  setLabel(canvas, words.scene);
+  elements("[data-word]").forEach((target) => {
+    const text = words[target.dataset.word];
+    target.textContent = text;
+    target.style.setProperty("--letters", max(8, text.length));
+    target.style.setProperty("--longest", max(...text.split(/[\s-]/).map((part) => part.length)));
+  });
+  elements(".pad button").forEach((button) => { setLabel(button, words[button.dataset.action]); });
+  element("goal").textContent = fillCount(words.goal, COINS.length);
+  element("finalCoins").prepend(coinIcon());
+  labelSound();
+}
+
+const LONGEST_FRAME = 1 / 20;
+const LONGEST_STEP = 1 / 120;
+let lastFrameTime = 0;
+
+function runFrame(now) {
+  requestAnimationFrame(runFrame);
+  const elapsed = clamp((now - lastFrameTime) / 1000, 0, LONGEST_FRAME);
+  lastFrameTime = now;
+  if (document.hidden || elapsed === 0) return;
+  fitWindow();
+  const steps = ceil(elapsed / LONGEST_STEP);
+  for (let index = 0; index < steps; index += 1) step(elapsed / steps);
+  render();
+}
+
+if (matchMedia("(pointer: coarse)").matches) hud.classList.add("touch");
+resetWorld();
+buildTray();
+fillWords();
+connectInput();
+fitWindow();
+render();
+requestAnimationFrame(runFrame);
+</script>
+</body>
+</html>

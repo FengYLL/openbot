@@ -38,8 +38,8 @@ is `BILLING_DB` (`billing_d1_mixed_batch`).
 | --- | --- |
 | Mode, sampled decision handle, display read handle | `apps/auth-api/src/server/billing-d1.ts` |
 | Display reads with readiness and fallback | `apps/auth-api/src/server/billing-d1-reads.ts` |
-| Copy engine (lease, backfill, drain, compare, `synced_at`) | `apps/auth-api/src/server/billing-d1-copy.ts` |
-| Aggregate check SQL (row count, content length, sums) | `apps/auth-api/src/server/billing-d1-verify.ts` |
+| Copy engine (lease, backfill, drain, compare, `synced_at`) | `apps/auth-api/src/server/d1-split-copy.ts`; `billing-d1-copy.ts` starts it for billing |
+| Aggregate check SQL (row count, content length, sums) | `apps/auth-api/src/server/d1-split-verify.ts` |
 | Truth routing, `billing_d1_moved` retry | `apps/auth-api/src/server/billing-d1-route.ts` |
 | Main capture triggers and outbox | `apps/auth-api/migrations/0093_billing_d1_capture.sql` |
 | Main fence, audit triggers with the copy guard | `apps/auth-api/migrations/0101_billing_d1_fence.sql` |
@@ -145,6 +145,11 @@ tables. Only the copy cron changes it, under the copy lease.
   `billing_d1_reverse_changes`. The triggers use `DELETE` and then `INSERT`, not `INSERT OR REPLACE`:
   the conflict policy of an outer upsert replaces the policy in a trigger, and a second Stripe
   delivery then fails with a constraint error.
+- When the key is already in the list and no copy holds the lease (`lease_owner IS NULL`), the
+  triggers write nothing (migration `0005`; `0003` on `APPS_DB` and `0008` on `HOST_DB` do the same).
+  While a copy holds the lease, a changed row gets a new `change_id`. The copy deletes
+  `change_id <= last` after it copied the rows, so an entry that kept its number then loses a change
+  that arrives during the copy.
 
 ### Requests
 
@@ -284,9 +289,9 @@ delete on the main D1 fails with `billing_d1_moved`.
 
 ### Cost and risk
 
-- The reverse outbox adds about 1 row written per billing row written on `BILLING_DB`. It keeps one
-  row per changed billing row (a later change of the same row replaces it), so its size is at most the
-  number of billing rows that changed since the cutover. The cron empties it only in a rollback.
+- The reverse outbox adds rows written only on the first change of a billing row on `BILLING_DB`. It
+  keeps one row per changed billing row, so its size is at most the number of billing rows that
+  changed since the cutover. The cron empties it only in a rollback.
 - A rollback copies back each key in the reverse outbox. One batch of 200 keys sends 4 D1 calls. At
   30 to 100 ms for each call (an estimate, not measured in production), a cron run copies about
   10,000 to 33,000 keys in its 20 seconds, so about 14 to 48 million keys a day. With the write

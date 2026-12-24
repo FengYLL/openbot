@@ -1,4 +1,4 @@
-import { MCP_ACCESS_LEVELS, type McpAccessLevel, mcpAccessRank } from "@openbot/contracts/ipc";
+import { MCP_ACCESS_LEVELS, type McpAccessLevel, type McpServerAccess, mcpAccessRank } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -27,6 +27,17 @@ const LEVEL_KEYS = {
   manage: "mobile.server.roles.level.manage",
 } as const satisfies Record<McpAccessLevel, MobileTextKey>;
 
+export function useMcpAgentsSummary(serverId: string, entry: McpServerAccess | undefined): string {
+  const { t } = useText();
+  const allAgents = useMobileWorkspaceSelector((workspace) => workspace.agents);
+  const agents = useMemo(() => allAgents.filter((agent) => agent.serverId === serverId), [allAgents, serverId]);
+  if (!entry || entry.agents === null) return t("mobile.server.mcp.access.allAgents");
+  const have = agents.filter((agent) => mcpAccessAllows(entry, agent.id)).length;
+  return have === 0
+    ? t("mobile.server.mcp.access.noAgents")
+    : t("mobile.server.mcp.access.someAgents", { count: have, total: agents.length });
+}
+
 export function McpAccessSection({
   serverId,
   mcpServerId,
@@ -40,9 +51,8 @@ export function McpAccessSection({
   const { theme } = useUniwind();
   const access = useMcpAccess(serverId, mcpServerId);
   const roles = useServerRoles(serverId).list ?? [];
-  const allAgents = useMobileWorkspaceSelector((workspace) => workspace.agents);
-  const agents = useMemo(() => allAgents.filter((agent) => agent.serverId === serverId), [allAgents, serverId]);
   const { entry, action, snapshot } = access;
+  const agentsSummary = useMcpAgentsSummary(serverId, entry);
   if (!access.available) return null;
   if (!entry)
     return snapshot.isError ? (
@@ -57,13 +67,6 @@ export function McpAccessSection({
       </SettingsSection>
     ) : null;
 
-  const have = agents.filter((agent) => mcpAccessAllows(entry, agent.id)).length;
-  const agentsSummary =
-    entry.agents === null
-      ? t("mobile.server.mcp.access.allAgents")
-      : have === 0
-        ? t("mobile.server.mcp.access.noAgents")
-        : t("mobile.server.mcp.access.someAgents", { count: have, total: agents.length });
   const options = (floor: McpAccessLevel) =>
     MCP_ACCESS_LEVELS.filter((level) => mcpAccessRank(level) >= mcpAccessRank(floor)).map((value) => ({
       value,

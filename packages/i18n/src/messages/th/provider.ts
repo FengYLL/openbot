@@ -137,7 +137,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} ใช้งานปลายทางแบบกำหนดเองของคุณ โมเดลของปลายทางเหล่านี้อยู่ในแท็บ กำหนดเอง",
   "provider.picker.showCustomModels": "แสดงโมเดล",
   "provider.picker.museNoModels":
-    "Muse ไม่ได้ส่งโมเดลมาสำหรับบัญชีนี้ Muse อาจไม่มีให้บริการในประเทศที่เอเจนต์นี้ทำงาน เลือกโมเดลจากผู้ให้บริการอื่น",
+    "Muse Code ไม่ได้ส่งโมเดลมาสำหรับบัญชีนี้ Muse Code อาจไม่มีให้บริการในประเทศที่เอเจนต์นี้ทำงาน เลือกโมเดลจากผู้ให้บริการอื่น",
   "provider.picker.customEmpty":
     "เพิ่มปลายทางที่เข้ากันได้กับ OpenAI — เซิร์ฟเวอร์โมเดลบนคอมพิวเตอร์เครื่องนี้ หรือบริการใดก็ได้ที่มี URL หลักและคีย์",
   "provider.picker.customPending": "ยังไม่ได้โหลดโมเดลของปลายทางของคุณ ผู้ให้บริการจะอ่านโมเดลหลังจากงานปัจจุบันหยุด",
@@ -149,6 +149,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · รีเซ็ต {time}",
   "provider.picker.usageLimitLabel": "{name} ถึงขีดจำกัดการใช้งานแล้ว",
   "provider.picker.usageLimitResetsLabel": "{name} ถึงขีดจำกัดการใช้งานแล้ว รีเซ็ต {time}",
+  "provider.picker.thinking": "การคิด",
   "provider.picker.effort": "ระดับความพยายาม",
   "provider.picker.effortLabel": "ระดับความพยายามในการคิดของเอเจนต์",
   "provider.picker.effortFixed": "{effort} กำหนดโดย {provider}",
@@ -178,8 +179,8 @@ export const messages = {
   "provider.effort.max": "สูงสุด",
   "provider.effort.ultra": "อัลตรา",
   "provider.effort.persistent": "ต่อเนื่อง",
-  "provider.museKey.title": "คีย์ API ของ Meta สำหรับ Muse",
-  "provider.museKey.description": "บันทึกคีย์ API ของ Meta บนโฮสต์ หรือใช้ Muse CLI เพื่อลงชื่อเข้าใช้",
+  "provider.museKey.title": "คีย์ API ของ Meta สำหรับ Muse Code",
+  "provider.museKey.description": "บันทึกคีย์ API ของ Meta บนโฮสต์ หรือใช้ Muse Code CLI เพื่อลงชื่อเข้าใช้",
   "provider.museKey.label": "คีย์ API ของ Meta",
   "provider.geminiKey.title": "คีย์ API ของ Gemini",
   "provider.geminiKey.description":
@@ -189,7 +190,7 @@ export const messages = {
   "provider.geminiKey.label": "คีย์ API ของ Gemini",
   "provider.claudeKey.title": "คีย์ API ของ Anthropic",
   "provider.claudeKey.description":
-    "บันทึกคีย์ API ของ Anthropic บนโฮสต์ Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากเครดิต API ของคีย์ ไม่ใช่จากแพ็กเกจ Claude ของคุณ หากต้องการใช้กับเอเจนต์ ให้เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่ได้ลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้",
+    "บันทึกคีย์ API ของ Anthropic บนโฮสต์ Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากเครดิต API ของคีย์ ไม่ใช่จากแพ็กเกจ Claude ของคุณ หากต้องการใช้กับเอเจนต์ ให้เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ หากไม่เคยลงชื่อเข้าใช้ Claude หรือยกเลิกการเชื่อมต่อ เอเจนต์ทั้งหมดจะใช้คีย์นี้ หากการลงชื่อเข้าใช้ Claude หมดอายุ เอเจนต์ในบัญชีนั้นจะหยุดจนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "provider.claudeKey.label": "คีย์ API ของ Anthropic",
   "provider.codexKey.title": "เข้าสู่ระบบด้วยคีย์ API ของ OpenAI",
   "provider.codexKey.description":
@@ -215,6 +216,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "บัญชี Cursor ทุกบัญชีหลังจากบัญชีแรกจะใช้คีย์ API สร้างคีย์ในแดชบอร์ด Cursor ที่หัวข้อ Integrations แล้ววางที่นี่ คีย์จะบันทึกไว้บนโฮสต์",
   "provider.cursorKey.label": "คีย์ API ของ Cursor",
+  "provider.openCodeAccountKey.title": "เพิ่มบัญชี OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "บัญชี OpenCode ทุกบัญชีหลังบัญชีแรกใช้คีย์ OpenCode Go สร้างคีย์ในคอนโซล OpenCode แล้ววางที่นี่ คีย์จะบันทึกไว้ในคอมพิวเตอร์เครื่องนี้",
+  "provider.openCodeAccountKey.descriptionHost":
+    "บัญชี OpenCode ทุกบัญชีหลังบัญชีแรกใช้คีย์ OpenCode Go สร้างคีย์ในคอนโซล OpenCode แล้ววางที่นี่ คีย์จะบันทึกไว้บนโฮสต์",
   "provider.inceptionKey.title": "คีย์ API ของ Inception",
   "provider.inceptionKey.description":
     "บันทึกคีย์ API ของ Inception บนคอมพิวเตอร์เครื่องนี้เพื่อใช้โมเดล Mercury OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
@@ -299,6 +305,9 @@ export const messages = {
   "provider.settings.noMatch": "ไม่มีผู้ให้บริการที่ตรงกับ “{query}”",
   "provider.settings.noConnectedMatch": "ไม่มีผู้ให้บริการที่เชื่อมต่อแล้วที่ตรงกับ “{query}”",
   "provider.settings.defaultHint": "เอเจนต์ใหม่จะเริ่มต้นด้วยผู้ให้บริการนี้",
+  "provider.settings.defaultModel": "โมเดลเริ่มต้น",
+  "provider.settings.defaultModelHint": "เอเจนต์ใหม่จะเริ่มต้นด้วยโมเดลนี้",
+  "provider.settings.useRecommended": "ใช้ที่แนะนำ",
   "provider.settings.accountsWaiting": {
     other: "{accounts} · {count} บัญชีต้องลงชื่อเข้าใช้",
   },
@@ -336,11 +345,14 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "คีย์ API ของ Gemini ที่บันทึกไว้จะใช้แทนการลงชื่อเข้าใช้ Google หากต้องการใช้แพ็กเกจ Google และโมเดลของแพ็กเกจ ให้ลบคีย์",
   "provider.settings.claudeKeyInUse":
-    "Anthropic จะเรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่ได้ลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้",
+    "Anthropic จะเรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ หากไม่เคยลงชื่อเข้าใช้ Claude หรือยกเลิกการเชื่อมต่อ เอเจนต์ทั้งหมดจะใช้คีย์นี้ หากการลงชื่อเข้าใช้ Claude หมดอายุ เอเจนต์ในบัญชีนั้นจะหยุดจนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "provider.settings.codexKeyInUse":
     "ChatGPT ใช้คีย์นี้ ไม่ใช่แพ็กเกจ ChatGPT ของคุณ OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ จึงไม่แสดงการใช้งานของแพ็กเกจ",
   "provider.settings.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์",
-  "provider.settings.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้ลบคีย์",
+  "provider.settings.claudeKeyAlternative":
+    "หรือใช้คีย์ API ของ Anthropic ซึ่งใช้ได้โดยไม่ต้องมีแพ็กเกจ Claude และ Anthropic เรียกเก็บเงินแต่ละคำขอกับคีย์",
+  "provider.settings.claudePlanHint": "การลงชื่อเข้าใช้ Claude ต้องมีแพ็กเกจ Claude ที่รวม Claude Code",
+  "provider.settings.museKeyInUse": "Muse Code ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้ลบคีย์",
   "provider.settings.addKey": "เพิ่มคีย์",
   "provider.settings.changeKey": "เปลี่ยนคีย์",
   "provider.settings.runtime": "รันไทม์",
@@ -436,7 +448,7 @@ export const messages = {
   "provider.settings.useTitle": "ใช้ {name}",
   "provider.settings.deleteTitle": "ลบ {name}",
   "provider.settings.deleteOn": "ปิด {name} และลบ CLI ที่ OpenBot ดาวน์โหลดมา บัญชี การลงชื่อเข้าใช้ และเอเจนต์ยังคงอยู่",
-  "provider.settings.deleteOff": "ลบ CLI ที่ OpenBot ดาวน์โหลดมาสำหรับ {name} ({size}) บัญชี การลงชื่อเข้าใช้ และเอเจนต์ยังคงอยู่",
+  "provider.settings.deleteOff": "ลบ CLI ที่ OpenBot ดาวน์โหลดมา ({size}) บัญชี การลงชื่อเข้าใช้ และเอเจนต์ยังคงอยู่",
   "provider.settings.removeDownloadFailed": "ลบไฟล์ที่ดาวน์โหลดไม่สำเร็จ",
   "provider.settings.endpoints": "ปลายทาง",
   "provider.settings.noEndpoints": "ไม่มีปลายทาง",

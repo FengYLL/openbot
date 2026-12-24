@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "פרטי {name}",
   "skill.assignedDescription": "מיומנויות שהוקצו ל-{name}",
   "skill.addFromMarketplace": "הוספה מהחנות",
+  "skill.showLocal": "הצגת מיומנויות מקומיות",
   "skill.limitReached": "הסוכן הזה הגיע למגבלה של {limit} מיומנויות. יש להסיר מיומנות לפני הוספת אחרת.",
   "skill.managedOnHost": "המיומנויות של הסוכן הזה מנוהלות במארח.",
   "skill.loading": "טוען מיומנויות…",
@@ -57,6 +58,9 @@ export const messages = {
   "skill.local.add": "הוספת מיומנות",
   "skill.local.loading": "טוען מיומנויות מקומיות…",
   "skill.local.empty": "אין מיומנויות מקומיות עדיין.",
+  "skill.local.deleteDescription":
+    "פעולה זו מוחקת את המיומנות מספריית המיומנויות ומכל סוכן שיש לו אותה, עם השינויים המקומיים שלה. אי אפשר לבטל אותה.",
+  "skill.local.deleteFailed": "לא ניתן למחוק את המיומנות. נסו שוב.",
   "skill.preview.label": "תצוגה מקדימה של {name}",
   "skill.preview.creator": "מאת {name}",
   "skill.preview.examplePrompt": "עזור לי להשתמש במיומנות הזאת.",

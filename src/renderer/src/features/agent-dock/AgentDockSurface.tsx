@@ -25,7 +25,7 @@ import {
 } from "@openbot/ui/features/agent-dock/AgentDock";
 import { DRAFT_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 import { windowExtent, windowShape } from "../../window-shape";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
@@ -390,6 +390,7 @@ export function AgentDockSurface() {
           time: "",
           attachments: message.attachments,
           ...(message.visual ? { itemType: chatVisualItemType() } : {}),
+          ...(message.streaming ? { streaming: true } : {}),
         }),
       );
       bySeat.set(agentDockSeatKey(chat.seat), {
@@ -500,8 +501,9 @@ export function AgentDockSurface() {
     const server = serverId();
     if (server && presentation()?.canAskScreen) return (agentId: string) => openScreenAsk(server, agentId);
   };
-  const voice = createAgentDockVoice(() => serverId() ?? "local");
+  const voice = createAgentDockVoice(() => serverId() ?? "");
   createEffect(serverId, () => {
+    untrack(voice.onCancel);
     setScreenChat(null);
     chatOpen = false;
     shelfShown = false;

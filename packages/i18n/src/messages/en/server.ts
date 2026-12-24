@@ -45,6 +45,7 @@ export const messages = defineMessages("server", {
   "server.mcp.copyConfig": "Copy stdio configuration",
   "server.mcp.keyHint": "Copy the key now. Use it as the bearer token for this URL. You cannot see it again.",
   "server.mcp.remoteKey": "Use the public HTTPS address for this key",
+  "server.mcp.relayHint": "Requests and replies pass through OpenBot. OpenBot does not store them.",
   "server.mcp.config": "App configuration",
   "server.mcp.link": "One-time invitation",
   "server.mcp.private": "Copy this now. Keep it private and share it only with the intended recipient.",
@@ -92,6 +93,7 @@ export const messages = defineMessages("server", {
   "server.connection.panelsFailed": "Some workspace panels could not load. Try again.",
   "server.connection.retry": "Retry",
   "server.connection.manage": "Open settings",
+  "server.connection.switchAccount": "Switch account",
   "server.connection.restored": "Connection to {name} restored",
   "server.connection.details": "Details",
 
@@ -448,6 +450,10 @@ export const messages = defineMessages("server", {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Show the CRM page to owners and admins, let agents read the CRM, and sync Stripe. When you turn it off, the data stays.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "Show App Studio to all members of this server. They can make apps by chat. When you turn it off, the apps stay. Members on other computers see the change when they connect again.",
+  "server.settings.appStudioLoadFailed": "Could not load the App Studio setting of this server.",
   "server.settings.backgroundCompaction": "Background compaction",
   "server.settings.backgroundCompactionDescription":
     "Claude and Pi agents prepare a compaction while they work, so a long chat does not wait for it. Each prepared compaction is one more model call.",
@@ -602,6 +608,9 @@ export const messages = defineMessages("server", {
   "server.settings.memoryReviewOff": "Off",
   "server.settings.memoryReviewTurns": { one: "Every {count} turn", other: "Every {count} turns" },
   "server.settings.memoryReviewLoadFailed": "Could not load the memory review setting.",
+  "server.settings.skillLimit": "Skills per agent",
+  "server.settings.skillLimitDescription": "How many skills each agent on this server can have.",
+  "server.settings.skillLimitLoadFailed": "Could not load the skill limit of this server.",
   "server.settings.skillLearning": "Skill learning",
   "server.settings.skillLearningDescription": "Whether agents on this server save what they learn as skills.",
   "server.settings.skillLearningAutomatic": "Automatic",
@@ -636,14 +645,24 @@ export const messages = defineMessages("server", {
   "server.settings.hostKeyChanged": "Last change",
   "server.settings.hostKeyChangedDescription": "{date}. The previous key and the new key both signed this change.",
   "server.settings.hostKeyOwnerOnly": "Only the owner can change the server key.",
+  "server.settings.newServerTitle": "Make this a new server",
+  "server.settings.newServerDescription":
+    "Use this when this computer was copied from another computer, for example with Migration Assistant, and the two computers do not see each other’s server.",
+  "server.settings.newServerAction": "Make new server",
+  "server.settings.newServerConfirmTitle": "Make this computer a new server?",
+  "server.settings.newServerConfirmDescription":
+    "This computer gets a new server identity. Its agents, chats and files stay here. The old server stays on the other computer with its members, invitations, credits, published sites, webhook links, links to other servers, and Slack, Discord and Telegram connections. On the new server, invite people, publish sites and connect servers and chat apps again.",
+  "server.settings.newServerDone": "This computer is now a new server",
   "server.settings.removeTitle": "Remove server",
   "server.settings.removeDescription":
     "Remove this server from the account service for all members. Use this when its computer is no longer available.",
   "server.settings.removeConfirmTitle": "Remove {name}?",
   "server.settings.removeConfirmDescription":
-    "This removes the server from the account service for all members and ends remote access. Files and chats on its computer stay intact. To use it again, register it from that computer.",
+    "This removes the server from your account on all your devices and for all members, and ends remote access. Files and chats on its computer stay intact. To use it again, turn on Publish this server in Server settings > Members in the OpenBot app on that computer. If that computer has no OpenBot window, run openbot mobile-connect there. Other members need a new invitation.",
   "server.settings.removing": "Removing…",
   "server.settings.removedTitle": "Removed {name}",
+  "server.settings.removedDescription":
+    "To use it again, turn on Publish this server in Server settings > Members in the OpenBot app on its computer. If that computer has no OpenBot window, run openbot mobile-connect there.",
   "server.settings.leaveTitle": "Leave server",
   "server.settings.leaveDescription":
     "Remove this server from your server list. The server and its other members stay.",
@@ -912,6 +931,7 @@ export const messages = defineMessages("server", {
   "server.update.dialog.downloadPreparing": "Preparing the download…",
   "server.update.dialog.downloadRunning": "{progress} · Agents keep working.",
   "server.update.dialog.downloadDone": "Downloaded.",
+  "server.update.dialog.downloadFailed": "The last download failed. If it fails again, contact the host administrator.",
   "server.update.dialog.restartStep": "Restart {name}",
   "server.update.dialog.restartPending": "Members lose the connection for about a minute.",
   "server.update.dialog.restartWaiting": "Waiting for {reasons} to finish.",

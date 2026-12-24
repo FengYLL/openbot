@@ -1,9 +1,8 @@
 import {
+  type AccountUsageMoneyKind,
   type AgentProviderId,
-  agentProviderDescriptor,
   agentProviderName,
-  decodeHostProviderAccounts,
-  isAccountUsage,
+  showsAccountUsage,
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import {
@@ -16,9 +15,9 @@ import {
   planLimitWindowKind,
 } from "@openbot/team-client/plan-limits";
 import { useQuery } from "@tanstack/react-query";
-import { File, Paths } from "expo-file-system";
 import { useEffect, useMemo } from "react";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { savedPlanLimits, savePlanLimits } from "@/features/servers/model/plan-limits-file";
 import { isProviderKeyAccount } from "@/features/servers/model/provider-admin";
 import {
   useMobileWorkspaceActions,
@@ -30,61 +29,8 @@ import type { MobileText } from "@/shared/lib/text";
 type Translate = MobileText["t"];
 
 const PLAN_LIMITS_REFRESH_MS = 5 * 60_000;
-const SAVED_FILE = "plan-limits-v1.json";
 
-let savedReadings: Map<string, PlanLimits> | null = null;
-
-function savedKey(account: string, serverId: string): string {
-  return JSON.stringify([account, serverId]);
-}
-
-function withoutPersonalData(limits: PlanLimits): PlanLimits {
-  return {
-    usage: limits.usage,
-    accounts:
-      limits.accounts?.map((entry) => ({
-        provider: entry.provider,
-        accounts: entry.accounts.map((item) => ({ ...item, email: null, message: null })),
-      })) ?? null,
-  };
-}
-
-function decodeSavedReadings(value: unknown): [string, PlanLimits][] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry): [string, PlanLimits][] => {
-    if (!Array.isArray(entry) || typeof entry[0] !== "string" || !isAccountUsage(entry[1]?.usage)) return [];
-    try {
-      const accounts =
-        entry[1].accounts === null ? null : decodeHostProviderAccounts({ providers: entry[1].accounts, agents: [] });
-      return [[entry[0], { usage: entry[1].usage, accounts: accounts?.providers ?? null }]];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function loadSavedReadings(): Map<string, PlanLimits> {
-  if (savedReadings) return savedReadings;
-  savedReadings = new Map();
-  try {
-    const file = new File(Paths.cache, SAVED_FILE);
-    if (file.exists) savedReadings = new Map(decodeSavedReadings(JSON.parse(file.textSync())));
-  } catch {}
-  return savedReadings;
-}
-
-function saveReading(account: string, serverId: string, limits: PlanLimits): void {
-  const saved = loadSavedReadings();
-  const key = savedKey(account, serverId);
-  const reading = withoutPersonalData(limits);
-  if (JSON.stringify(saved.get(key)) === JSON.stringify(reading)) return;
-  saved.set(key, reading);
-  try {
-    new File(Paths.cache, SAVED_FILE).writeSync(JSON.stringify([...saved]));
-  } catch {}
-}
-
-export function usePlanLimits(serverId: string) {
+export function usePlanLimits(serverId: string, { poll = true }: { poll?: boolean } = {}) {
   const workspace = useMobileWorkspaceActions();
   const queryScope = useQueryScope();
   const { session } = useMobileSession();
@@ -97,14 +43,14 @@ export function usePlanLimits(serverId: string) {
     queryKey: queryKeys.planLimits(queryScope, serverId),
     queryFn: () => workspace.loadPlanLimits(serverId, accounts),
     enabled: online,
-    initialData: () => (account ? loadSavedReadings().get(savedKey(account, serverId)) : undefined),
+    initialData: () => (account ? savedPlanLimits(account, serverId) : undefined),
     initialDataUpdatedAt: 0,
-    refetchInterval: PLAN_LIMITS_REFRESH_MS,
+    ...(poll ? { refetchInterval: PLAN_LIMITS_REFRESH_MS } : { staleTime: Number.POSITIVE_INFINITY }),
     retry: false,
   });
-  const reading = limits.dataUpdatedAt > 0 ? limits.data : undefined;
+  const reading = poll && limits.dataUpdatedAt > 0 ? limits.data : undefined;
   useEffect(() => {
-    if (account && reading) saveReading(account, serverId, reading);
+    if (account && reading) savePlanLimits(account, serverId, reading);
   }, [account, serverId, reading]);
   const rows = useMemo(() => planLimitRows(limits.data?.usage), [limits.data]);
   const notReported = useMemo(
@@ -123,7 +69,7 @@ export function usePlanLimits(serverId: string) {
 
 function planLimitsNotReported(accounts: PlanLimits["accounts"], rows: readonly PlanLimitRow[]): AgentProviderId[] {
   return (accounts ?? []).flatMap(({ provider, accounts: list }) =>
-    !agentProviderDescriptor(provider).reportsUsage &&
+    !showsAccountUsage(provider) &&
     !rows.some((row) => row.provider === provider) &&
     list.some((account) => account.state === "connected" && !isProviderKeyAccount(provider, account.id))
       ? [provider]
@@ -135,15 +81,13 @@ export function planLimitName(row: PlanLimitRow, accounts: PlanLimits["accounts"
   const provider = agentProviderName(row.provider);
   const list = accounts?.find((entry) => entry.provider === row.provider)?.accounts ?? [];
   if (list.length < 2) return provider;
-  const index = Math.max(
-    0,
-    list.findIndex((account) => account.id === (row.accountId ?? list[0]?.id)),
-  );
+  const index = row.accountId === null ? 0 : list.findIndex((account) => account.id === row.accountId);
   const account = list[index];
+  if (!account) return provider;
   const name =
-    account?.label ||
-    account?.email ||
-    (account?.usesApiKey || account?.id === CLAUDE_API_KEY_ACCOUNT_ID
+    account.label ||
+    account.email ||
+    (account.usesApiKey || account.id === CLAUDE_API_KEY_ACCOUNT_ID
       ? t("mobile.agent.runtime.accountApiKey")
       : t("mobile.agent.runtime.accountNumbered", { number: index + 1 }));
   return `${provider} · ${name}`;
@@ -174,6 +118,18 @@ export function mostLeftAccountPerProvider(rows: readonly PlanLimitRow[]): PlanL
     if (!current || ringRemainingPercent(row) > ringRemainingPercent(current)) best.set(row.provider, row);
   }
   return lowestPlanLimitsFirst([...best.values()]);
+}
+
+const MONEY_LABELS = {
+  balance: "mobile.server.planLimits.money.balance",
+  spentThisMonth: "mobile.server.planLimits.money.spentThisMonth",
+} as const satisfies Record<AccountUsageMoneyKind, string>;
+
+export function planLimitMoney(row: PlanLimitRow, { t, format }: Pick<MobileText, "t" | "format">) {
+  return row.money.map((money) => ({
+    label: t(MONEY_LABELS[money.kind]),
+    amount: format.number(money.amount, { style: "currency", currency: money.currency }),
+  }));
 }
 
 export const PLAN_LIMIT_RESET_FORMAT: Intl.DateTimeFormatOptions = {

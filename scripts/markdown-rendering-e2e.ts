@@ -142,6 +142,232 @@ async function checkTableBoundaries(page: Page) {
   report.checks.push("The mobile parser separates code, tables and text during and after a reply.");
 }
 
+async function checkWrapperTags(page: Page) {
+  const open = '<div dir="rtl" style="text-align: right; direction: rtl;">';
+  const markdown = "مرحبا **بك** في التطبيق\n\n- البند الأول\n- البند الثاني";
+  const replies = {
+    "on its own line": `${open}\n${markdown}\n</div>`,
+    "with empty lines": `${open}\n\n${markdown}\n\n</div>`,
+    "around one line": `${open}${markdown.split("\n")[0]}</div>\n\n${markdown.split("\n\n")[1]}`,
+    "around paragraphs": `${open}\n  <p>${markdown.split("\n")[0]}</p>\n\n- البند الأول\n- البند الثاني\n</div>`,
+  };
+  const text = page.locator(".message-markdown");
+  for (const [form, body] of Object.entries(replies)) {
+    await reply(page, "Next reply");
+    await text.getByText("Next reply").waitFor();
+    for (const streaming of [true, false]) {
+      await reply(page, body, streaming);
+      await text.getByRole("listitem").filter({ hasText: "البند الثاني" }).waitFor();
+      assert.equal(await text.getByText("بك", { exact: true }).evaluate((node) => node.tagName), "STRONG", form);
+      const shown = (await text.textContent()) ?? "";
+      assert.ok(!/[<>*]|div/u.test(shown), `${form}: ${shown}`);
+      const direction = await text
+        .getByRole("paragraph")
+        .first()
+        .evaluate((node) => getComputedStyle(node).direction);
+      assert.equal(direction, "rtl", form);
+    }
+  }
+  await page.screenshot({ path: resolve(OUT, "wrapper-tags.png") });
+  report.checks.push("A wrapper tag around a reply is hidden. Its text keeps the formatting and reads right to left.");
+
+  await reply(page, '<div style="color: red">\n<h1>T</h1>\n</div>\n<div dir="rtl">\nNext **text**\n</div>');
+  await text.getByRole("strong").waitFor();
+  assert.equal(((await text.textContent()) ?? "").split("Next").length, 2);
+  await reply(page, '- one\n  <div dir="rtl">\n  <h1>T</h1>\n  </div>\n- two\n- three');
+  await text.getByRole("listitem").filter({ hasText: "three" }).waitFor();
+  assert.equal(await text.getByRole("listitem").count(), 3);
+  report.checks.push("An HTML sample stays visible and does not change the text next to it.");
+
+  await reply(page, '<div dir="rtl">\nإذا كان $a<b$ و $c>d$ فالنتيجة **صحيحة**\n</div>');
+  await text.getByRole("strong").waitFor();
+  assert.ok(!(await text.textContent())?.includes("div"));
+  report.checks.push("Math in a wrapped reply is not an HTML tag.");
+
+  const unclosed = `${open}\nMore`;
+  await reply(page, unclosed, true);
+  await text.getByRole("paragraph").filter({ hasText: "More" }).waitFor();
+  assert.ok(!(await text.textContent())?.includes("<div"));
+  await reply(page, unclosed);
+  await text.getByText("<div dir=").waitFor();
+  report.checks.push("A tag with no closing tag shows when the reply ends.");
+
+  const literal = [
+    '<html>\n<body>\n\n<div dir="rtl">Page</div>\n\n</body>\n</html>',
+    '<div style="color: red">\n\n<p align="center">One</p>\n\n<h1>Two</h1>\n\n</div>',
+    "Use the <div> tag and close with </div>.",
+    'Wrap it in <div dir="rtl"> and close it with </div> at the end.',
+    'Write <span style="color: red">text</span> to color it.',
+    '<div dir="rtl"> starts a block.\nClose it with </div>',
+    '- <div dir="rtl">Item</div>\n- Next item',
+    "<div style={styles.box}>\n  <MyCard />\n</div>",
+    "<div>\n  <MyCard />\n</div>",
+    '<div class="card">\nCard\n</div>',
+    '<div style="color: red"><h1>Title</h1></div>',
+    '<html>\n<body>\n<div dir="rtl">Page</div>\n</body>\n</html>',
+    'Run `<div dir="rtl">x</div>` and Array<string>.',
+    '```html\n<div dir="rtl">\nx\n</div>\n```',
+  ];
+  const visible = (value: string) => value.replaceAll(/^- |`{3}(?:html)?|`|\s/gmu, "");
+  for (const body of literal) {
+    await reply(page, body);
+    await page.waitForFunction(
+      (expected) => document.querySelector(".message-markdown")?.textContent?.replaceAll(/\s/gu, "").includes(expected),
+      visible(body),
+    );
+  }
+  report.checks.push("Tags in a sentence, in code and in an HTML sample stay visible.");
+
+  const sample = '<div dir="rtl">\nx\n</div>';
+  await reply(page, `${open}\nنص\n\n${sample.replace(/^/gmu, "    ")}\n\nنص **آخر**\n</div>`);
+  const code = text.getByRole("region", { name: /code block/iu });
+  await code.waitFor();
+  assert.ok(((await code.textContent()) ?? "").includes('<div dir="rtl">'));
+  assert.equal((await text.textContent())?.match(/<\/div>/gu)?.length, 1);
+  report.checks.push("Indented code in a wrapped reply keeps its tags.");
+
+  const wrapped = `${open}\nاقتباس **مهم**\n</div>`;
+  const quoted = { id: "quoted", author: "agent", time: "09:59", body: wrapped, attachments: [] };
+  await updateStoryArgs(page, REVIEW, {
+    message: { id: "markdown-review", author: "agent", time: "10:00", body: "Answer", attachments: [] },
+    referencedMessage: quoted,
+  });
+  const quote = page.locator(".message-reply-quote");
+  await quote.getByText("مهم", { exact: true }).waitFor();
+  assert.ok(!(await quote.textContent())?.includes("div"));
+  const cutQuote = { ...quoted, body: wrapped.replace("</div>", "").trimEnd() };
+  await updateStoryArgs(page, REVIEW, { referencedMessage: cutQuote });
+  await quote.getByText("<div dir=").waitFor();
+  await updateStoryArgs(page, REVIEW, { referencedMessage: { ...cutQuote, streaming: true } });
+  await quote.getByText("مهم", { exact: true }).waitFor();
+  assert.ok(!(await quote.textContent())?.includes("div"));
+  await updateStoryArgs(page, REVIEW, { referencedMessage: { ...quoted, author: "you" } });
+  await quote.getByText("<div dir=").waitFor();
+  await updateStoryArgs(page, REVIEW, { referencedMessage: undefined });
+  await quote.waitFor({ state: "detached" });
+  report.checks.push("The quote of an agent reply hides the wrapper. The quote of your own message keeps it.");
+
+  const kinds = (tokens: readonly { type: string }[]) =>
+    tokens.map((token) => token.type).filter((type) => type !== "space");
+  for (const body of Object.values(replies)) {
+    for (let end = 1; end <= body.length; end += 1) {
+      const part = parseStreamingChatMarkdown(body.slice(0, end), true, true);
+      assert.equal(part.map((token) => token.raw).join("").length, end);
+      assert.ok(!kinds(part).includes("html"), body.slice(0, end));
+    }
+    const finished = parseFinishedChatMarkdown(body, true, true);
+    assert.ok(kinds(finished).includes("list") && !kinds(finished).includes("html"));
+    assert.ok(kinds(parseFinishedChatMarkdown(body, true)).includes("html"));
+  }
+  assert.deepEqual(kinds(parseFinishedChatMarkdown(`${open}\nText`, true, true)), ["html"]);
+  report.checks.push("The mobile parser hides the same tags in agent replies, also while a reply arrives.");
+}
+
+async function checkLongStreams(page: Page) {
+  const wrapper = '<div dir="rtl">';
+  const prose = ["First **bold** text.", "Second `code` text.", "Third text.", "Fourth text."].join("\n\n");
+  const replies = {
+    "open wrapper": `${wrapper}\n\n${prose}`,
+    "closed wrapper": `Before.\n\n${wrapper}\n${prose}\n</div>\n\n${prose}`,
+    "two wrappers": `${wrapper}\n${prose}\n</div>\n\n${wrapper}\n${prose}\n</div>\n\nAfter.`,
+    "sample after a wrapper": `${wrapper}\n${prose}\n\n\`\`\`html\n${wrapper}\nx\n</div>\n\`\`\`\n\n${prose}`,
+    "comment cut by a wrapper": `<!-- note\n\nMore.\n\n${wrapper}\n\nThird text.\n\nUse <kbd>K</kbd>.`,
+    "math block": `Intro.\n\n$$\nE = mc^2\n$$\n\n${prose}`,
+    "link definition": `See [guide][g].\n\n[g]: ${GUIDE}\n\n${prose}\n\nRead the [guide][g].`,
+    "late link definition": `See [guide][g].\n\n${prose}\n\n[g]: ${GUIDE}\n\n${prose}`,
+    "closed tag": `Press <kbd>K</kbd> now.\n\n${prose}\n\nOpen ${GUIDE} next.`,
+    "nested sample": `${prose}\n\n\`\`\`markdown\n# Setup\n\n\`\`\`bash\nrun\n\`\`\`\n\n${prose}\n\`\`\`\n\n${prose}`,
+    "nested sample in a wrapper": `${wrapper}\n\n${prose}\n\n\`\`\`markdown\n\`\`\`bash\nrun\n\`\`\`\n\n${prose}\n\`\`\`\n\n${prose}`,
+    "open tag": `Press <kbd>K now.\n\n${prose}\n\nOpen ${GUIDE} next.`,
+  };
+  const parsedAlone = (body: string) => {
+    for (let index = 0; index < 8; index += 1) parseStreamingChatMarkdown(`\u0001${index}`, true, true);
+    return parseStreamingChatMarkdown(body, true, true);
+  };
+  for (const [form, body] of Object.entries(replies)) {
+    for (const text of [body, body.replaceAll("\n", "\r\n")]) {
+      const alone = Array.from(text, (_, index) => parsedAlone(text.slice(0, index + 1)));
+      for (const [index, expected] of alone.entries()) {
+        const streamed = parseStreamingChatMarkdown(text.slice(0, index + 1), true, true);
+        assert.deepEqual([...streamed], [...expected], `${form}: ${text.slice(0, index + 1)}`);
+        assert.deepEqual(streamed.links, expected.links, form);
+      }
+    }
+  }
+  report.checks.push(
+    "The mobile parser gives the same blocks and links for each step of a reply as for its full text.",
+  );
+
+  const text = page.locator(".message-markdown");
+  const shown = async () => {
+    await page.waitForFunction(() =>
+      document.querySelector(".message-markdown")?.textContent?.trimEnd().endsWith("End."),
+    );
+    return (await text.textContent())?.replaceAll(/\s/gu, "");
+  };
+  for (const [form, body] of Object.entries(replies)) {
+    if (form.includes("comment") || form.includes("open tag")) continue;
+    const whole = `${body}\n\nEnd.`;
+    await reply(page, "Next reply");
+    await text.getByText("Next reply").waitFor();
+    for (let end = 20; end < whole.length; end += 20) await reply(page, whole.slice(0, end), true);
+    await reply(page, whole, true);
+    const streamed = await shown();
+    await reply(page, "Next reply");
+    await text.getByText("Next reply").waitFor();
+    await reply(page, whole, true);
+    assert.equal(streamed, await shown(), form);
+    if (form.includes("link")) {
+      assert.equal(await text.getByRole("link", { name: "guide" }).first().getAttribute("href"), GUIDE, form);
+    }
+  }
+  report.checks.push("A reply that arrives in steps shows the same text and links as the full reply.");
+}
+
+async function checkNestedMarkdown(page: Page) {
+  const readme = "# Setup\n\n```bash\nnpm install\n```\n\nThen run it.\n\nOpen the app.\n\nSign in.";
+  const tagged = `${readme}\n\n<p align="center">\nLogo\n</p>`;
+  const block = (text: string) => ["```markdown", text, "```"].join("\n");
+  const replies = [
+    { body: `Here is the README:\n\n${block(readme)}\n\nDone.\n\nAsk me for more.`, codes: [readme], after: "Done." },
+    { body: `${block(tagged)}\n\nDone.`, codes: [tagged], after: "Done." },
+    { body: `${block(readme)}\n\nRun:\n\n\`\`\`bash\nnpm start\n\`\`\``, codes: [readme, "npm start"], after: "Run:" },
+    { body: "```md\n```bash\n```\n\nBetween.\n\n```js\nrun();\n```", codes: ["```bash", "run();"], after: "Between." },
+  ];
+  const blocks = page.getByRole("region", { name: /code block/iu });
+  for (const { body, codes, after } of replies) {
+    await reply(page, "Next reply");
+    await blocks.first().waitFor({ state: "detached" });
+    const lines = body.split("\n");
+    for (const end of lines.keys()) await reply(page, lines.slice(0, end + 1).join("\n"), true);
+    for (const streaming of [true, false]) {
+      await reply(page, body, streaming);
+      await page.getByRole("paragraph").filter({ hasText: after }).waitFor();
+      await blocks.filter({ hasText: codes.at(-1)?.split("\n").at(-1) ?? "" }).waitFor();
+      assert.equal(await blocks.count(), codes.length);
+    }
+    for (const [index, code] of codes.entries())
+      await checkCopy(blocks.nth(index).getByRole("button", { name: "Copy code" }), code);
+
+    const raws = (tokens: readonly { raw: string }[]) => tokens.map((token) => token.raw);
+    for (let end = 1; end < body.length; end += 1) {
+      const part = body.slice(0, end);
+      assert.deepEqual(raws(parseStreamingChatMarkdown(part, true)), raws(parseFinishedChatMarkdown(part, true)));
+    }
+    for (const parse of [parseStreamingChatMarkdown, parseFinishedChatMarkdown]) {
+      const tokens = parse(body, true, true);
+      assert.deepEqual(
+        tokens.flatMap((token) => (token.type === "code" ? [token.text] : [])),
+        codes,
+      );
+      assert.ok(tokens.some((token) => token.type === "paragraph" && token.raw.trim() === after));
+    }
+  }
+  report.checks.push(
+    "A Markdown sample with a code block in it stays one block and copies whole. Separate blocks stay separate.",
+  );
+}
+
 async function checkImageAfterTable(page: Page) {
   const story = "conversation-messagebody--named-image-file";
   await open(page, story);
@@ -289,6 +515,9 @@ try {
   await checkReview(page);
   await checkStreaming(page);
   await checkTableBoundaries(page);
+  await checkWrapperTags(page);
+  await checkLongStreams(page);
+  await checkNestedMarkdown(page);
   await checkLongReply(page);
   await checkImageAfterTable(page);
   await page.setViewportSize({ width: 380, height: 820 });

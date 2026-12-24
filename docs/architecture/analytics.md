@@ -89,8 +89,9 @@ It reads `app.getAppMetrics()` for the Electron processes and groups them by typ
 `name` separates the database and voice hosts, and `BrowserHost.tabProcessIds()` separates browser
 tabs from windows. On macOS and Linux one `ps` call lists all processes. The descendants of the main
 process that are not Electron processes form the provider trees: a PID that a spawn site registered
-in `src/backend/provider-processes.ts` names its provider, its children inherit it, an unregistered
-`claude`, `codex`, `opencode` or `grok` executable names itself, and every other process is `other`.
+in `src/backend/provider-processes.ts` names its provider, its children inherit it, the tree of
+another OpenBot server on this computer is `local_server`, an unregistered `claude`, `codex`,
+`opencode` or `grok` executable names itself, and every other process is `other`.
 Windows reports `provider_tree_supported: false`. A sample with a failed `ps` records no total. CPU
 comes from the change in each process's CPU time between two listings, so a command that starts
 and ends between two samples, such as a short tool run, is not counted. The main event loop uses
@@ -128,8 +129,7 @@ the next start, `RunMarker.start` reads the file before it writes the new one. A
 and a run that saw the `powerMonitor` `shutdown` event. It counts the `.dmp` files in
 `crashDumps` with a time after that run's last sign of life, by name and time only, and compares
 that time with the boot time. `HostAnalytics` sends the result once as `system_unclean_exit` and
-keeps it in memory only. `scripts/unclean-exit-e2e.ts` kills the dev app's main process, quits
-it with SIGTERM, and checks the event and the marker on each start. `bun run dev:stop` sends SIGKILL
+keeps it in memory only. `bun run dev:stop` sends SIGKILL
 to the process group after 3 s, so a dev stop can count as `quitting`.
 
 `start-attempts.ts` keeps `openbot-start-attempts-v1.json` beside the run marker. It counts the
@@ -236,6 +236,9 @@ values beside the SVG charts. Cost is a USD API-equivalent estimate, not a subsc
 The bundled rates cite official sources and carry a verification date. A rate with a scheduled
 change uses the rate in force when the turn started. Claude list-price estimates
 come from SDK model usage; unknown or managed pricing is not treated as a list-price estimate.
+DeepSeek turns use the cost that Pi reports, which has only DeepSeek's peak rates. OpenBot halves it
+when the turn started outside the peak hours (Monday to Friday, 01:00-04:00 and 06:00-10:00 UTC).
+Remove this rule when Pi prices the time of day itself.
 Codex cache writes use the 30-minute cache-write rate. An update under the provider's long-context
 threshold uses the short rates. An update over it uses the long rates only when it is one request
 (its input equals the `last` prompt); ACP reports no such prompt, so a Grok update over it stays

@@ -9,6 +9,7 @@ import {
   type AgentProviderId,
   type AgentReasoningEffort,
   type AgentStatus,
+  agentBackupSwitchPercentChoices,
   type ClientAgentModelOption,
   type CustomAgentSummary,
   type CustomProviderSummary,
@@ -23,9 +24,15 @@ import {
   ChevronDown,
   ChevronUp,
   ErrorReference,
+  Gauge,
   IconButton,
   Plus,
   SearchSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Switch,
   Text,
   Trash2,
@@ -79,7 +86,9 @@ export function backupModelOption(choice: AgentBackupModelChoice, source: Backup
     provider.off !== true &&
     provider.state === "available" &&
     model !== undefined &&
-    (accounts === undefined ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID : account?.state === "connected");
+    (accounts === undefined
+      ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID
+      : account?.state === "connected" || (accountId === DEFAULT_PROVIDER_ACCOUNT_ID && account?.state === "error"));
   return {
     key: `${choice.provider}\u0000${accountId}\u0000${choice.model}`,
     choice,
@@ -181,6 +190,7 @@ export interface BackupModelsPageProps {
   value: AgentBackupModels | null;
   source: BackupModelSource;
   picker?: BackupModelPicker | undefined;
+  switchPercentEditable?: boolean | undefined;
   onChange: (next: AgentBackupModels | null) => void;
 }
 
@@ -224,11 +234,25 @@ function pickedChoice(
   };
 }
 
+const SWITCH_AT_LIMIT = 0;
+
 export function BackupModelsPage(props: BackupModelsPageProps) {
-  const { t } = useText();
+  const { t, format } = useText();
   const label = useOptionLabel();
   const automatic = () => props.value?.automatic === true;
   const order = () => props.value?.order ?? [];
+  const switchPercent = () => (automatic() ? props.value?.switchAtPercentLeft : undefined);
+  const switchPercentLabel = (percent: number) =>
+    percent === SWITCH_AT_LIMIT
+      ? t("agentSettings.backupModels.switchAtLimit")
+      : t("agentSettings.backupModels.switchAtPercent", { percent: format.percent(percent / 100) });
+  const introText = () => {
+    const names = { model: props.ownModel, name: props.agentName };
+    const percent = switchPercent();
+    if (percent !== undefined)
+      return t("agentSettings.backupModels.introLowUsage", { ...names, percent: format.percent(percent / 100) });
+    return t(automatic() ? "agentSettings.backupModels.introAutomatic" : "agentSettings.backupModels.intro", names);
+  };
   const entries = () =>
     order().map((choice) => {
       const option = backupModelOption(choice, props.source);
@@ -238,17 +262,20 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
     });
   const addable = () =>
     backupModelOptions(props.source, [props.own, ...order()]).filter((option) => option.state !== "unavailable");
-  const save = (next: AgentBackupModels) =>
+  const save = (next: Partial<AgentBackupModels>) => {
+    const models = { automatic: automatic(), order: order(), ...props.value, ...next };
     props.onChange(
-      next.automatic || next.order.length > 0
-        ? { automatic: next.automatic, order: next.order.map((choice) => ({ ...choice })) }
+      models.automatic || models.order.length > 0
+        ? { ...models, order: models.order.map((choice) => ({ ...choice })) }
         : null,
     );
+  };
+  const saveSwitchPercent = (percent: number) =>
+    save({ switchAtPercentLeft: percent === SWITCH_AT_LIMIT ? undefined : percent });
   const replace = (index: number, next: AgentBackupModelChoice) => {
     if (sameAgentModelChoice(next, props.own)) return;
     const order = props.value?.order ?? [];
     save({
-      automatic: automatic(),
       order: order.flatMap((choice, position) =>
         position === index ? [next] : sameAgentModelChoice(choice, next) ? [] : [choice],
       ),
@@ -257,10 +284,7 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
   return (
     <div class="backup-models-page">
       <Text as="p" variant="body-sm" tone="secondary" class="backup-models-intro">
-        {t(automatic() ? "agentSettings.backupModels.introAutomatic" : "agentSettings.backupModels.intro", {
-          model: props.ownModel,
-          name: props.agentName,
-        })}
+        {introText()}
       </Text>
       <SettingsLinkGroup inset class="agent-settings-runtime-rows">
         <div class="agent-settings-switch-row">
@@ -274,9 +298,31 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
             size="sm"
             aria-label={t("agentSettings.backupModels.ask")}
             checked={!automatic()}
-            onChange={(ask) => save({ automatic: !ask, order: order() })}
+            onChange={(ask) => save({ automatic: !ask })}
           />
         </div>
+        <Show when={props.switchPercentEditable && automatic()}>
+          <Select<number>
+            class="agent-settings-runtime-select"
+            options={[SWITCH_AT_LIMIT, ...agentBackupSwitchPercentChoices(switchPercent())]}
+            value={switchPercent() ?? SWITCH_AT_LIMIT}
+            onChange={(next) => {
+              if (next !== null && next !== (switchPercent() ?? SWITCH_AT_LIMIT)) saveSwitchPercent(next);
+            }}
+            itemComponent={(item) => <SelectItem item={item.item}>{switchPercentLabel(item.item.rawValue)}</SelectItem>}
+          >
+            <SelectTrigger class="agent-settings-runtime-row" aria-label={t("agentSettings.backupModels.switchAt")}>
+              <span class="settings-link-icon">
+                <Gauge aria-hidden="true" />
+              </span>
+              <span class="agent-settings-runtime-label">{t("agentSettings.backupModels.switchAt")}</span>
+              <SelectValue<number>>
+                {(state) => switchPercentLabel(state.selectedOption() ?? SWITCH_AT_LIMIT)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent />
+          </Select>
+        </Show>
       </SettingsLinkGroup>
       <SettingsLinkGroup inset class="agent-settings-runtime-rows" title={t("agentSettings.backupModels.order")}>
         <Show
@@ -349,7 +395,7 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                       size="icon-xs"
                       label={t("agentSettings.backupModels.moveUp", { model: label(entry()) })}
                       disabled={index === 0}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index, -1) })}
+                      onClick={() => save({ order: move(order(), index, -1) })}
                     >
                       <ChevronUp />
                     </IconButton>
@@ -358,7 +404,7 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                       size="icon-xs"
                       label={t("agentSettings.backupModels.moveDown", { model: label(entry()) })}
                       disabled={index === entries().length - 1}
-                      onClick={() => save({ automatic: automatic(), order: move(order(), index, 1) })}
+                      onClick={() => save({ order: move(order(), index, 1) })}
                     >
                       <ChevronDown />
                     </IconButton>
@@ -368,7 +414,6 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                       label={t("agentSettings.backupModels.remove", { model: label(entry()) })}
                       onClick={() =>
                         save({
-                          automatic: automatic(),
                           order: order().filter((_, position) => position !== index),
                         })
                       }
@@ -391,7 +436,7 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
             label={label}
             optionTextValue={(option) => `${label(option)} ${option.choice.model}`}
             itemContent={(option) => <OptionContent option={option} />}
-            onChange={(option) => save({ automatic: automatic(), order: [...order(), option.choice] })}
+            onChange={(option) => save({ order: [...order(), option.choice] })}
           >
             <span class="settings-link-icon">
               <Plus aria-hidden="true" />
@@ -456,6 +501,7 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
     <UiBlockCard
       class="usage-limit-ask-card"
       status="pending"
+      icon={<Gauge />}
       title={
         props.model
           ? t("chat.usageLimit.modelTitle", { model: props.model })
@@ -465,32 +511,9 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       busy={sending()}
       waiting
       waitingLabel={t("chat.usageLimit.onHold")}
-      footerStart={
-        <Show when={props.options.length > 0}>
-          <div class="ui-block-footer-select">
-            <SearchSelect<BackupModelOption>
-              aria-label={t("chat.usageLimit.sendTo")}
-              size="sm"
-              placement="bottom-start"
-              options={options()}
-              value={picked() ?? null}
-              optionValue={(option) => option.key}
-              label={label}
-              optionTextValue={(option) => `${label(option)} ${option.choice.model}`}
-              itemContent={(option) => <OptionContent option={option} />}
-              disabled={sending()}
-              onChange={setChoice}
-            >
-              <span class="ui-select-value" data-slot="select-value">
-                <Show when={picked()}>{(option) => <OptionContent option={option()} />}</Show>
-              </span>
-            </SearchSelect>
-          </div>
-        </Show>
-      }
       actions={
         <>
-          <Button type="button" variant="secondary" size="sm" disabled={sending()} onClick={() => props.onWait()}>
+          <Button type="button" variant="ghost" size="sm" disabled={sending()} onClick={() => props.onWait()}>
             {t("chat.usageLimit.wait")}
           </Button>
           <Show when={picked()}>
@@ -507,6 +530,27 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
         <Text as="p" variant="body-sm" tone="secondary">
           {t("chat.usageLimit.workspaceOnly")}
         </Text>
+      </Show>
+      <Show when={props.options.length > 0}>
+        <div class="ui-block-select">
+          <SearchSelect<BackupModelOption>
+            aria-label={t("chat.usageLimit.sendTo")}
+            size="sm"
+            placement="bottom-start"
+            options={options()}
+            value={picked() ?? null}
+            optionValue={(option) => option.key}
+            label={label}
+            optionTextValue={(option) => `${label(option)} ${option.choice.model}`}
+            itemContent={(option) => <OptionContent option={option} />}
+            disabled={sending()}
+            onChange={setChoice}
+          >
+            <span class="ui-select-value" data-slot="select-value">
+              <Show when={picked()}>{(option) => <OptionContent option={option()} />}</Show>
+            </span>
+          </SearchSelect>
+        </div>
       </Show>
       <Show when={props.rememberable !== false && props.options.length > 0}>
         <label class="usage-limit-ask-remember" for={rememberId}>
@@ -582,6 +626,7 @@ export function rememberedBackupModels(
 ): AgentBackupModels {
   const rest = (backupModels?.order ?? []).filter((other) => !sameAgentModelChoice(other, choice));
   return {
+    ...backupModels,
     automatic: true,
     order: [choice, ...rest].slice(0, AGENT_BACKUP_MODEL_LIMIT).map((other) => ({ ...other })),
   };

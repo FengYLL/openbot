@@ -194,7 +194,7 @@ export function VoiceKeyRow(props: VoiceKeyRowProps) {
     });
   };
   return (
-    <Item class="settings-modal-row">
+    <Item class="settings-modal-row settings-voice-key-row">
       <ItemContent>
         <ItemTitle>{label()}</ItemTitle>
         <Show when={!props.saved}>

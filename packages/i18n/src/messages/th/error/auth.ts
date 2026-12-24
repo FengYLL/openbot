@@ -12,6 +12,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "บัญชีที่ลงชื่อเข้าใช้เปลี่ยนไประหว่างลงทะเบียนเซิร์ฟเวอร์นี้",
   "error.auth.hostCredentialUnavailable": "ไม่มีข้อมูลรับรองของโฮสต์ระยะไกล ลงทะเบียนโฮสต์อีกครั้ง",
   "error.auth.codeNotVerified": "ไม่สามารถยืนยันรหัสลงชื่อเข้าใช้ได้",
+  "error.auth.earlierCodeExpired": "รหัสนี้หมดอายุแล้ว ใช้รหัสจากอีเมลล่าสุดของคุณ",
   "error.auth.serviceError": "บริการบัญชีส่งข้อผิดพลาดกลับมา",
   "error.auth.serviceUnreachable": "OpenBot ไม่สามารถเชื่อมต่อบริการบัญชีได้ ตรวจสอบการเชื่อมต่อ แล้วลองอีกครั้ง",
   "error.auth.serviceTimeout": "บริการบัญชีไม่ตอบกลับภายในเวลาที่กำหนด ลองอีกครั้ง",

@@ -37,6 +37,7 @@ const voiceRuntimeFiles = [
   "no-arena.cfg",
   "silero_vad_v5.onnx",
 ];
+const databaseHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/agent-database-host.js");
 const voiceHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-transcription-host.js");
 const speechHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-speech-host.js");
 const processLauncherHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/process-launcher-host.js");
@@ -127,6 +128,11 @@ if (
 const packageJson = JSON.parse(await readFile("package.json", "utf8"));
 if (!isDynamicRecord(packageJson)) throw new Error("package.json is not a JSON object.");
 if (!isString(packageJson.version)) throw new Error("package.json version is missing.");
+
+const databaseHost = await readFile(databaseHostPath, "utf8");
+if (/from "(?!node:|effect["/])/.test(databaseHost)) {
+  throw new Error("The database host must import nothing but node: builtins and effect.");
+}
 
 const executable = await readFile(executablePath);
 if (executable.toString("ascii", 0, 2) !== "MZ") throw new Error("The executable has no MZ header.");

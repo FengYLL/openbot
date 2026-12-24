@@ -19,6 +19,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: {skipped} Erinnerungen werden ausgelassen, da sie leer oder länger als {limit} Zeichen sind.",
   "error.import.memoryLimit": "{name}: Nur die ersten {limit} Erinnerungen werden importiert.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot konnte nicht wiederherstellen, welche Erinnerungen in jedem Chat genutzt werden, und hat sie neu gewählt.",
   "error.import.manifestMissing": "Der Export muss {manifest} enthalten.",
   "error.import.skillFolderMissing": "{name}: Der Fähigkeitsordner {skill} enthält keine SKILL.md.",
   "error.import.avatarSkipped": "{name}: Der Avatar wird ausgelassen, da er kein PNG, JPEG oder WebP unter 512 KB ist.",
@@ -44,6 +46,19 @@ export const messages = {
   "error.import.entryDamaged": "Die Datei ist im Export beschädigt.",
   "error.import.foldersSkipped":
     "{number} Dateien in .git- und node_modules-Ordnern werden ausgelassen. Ein Tool kann sie neu erstellen.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} Datei wird ausgelassen, weil ihr Name ein vollständiger Computerpfad ist.",
+    other: "{count} Dateien werden ausgelassen, weil ihre Namen vollständige Computerpfade sind.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} Fähigkeit wird ausgelassen, weil ihr Ordnername ein vollständiger Computerpfad ist.",
+    other: "{name}: {count} Fähigkeiten werden ausgelassen, weil ihre Ordnernamen vollständige Computerpfade sind.",
+  },
+  "error.import.onlyFullPaths":
+    "Alle Dateinamen im Export sind vollständige Computerpfade, daher kann nichts importiert werden. Erstelle den Export erneut mit dem OpenBot-Export-Agenten.",
+  "error.import.transferChannelThreadsLeftOut": "Die Threads von {name} werden nicht übertragen, nur der Hauptchat.",
+  "error.import.transferFoldersLeftOut":
+    "Ordner wie node_modules, .venv und .git werden bei den Dateien der Arbeitsbereiche ausgelassen.",
   "error.import.empty": "Der Export ist leer.",
   "error.import.remoteZipTooLarge":
     "Für den Import auf einen Server, dem du beigetreten bist, muss der Export eine .zip-Datei unter 100 MB sein.",
@@ -74,6 +89,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: Das Modell „{model}“ ist hier noch nicht verfügbar, daher verwendet der Agent das Standardmodell. Wähle das Modell erneut, sobald sein Anbieter bereit ist.",
   "error.import.transferSettingSkipped": "{name} wird nicht importiert. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: Das Modell „{model}“ der Routine „{routine}“ ist hier noch nicht verfügbar. Sie verwendet das Modell des Agenten.",
   "error.import.transferRunsSkipped": "{name}: Der Ausführungsverlauf der Routine „{routine}“ wird nicht importiert.",
   "error.import.transferSharedSkillsSkipped":
     "Die gemeinsamen Fähigkeiten konnten nicht gelesen werden und sind daher nicht in der Datei.",
@@ -92,10 +109,20 @@ export const messages = {
   "error.import.transferRoutineFlowSkipped": "Der Import hat einen Routinenablauf ausgelassen. {reason}",
   "error.import.transferCustomAgentCommand":
     "{name}: Eigene Agenten werden nicht importiert, da sie einen Befehl ausführen. Prüfe den Befehl „{command}“ und füge den Agenten in den Einstellungen erneut hinzu.",
+  "error.import.transferOlderSkillLimit":
+    "Eine ältere OpenBot-Version importiert nur die ersten {limit} Fähigkeiten jedes Agenten.",
   "error.import.transferSkillLimit":
     "{name}: Nur die ersten {limit} seiner {total} Fähigkeiten sind in der Datei, da ein Agent {limit} Fähigkeiten haben kann.",
   "error.import.transferFilesGone":
     "{number} Dateien wurden während des Exports gelöscht und sind daher nicht in der Datei.",
+  "error.import.transferFileBusy":
+    "Ein anderes Programm verwendet „{item}“, daher kann der Export es nicht lesen. Schließe dieses Programm und versuche es dann erneut.",
+  "error.import.transferFileNoAccess":
+    "OpenBot hat keine Berechtigung, „{item}“ zu lesen. Ändere die Berechtigungen und versuche es dann erneut.",
+  "error.import.transferFilePathLong":
+    "Der Pfad von „{item}“ ist zu lang, daher kann der Export es nicht lesen. Verschiebe es oder benenne es um, damit der Pfad kürzer wird, und versuche es dann erneut.",
+  "error.import.transferFileUnreadable":
+    "Der Export kann „{item}“ nicht lesen. Schließe die Programme, die es verwenden, oder verschiebe es aus diesem Ordner, und versuche es dann erneut.",
   "error.import.transferProviderKey": "{name}: Gib den API-Schlüssel in den Einstellungen erneut ein.",
   "error.import.transferAgentEnv": "{name}: Gib die Werte von {names} in den Einstellungen erneut ein.",
   "error.import.transferMcpValues":
@@ -108,4 +135,6 @@ export const messages = {
     "{number} Dateien im gemeinsamen Ordner sind hier schon vorhanden und bleiben unverändert.",
   "error.import.transferPartSkipped":
     "Einige Teile der Datei konnten nicht importiert werden. Die anderen Teile sind auf diesem Server, also importiere die Datei nicht noch einmal.",
+  "error.import.transferStalled":
+    "Der Upload wurde angehalten, weil der Server nicht geantwortet hat. Prüfe die Verbindung und versuche es noch einmal.",
 } as const satisfies PartialTranslation<typeof source>;

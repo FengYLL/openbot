@@ -45,6 +45,7 @@ export const messages = {
   "agentSettings.folders.inFolder": "{folder} は追加済みの {parent} 内にあります",
   "agentSettings.folders.protected":
     "{folder} は追加できません。OpenBot のデータか他のエージェントのファイルが含まれています",
+  "agentSettings.folders.wholeDrive": "{folder} はドライブ全体です。その中のフォルダを追加してください",
   "agentSettings.folders.missing": "{folder} はこのコンピューター上のフォルダーではありません",
   "agentSettings.folders.limit": { other: "追加できるフォルダーは最大 {count} 個です" },
   "agentSettings.folders.browse.places": "移動",
@@ -80,8 +81,13 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "{name} が書き始める前に {model} が使用量の上限に達した場合、{name} はどのモデルを使うかを確認します。",
   "agentSettings.backupModels.introAutomatic":
-    "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
+    "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{model} がプロバイダーのエラーで失敗した場合も切り替えることがあります。",
+  "agentSettings.backupModels.introLowUsage":
+    "{model} の使用量の上限までの残りが {percent} 以下になると、{name} は次のメッセージを順番の中で最初に使えるモデルで始めます。リセット後は {model} に戻ります。{model} がプロバイダーのエラーで失敗した場合も切り替えることがあります。",
   "agentSettings.backupModels.ask": "切り替える前に確認",
+  "agentSettings.backupModels.switchAt": "切り替える時点",
+  "agentSettings.backupModels.switchAtLimit": "上限に達した時",
+  "agentSettings.backupModels.switchAtPercent": "残り {percent}",
   "agentSettings.backupModels.order": "順番",
   "agentSettings.backupModels.listLabel": "バックアップモデル（順番）",
   "agentSettings.backupModels.position": "バックアップモデル {position}",
@@ -191,11 +197,11 @@ export const messages = {
 
   "agentSettings.newChat.title": "新しいチャット",
   "agentSettings.newChat.description":
-    "エージェントは新しく始めますが、必要なときはこのチャットを検索できます。設定はそのままです。",
+    "エージェントはメインチャットで新しく始めますが、必要なときは以前のメッセージを検索できます。サイドスレッドと設定はそのままです。",
   "agentSettings.newChat.button": "開始",
   "agentSettings.newChat.confirmTitle": "{name} と新しいチャットを始めますか？",
   "agentSettings.newChat.confirmDescription":
-    "エージェントは新しく始めますが、必要なときはこのチャットを検索できます。メッセージは区切り線の上に表示されたままです。指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
+    "エージェントはメインチャットで新しく始めますが、必要なときは以前のメッセージを検索できます。メッセージは区切り線の上に表示されたままです。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
   "agentSettings.newChat.confirm": "新しいチャットを開始",
   "agentSettings.newChat.failed": "新しいチャットを始められませんでした。",
   "agentSettings.newChat.busy":
@@ -240,7 +246,10 @@ export const messages = {
   "agentSettings.checkIn.failed": "定期確認を変更できませんでした。もう一度お試しください。",
   "agentSettings.runtime.workspaceNote":
     "「ワークスペースのみ」は、書き込みをこのエージェントのワークスペース、共有フォルダー、一時フォルダーに制限します。読み取りとネットワークは引き続き使用できます。",
-  "agentSettings.runtime.workspaceEnforcedCommand": "外部に書き込む必要があるコマンドは、先に確認します。",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "「ワークスペースのみ」は、書き込みをこのエージェントのワークスペース、共有フォルダー、一時フォルダーに制限します。読み取りは引き続き使用できますが、コマンドは ssh やデータベースなどで他のコンピューターに直接接続できません。これらの接続には「フルアクセス」を選んでください。",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "外部に書き込む必要があるコマンドや、Mac で GPU を使うコマンドは、先に確認します。許可すると、そのコマンドだけがサンドボックスの外で実行されます。",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "外部のファイル編集は、先に確認します。コマンドは外部に書き込めません。",
   "agentSettings.runtime.workspaceUnlimited":
@@ -252,7 +261,7 @@ export const messages = {
     "ホスト上のスクリプトが、メッセージの送信、ルーティンの実行、質問への回答、承認の許可や拒否を行えるようにします",
   "agentSettings.agentNewChat.title": "エージェントが新しいチャットを開始",
   "agentSettings.agentNewChat.description":
-    "チャットが長くなったときに、エージェントが新しいチャットを開始できます。開始前にメモを保存します。",
+    "チャットが長くなったときに、エージェントが新しいチャットを開始できます。開始前にメモを保存します。 他のエージェントも、このエージェントの新しいチャットを開始できます。",
   "agentSettings.quickAcknowledgement.title": "長いタスクの前に計画を表示",
   "agentSettings.quickAcknowledgement.description": "長いタスクの前に、エージェントが計画を表示します。",
   "agentSettings.emailSendWithoutAsking.title": "確認せずにメールを送信",

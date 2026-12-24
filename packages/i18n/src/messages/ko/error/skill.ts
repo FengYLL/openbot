@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "스킬 패키지에는 심볼릭 링크를 포함할 수 없어요.",
-  "error.skill.expandedTooLarge": "압축을 푼 스킬은 10MB보다 작아야 해요.",
+  "error.skill.expandedTooLarge": "압축을 푼 스킬은 {limit}MB보다 작아야 해요.",
   "error.skill.irregularEntry": "스킬 패키지에는 일반 파일과 폴더만 포함할 수 있어요.",
-  "error.skill.packageTooLarge": "스킬 패키지는 10MB보다 작아야 해요.",
+  "error.skill.packageTooLarge": "스킬 패키지는 {limit}MB보다 작아야 해요.",
   "error.skill.missingSkillFile": "스킬 패키지의 루트에 SKILL.md가 있어야 해요.",
   "error.skill.frontmatterMissing": "SKILL.md는 YAML 프런트매터로 시작해야 해요.",
   "error.skill.metadataInvalid": "SKILL.md 메타데이터가 올바르지 않아요.",
@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "스킬을 찾을 수 없어요.",
   "error.skill.disableModified":
     "이 스킬에 로컬 변경 사항이 있어요. 비활성화하기 전에 두 제공자 사본을 저장하거나 조정해 주세요.",
+  "error.skill.disableDifferentChanges":
+    "이 스킬은 서로 다른 두 가지 방식으로 변경되었어요. 에이전트에게 한 버전만 남기도록 요청한 다음 스킬을 다시 꺼 주세요.",
   "error.skill.disableNeedsRepair": "이 스킬을 비활성화하려면 먼저 복구해야 해요.",
   "error.skill.enableNeedsRepair": "이 스킬을 활성화하려면 먼저 복구해야 해요.",
   "error.skill.providerFolderOccupied":
@@ -38,6 +40,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "먼저 로컬 에이전트를 선택해 주세요.",
   "error.skill.localLibraryUnavailable": "로컬 스킬 라이브러리를 사용할 수 없어요.",
   "error.skill.lockInvalid": "설치된 스킬 기록이 올바르지 않아요. 변경하지 않고 그대로 두었어요.",
+  "error.skill.recordDamaged": "이 스킬의 설치 기록이 손상되었어요. 스킬을 복구하거나 제거하세요.",
   "error.skill.installPathSymlink": "스킬 설치 경로에는 심볼릭 링크를 포함할 수 없어요.",
   "error.skill.duplicateSlug": '"{slug}"라는 이름의 스킬이 두 개 있어요. 게시하기 전에 하나의 이름을 바꿔 주세요.',
   "error.skill.publishNeedsRepair": "{name}에 로컬 변경 사항이 있거나 게시하기 전에 복구가 필요해요.",

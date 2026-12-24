@@ -25,7 +25,9 @@ skills for the component patterns, not the imports.
 
 - `bun run dev` for integrated work — it starts the local Auth API and the Electron dev app
   together. `bun run dev:api` is for API-only debugging.
-- `bun run storybook` verifies isolated components. CI builds it; do not run `build-storybook`.
+- `bun run storybook` verifies isolated components while you edit. For an E2E script with
+  `--storybook=<url>`, use `bun run storybook:static`: it needs much less CPU for each page load. CI
+  builds Storybook; do not run `build-storybook`.
 - `bun run check:ui` is the design-system guard for this directory: shared primitives over native
   controls, OpenBot icons, Kobalte only inside `@openbot/ui`, and palette tokens instead of colour,
   size, radius and transition literals. The pre-commit hook runs it on each commit that stages

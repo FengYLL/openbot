@@ -4,8 +4,9 @@ import type { JSX } from "@solidjs/web";
 import { type ShjBuiltinLanguage, type ShjToken, tokenize } from "@speed-highlight/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
-import { observeOnScreen } from "../../on-screen";
+import { observeNearScreen, observeOnScreen } from "../../on-screen";
 import { useText } from "../../text";
+import { keepHighlightRanges, selectionEndsIn } from "./code-highlight-ranges";
 
 export interface MessageCodeBlock {
   type: "code";
@@ -150,21 +151,30 @@ export function CodeBlock(props: {
 }) {
   const { t } = useText();
   const [lines, setLines] = createSignal<CodeLine[]>([]);
-  const [seen, setSeen] = createSignal(untrack(() => !props.document || typeof IntersectionObserver === "undefined"));
+  const [seen, setSeen] = createSignal(
+    untrack(() => props.streaming === true || typeof IntersectionObserver === "undefined"),
+  );
   const [copied, setCopied] = createSignal(false);
   const [wrapped, setWrapped] = createSignal(true);
   let highlightRun = 0;
   let highlighted: HighlightedCode | undefined;
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
   let section: HTMLElement | undefined;
+  let codeElement: HTMLElement | undefined;
 
   const language = () => codeLanguage(props.block.language);
   const languageLabel = () => codeLanguageLabel(props.block.language, t);
   const streaming = createMemo(() => props.streaming === true);
 
   onSettled(() => {
-    if (seen() || !section) return;
-    const stop = observeOnScreen(section, (visible) => {
+    const block = section;
+    if (!block) return;
+    if (untrack(() => !props.document))
+      return observeNearScreen(block, (near) => {
+        if (near || !selectionEndsIn(block)) setSeen(near);
+      });
+    if (seen()) return;
+    const stop = observeOnScreen(block, (visible) => {
       if (!visible) return;
       stop();
       setSeen(true);
@@ -172,24 +182,32 @@ export function CodeBlock(props: {
     return stop;
   });
 
+  const drawLines = (next: (current: CodeLine[]) => CodeLine[]) => {
+    const restoreRanges = codeElement && keepHighlightRanges(codeElement);
+    setLines(next);
+    if (restoreRanges) queueMicrotask(restoreRanges);
+  };
+
   createEffect(
     () => ({
       code: props.block.code,
       language: language(),
       streaming: streaming(),
-      ready: seen(),
+      ready: seen() || (streaming() && !props.document),
       file: props.document,
     }),
     ({ code, language: selectedLanguage, streaming: blockStreaming, ready, file }) => {
       const run = ++highlightRun;
       if (!ready || (file && !canHighlightFileCode(code, selectedLanguage))) {
         highlighted = undefined;
-        setLines([]);
+        drawLines(() => []);
         return;
       }
       const languageChanged = highlighted !== undefined && highlighted.language !== selectedLanguage;
       if (languageChanged) highlighted = undefined;
-      setLines((current) => reusedCodeLines(code, highlighted?.lines ?? [], languageChanged ? [] : current));
+      const drawn = untrack(lines).length > 0;
+      if (drawn || blockStreaming || selectedLanguage === "plain")
+        drawLines((current) => reusedCodeLines(code, highlighted?.lines ?? [], languageChanged ? [] : current));
       if (selectedLanguage === "plain") return;
 
       const source = blockStreaming ? code.slice(0, code.lastIndexOf("\n") + 1) : code;
@@ -197,7 +215,7 @@ export function CodeBlock(props: {
       void highlightedCode(source, selectedLanguage, blockStreaming ? highlighted : undefined).then((result) => {
         if (run !== highlightRun) return;
         highlighted = result;
-        setLines((current) => reusedCodeLines(code, result.lines, current));
+        drawLines((current) => reusedCodeLines(code, result.lines, current));
       });
     },
   );
@@ -221,12 +239,17 @@ export function CodeBlock(props: {
   const code = (
     <ScrollEdges axis="x" class="message-code-frame" viewClass="message-code-scroll" dir="ltr">
       <pre class="message-code-pre">
-        <code>
+        <code ref={codeElement}>
           <For
             each={lines()}
             fallback={
               <span class="message-code-line">
-                <span class="message-code-line-source">{props.block.code}</span>
+                <span class="message-code-line-source">
+                  {props.block.code}
+                  <Show when={props.block.code.endsWith("\n")}>
+                    <br />
+                  </Show>
+                </span>
               </span>
             }
           >

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Option, Schema } from "effect";
+import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
 import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -1067,11 +1068,7 @@ async function main() {
     if (!keepCache) await rm(join(state, "v3", "cache"), { recursive: true, force: true });
     const config = await prepareConfig(app, directory, stage, vars);
     if (!migrated) {
-      await run(
-        "bunx",
-        ["wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", state, "--config", config],
-        app,
-      );
+      await applyLocalD1Migrations({ config, persistTo: state });
       migrated = true;
     }
     current = await startWorker(app, config, state, stage);

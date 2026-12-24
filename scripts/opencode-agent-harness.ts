@@ -39,6 +39,7 @@ export interface OpenCodeHarness {
   readonly workspace: string;
   readonly cli: AgentCliInfo;
   readonly requests: ModelRequest[];
+  readonly modelUrl: string;
   script: ModelScript;
   writeGlobalConfig(config: { readonly [key: string]: Json }): Promise<void>;
   createClient(): AgentClient;
@@ -147,10 +148,11 @@ export async function startOpenCodeHarness(name: string): Promise<OpenCodeHarnes
   const workspace = join(root, "workspace");
   await mkdir(workspace, { recursive: true });
 
+  const modelUrl = `http://127.0.0.1:${address.port}/v1`;
   const endpoint: CustomProviderConfig = {
     id: ENDPOINT,
     name: "Spark",
-    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    baseUrl: modelUrl,
     apiKey: null,
     headers: [],
     models: [{ id: MODEL, name: "Agent model" }],
@@ -163,6 +165,7 @@ export async function startOpenCodeHarness(name: string): Promise<OpenCodeHarnes
     workspace,
     cli,
     requests,
+    modelUrl,
     get script() {
       return script;
     },

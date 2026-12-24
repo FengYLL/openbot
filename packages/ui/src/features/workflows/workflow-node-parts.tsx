@@ -5,6 +5,7 @@ import {
   parseWorkflowAnswerSpec,
   WORKFLOW_ANSWER_FIELD,
   WORKFLOW_STEP_NAME_FIELD,
+  type WorkflowStepStartWait,
 } from "@openbot/contracts/ipc";
 import type { AppFormat, AppTextKey, AppTranslate } from "@openbot/i18n";
 import {
@@ -19,6 +20,7 @@ import {
   CopyPlus,
   DropdownMenu,
   File,
+  Hourglass,
   Image,
   Input,
   LabelTooltipTrigger,
@@ -391,6 +393,7 @@ export interface ShellProps {
   style?: JSX.CSSProperties;
   children: JSX.Element;
   action?: JSX.Element;
+  retryReason?: AppTextKey | undefined;
 }
 
 export function ResizeGrip(props: { id: string }) {
@@ -488,10 +491,17 @@ export function NodeShell(props: ShellProps) {
                 }
               >
                 {(retry) => (
-                  <Button class="wfn-run" fullWidth onClick={() => retry()(props.id)}>
-                    {t("workflow.node.retry")}
-                    <RotateCcw aria-hidden="true" />
-                  </Button>
+                  <RunReason reason={props.retryReason}>
+                    <Button
+                      class="wfn-run"
+                      fullWidth
+                      disabled={props.retryReason !== undefined}
+                      onClick={() => retry()(props.id)}
+                    >
+                      {t("workflow.node.retry")}
+                      <RotateCcw aria-hidden="true" />
+                    </Button>
+                  </RunReason>
                 )}
               </Show>
             </Show>
@@ -628,11 +638,12 @@ function RunTime(props: { id: string }) {
   );
 }
 
-export function ResultField(props: { id: string; running: boolean }) {
+export function ResultField(props: { id: string; running: boolean; marksEmpty?: boolean }) {
   const board = useBoard();
   const { t } = useText();
   const value = () => resultValue(board.shown(props.id)) ?? "";
   const failure = () => resultFailure(board, props.id);
+  const empty = () => props.marksEmpty === true && !props.running && resultValue(board.shown(props.id)) === "";
   const live = () => (props.running ? board.progress(props.id) : undefined);
   const answer = () => {
     const text = value();
@@ -641,7 +652,7 @@ export function ResultField(props: { id: string; running: boolean }) {
     return text && givesAnswer ? answerEntries(t, text) : undefined;
   };
   return (
-    <Show when={value() || failure() || props.running}>
+    <Show when={value() || failure() || props.running || empty()}>
       <Field class="wfn-field-result">
         <div class="wfn-field-head">
           <span>{t("workflow.node.result.title")}</span>
@@ -672,13 +683,41 @@ export function ResultField(props: { id: string; running: boolean }) {
               </Show>
             </p>
           </Show>
+          <Show when={empty()}>
+            <p>{t("workflow.node.result.empty")}</p>
+          </Show>
           <Show when={props.running}>
             <ResultPending />
           </Show>
           <Show when={live()}>{(progress) => <LiveProgress id={props.id} progress={progress()} />}</Show>
         </div>
+        <Show when={props.running ? board.startWait(props.id) : undefined}>
+          {(wait) => <StartWaitNotice wait={wait()} />}
+        </Show>
+        <Show when={!props.running && board.shown(props.id)?.inputShortened}>
+          <p class="wfn-alert" data-tone="warning">
+            <TriangleAlert aria-hidden="true" />
+            <span class="wfn-alert-text">{t("workflow.node.result.inputShortened")}</span>
+          </p>
+        </Show>
       </Field>
     </Show>
+  );
+}
+
+function StartWaitNotice(props: { wait: WorkflowStepStartWait }) {
+  const { t, format } = useText();
+  const text = () => {
+    const { provider, retryAt } = props.wait;
+    if (retryAt === null) return t("workflow.node.startWait.notReady", { provider });
+    const time = format.date(new Date(retryAt), { hour: "numeric", minute: "2-digit" });
+    return t("workflow.node.startWait.retry", { provider, time });
+  };
+  return (
+    <p class="wfn-alert wfn-start-wait">
+      <Hourglass aria-hidden="true" />
+      <span>{text()}</span>
+    </p>
   );
 }
 

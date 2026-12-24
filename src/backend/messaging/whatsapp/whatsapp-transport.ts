@@ -32,6 +32,7 @@ const STATES: Record<WhatsAppSessionState, MessagingConnectionState | null> = {
   logged_out: "invalid_token",
   replaced: "error",
   unreachable: "reconnecting",
+  declined: "reconnecting",
   stopped: null,
 };
 
@@ -196,6 +197,7 @@ export class WhatsAppTransport implements MessagingTransport {
         text: `${pending.message.text}\n${message.text}`,
         mentionedUserIds: [...new Set([...pending.message.mentionedUserIds, ...message.mentionedUserIds])],
         requiresLink: pending.message.requiresLink && message.requiresLink,
+        ...(message.mentioned ? { mentioned: true } : {}),
         platformMessageId: message.platformMessageId,
         target: message.target,
       };

@@ -19,6 +19,8 @@ const logger = createOpenBotLogger("build-plugin-catalog");
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(scriptRoot, "..");
 
+const SITE_PANEL_PLUGIN_COUNT = 6;
+
 const slugPattern = /^[a-z0-9][a-z0-9-]{0,62}$/u;
 const secretPattern =
   /(ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-(?:live|test|proj)-[A-Za-z0-9]{8,}|xox[bpas]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|phx_[A-Za-z0-9]{8,}|re_[A-Za-z0-9]{8,})/u;
@@ -27,6 +29,7 @@ export interface PluginCatalogPaths {
   sourceRoot: string;
   rendererPath: string;
   workerPath: string;
+  panelPath: string;
   mobilePath: string;
   snapshotDir: string;
 }
@@ -36,6 +39,7 @@ export function defaultPluginCatalogPaths(root: string = projectRoot): PluginCat
     sourceRoot: join(root, "marketplace", "plugin-catalog"),
     rendererPath: join(root, "src", "renderer", "src", "features", "settings", "marketplace-plugin-catalog.ts"),
     workerPath: join(root, "apps", "auth-api", "src", "lib", "plugin-catalog.generated.ts"),
+    panelPath: join(root, "apps", "auth-api", "src", "lib", "plugin-panel.generated.ts"),
     mobilePath: join(root, "apps", "mobile", "src", "features", "marketplace", "model", "plugin-catalog.generated.ts"),
     snapshotDir: join(root, "resources", "plugin-catalog"),
   };
@@ -147,14 +151,16 @@ export async function buildPluginCatalog(options?: {
   const { spec, plugins } = await loadPluginCatalog(paths.sourceRoot);
   const renderer = renderRendererModule(plugins);
   const worker = renderWorkerModule(spec, plugins);
+  const panel = renderPanelModule(plugins);
   const mobile = renderMobileModule(plugins);
   const snapshot = renderSnapshot(spec, plugins);
   if (options?.check) {
-    await checkGenerated(paths, renderer, worker, mobile, snapshot);
+    await checkGenerated(paths, renderer, worker, panel, mobile, snapshot);
     return { plugins: plugins.length, catalogVersion: spec.catalogVersion };
   }
   await writeFile(paths.rendererPath, renderer);
   await writeFile(paths.workerPath, worker);
+  await writeFile(paths.panelPath, panel);
   await mkdir(dirname(paths.mobilePath), { recursive: true });
   await writeFile(paths.mobilePath, mobile);
   await writeSnapshot(paths.snapshotDir, snapshot);
@@ -844,6 +850,30 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = ${tsL
 `;
 }
 
+function renderPanelModule(plugins: PluginDetail[]): string {
+  const panel = plugins
+    .toSorted((left, right) => Number(right.featured) - Number(left.featured))
+    .slice(0, SITE_PANEL_PLUGIN_COUNT)
+    .map(({ slug, name, tagline }) => ({ slug, name, tagline }));
+  return `/**
+ * Plugins in the header panel of the public site.
+ *
+ * Generated from marketplace/plugin-catalog/ by scripts/build-plugin-catalog.ts.
+ * Do not edit by hand.
+ */
+
+export interface SitePanelPlugin {
+  slug: string;
+  name: string;
+  tagline: string;
+}
+
+export const SITE_PANEL_PLUGINS: readonly SitePanelPlugin[] = ${tsLiteral(panel)};
+
+export const SITE_PLUGIN_COUNT = ${plugins.length};
+`;
+}
+
 function renderSnapshot(spec: PluginCatalogSpec, plugins: PluginDetail[]): Array<{ path: string; content: string }> {
   const files: Array<{ path: string; content: string }> = [];
   const details: Record<string, Omit<PluginDetail, "featured" | "updatedAt"> & { skills: never[] }> = {};
@@ -881,17 +911,20 @@ async function checkGenerated(
   paths: PluginCatalogPaths,
   renderer: string,
   worker: string,
+  panel: string,
   mobile: string,
   snapshot: Array<{ path: string; content: string }>,
 ): Promise<void> {
   const expected = new Map<string, string>();
   expected.set(resolve(paths.rendererPath), renderer);
   expected.set(resolve(paths.workerPath), worker);
+  expected.set(resolve(paths.panelPath), panel);
   expected.set(resolve(paths.mobilePath), mobile);
   for (const file of snapshot) expected.set(resolve(join(paths.snapshotDir, file.path)), file.content);
   const actual = new Map<string, string>();
   actual.set(resolve(paths.rendererPath), await readFile(paths.rendererPath, "utf8"));
   actual.set(resolve(paths.workerPath), await readFile(paths.workerPath, "utf8"));
+  actual.set(resolve(paths.panelPath), await readFile(paths.panelPath, "utf8").catch(() => ""));
   actual.set(resolve(paths.mobilePath), await readFile(paths.mobilePath, "utf8").catch(() => ""));
   for (const file of snapshot) {
     actual.set(resolve(join(paths.snapshotDir, file.path)), await readFile(join(paths.snapshotDir, file.path), "utf8"));

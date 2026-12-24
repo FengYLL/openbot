@@ -469,6 +469,7 @@ function visibleSnapshot(snapshot: AgentRuntimeSnapshot, hidden: ReadonlySet<str
     pendingBrowserTakeovers: visible(snapshot.pendingBrowserTakeovers),
     failedTurns: visible(snapshot.failedTurns),
     ...(snapshot.planSteps ? { planSteps: visible(snapshot.planSteps) } : {}),
+    ...(snapshot.workingAgents ? { workingAgents: visible(snapshot.workingAgents) } : {}),
   };
 }
 

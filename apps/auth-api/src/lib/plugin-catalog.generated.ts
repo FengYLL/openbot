@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "03890a0750c506dbcd10a18c2ac78a89ead61f1defc929b10341ea36e6a16d9f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -46,9 +46,9 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "obsidian",
-      version: "1.1.0",
+      version: "1.1.1",
       featured: false,
-      detailSha256: "3869f8c6df24d2ea40bdc12fe627eedc27c2fc6886b486c30dcb26a48ef1b079",
+      detailSha256: "f45954bc8111dd8c0f26ada5649a03a1f3cfe6e26202b4bb70c9e418a5dc07ec",
     },
     {
       slug: "atlassian",
@@ -142,9 +142,15 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "paper",
-      version: "1.0.1",
+      version: "1.0.2",
       featured: false,
-      detailSha256: "d15a140eec6ab0a0a6e79e354ccaba88d035435112bdb7a044528b2a4c7a1548",
+      detailSha256: "8982507cf6fe3b683ef9c049162836c543f2ad6fef35a2f49e4d983fa04b75d7",
+    },
+    {
+      slug: "paper-cloud",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1e2a727ba457d640bc1641fd310beb7c3d28d2b12559d40cd0553ed16671156e",
     },
     {
       slug: "higgsfield",
@@ -337,6 +343,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.2.1",
       featured: false,
       detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
+    },
+    {
+      slug: "plugent",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e2ef252c126913d8022fbff2584a9a8dc65f1d0d1ebeb8096f349f5c870df9bc",
     },
     {
       slug: "clickup",
@@ -646,9 +658,15 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "customerio",
+      version: "1.0.1",
+      featured: false,
+      detailSha256: "493fb0c0c70db38a67f017e2efd2b66205e28fd404d01224f2c2ecb229207fbb",
+    },
+    {
+      slug: "customerio-eu",
       version: "1.0.0",
       featured: false,
-      detailSha256: "81225b1043b52c653925c06179ed3ef690bdcee93015d070a598747625c6f4b3",
+      detailSha256: "e9f368bcda2ce6e33eb49c6ee8fcc68b7682af4fa83713895b61d28005b89280",
     },
     {
       slug: "dart",
@@ -741,12 +759,6 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "703fb926aec018a3ca52da6d3f60768ffb3d3da457e0bfee71926dce1031c1ec",
     },
     {
-      slug: "excalidraw",
-      version: "1.0.0",
-      featured: false,
-      detailSha256: "889c76436e79a7271e744382d360881f68c9d6bcc3fe6a5c63bff675026eb3b5",
-    },
-    {
       slug: "extend",
       version: "1.0.0",
       featured: false,
@@ -826,9 +838,9 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "godaddy",
-      version: "1.0.0",
+      version: "1.0.1",
       featured: false,
-      detailSha256: "47c2cf0ed0ce9e1c85ce4ba6b8966601cdd4bf8c6e6dbac932f30f83677b5a30",
+      detailSha256: "b979729d599f60ca698e7617a1c5deda0fe63c27ffdcafeffb414c01034bed17",
     },
     {
       slug: "gojiberry",
@@ -889,12 +901,6 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "91e0e08b776ade344b4128d798cc95ffb513deca4768aa1bb6a93876984f4a2f",
-    },
-    {
-      slug: "heyreach",
-      version: "1.0.0",
-      featured: false,
-      detailSha256: "affb224fa6519d44327bc724015d2f449c7a386dcfd73a3a12241123204591da",
     },
     {
       slug: "highlevel",
@@ -1129,6 +1135,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "d2aece992ac04b73ed82f7ad8bf318a30b4ff1829d835987dce81af836f6ec6f",
+    },
+    {
+      slug: "monid",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "be7c9f1d4496d4820bdd4b5cea1472fad4b15266626ff9c509ed1ed0680465a5",
     },
     {
       slug: "moomoo",
@@ -1815,7 +1827,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     category: "productivity",
     creatorName: "Obsidian",
     iconUrl: "https://obsidian.md/apple-touch-icon.png",
-    version: "1.1.0",
+    version: "1.1.1",
     prompts: [
       { id: "prompt-recall", text: "What do my notes say about the decisions on this project?" },
       { id: "prompt-save", text: "Save this decision as a new note in my vault." },
@@ -1843,10 +1855,10 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
                   id: "token",
                   label: "API key",
                   env: "OBSIDIAN_API_KEY",
-                  hint: "In Obsidian, open Settings > Local REST API and copy the API key.",
+                  hint: 'In Obsidian, open Settings > Community plugins > Browse, then install and enable "Local REST API with MCP" by Adam Coddington. Copy the API key from the plugin\'s settings.',
                 },
               ],
-              docsUrl: "https://github.com/coddingtonbear/obsidian-local-rest-api",
+              docsUrl: "https://community.obsidian.md/plugins/obsidian-local-rest-api",
               docsLabel: "Get a key",
             },
           ],
@@ -2434,13 +2446,13 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
   paper: {
     slug: "paper",
     name: "Paper",
-    tagline: "Design canvas built on HTML and CSS",
+    tagline: "Uses Paper Desktop",
     description:
       "Paper lets agents read and write the design file that is open in Paper Desktop: inspect artboards, selections, computed styles, JSX and tokens, and create or change frames, text and styles. Install Paper Desktop, open it once, and open a file before you start. OpenBot starts the Paper CLI that Paper Desktop installs. Paper needs no key. Write tools change the open file, so review each write before you approve it.",
     category: "design",
     creatorName: "Paper",
     iconUrl: "https://paper.design/apple-touch-icon.png",
-    version: "1.0.1",
+    version: "1.0.2",
     prompts: [
       {
         id: "prompt-implement",
@@ -2457,6 +2469,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
           "Reads and writes the open Paper Desktop file, over the local MCP server that the Paper CLI relays. Needs Paper Desktop with a file open.",
         iconUrl: "https://paper.design/apple-touch-icon.png",
         server: { name: "paper", transport: "stdio", command: "~/.paper/bin/paper", args: ["mcp"] },
+      },
+    ],
+    websiteUrl: "https://paper.design",
+    privacyPolicyUrl: "https://paper.design/legal/privacy",
+    termsUrl: "https://paper.design/legal/tos",
+    skills: [],
+  },
+  "paper-cloud": {
+    slug: "paper-cloud",
+    name: "Paper Cloud",
+    tagline: "No Paper Desktop needed",
+    description:
+      "Paper lets agents read and write your Paper design files: inspect artboards, selections, computed styles, JSX and tokens, and create or change frames, text and styles. Sign in with your Paper account. OpenBot connects to the remote Paper MCP server, so you do not need Paper Desktop, also when your agents run on a server. Paper calls this server early access. Write tools change your file, so review each write before you approve it.",
+    category: "design",
+    creatorName: "Paper",
+    iconUrl: "https://paper.design/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-code-to-design", text: "Use the styles in this repository and design a settings page in Paper." },
+      { id: "prompt-tokens", text: "List the design tokens in my Paper file and compare them with our theme." },
+    ],
+    apps: [
+      {
+        id: "app-paper-cloud-mcp",
+        name: "Paper Cloud",
+        description:
+          "Reads and writes your Paper files, over the remote Paper MCP server. Each user signs in to their own Paper account.",
+        iconUrl: "https://paper.design/apple-touch-icon.png",
+        server: {
+          name: "paper-cloud",
+          transport: "http",
+          url: "https://mcp.paper.design",
+          auth: [{ id: "paper-oauth", kind: "link", label: "Sign in" }],
+        },
       },
     ],
     websiteUrl: "https://paper.design",
@@ -3747,6 +3793,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://composio.dev",
     privacyPolicyUrl: "https://composio.dev/privacy-policy",
     termsUrl: "https://composio.dev/terms-of-service",
+    skills: [],
+  },
+  plugent: {
+    slug: "plugent",
+    name: "Plugent",
+    tagline: "Analytics, ads, shops and Polish e-invoices",
+    description:
+      "Plugent connects your agents to Google Analytics, Search Console, Google Ads, WooCommerce, Allegro, Shopify, BaseLinker, KSeF and other business apps through one MCP server. Sign in with your Plugent account and connect each app there. Tools that change data are off until you turn them on in Plugent. Plugent keeps the access keys of the apps that you connect, and the data that your agents request passes through its servers.",
+    category: "automation",
+    creatorName: "Plugent",
+    iconUrl: "https://plugent.eu/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-traffic", text: "Compare our website traffic by channel for this week and last week." },
+      { id: "prompt-orders", text: "List the shop orders that are paid but not shipped." },
+      { id: "prompt-invoices", text: "Summarize last month's purchase invoices from KSeF by seller." },
+    ],
+    apps: [
+      {
+        id: "app-plugent-mcp",
+        name: "Plugent",
+        description: "The business apps that you connect in your Plugent account.",
+        iconUrl: "https://plugent.eu/icon-512.png",
+        server: {
+          name: "plugent",
+          transport: "http",
+          url: "https://app.plugent.eu/mcp",
+          auth: [{ id: "plugent-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://plugent.eu/en",
+    privacyPolicyUrl: "https://plugent.eu/en/privacy",
+    termsUrl: "https://plugent.eu/en/terms",
     skills: [],
   },
   clickup: {
@@ -5538,11 +5618,11 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     name: "Customer.io",
     tagline: "Customer messaging data",
     description:
-      "Customer.io lets agents read people, segments, campaigns, broadcasts and message metrics in the workspaces the user chooses. Each user signs in to their own Customer.io account through the browser, and an admin must turn on MCP for the account first.",
+      "Customer.io lets agents read people, segments, campaigns, broadcasts and message metrics in the workspaces the user chooses. Each user signs in to their own Customer.io account through the browser, and an admin must turn on MCP for the account first. For an account in the EU region, use the Customer.io EU app.",
     category: "automation",
     creatorName: "Customer.io",
     iconUrl: "https://customer.io/favicon-96x96.png",
-    version: "1.0.0",
+    version: "1.0.1",
     prompts: [
       { id: "prompt-campaigns", text: "How did my active Customer.io campaigns perform last month?" },
       { id: "prompt-segment", text: "How many people are in the trial users segment?" },
@@ -5560,6 +5640,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
           transport: "http",
           url: "https://mcp.customer.io/mcp",
           auth: [{ id: "customerio-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://customer.io",
+    privacyPolicyUrl: "https://customer.io/legal/privacy-policy",
+    termsUrl: "https://customer.io/legal/terms-of-service",
+    skills: [],
+  },
+  "customerio-eu": {
+    slug: "customerio-eu",
+    name: "Customer.io EU",
+    tagline: "Customer messaging data",
+    description:
+      "Customer.io EU lets agents read people, segments, campaigns, broadcasts and message metrics in the workspaces the user chooses. Each user signs in to their own Customer.io account in the EU region through the browser, and an admin must turn on MCP for the account first. For an account in the US region, use the Customer.io app.",
+    category: "automation",
+    creatorName: "Customer.io",
+    iconUrl: "https://customer.io/favicon-96x96.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-campaigns", text: "How did my active Customer.io campaigns perform last month?" },
+      { id: "prompt-segment", text: "How many people are in the trial users segment?" },
+      { id: "prompt-person", text: "Show the profile and recent messages of this customer." },
+    ],
+    apps: [
+      {
+        id: "app-customerio-eu-mcp",
+        name: "Customer.io EU",
+        description:
+          "People, segments, campaigns, and message metrics, over Customer.io's EU MCP server with browser sign-in.",
+        iconUrl: "https://customer.io/favicon-96x96.png",
+        server: {
+          name: "customerio-eu",
+          transport: "http",
+          url: "https://mcp-eu.customer.io/mcp",
+          auth: [{ id: "customerio-eu-oauth", kind: "link", label: "Sign in" }],
         },
       },
     ],
@@ -6071,38 +6186,6 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf",
     skills: [],
   },
-  excalidraw: {
-    slug: "excalidraw",
-    name: "Excalidraw",
-    tagline: "Hand-drawn diagrams",
-    description:
-      "Excalidraw lets agents draw hand-drawn style diagrams in the chat and export them to excalidraw.com as a shareable link. It needs no account and no key.",
-    category: "design",
-    creatorName: "Excalidraw",
-    iconUrl: "https://excalidraw.com/apple-touch-icon.png",
-    version: "1.0.0",
-    prompts: [
-      {
-        id: "prompt-architecture",
-        text: "Draw a diagram of a web app with a load balancer, two API servers, and a database.",
-      },
-      { id: "prompt-flow", text: "Sketch the sign-up flow from landing page to first login." },
-      { id: "prompt-export", text: "Export this diagram to Excalidraw and give me the link." },
-    ],
-    apps: [
-      {
-        id: "app-excalidraw-mcp",
-        name: "Excalidraw",
-        description: "Diagram drawing and export, over the Excalidraw MCP server with no sign-in.",
-        iconUrl: "https://excalidraw.com/apple-touch-icon.png",
-        server: { name: "excalidraw", transport: "http", url: "https://mcp.excalidraw.com/mcp" },
-      },
-    ],
-    websiteUrl: "https://excalidraw.com",
-    privacyPolicyUrl: "https://plus.excalidraw.com/privacy-policy",
-    termsUrl: "https://plus.excalidraw.com/terms-of-service",
-    skills: [],
-  },
   extend: {
     slug: "extend",
     name: "Extend",
@@ -6569,12 +6652,12 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     name: "GoDaddy",
     tagline: "Domain name search",
     description:
-      "GoDaddy lets agents check whether domain names are available and suggest names from keywords or a business description. It reads public domain data only and cannot buy domains or change DNS. It needs no account and no key.",
+      "GoDaddy lets agents check whether domain names are available and suggest names from keywords or a business description. It needs no account and no key. This app cannot open your own GoDaddy domains, mailboxes or stores: GoDaddy lets only some apps sign in, and OpenBot is not one of them yet.",
     category: "other",
     creatorName: "GoDaddy",
     iconUrl:
       "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/71/70/4f/71704f77-7c26-d166-ec77-ebcf5235e269/GoDaddy-App-Icon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
-    version: "1.0.0",
+    version: "1.0.1",
     prompts: [
       {
         id: "prompt-availability",
@@ -6590,7 +6673,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       {
         id: "app-godaddy-mcp",
         name: "GoDaddy",
-        description: "Domain availability checks and name suggestions, over the GoDaddy MCP server with no sign-in.",
+        description:
+          "Domain availability checks and name suggestions, with no sign-in. It cannot open your own GoDaddy account.",
         iconUrl:
           "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/71/70/4f/71704f77-7c26-d166-ec77-ebcf5235e269/GoDaddy-App-Icon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
         server: { name: "godaddy", transport: "http", url: "https://mcp.godaddy.com" },
@@ -6979,45 +7063,6 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://hex.tech",
     privacyPolicyUrl: "https://learn.hex.tech/docs/legal/privacy",
     termsUrl: "https://learn.hex.tech/docs/legal/terms-and-conditions",
-    skills: [],
-  },
-  heyreach: {
-    slug: "heyreach",
-    name: "HeyReach",
-    tagline: "LinkedIn outreach campaigns",
-    description:
-      "HeyReach lets agents read LinkedIn outreach campaigns, lead lists, and conversations in the signed-in HeyReach workspace. Each user signs in to their own HeyReach account through the browser.",
-    category: "automation",
-    creatorName: "HeyReach",
-    iconUrl:
-      "https://cdn.prod.website-files.com/6a295ff72cf042cd2bb5d03a/6a2961149bef90a92f912aea_HQ-Favicon-1000x1000.png",
-    version: "1.0.0",
-    prompts: [
-      { id: "prompt-campaign-stats", text: "How are my active campaigns doing on acceptance and reply rates?" },
-      { id: "prompt-replies", text: "List the leads who replied this week and what they said." },
-      {
-        id: "prompt-draft-message",
-        text: "Draft a short LinkedIn follow-up for a lead who accepted but did not reply.",
-      },
-    ],
-    apps: [
-      {
-        id: "app-heyreach-mcp",
-        name: "HeyReach",
-        description: "Campaign, lead list, and conversation access, over HeyReach's MCP server with browser sign-in.",
-        iconUrl:
-          "https://cdn.prod.website-files.com/6a295ff72cf042cd2bb5d03a/6a2961149bef90a92f912aea_HQ-Favicon-1000x1000.png",
-        server: {
-          name: "heyreach",
-          transport: "http",
-          url: "https://mcp.heyreach.io/mcp",
-          auth: [{ id: "heyreach-oauth", kind: "link", label: "Sign in" }],
-        },
-      },
-    ],
-    websiteUrl: "https://www.heyreach.io",
-    privacyPolicyUrl: "https://www.heyreach.io/privacy-policy",
-    termsUrl: "https://www.heyreach.io/terms-of-service",
     skills: [],
   },
   highlevel: {
@@ -8434,6 +8479,43 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://monday.com",
     privacyPolicyUrl: "https://monday.com/l/privacy/privacy-policy/",
     termsUrl: "https://monday.com/l/legal/tos/",
+    skills: [],
+  },
+  monid: {
+    slug: "monid",
+    name: "Monid",
+    tagline: "Paid web, social and company data tools",
+    description:
+      "Monid gives your agents one place to find and run data tools from many providers, such as web search, social media posts and company data. Sign in with your Monid account. Search and price checks are free. Each paid tool that an agent runs uses your Monid balance, so ask the agent for the price first. Your requests go through Monid to the provider of the tool.",
+    category: "research",
+    creatorName: "Monid",
+    iconUrl: "https://monid.ai/apple-icon-180x180.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-price", text: "Use Monid to find a tool that reads X posts and tell me its price. Do not run it." },
+      {
+        id: "prompt-posts",
+        text: "Find recent X posts about AI agents with Monid and summarize them. Tell me the price first.",
+      },
+      { id: "prompt-tools", text: "Which company data tools does Monid have, and what does each one cost?" },
+    ],
+    apps: [
+      {
+        id: "app-monid-mcp",
+        name: "Monid",
+        description: "Search, price checks and paid runs of data tools, over Monid's MCP server with browser sign-in.",
+        iconUrl: "https://monid.ai/apple-icon-180x180.png",
+        server: {
+          name: "monid",
+          transport: "http",
+          url: "https://mcp.monid.ai/v1",
+          auth: [{ id: "monid-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://monid.ai",
+    privacyPolicyUrl: "https://monid.ai/legal/privacy",
+    termsUrl: "https://monid.ai/legal/terms",
     skills: [],
   },
   moomoo: {

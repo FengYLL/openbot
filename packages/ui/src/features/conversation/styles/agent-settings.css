@@ -129,6 +129,11 @@
   white-space: nowrap;
 }
 
+.agent-routine-row small.agent-routine-wrapped-line {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .agent-routine-row strong {
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-md);
@@ -354,6 +359,7 @@
 
 .agent-routine-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -433,6 +439,7 @@
 }
 
 .agent-routine-instruction-field textarea {
+  field-sizing: fixed;
   height: 158px;
   min-height: 158px;
   max-height: 158px;
@@ -532,6 +539,12 @@
   color: var(--openbot-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.agent-routine-skip-note {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .agent-routine-history-error {
@@ -1139,6 +1152,26 @@
   padding: var(--openbot-space-2) var(--openbot-space-3);
 }
 
+.shared-table-row:has(> .shared-table-open) {
+  align-items: center;
+  padding: 0;
+  padding-inline-end: var(--openbot-space-3);
+}
+
+.shared-table-row:has(> .shared-table-open) > .shared-table-confirm {
+  margin: 0 0 var(--openbot-space-2) var(--openbot-space-3);
+}
+
+.shared-table-open.ui-button {
+  min-width: 0;
+  height: auto;
+  justify-content: flex-start;
+  border-radius: var(--openbot-radius-md);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+  text-align: start;
+  white-space: normal;
+}
+
 .shared-table-main {
   min-width: 0;
   display: grid;
@@ -1356,6 +1389,10 @@
 .agent-local-library::-webkit-scrollbar,
 .agent-skill-detail::-webkit-scrollbar {
   display: none;
+}
+
+.agent-local-library:focus {
+  outline: 0;
 }
 
 .agent-memories-modal[data-expanded] {
@@ -1608,4 +1645,31 @@
     background-color: var(--openbot-accent-soft);
     box-shadow: inset 0 0 0 2px var(--openbot-accent);
   }
+}
+
+.agent-routine-model .provider-model-picker {
+  margin-top: var(--openbot-space-2);
+}
+
+.agent-routine-model .provider-model-picker-field .provider-model-trigger-field {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  justify-content: space-between;
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-md);
+  background: transparent;
+  padding-inline: 10px;
+}
+
+.agent-routine-model .provider-model-picker-field .provider-model-trigger-field:hover:not(:disabled) {
+  background: var(--openbot-hover);
+}
+
+.agent-routine-model .provider-model-trigger-field .provider-model-trigger-value {
+  margin-inline-start: 0;
+}
+
+.agent-routine-model .provider-model-field-label {
+  display: none;
 }

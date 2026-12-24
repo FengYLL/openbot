@@ -31,8 +31,7 @@ export const messages = {
   "customProvider.error.modelsLimit": "追加できるモデルは {max} 個までです。",
   "customProvider.error.modelIdRequired": "モデル ID を入力してください。",
   "customProvider.error.modelIdDuplicate": "このプロバイダーにはすでに {id} があります。",
-  "customProvider.error.modelIdInvalid":
-    "このモデル ID は使えません。スペース、引用符、その他の記号を削除してください。",
+  "customProvider.error.modelIdInvalid": "このモデル ID は使えません。引用符やその他の記号を削除してください。",
   "customProvider.error.contextWindowInvalid": "{min} から {max} までの整数のトークン数を入力してください。",
   "customProvider.error.maxOutputInvalid": "{min} から {max} までの整数のトークン数を入力してください。",
   "customProvider.error.maxOutputNeedsWindow": "最大出力にはコンテキストウィンドウが必要です。",
@@ -259,9 +258,25 @@ export const messages = {
   "customProvider.list.label": "カスタムエンドポイント",
   "customProvider.list.apiKeySaved": "API キー保存済み",
   "customProvider.list.runsOn": "{name} で実行",
+  "customProvider.list.tooManyModels":
+    "1 つのエンドポイントに登録できるモデルは {max} 個までです。このエンドポイントを編集して、不要なモデルを削除してください。",
   "customProvider.list.editLabel": "{name} を編集",
   "customProvider.list.deleteLabel": "{name} を削除",
   "customProvider.list.confirmTitle": "{name} を削除しますか？",
   "customProvider.list.confirmDescription":
     "API キーは破棄され、モデルは選択肢から消えます。それを使っているエージェントはデフォルトのモデルに戻ります。",
+  "customProvider.unreadable.unnamed": "名前のないエンドポイント",
+  "customProvider.unreadable.summary": "読み取れません: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot はこの保存済みエンドポイントを読み取れないため、エージェントはそのモデルを使用できません。削除してから、もう一度追加してください。",
+  "customProvider.unreadable.confirmDescription":
+    "保存されたアドレス、モデル、API キーが削除されます。この操作は取り消せません。",
+  "customProvider.unreadableList.title": "保存済みエンドポイントを読み取れません",
+  "customProvider.unreadableList.description":
+    "OpenBot は保存済みエンドポイントのファイルを読み取れないため、エージェントはそのモデルを使用できません。新しいリストを開始してから、エンドポイントをもう一度追加してください。古いファイルは OpenBot が保管します。",
+  "customProvider.unreadableList.start": "新しいリストを開始",
+  "customProvider.unreadableList.confirmTitle": "新しいリストを開始しますか？",
+  "customProvider.unreadableList.confirmDescription":
+    "新しいリストは空のため、エンドポイントと API キーをもう一度追加する必要があります。古いファイルは OpenBot が保管します。",
+  "customProvider.unreadableList.failed": "新しいリストを開始できませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -45,6 +45,7 @@ export const messages = {
   "agentSettings.folders.inFolder": "{folder} liegt im bereits hinzugefügten Ordner {parent}",
   "agentSettings.folders.protected":
     "Du kannst {folder} nicht hinzufügen: Der Ordner enthält OpenBot-Daten oder Dateien anderer Agenten",
+  "agentSettings.folders.wholeDrive": "{folder} ist ein ganzes Laufwerk. Füge einen Ordner darin hinzu",
   "agentSettings.folders.missing": "{folder} ist kein Ordner auf diesem Computer",
   "agentSettings.folders.limit": {
     one: "Du kannst höchstens {count} Ordner hinzufügen",
@@ -86,8 +87,13 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Wenn {model} sein Nutzungslimit erreicht, bevor {name} zu schreiben beginnt, fragt {name} dich, welches Modell verwendet werden soll.",
   "agentSettings.backupModels.introAutomatic":
-    "Wenn {model} sein Nutzungs- oder Ausgabenlimit erreicht, wechselt {name} zum ersten verfügbaren Modell in der Reihenfolge. {name} wechselt auch, wenn {model} mit einem Anbieterfehler scheitert, bevor {name} zu schreiben beginnt.",
+    "Wenn {model} sein Nutzungs- oder Ausgabenlimit erreicht, wechselt {name} zum ersten verfügbaren Modell in der Reihenfolge. {name} kann auch wechseln, wenn {model} mit einem Anbieterfehler scheitert.",
+  "agentSettings.backupModels.introLowUsage":
+    "Wenn von einem Nutzungslimit von {model} noch höchstens {percent} übrig sind, beginnt {name} die nächste Nachricht mit dem ersten verfügbaren Modell in der Reihenfolge. Nach dem Zurücksetzen wechselt {name} zurück zu {model}. {name} kann auch wechseln, wenn {model} mit einem Anbieterfehler scheitert.",
   "agentSettings.backupModels.ask": "Vor dem Wechsel fragen",
+  "agentSettings.backupModels.switchAt": "Wechseln bei",
+  "agentSettings.backupModels.switchAtLimit": "Am Limit",
+  "agentSettings.backupModels.switchAtPercent": "{percent} übrig",
   "agentSettings.backupModels.order": "Reihenfolge",
   "agentSettings.backupModels.listLabel": "Ersatzmodelle in Reihenfolge",
   "agentSettings.backupModels.position": "Ersatzmodell {position}",
@@ -191,11 +197,11 @@ export const messages = {
     "Diese Wahl gilt nur für dich, auf allen deinen Geräten. Ist der Server stummgeschaltet oder auf „Nichts“ gesetzt, bleibt auch dieser Agent still.",
   "agentSettings.newChat.title": "Neuer Chat",
   "agentSettings.newChat.description":
-    "Der Agent beginnt neu und kann diesen Chat bei Bedarf noch durchsuchen. Seine Einrichtung bleibt erhalten.",
+    "Der Agent beginnt im Hauptchat neu und kann die alten Nachrichten bei Bedarf noch durchsuchen. Nebenthreads und seine Einrichtung bleiben erhalten.",
   "agentSettings.newChat.button": "Starten",
   "agentSettings.newChat.confirmTitle": "Neuen Chat mit {name} starten?",
   "agentSettings.newChat.confirmDescription":
-    "Der Agent beginnt neu und kann diesen Chat bei Bedarf noch durchsuchen. Die Nachrichten bleiben über einer Trennlinie sichtbar. Anweisungen, Modell, Werkzeuge, Erinnerungen, Arbeitsbereich und Browser bleiben unverändert.",
+    "Der Agent beginnt im Hauptchat neu und kann die alten Nachrichten bei Bedarf noch durchsuchen. Die Nachrichten bleiben über einer Trennlinie sichtbar. Nebenthreads, Anweisungen, Modell, Werkzeuge, Erinnerungen, Arbeitsbereich und Browser bleiben unverändert.",
   "agentSettings.newChat.confirm": "Neuen Chat starten",
   "agentSettings.newChat.failed": "Ein neuer Chat konnte nicht gestartet werden.",
   "agentSettings.newChat.busy":
@@ -250,7 +256,10 @@ export const messages = {
   "agentSettings.checkIn.failed": "Check-in konnte nicht geändert werden. Versuche es erneut.",
   "agentSettings.runtime.workspaceNote":
     "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen und Netzwerkzugriff bleiben verfügbar.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Ein Befehl, der außerhalb schreiben muss, fragt dich zuerst.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen bleibt verfügbar, aber Befehle können sich nicht direkt mit anderen Computern verbinden, zum Beispiel per ssh oder mit einer Datenbank. Wähle für diese Verbindungen „Voller Zugriff“.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Ein Befehl, der außerhalb schreiben muss oder auf einem Mac die GPU braucht, fragt dich zuerst. Wenn du zustimmst, läuft nur dieser Befehl außerhalb der Sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Eine Dateibearbeitung außerhalb fragt dich zuerst. Ein Befehl kann nicht außerhalb schreiben.",
   "agentSettings.runtime.workspaceUnlimited":
@@ -262,7 +271,7 @@ export const messages = {
     "Skripten auf dem Host erlauben, Nachrichten zu senden, Routinen auszuführen, Fragen zu beantworten und Anfragen zu genehmigen oder abzulehnen",
   "agentSettings.agentNewChat.title": "Agent startet neue Chats",
   "agentSettings.agentNewChat.description":
-    "Der Agent darf einen neuen Chat starten, wenn sein Chat lang wird. Er speichert vorher Notizen.",
+    "Der Agent darf einen neuen Chat starten, wenn sein Chat lang wird. Er speichert vorher Notizen. Andere Agenten können auch einen für ihn starten.",
   "agentSettings.quickAcknowledgement.title": "Plan vor langen Aufgaben zeigen",
   "agentSettings.quickAcknowledgement.description": "Vor einer langen Aufgabe zeigt der Agent seinen Plan.",
   "agentSettings.emailSendWithoutAsking.title": "E-Mails ohne Nachfrage senden",

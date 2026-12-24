@@ -31,6 +31,8 @@ interface Report {
   screenCapture?: { asked: boolean; namesChannel: boolean; reason: string };
   history?: { reply: string; tasksStarted: number };
   result?: { answers: string[]; folded: string[] };
+  resultFile?: { answers: string[]; resultFiles: string[]; folded: string[]; foldedFiles: number };
+  deletedResult?: { nextAnswers: string[]; shownFiles: string[] };
   passed: boolean;
 }
 
@@ -244,6 +246,65 @@ try {
   assert.ok(
     report.result.folded.some((text) => /^yes\.?$/i.test(text.trim())),
     "The text after the result is not in the steps.",
+  );
+
+  const fileResult = await ask(
+    channel.id,
+    a.id,
+    "Write the word PUFFIN into a new file named puffin-notes.txt in your workspace folder. Then call the channel_result tool once with the text PUFFIN. After the tool returns, you must still write one more message: only the absolute path of that file.",
+    "the result turn with a file ends",
+  );
+  const withFile = await waitFor(
+    page,
+    "the file shows in the channel",
+    () => client.read(channel.id),
+    (current) =>
+      repliesAfter(current, a.id, fileResult.sequence).some((message) => message.message.attachments?.length),
+  );
+  const fileReplies = repliesAfter(withFile, a.id, fileResult.sequence);
+  const fileAnswers = fileReplies.filter(
+    (message) =>
+      message.message.author === "assistant" &&
+      !message.message.uiBlock &&
+      (!message.message.itemType || message.message.itemType === "agentMessage"),
+  );
+  const fileFolded = fileReplies.filter((message) => message.message.itemType === "commentary");
+  report.resultFile = {
+    answers: fileAnswers.map((message) => message.message.text),
+    resultFiles: fileAnswers.flatMap((message) => (message.message.attachments ?? []).map((file) => file.name)),
+    folded: fileFolded.map((message) => message.message.text),
+    foldedFiles: fileFolded.reduce((count, message) => count + (message.message.attachments?.length ?? 0), 0),
+  };
+  assert.deepEqual(
+    report.resultFile.answers,
+    ["PUFFIN"],
+    "The turn with a file shows more than its result as a reply.",
+  );
+  assert.deepEqual(report.resultFile.resultFiles, ["puffin-notes.txt"], "The file is not on the result reply.");
+  assert.ok(
+    report.resultFile.folded.some((text) => text.includes("puffin-notes.txt")),
+    "The text with the file path is not in the steps.",
+  );
+  assert.equal(report.resultFile.foldedFiles, 0, "The folded text keeps its own copy of the file.");
+
+  const deletedReply = fileAnswers[0];
+  assert.ok(deletedReply);
+  await page.evaluate((input) => window.openbot.agent.deleteChannelMessage(input), {
+    channelId: channel.id,
+    messageId: deletedReply.id,
+  });
+  await ask(channel.id, a.id, "Reply with OK only. Do not use tools.", "the turn after the delete ends");
+  const afterDelete = repliesAfter(await client.read(channel.id), a.id, fileResult.sequence).filter(
+    (message) => message.message.author === "assistant" && message.message.itemType !== "commentary",
+  );
+  report.deletedResult = {
+    nextAnswers: afterDelete.map((message) => message.message.text),
+    shownFiles: afterDelete.flatMap((message) => (message.message.attachments ?? []).map((file) => file.name)),
+  };
+  assert.deepEqual(report.deletedResult.shownFiles, [], "The file of the deleted result came back.");
+  assert.ok(
+    report.deletedResult.nextAnswers.every((text) => !text.includes("puffin-notes.txt")),
+    "The text after the deleted result came back as a reply.",
   );
 
   report.passed = true;

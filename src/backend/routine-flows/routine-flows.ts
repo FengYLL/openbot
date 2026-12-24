@@ -17,7 +17,7 @@ import type {
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { nextValidRoutineOccurrence, routineOnceInstant } from "@openbot/team-client/routine-schedule";
-import { Context, Effect, Exit, Layer, ManagedRuntime, Schema, Scope, Semaphore } from "effect";
+import { Context, Duration, Effect, Exit, Layer, ManagedRuntime, Schema, Scope, Semaphore } from "effect";
 import { quietRoutineRun } from "../agent/routine-quiet-runs";
 import { coalescedPasses } from "../coalesced-passes";
 import { routineFlowDepths } from "./routine-flow-graph";
@@ -28,6 +28,8 @@ const logger = createOpenBotLogger("routine-flows");
 const SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const FULL_SWEEP_INTERVAL_MS = 30 * 60 * 1000;
 const SWEEP_OVERLAP_MS = 10 * 60 * 1000;
+const SWEEP_SLICE_MS = 12 * 60 * 60 * 1000;
+const SWEEP_SLICE_PAUSE = Duration.millis(5);
 const UPCOMING_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const UPCOMING_LIMIT = 400;
 const RECENT_RUNS = 10;
@@ -284,7 +286,8 @@ class RoutineFlows extends Context.Service<RoutineFlows, RoutineFlowsShape>()("o
               ({ step }) => step?.status === "succeeded" && !(step.output === null && quietRoutineRun(run)),
             );
             if (answered.length === 0) {
-              const skipped = store.addStep({ runId: run.id, agentId, input: "", status: "skipped" });
+              const error = skipReason(sources.flatMap(({ step }) => step ?? []));
+              const skipped = store.addStep({ runId: run.id, agentId, input: "", status: "skipped", error });
               if (skipped) {
                 steps.set(agentId, skipped);
                 changed.add(agentId);
@@ -316,11 +319,19 @@ class RoutineFlows extends Context.Service<RoutineFlows, RoutineFlowsShape>()("o
           const since = new Date(window.since).toISOString();
           const changed = new Set<string>();
           const runIds = new Set<string>();
-          for (const run of store.endedRunsWithoutOwnerStep(since)) {
-            if (recordOwnerStep(run)) {
-              changed.add(run.agentId);
-              runIds.add(run.id);
+          for (let from = window.since; from < at; from += SWEEP_SLICE_MS) {
+            const before = from + SWEEP_SLICE_MS;
+            const ended = store.endedRunsWithoutOwnerStep(
+              new Date(from).toISOString(),
+              before < at ? new Date(before).toISOString() : null,
+            );
+            for (const run of ended) {
+              if (recordOwnerStep(run)) {
+                changed.add(run.agentId);
+                runIds.add(run.id);
+              }
             }
+            if (before < at) yield* Effect.sleep(SWEEP_SLICE_PAUSE);
           }
           for (const step of store.runningSteps()) {
             if (!step.deliveryId) {
@@ -380,7 +391,13 @@ class RoutineFlows extends Context.Service<RoutineFlows, RoutineFlowsShape>()("o
               const started = new Set(steps.map((step) => step.agentId));
               for (const agentId of routineFlowDepths(run.agentId, links).keys())
                 if (agentId !== run.agentId && !started.has(agentId))
-                  store.addStep({ runId: run.id, agentId, input: "", status: "skipped" });
+                  store.addStep({
+                    runId: run.id,
+                    agentId,
+                    input: "",
+                    status: "skipped",
+                    error: sourceText("error.backend.routineFlowEarlierAgentEnded"),
+                  });
               return open;
             }),
           );
@@ -440,6 +457,13 @@ function sweepWindow(swept: SweepMark | null, at: number): { since: number; full
   if (swept === null || at < swept.at || at - swept.fullAt >= FULL_SWEEP_INTERVAL_MS)
     return { since: at - SWEEP_WINDOW_MS, fullAt: at };
   return { since: swept.at - SWEEP_OVERLAP_MS, fullAt: swept.fullAt };
+}
+
+function skipReason(sources: readonly RoutineFlowStep[]): string {
+  return sources.some((step) => step.status === "succeeded") &&
+    !sources.some((step) => step.status === "failed" || step.status === "cancelled")
+    ? sourceText("error.backend.routineFlowNoReport")
+    : sourceText("error.backend.routineFlowEarlierAgentEnded");
 }
 
 function handoffText(

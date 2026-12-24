@@ -15,7 +15,7 @@ export const messages = {
   "error.site.astroDistNotDirectory": "dist/ ของ Astro ต้องเป็นไดเรกทอรีจริง",
   "error.site.astroDistOutside": "dist/ ของ Astro ต้องอยู่ในไดเรกทอรีของโปรเจกต์",
   "error.site.directoryOutsideRoot": "ไดเรกทอรีของไซต์ต้องอยู่ในรูทของแหล่งที่มา",
-  "error.site.siteTooLarge": "ไซต์มีขนาดเกินขีดจำกัด 2 MB",
+  "error.site.siteTooLarge": "ไซต์มีขนาดเกินขีดจำกัด 10 MB",
   "error.site.missingIndex": "รูทของไซต์ต้องมี index.html",
   "error.site.symlink": "ไม่อนุญาตให้ใช้ลิงก์สัญลักษณ์: {name}",
   "error.site.unsupportedEntry": "รายการในไซต์ที่ไม่รองรับ: {name}",
@@ -25,7 +25,14 @@ export const messages = {
   "error.site.secretFile": "ไม่อนุญาตให้ใช้ข้อมูลรับรอง คีย์ส่วนตัว และซอร์สฝั่งเซิร์ฟเวอร์: {path}",
   "error.site.fileType": "ไม่อนุญาตให้ใช้ไฟล์ประเภทนี้: {path}",
   "error.site.fileOutsideRoot": "ไฟล์ของไซต์ต้องอยู่ในรูทของแหล่งที่มา: {path}",
-  "error.site.fileTooLarge": "ไฟล์มีขนาดเกินขีดจำกัด 1 MB: {path}",
+  "error.site.fileTooLarge": "ไฟล์มีขนาดเกินขีดจำกัด 10 MB: {path}",
+  "error.site.uploadReleased": "OpenBot คืนโควตาเว็บไซต์แล้ว การเผยแพร่ครั้งถัดไปจะเริ่มอัปโหลดใหม่ {reason}",
+  "error.site.uploadUnconfirmed":
+    "ตรวจสอบรายการเว็บไซต์ หากไม่พบเว็บไซต์ ให้ลองเผยแพร่ต่อจากที่เดิมโดยไม่ต้องเริ่ม OpenBot ใหม่ การอัปโหลดที่ยังไม่เสร็จอาจใช้โควตาหนึ่งเว็บไซต์นานถึง {minutes} นาที การเผยแพร่อื่นอาจใช้โควตานี้ได้เร็วกว่านั้น {reason}",
+  "error.site.hiddenUploadLimit":
+    "การอัปโหลดที่ยังไม่เสร็จใช้โควตาหนึ่งเว็บไซต์นานถึง {minutes} นาที และไม่แสดงในรายการเว็บไซต์ หากต้องการทำให้เสร็จ ให้เผยแพร่ไฟล์เดิมอีกครั้ง {reason}",
+  "error.site.notListedHere":
+    "เซิร์ฟเวอร์นี้ไม่พบไซต์นี้ ไซต์อาจเป็นของเซิร์ฟเวอร์อื่นหรือบัญชี OpenBot อื่น หรือหมดอายุหรือถูกลบแล้ว ขอให้เอเจนต์บนเซิร์ฟเวอร์ที่เผยแพร่ไซต์นี้ดำเนินการ หรือเผยแพร่ไซต์ใหม่ด้วยที่อยู่ใหม่",
   "error.site.serverLimit": {
     other:
       "เซิร์ฟเวอร์นี้มีไซต์ที่ใช้งานอยู่ครบขีดจำกัด {count} ไซต์แล้ว หากต้องการเผยแพร่ไซต์อื่น ให้ลบไซต์หนึ่ง หรือใช้เซิร์ฟเวอร์คลาวด์ที่มีแพ็กเกจที่รองรับไซต์มากกว่า",

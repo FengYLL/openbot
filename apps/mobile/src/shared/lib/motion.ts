@@ -1,4 +1,5 @@
 import { useReducedMotion as useSystemReducedMotion } from "react-native-reanimated";
+import { useLowPowerReduces } from "../../features/low-power/model/low-power-mode";
 import { type MotionPreference, useMotionPreferences } from "../../features/settings/model/motion";
 
 export function useReducedMotion(): boolean {
@@ -20,4 +21,16 @@ export function useMotionPreference(name: Exclude<MotionPreference, "allAnimatio
   const reduced = useReducedMotion();
   const enabled = useMotionPreferences((state) => state[name]);
   return enabled && !reduced;
+}
+
+export function useLoopingMotion(): boolean {
+  const reduced = useReducedMotion();
+  const lowPower = useLowPowerReduces("motion");
+  return !reduced && !lowPower;
+}
+
+export function useLoopingMotionPreference(name: Exclude<MotionPreference, "allAnimations">): boolean {
+  const enabled = useMotionPreference(name);
+  const loops = useLoopingMotion();
+  return enabled && loops;
 }

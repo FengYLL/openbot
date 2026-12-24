@@ -6,13 +6,14 @@ import { Pressable, View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { openChatFromPane, useChatListPane } from "@/features/agents/components/chat-list-pane-context";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
-import { showsAsImage } from "@/features/chat/components/attachment-preview";
+import { showsAsImage } from "@/features/chat/model/attachment-groups";
 import {
   type MobileSearchResult,
   type MobileSearchSettingId,
   mobileSearchMatchParts,
   mobileSearchSnippet,
 } from "@/features/search/model/mobile-search";
+import { usePushFromAgentList } from "@/features/servers/model/drawer-navigation";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
@@ -26,6 +27,7 @@ import {
   File as FileIcon,
   FileImage,
   FileText,
+  Hand,
   Info,
   Languages,
   LifeBuoy,
@@ -42,6 +44,7 @@ import {
   UsersRound,
   Vibrate,
   Workflow as WorkflowIcon,
+  Zap,
 } from "@/shared/ui/icons";
 
 const AVATAR_SIZE = 44;
@@ -138,6 +141,8 @@ const SETTING_ICON = {
   sessions: MonitorSmartphone,
   appearance: Palette,
   animations: Sparkles,
+  lowPower: Zap,
+  gestures: Hand,
   language: Languages,
   haptics: Vibrate,
   notifications: Bell,
@@ -154,7 +159,7 @@ const SETTING_ICON = {
   serverUsage: ChartArea,
 } as const satisfies Record<MobileSearchSettingId, OpenBotIcon>;
 
-function openSetting(id: MobileSearchSettingId, serverId: string) {
+function openSetting(id: MobileSearchSettingId, serverId: string, pushFromAgentList: typeof router.push) {
   switch (id) {
     case "profile":
       return router.push("/settings/profile");
@@ -164,6 +169,10 @@ function openSetting(id: MobileSearchSettingId, serverId: string) {
       return router.push("/settings/appearance");
     case "animations":
       return router.push("/settings/animations");
+    case "lowPower":
+      return router.push("/settings/low-power");
+    case "gestures":
+      return router.push("/settings/gestures");
     case "language":
       return router.push("/settings/language");
     case "haptics":
@@ -188,9 +197,9 @@ function openSetting(id: MobileSearchSettingId, serverId: string) {
     case "serverMembers":
       return router.push({ pathname: "/server-settings/members", params: { serverId } });
     case "serverRoutines":
-      return router.push({ pathname: "/server-routines", params: { serverId } });
+      return pushFromAgentList({ pathname: "/server-routines", params: { serverId } });
     case "serverUsage":
-      return router.push({ pathname: "/server-usage", params: { serverId } });
+      return pushFromAgentList({ pathname: "/server-usage", params: { serverId } });
   }
 }
 
@@ -213,6 +222,7 @@ export function MobileSearchResultRow({
   onLeave: () => void;
 }) {
   const { t, format } = useText();
+  const pushFromAgentList = usePushFromAgentList();
   const pane = useChatListPane();
   const openChat = (agentId: string, messageId?: string) => {
     onLeave();
@@ -311,7 +321,7 @@ export function MobileSearchResultRow({
           query={query}
           onPress={() => {
             onLeave();
-            openSetting(setting.id, serverId);
+            openSetting(setting.id, serverId, pushFromAgentList);
           }}
         />
       );

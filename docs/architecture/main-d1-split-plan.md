@@ -42,7 +42,7 @@ Residual per table set, at today's users, after all switches and cuts (q/min):
 | Billing tables that stay on the main D1 | 73 | 68 | `billing_subscriptions`, `billing_customers`, `licenses`, `referral_*` |
 | Remote auth events | 1,050 | 53 | `remote_auth_events` |
 | Watch and mobile sessions | 335 | 50 | `watch_sessions`, `mobile_auth_sessions` |
-| Analytics counters | 15 | 15 | `account_active_days`, `feedback_daily_counts` |
+| Analytics counters | 15 | 15 | `account_active_days`, `account_activity_sent_days`, `feedback_daily_counts` |
 | Credit tables (A2, billing D1) | 594 | 0 | 13 tables in `BILLING_D1_TABLES` |
 
 The core set is about 880 q/min. That is 77% of the 1,150 q/min budget. A table split cannot move
@@ -109,14 +109,15 @@ What breaks:
   `contact-message.ts:56` (rate limit), `auth-data-retention.ts:59, 227` (expiry delete).
 - Routes: email sign-in start and verify, company sign-in, extension sign-in, contact form.
 - Moves: 113 q/min (G45 46, tail 67). At 10x the new database gets about 1,100 q/min.
-- Lifetimes: a challenge lives 10 minutes (`CHALLENGE_TTL_MS`, `auth-service.ts:52`). Each rate
+- Lifetimes: a challenge is valid for 60 minutes (`CHALLENGE_TTL_MS` in `auth-service.ts`; 10 minutes
+  before #18129). Each rate
   limit window is 15 minutes (`RATE_WINDOW_MS` in `auth-service.ts`, `company-sign-in.ts`,
   `extension-sign-in.ts`, `contact-message.ts`). No foreign key.
 
 What breaks: the SCIM deactivation batch. `company-sign-in.ts:666-671` consumes the
 `email_login_challenges` rows of the user in the same batch as the `auth_sessions` revoke, with
 `WHERE email = (SELECT email FROM users WHERE id = ?)`. In `write`, that statement changes only the
-main rows, so a user that SCIM turns off keeps a live code on `SIGNIN_DB` for up to 10 minutes. Fix:
+main rows, so a user that SCIM turns off keeps a live code on `SIGNIN_DB` for up to 60 minutes. Fix:
 read the email from the main D1 first, then consume the codes of that email on `SIGNIN_DB` and on the
 main D1 in every mode that has `SIGNIN_DB` rows. The verify path reads the challenge, then runs a
 conditional `UPDATE ... SET consumed_at`, then creates the session in a separate batch
@@ -274,7 +275,7 @@ and keep `shadow` to `write` short: 7 clean days of compare counts, as billing.
 
 ## 6. Cutover: `openbot-signin` (`SIGNIN_D1_MODE`)
 
-The rows live 15 minutes or less. So the cutover drains instead of copying: no backfill, no
+A code is valid for 60 minutes and a rate window for 15. So the cutover drains instead of copying: no backfill, no
 outbox, no fence.
 
 ### Modes

@@ -28,9 +28,27 @@ const agentIds = z
   .max(INPUT_LIMITS.hostAgents)
   .refine((ids) => new Set(ids).size === ids.length, "Pass each agent id once.");
 
+function fitsStoredLength(limit: number) {
+  return (value: string, context: z.RefinementCtx) => {
+    if (value.length > limit && Array.from(value).length <= limit)
+      context.addIssue({ code: "too_big", origin: "string", maximum: limit, inclusive: true, input: value });
+  };
+}
+
 const channelFields = {
-  name: z.string().trim().min(1).max(INPUT_LIMITS.agentName).describe("The channel name the sidebar shows."),
-  title: z.string().trim().max(INPUT_LIMITS.agentTitle).describe("A short line under the name."),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(INPUT_LIMITS.agentName)
+    .superRefine(fitsStoredLength(INPUT_LIMITS.agentName))
+    .describe("The channel name the sidebar shows."),
+  title: z
+    .string()
+    .trim()
+    .max(INPUT_LIMITS.agentTitle)
+    .superRefine(fitsStoredLength(INPUT_LIMITS.agentTitle))
+    .describe("A short line under the name."),
   instructions: z
     .string()
     .trim()
@@ -278,5 +296,28 @@ export const handleChannelAgentTool = Effect.fn("ChannelAgentTool.handle")(funct
   return openBotToolResult({ status: "updated", channel: channelResult(channel, agents) });
 });
 
-export const CHANNEL_AGENT_TOOL_NEEDS_LOCAL_PERSON =
-  "In a channel task, create_channel and update_channel work only when this computer's user made the request that started the task. This task started from a routine run, an agent, a member reply or a team member. Ask the user to request it in your own chat.";
+const CHAT_REFUSALS = {
+  member:
+    "A server member who is not an owner or admin sent this request. Only an owner or admin can ask an agent to create or change a channel. Do not retry: tell the user to ask an owner or admin of the server to send the request in your main chat.",
+  agent_thread:
+    "You started this thread, so a message in it cannot create or change a channel. Do not retry here: tell the user to send the request in your main chat.",
+  outside_chat:
+    "A message in a chat app cannot create or change a channel. Do not retry here: tell the user to send the request in your own OpenBot chat.",
+  not_person:
+    "Only a person's message, in your OpenBot chat or a thread they opened, can create or change a channel. This turn did not start from a person's message alone. Do not retry in this turn: tell the user to send the request there as a new message.",
+} as const;
+
+const TASK_REFUSALS = {
+  member:
+    "A server member who is not an owner or admin wrote a part of the request of this channel task. Only an owner or admin can ask an agent to create or change a channel. Do not retry: tell the user to ask an owner or admin of the server to send the request in your main chat.",
+  not_person:
+    "In a channel task, create_channel and update_channel work only when a person made the request that started the task. This task started from a routine run, an agent or a member reply. Do not retry: tell the user to send the request in your own chat.",
+} as const;
+
+export function channelChatRefusal(requester: keyof typeof CHAT_REFUSALS): string {
+  return CHAT_REFUSALS[requester];
+}
+
+export function channelTaskRefusal(requester: keyof typeof TASK_REFUSALS): string {
+  return TASK_REFUSALS[requester];
+}

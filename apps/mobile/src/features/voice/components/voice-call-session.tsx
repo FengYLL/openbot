@@ -11,6 +11,7 @@ import {
   type LiveConversation,
   useLiveConversation,
 } from "@/features/chat/components/use-live-conversation";
+import { takesDictationLanguage, useActiveRecognition } from "@/features/chat/components/use-voice-dictation";
 import { useOutbox } from "@/features/chat/context/outbox-context";
 import { type OutboxMessage, type OutboxTarget, outboxTargetKey } from "@/features/chat/model/outbox";
 import {
@@ -23,6 +24,7 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { replyVoiceReady } from "../model/reply-voice";
 import { showReplyVoiceMissing } from "../model/reply-voice-missing";
+import { spokenLanguages } from "../model/spoken-languages";
 import {
   beginVoiceCall,
   closeVoiceCall,
@@ -50,6 +52,7 @@ interface CallSource {
   provider: AgentProviderRef | undefined;
   send: (text: string) => OutboxMessage | null;
   display: VoiceCallDisplay;
+  agentName: string;
 }
 
 export function VoiceCallSession({ request }: { request: VoiceCallRequest }) {
@@ -132,6 +135,7 @@ function AgentVoiceCall({ request }: { request: VoiceCallRequest }) {
         provider: agent?.provider,
         send,
         display,
+        agentName: name,
       }}
     />
   );
@@ -181,6 +185,7 @@ function ChannelVoiceCall({ request }: { request: VoiceCallRequest }) {
         provider: undefined,
         send,
         display,
+        agentName: agent?.name ?? "",
       }}
     />
   );
@@ -225,6 +230,8 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
   const foreground = useCallForeground();
   const shown = useShownHere(request.key);
   const voice = useVoiceSettings((state) => state.gptLiveVoice);
+  const model = useVoiceSettings((state) => state.gptLiveModel);
+  const recognition = useActiveRecognition();
   const { serverId, id: agentId } = request.target;
   const live = useGptLiveConversation({
     active: true,
@@ -234,13 +241,21 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
     foreground,
     endsOnBack: shown,
     agentId,
+    agentName: source.agentName,
     voice,
+    model,
     serverId,
-    startSession: (input) => workspace().startLiveVoice(input, serverId),
+    startSession: (input) =>
+      workspace().startLiveVoice(
+        { ...input, languages: spokenLanguages(takesDictationLanguage(recognition)) },
+        serverId,
+      ),
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, serverId),
     onPhoneVoice: () => {
       markGptLiveMissing(serverId);
-      if (replyVoiceReady()) beginVoiceCall(request.target, "phone");
+      const current = useVoiceCall.getState().request;
+      if (request.owner && (!request.owner.canResume() || (current && current.id !== request.id))) return;
+      if (replyVoiceReady()) beginVoiceCall(request.target, "phone", request.owner);
       else showReplyVoiceMissing();
     },
   });
@@ -269,6 +284,7 @@ function PhoneVoiceCall({ request, online, source }: RunnerProps) {
     background: voiceCallRunsInBackground || car,
     endsOnBack: shown,
     conversation: source.conversation,
+    agentName: source.agentName,
     provider: source.provider,
     channel: source.channel,
     deliveries: source.deliveries,

@@ -8,7 +8,7 @@ import {
   type ServerUpdateStage,
   type ServerUpdateView,
 } from "@openbot/ui/features/servers/ServerUpdateDialog";
-import { restartReasonKey } from "@openbot/ui/features/updates/restart-reasons";
+import { restartReasonKeys } from "@openbot/ui/features/updates/restart-reasons";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createRoot, createSignal, createStore, onSettled, untrack } from "solid-js";
 import type { HostRestartView } from "../updates/host-restart-toast";
@@ -450,7 +450,7 @@ function noticeLine(id: string): string {
     case "waiting":
       return flow.status.restart?.waitingFor.length
         ? t("server.update.dialog.restartWaiting", {
-            reasons: format.list(flow.status.restart.waitingFor.map((reason) => t(restartReasonKey(reason)))),
+            reasons: format.list(restartReasonKeys(flow.status.restart.waitingFor).map((key) => t(key))),
           })
         : t("server.update.dialog.restartSoon");
     case "restarting":

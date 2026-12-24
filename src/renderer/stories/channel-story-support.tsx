@@ -1,3 +1,4 @@
+import { CHANNEL_ASSIGNMENT_LIMIT } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Button } from "@openbot/ui";
 import type { AgentMessage, ComposerAgent } from "@openbot/ui/data";
@@ -89,7 +90,7 @@ export interface ChannelStoryProps {
   messages?: AgentMessage[];
   workers?: ChannelWorker[];
   awaiting?: AwaitingReplyItem[];
-  stopped?: { id: string; ownerAgentId: string; instruction: string; error: string; runAgentIds?: string[] }[];
+  stopped?: { id: string; ownerAgentId: string; instruction: string; error: string; assignmentCount?: number }[];
   archived?: boolean;
   scheduled?: boolean;
   activeTurnId?: string | null;
@@ -122,6 +123,7 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
     workingTurns: () => [],
     interactionAgentName: () => undefined,
     awaitingReplies: () => props.awaiting ?? [],
+    stopAwaitingReply: fn(),
     replyView: () => ({ messages: [], tasks: [] }),
     voiceAgent: () => CHANNEL_STORY_CHIEF,
     HeaderTitle: () => (
@@ -149,6 +151,11 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
     AboveComposer: () => {
       const [resolved, setResolved] = createSignal<string[]>([]);
       const [paused, setPaused] = createSignal(false);
+      const [limit, setLimit] = createSignal(CHANNEL_ASSIGNMENT_LIMIT);
+      const changeLimit = async (next: number) => {
+        setLimit(next);
+        return true;
+      };
       const resolve = async (id: string) => {
         setResolved((ids) => [...ids, id]);
         return true;
@@ -189,6 +196,7 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
           name={agentName}
           onResume={resolve}
           onCancel={resolve}
+          assignmentLimit={{ limit: limit(), onLimit: changeLimit }}
           onRetry={async (id, _revision, type) => {
             if (type === "retry-now") return resolve(id);
             setPaused(true);

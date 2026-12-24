@@ -23,8 +23,8 @@ export interface ConfirmDialogProps {
   tone?: ConfirmDialogTone;
   confirmLabel: JSX.Element;
   secondaryLabel?: JSX.Element;
-  onSecondary?: () => void;
-  pendingLabel?: string;
+  onSecondary?: (() => void) | undefined;
+  pendingLabel?: string | undefined;
   cancelLabel?: string;
   pending?: boolean;
   error?: JSX.Element;

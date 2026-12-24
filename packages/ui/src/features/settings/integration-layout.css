@@ -487,3 +487,7 @@
   width: 100%;
   height: 100%;
 }
+
+.ui-item-description.integration-danger-description {
+  text-wrap-style: pretty;
+}

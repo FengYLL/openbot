@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "요청과 응답은 OpenBot을 거칩니다. OpenBot은 이를 저장하지 않습니다.",
   "server.connection.planEnded": "{name}의 요금제가 종료되었어요",
   "server.connection.wakeFailed": "{name}을(를) 시작하지 못했어요",
   "server.connection.startTimeout": "{name}이(가) 제때 시작되지 않았어요",
@@ -29,6 +30,7 @@ export const messages = {
   "server.connection.panelsFailed": "일부 워크스페이스 패널을 불러올 수 없었어요. 다시 시도해 주세요.",
   "server.connection.retry": "다시 시도",
   "server.connection.manage": "설정 열기",
+  "server.connection.switchAccount": "계정 전환",
   "server.connection.restored": "{name}과(와)의 연결이 복구되었어요",
   "server.connection.details": "자세히",
 
@@ -372,6 +374,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "소유자와 관리자에게 CRM 페이지를 보여 주고, 에이전트가 CRM을 읽게 하며, Stripe를 동기화합니다. 끄더라도 데이터는 남습니다.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "이 서버의 모든 멤버에게 App Studio를 보여 줍니다. 채팅으로 앱을 만들 수 있습니다. 끄더라도 앱은 남습니다. 다른 컴퓨터의 멤버는 다시 연결할 때 변경 사항을 봅니다.",
+  "server.settings.appStudioLoadFailed": "이 서버의 App Studio 설정을 불러오지 못했어요.",
   "server.settings.backgroundCompaction": "백그라운드 압축",
   "server.settings.backgroundCompactionDescription":
     "Claude와 Pi 에이전트는 작업하는 동안 압축을 준비해서 긴 채팅이 압축을 기다리지 않아요. 준비한 압축마다 모델 호출이 한 번 더 발생해요.",
@@ -482,6 +488,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "끄기",
   "server.settings.memoryReviewTurns": { other: "{count}턴마다" },
   "server.settings.memoryReviewLoadFailed": "메모리 검토 설정을 불러올 수 없었어요.",
+  "server.settings.skillLimit": "에이전트당 스킬 수",
+  "server.settings.skillLimitDescription": "이 서버의 각 에이전트가 가질 수 있는 스킬 수예요.",
+  "server.settings.skillLimitLoadFailed": "이 서버의 스킬 한도를 불러오지 못했어요.",
   "server.settings.skillLearning": "스킬 학습",
   "server.settings.skillLearningDescription": "이 서버의 에이전트가 배운 내용을 스킬로 저장할지 여부입니다.",
   "server.settings.skillLearningAutomatic": "자동",
@@ -516,14 +525,24 @@ export const messages = {
   "server.settings.hostKeyChanged": "마지막 변경",
   "server.settings.hostKeyChangedDescription": "{date}. 이전 키와 새 키가 모두 이 변경에 서명했어요.",
   "server.settings.hostKeyOwnerOnly": "서버 키는 소유자만 변경할 수 있어요.",
+  "server.settings.newServerTitle": "새 서버로 만들기",
+  "server.settings.newServerDescription":
+    "이 컴퓨터를 마이그레이션 지원 등으로 다른 컴퓨터에서 복사했고, 두 컴퓨터가 서로의 서버를 보지 못할 때 사용하세요.",
+  "server.settings.newServerAction": "새 서버로 만들기",
+  "server.settings.newServerConfirmTitle": "이 컴퓨터를 새 서버로 만들까요?",
+  "server.settings.newServerConfirmDescription":
+    "이 컴퓨터에 새 서버 ID가 생겨요. 에이전트, 채팅, 파일은 여기에 그대로 남아요. 이전 서버는 멤버, 초대, 크레딧, 게시된 사이트, 웹훅 링크, 다른 서버와의 링크, Slack·Discord·Telegram 연결과 함께 다른 컴퓨터에 남아요. 새 서버에서 사람들을 다시 초대하고, 사이트를 다시 게시하고, 서버와 채팅 앱을 다시 연결하세요.",
+  "server.settings.newServerDone": "이 컴퓨터는 이제 새 서버예요",
   "server.settings.removeTitle": "서버 제거",
   "server.settings.removeDescription":
     "모든 멤버에 대해 계정 서비스에서 이 서버를 제거해요. 서버의 컴퓨터를 더 이상 사용할 수 없을 때 사용하세요.",
   "server.settings.removeConfirmTitle": "{name}을(를) 제거할까요?",
   "server.settings.removeConfirmDescription":
-    "모든 멤버에 대해 계정 서비스에서 서버가 제거되고 원격 접근이 종료돼요. 서버 컴퓨터의 파일과 채팅은 그대로 남아요. 다시 사용하려면 해당 컴퓨터에서 등록하세요.",
+    "내 모든 기기와 모든 멤버에게서 이 서버가 계정에서 제거되고 원격 접근이 종료돼요. 서버 컴퓨터의 파일과 채팅은 그대로 남아요. 다시 사용하려면 해당 컴퓨터의 OpenBot 앱에서 서버 설정 > 멤버로 이동해 이 서버 게시를 켜세요. 그 컴퓨터에 OpenBot 창이 없으면 그곳에서 openbot mobile-connect를 실행하세요. 다른 멤버는 새 초대가 필요해요.",
   "server.settings.removing": "제거 중…",
   "server.settings.removedTitle": "{name}을(를) 제거했어요",
+  "server.settings.removedDescription":
+    "다시 사용하려면 서버 컴퓨터의 OpenBot 앱에서 서버 설정 > 멤버로 이동해 이 서버 게시를 켜세요. 그 컴퓨터에 OpenBot 창이 없으면 그곳에서 openbot mobile-connect를 실행하세요.",
   "server.settings.leaveTitle": "서버 나가기",
   "server.settings.leaveDescription": "내 서버 목록에서 이 서버를 제거해요. 서버와 다른 멤버는 그대로 남아요.",
   "server.settings.leaveConfirmTitle": "{name}에서 나갈까요?",
@@ -787,6 +806,7 @@ export const messages = {
   "server.update.dialog.downloadPreparing": "다운로드 준비 중…",
   "server.update.dialog.downloadRunning": "{progress} · 에이전트는 계속 작업해요.",
   "server.update.dialog.downloadDone": "다운로드 완료.",
+  "server.update.dialog.downloadFailed": "마지막 다운로드에 실패했어요. 또 실패하면 호스트 관리자에게 문의하세요.",
   "server.update.dialog.restartStep": "{name} 다시 시작",
   "server.update.dialog.restartPending": "멤버의 연결이 약 1분간 끊어져요.",
   "server.update.dialog.restartWaiting": "{reasons}이(가) 끝나기를 기다리는 중이에요.",

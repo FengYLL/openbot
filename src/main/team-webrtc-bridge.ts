@@ -117,6 +117,8 @@ const bridgeMessageSchema = z
     wasConnected: z.boolean().optional(),
     localCandidates: iceCandidateTallySchema.optional(),
     remoteCandidates: iceCandidateTallySchema.optional(),
+    pairId: z.string().optional(),
+    received: z.number().nonnegative().optional(),
   })
   .loose();
 type BridgeMessage = z.infer<typeof bridgeMessageSchema>;
@@ -144,6 +146,7 @@ type BridgeCommand =
         | "close"
         | "open-egress"
         | "close-egress"
+        | "read-link"
         | "ping";
       peerId: string;
     }
@@ -157,6 +160,11 @@ const LIVENESS_MISSES = 2;
 
 const logger = createOpenBotLogger("team-webrtc-bridge");
 
+export interface TeamWebRtcLinkReading {
+  pairId: string;
+  received: number;
+}
+
 export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
   readonly #options: TeamWebRtcBridgeOptions;
   readonly #pending = new Map<string, Deferred.Deferred<void, RemoteWorkflowError>>();
@@ -166,6 +174,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
   #scope = Scope.makeUnsafe();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   readonly #iceServers = new Map<string, RemoteDesktopIceServer[]>();
+  readonly #linkReadings = new Map<string, TeamWebRtcLinkReading>();
   readonly #peers = new Set<string>();
   #lostWindow: BrowserWindow | null = null;
 
@@ -256,6 +265,18 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     yield* this.#command(
       deflate ? { type: "send", peerId, channel, data, deflate } : { type: "send", peerId, channel, data },
     );
+  }).bind(this);
+
+  readonly readLink = Effect.fn("TeamWebRtcBridge.readLink")(function* (
+    this: TeamWebRtcBridge,
+    peerId: string,
+  ): Effect.fn.Return<TeamWebRtcLinkReading | null, RemoteWorkflowError> {
+    if (!this.#port) return null;
+    this.#linkReadings.delete(peerId);
+    yield* this.#command({ type: "read-link", peerId });
+    const reading = this.#linkReadings.get(peerId) ?? null;
+    this.#linkReadings.delete(peerId);
+    return reading;
   }).bind(this);
 
   readonly openEgress = Effect.fn("TeamWebRtcBridge.openEgress")(function* (this: TeamWebRtcBridge, peerId: string) {
@@ -523,8 +544,10 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
         localFingerprint: message.localFingerprint,
         remoteFingerprint: message.remoteFingerprint,
       });
-    else if (message.type === "peer-disconnected") this.emit("disconnected", message.peerId);
-    else if (message.type === "peer-path-lost") this.emit("pathLost", message.peerId);
+    else if (message.type === "peer-disconnected") {
+      this.#iceServers.delete(message.peerId);
+      this.emit("disconnected", message.peerId);
+    } else if (message.type === "peer-path-lost") this.emit("pathLost", message.peerId);
     else if (message.type === "peer-path-restored") this.emit("pathRestored", message.peerId);
     else if (message.type === "ice-path" && message.path) {
       logger.info(
@@ -552,6 +575,8 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     } else if (message.type === "data" && message.channel && message.data !== undefined)
       this.emit("data", message.peerId, message.channel, message.data);
     else if (message.type === "transport-progress") this.emit("progress", message.peerId);
+    else if (message.type === "link-reading" && message.pairId !== undefined && message.received !== undefined)
+      this.#linkReadings.set(message.peerId, { pairId: message.pairId, received: message.received });
     else if (message.type === "egress-open") this.emit("egressOpen", message.peerId);
     else if (message.type === "egress-closed") this.emit("egressClosed", message.peerId);
     else if (message.type === "egress-data" && message.data !== undefined)

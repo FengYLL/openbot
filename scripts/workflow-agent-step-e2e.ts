@@ -4,8 +4,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { WorkflowGraph, WorkflowRunDetail } from "@openbot/contracts/ipc";
+import type {
+  AgentStatus,
+  WorkflowFields,
+  WorkflowGraph,
+  WorkflowRunDetail,
+  WorkflowStep,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -18,30 +25,41 @@ import { createWorkflows, type WorkflowsHandle } from "../src/backend/workflows/
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-agent-step-e2e");
 const WAIT_MS = 5_000;
 const STEP_NAME = "Research competitors";
+const FULL_AGENT = "agent-full";
+const NO_THREAD_LEFT = sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentRoutines });
+const PROVIDER_STATUS: AgentStatus = {
+  phase: "starting",
+  cliVersion: null,
+  auth: { kind: "unknown" },
+  capabilities: { chat: "ready", browser: "ready", computerUse: "ready" },
+  message: null,
+  fullAccess: true,
+};
 
 interface Report {
   checks: string[];
-  handoffs: { agentId: string; deliveryId: string; text: string; sourcePaths: readonly string[] }[];
+  handoffs: { agentId: string; deliveryId: string; text: string; sourcePaths: readonly string[]; inThread: boolean }[];
+  removed: string[];
   stopped: { agentId: string; deliveryId: string }[];
   modelRequests: { prompt: string; images: readonly string[] }[];
   passed: boolean;
   failure?: string;
 }
 
-const report: Report = { checks: [], handoffs: [], stopped: [], modelRequests: [], passed: false };
+const report: Report = { checks: [], handoffs: [], removed: [], stopped: [], modelRequests: [], passed: false };
 const check = (name: string, ok: boolean, detail?: unknown) => {
   assert.ok(ok, `${name}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`);
   report.checks.push(name);
 };
 
-const graphOf = (agentId: string): WorkflowGraph => ({
+const graphOf = (agentId: string, fields: WorkflowFields = {}): WorkflowGraph => ({
   nodes: [
     { id: "prompt", kind: "prompt", at: { x: 0, y: 0 }, fields: { text: "Check the competitor sites." } },
     {
       id: "agent",
       kind: "agent",
       at: { x: 300, y: 0 },
-      fields: { agentId, task: "Write a short note.", stepName: STEP_NAME },
+      fields: { agentId, task: "Write a short note.", stepName: STEP_NAME, ...fields },
     },
   ],
   edges: [{ id: "edge", from: "prompt", to: "agent", type: "text" }],
@@ -108,6 +126,9 @@ const assetsGraph = (agentId: string, fileIds: readonly string[]): WorkflowGraph
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-agent-step-"));
 let database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
+let providerWait: NonNullable<WorkflowStep["startWait"]> | null = null;
+let waitsInQueue = false;
+const published: string[] = [];
 
 async function open() {
   await Effect.runPromise(database.initialize());
@@ -118,18 +139,23 @@ async function open() {
       runs,
       github: new WorkflowGitHubStore({ database }),
       githubApp: () => null,
-      delivery: () => ({ status: "running", turnId: null, error: null }),
+      delivery: () =>
+        waitsInQueue
+          ? { status: "queued", turnId: null, error: null, startWait: providerWait }
+          : { status: "running", turnId: null, error: null },
       turnAnswer: () => null,
       sendHandoff: (input) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
+          if (input.agentId === FULL_AGENT) return Effect.fail({ cause: new RoutineInputError(NO_THREAD_LEFT) });
           const deliveryId = `delivery-${report.handoffs.length + 1}`;
           report.handoffs.push({
             agentId: input.agentId,
             deliveryId,
             text: input.text,
             sourcePaths: input.sourcePaths,
+            inThread: input.inThread,
           });
-          return deliveryId;
+          return Effect.succeed(deliveryId);
         }),
       stopDelivery: (agentId, deliveryId) =>
         Effect.sync(() => {
@@ -145,7 +171,13 @@ async function open() {
       notify: () => {},
       connectionOn: () => false,
       post: () => Effect.die(new Error("No output step runs in this test.")),
-      changed: () => {},
+      changed: (workflowId) => {
+        published.push(workflowId);
+      },
+      removed: (workflowId) =>
+        Effect.sync(() => {
+          report.removed.push(workflowId);
+        }),
       rearm: () => {},
       timezone: () => "UTC",
     }),
@@ -290,6 +322,35 @@ try {
     report.handoffs,
   );
 
+  const threaded = await startRun(
+    workflows,
+    "Quiet research",
+    "agent-quiet",
+    graphOf("agent-quiet", { runIn: "thread" }),
+  );
+  await runUntil(workflows, threaded.runId, answering);
+  check(
+    "only the step with its own thread asks for a thread",
+    report.handoffs.every((handoff) => handoff.inThread === (handoff.agentId === "agent-quiet")) &&
+      report.handoffs.some((handoff) => handoff.inThread),
+    report.handoffs,
+  );
+  await runCauseEffect(workflows.remove(threaded.workflowId));
+  check(
+    "a deleted workflow stops its step and gives up its threads",
+    report.stopped.some((stop) => stop.agentId === "agent-quiet") &&
+      JSON.stringify(report.removed) === JSON.stringify([threaded.workflowId]),
+    { stopped: report.stopped, removed: report.removed },
+  );
+
+  const full = await startRun(workflows, "No thread left", FULL_AGENT, graphOf(FULL_AGENT, { runIn: "thread" }));
+  const fullEnd = await runUntil(workflows, full.runId, (detail) => detail.run.status !== "running");
+  check(
+    "a step that gets no thread fails and says why",
+    agentStep(fullEnd)?.status === "failed" && agentStep(fullEnd)?.error === NO_THREAD_LEFT,
+    agentStep(fullEnd),
+  );
+
   const lost = await startRun(workflows, "Lost picture", "agent-lost", assetsGraph("agent-lost", [DELETED_FILE]));
   const lostEnd = await runUntil(workflows, lost.runId, (detail) => detail.run.status !== "running");
   check(
@@ -364,6 +425,50 @@ try {
     modelStep(crowd),
   );
   check("the model of too many pictures gets no request", requestFor("Count the pictures.") === undefined);
+
+  waitsInQueue = true;
+  const waits = await startRun(workflows, "Provider wait", "waiting-agent");
+  const shownWait = async () => {
+    published.length = 0;
+    await runCauseEffect(workflows.sweep());
+    await runCauseEffect(workflows.sweep());
+    const step = agentStep(await runCauseEffect(workflows.run(waits.runId)));
+    return { step, updates: published.filter((id) => id === step?.workflowId).length };
+  };
+  await shownWait();
+  for (const wait of [
+    { provider: "ChatGPT", retryAt: "2026-12-24T14:20:00.000Z" },
+    { provider: "ChatGPT", retryAt: "2026-12-24T14:35:00.000Z" },
+    { provider: "ChatGPT", retryAt: null },
+  ]) {
+    providerWait = wait;
+    const { step, updates } = await shownWait();
+    check(
+      `a queued step shows the start wait of its provider, and the screen gets it one time (${wait.retryAt})`,
+      step?.status === "running" &&
+        step.waiting === true &&
+        JSON.stringify(step.startWait) === JSON.stringify(wait) &&
+        updates === 1,
+      { step, updates },
+    );
+  }
+  const afterStatusEvent = async () => {
+    published.length = 0;
+    await Effect.runPromise(workflows.notice({ type: "status", status: PROVIDER_STATUS }));
+    for (let turn = 0; turn < 50; turn += 1) await new Promise((done) => setImmediate(done));
+    return published.filter((id) => id === waits.workflowId).length;
+  };
+  providerWait = { provider: "ChatGPT", retryAt: "2026-12-24T14:50:00.000Z" };
+  check("a provider status event refreshes the start wait", (await afterStatusEvent()) === 1);
+  check("the same provider status event sends no second update", (await afterStatusEvent()) === 0);
+  waitsInQueue = false;
+  check("a provider status event starts no other workflow work", (await afterStatusEvent()) === 0);
+  const started = await shownWait();
+  check(
+    "a step that starts shows no start wait",
+    started.step?.waiting === undefined && started.step?.startWait === undefined && started.updates === 1,
+    started,
+  );
 
   report.passed = true;
 } catch (error) {

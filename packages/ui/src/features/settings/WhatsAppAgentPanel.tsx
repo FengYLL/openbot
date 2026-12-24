@@ -60,7 +60,7 @@ const STATE_HELP: Partial<Record<MessagingConnection["state"], AppTextKey>> = {
 export function whatsappAgentState(
   connections: readonly MessagingConnection[],
   loadError?: string | null,
-): ChannelState {
+): Omit<ChannelState, "missingAgent"> {
   if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0 };
   const attention = connections.filter((connection) => channelRowKind(connection) === "attention").length;
   if (attention > 0) return { status: "attention", label: "connector.whatsapp.statusAttention", attention };
@@ -157,7 +157,6 @@ export function WhatsAppAgentPanel(
         </Show>
       }
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
     >
       <Show when={props.setup.connections.length > 0}>
@@ -436,7 +435,6 @@ export function WhatsAppConnectorPanel(props: WhatsAppConnectorPanelProps) {
             legacySwitch={legacySwitch()}
             onLinkNumber={() => setLegacyChoice(true)}
             tagline={props.tagline}
-            intro={props.intro}
             details={props.details}
           />
         )}

@@ -90,6 +90,12 @@ export class BrowserProxyStore {
     return { kind: "computer", id, memberId };
   }
 
+  moveComputer(memberId: string, nextMemberId: string): void {
+    this.#database.connection
+      .prepare("UPDATE browser_proxies SET member_id = ? WHERE kind = 'computer' AND member_id = ?")
+      .run(nextMemberId, memberId);
+  }
+
   password(id: string): Uint8Array | null {
     const row = this.#database.connection.prepare("SELECT password FROM browser_proxies WHERE proxy_id = ?").get(id);
     const value = row?.password;

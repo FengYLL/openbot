@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
 import { mcpFlowFields } from "@openbot/contracts/mcp-connect-flows";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import { pluginLinkText } from "@openbot/contracts/plugin-links";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -40,7 +41,7 @@ import { type ConnectorDetail, ConnectorDetailPanel, connectorDescription } from
 import type { ConnectorId } from "../connectors/connectors";
 import { DangerZone, IntegrationPage, StatusPill, WizardDialog } from "../settings/IntegrationLayout";
 import type { MarketplacePluginApp } from "../settings/marketplace-plugins";
-import { AppAccessSections } from "./MarketplaceAppAccess";
+import { AppAccessSections, AppAgentsSection } from "./MarketplaceAppAccess";
 import { AppAction } from "./MarketplaceCards";
 import { AppMark, TryCard } from "./MarketplaceParts";
 import { MarketplaceXAppPage } from "./MarketplaceXAppPage";
@@ -623,6 +624,28 @@ const CONNECTOR_DEVELOPER = {
   protonpass: "connector.protonPass.title",
 } as const satisfies Record<ConnectorId, AppTextKey>;
 
+const GITHUB_ACCESS_ROWS = [{ id: GITHUB_CONNECTOR_MCP_SERVER_ID, name: "GitHub" }];
+
+function GitHubAgents(props: { scope: MarketplaceScope }) {
+  const { t } = useText();
+  const access = () => {
+    const held = props.scope.model.mcpAccess;
+    return held?.covers(GITHUB_CONNECTOR_MCP_SERVER_ID) ? held : undefined;
+  };
+  return (
+    <Show when={access()}>
+      {(held) => (
+        <AppAgentsSection
+          access={held()}
+          agents={props.scope.model.agents()}
+          rows={GITHUB_ACCESS_ROWS}
+          note={t("connector.github.agentsNote")}
+        />
+      )}
+    </Show>
+  );
+}
+
 function ConnectorInformation(props: { scope: MarketplaceScope; app: ConnectorApp; detail: ConnectorDetail }) {
   const { t } = useText();
   const category = () =>
@@ -751,7 +774,12 @@ function CustomServerPage(props: { scope: MarketplaceScope; app: CustomApp }) {
   );
 }
 
-export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: string | null }) {
+export function MarketplaceServerPage(props: {
+  scope: MarketplaceScope;
+  id: string | null;
+  draft?: McpInstallServer | undefined;
+}) {
+  const { t } = useText();
   const nav = () => props.scope.nav;
   const close = (saved: McpServerConfig | null) => {
     if (saved && props.id === null)
@@ -762,7 +790,20 @@ export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: stri
   };
   return (
     <div class="marketplace-view marketplace-server-page">
-      <Show when={props.scope.model.servers}>{(slots) => <>{slots().form({ id: props.id, onClose: close })}</>}</Show>
+      <Show when={props.draft}>
+        <Alert tone="warning" role="note" aria-label={t("mcp.installLink.noticeTitle")}>
+          <AlertIcon>
+            <TriangleAlert />
+          </AlertIcon>
+          <AlertContent>
+            <AlertTitle>{t("mcp.installLink.noticeTitle")}</AlertTitle>
+            <AlertDescription>{t("mcp.installLink.notice")}</AlertDescription>
+          </AlertContent>
+        </Alert>
+      </Show>
+      <Show when={props.scope.model.servers}>
+        {(slots) => <>{slots().form({ id: props.id, draft: props.draft, onClose: close })}</>}
+      </Show>
     </div>
   );
 }
@@ -814,6 +855,7 @@ export function MarketplaceAppPage(props: { scope: MarketplaceScope; id: string;
                 detail={current().controller.detail}
                 setup={props.setup === true}
                 tagline={current().app.tagline}
+                githubAgents={<GitHubAgents scope={props.scope} />}
                 details={
                   <ConnectorInformation scope={props.scope} app={current().app} detail={current().controller.detail} />
                 }

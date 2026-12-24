@@ -32,7 +32,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Voer een model-ID in.",
   "customProvider.error.modelIdDuplicate": "Deze aanbieder heeft {id} al in de lijst.",
   "customProvider.error.modelIdInvalid":
-    "Deze model-ID kan niet worden gebruikt. Verwijder spaties, aanhalingstekens en andere leestekens.",
+    "Deze model-ID kan niet worden gebruikt. Verwijder aanhalingstekens en andere leestekens.",
   "customProvider.error.contextWindowInvalid": "Voer een geheel aantal tokens in van {min} tot {max}.",
   "customProvider.error.maxOutputInvalid": "Voer een geheel aantal tokens in van {min} tot {max}.",
   "customProvider.error.maxOutputNeedsWindow": "De maximale output heeft een contextvenster nodig.",
@@ -258,9 +258,25 @@ export const messages = {
   "customProvider.list.label": "Eigen endpoints",
   "customProvider.list.apiKeySaved": "API-sleutel opgeslagen",
   "customProvider.list.runsOn": "Draait op {name}",
+  "customProvider.list.tooManyModels":
+    "Een endpoint kan niet meer dan {max} modellen hebben. Bewerk dit endpoint en verwijder de modellen die je niet nodig hebt.",
   "customProvider.list.editLabel": "{name} bewerken",
   "customProvider.list.deleteLabel": "{name} verwijderen",
   "customProvider.list.confirmTitle": "{name} verwijderen?",
   "customProvider.list.confirmDescription":
     "De API-sleutel wordt verwijderd, de modellen verdwijnen uit de kiezer, en elke agent die er een gebruikt, valt terug op een standaardmodel.",
+  "customProvider.unreadable.unnamed": "Endpoint zonder naam",
+  "customProvider.unreadable.summary": "Kan niet worden gelezen: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot kan dit opgeslagen endpoint niet lezen, dus agents kunnen de modellen ervan niet gebruiken. Verwijder het en voeg het daarna opnieuw toe.",
+  "customProvider.unreadable.confirmDescription":
+    "Het opgeslagen adres, de modellen en de API-sleutel worden verwijderd. Je kunt dit niet ongedaan maken.",
+  "customProvider.unreadableList.title": "Opgeslagen endpoints zijn niet leesbaar",
+  "customProvider.unreadableList.description":
+    "OpenBot kan het bestand met je opgeslagen endpoints niet lezen, dus agents kunnen de modellen ervan niet gebruiken. Begin een nieuwe lijst en voeg je endpoints daarna opnieuw toe. OpenBot bewaart het oude bestand.",
+  "customProvider.unreadableList.start": "Nieuwe lijst beginnen",
+  "customProvider.unreadableList.confirmTitle": "Nieuwe lijst beginnen?",
+  "customProvider.unreadableList.confirmDescription":
+    "De nieuwe lijst is leeg, dus je moet je endpoints en hun API-sleutels opnieuw toevoegen. OpenBot bewaart het oude bestand.",
+  "customProvider.unreadableList.failed": "Kan geen nieuwe lijst beginnen.",
 } as const satisfies PartialTranslation<typeof source>;

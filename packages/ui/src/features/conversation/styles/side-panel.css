@@ -425,7 +425,8 @@
 }
 
 .side-panel-maximized > .side-panel-header::before,
-.side-panel-maximized .right-panel-resizer {
+.side-panel-maximized .right-panel-resizer,
+.side-panel-fixed-width .right-panel-resizer {
   display: none;
 }
 
@@ -484,6 +485,11 @@
 
 .side-panel-docked > .file-preview-panel.t-panel-slide {
   transition: none;
+}
+
+.side-panel-docked > .file-preview-panel.t-panel-slide[data-open="true"] {
+  filter: none;
+  will-change: transform, opacity;
 }
 
 .side-panel-tab-close:has(.agent-threads-state) {

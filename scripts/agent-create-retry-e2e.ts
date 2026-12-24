@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import {
+  STUDIO_STARTER_APPS,
+  type StudioStarter,
+  THREE_GAME_FILE,
+  WEB_GAME_FILE,
+} from "@openbot/contracts/game-studio";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { isDynamicRecord as isRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -12,14 +18,22 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
 } from "@openbot/contracts/team-protocol";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
-import { teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
+import { AGENT_QUIET_START_CAPABILITY } from "@openbot/contracts/team-protocol/agent-quiet-start-v1";
+import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
+import { STUDIO_HISTORY_ROUTE } from "@openbot/contracts/team-protocol/studio-history-v1";
 import { TEAM_PROTOCOL_V8 } from "@openbot/contracts/team-protocol/v8";
 import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import {
   decodeTeamProtocolV9WebRtcHttpRequest,
   encodeTeamProtocolV9WebRtcHttpRequest,
 } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
+import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import {
+  decodeTeamProtocolV10WebRtcHttpRequest,
+  encodeTeamProtocolV10WebRtcHttpRequest,
+} from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
+import { localeDirection } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { plugin } from "bun";
@@ -29,19 +43,26 @@ import type { AgentService as AgentServiceType } from "../src/backend/agent-serv
 import type { MailboxStore as MailboxStoreType } from "../src/backend/mailbox-store";
 import type { OpenBotDatabase as OpenBotDatabaseType } from "../src/backend/openbot-database";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { GAME_STUDIO_PROMPT } from "../src/renderer/src/features/game-studio/game-studio-prompt";
 import { completeLines } from "./complete-lines";
+import { threeGameLibrary } from "./three-game-library-vite-plugin";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-create-retry-e2e");
 const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const MEMBER = { username: "member-user", password: "member-password-123" };
 const STEP_DEADLINE_MS = 30_000;
+const STARTERS_IN_3D: readonly string[] = ["racer", "rocket"];
 
 const root = await mkdtemp(join(tmpdir(), "openbot-agent-create-retry-"));
-const userData = join(root, "user-data");
+const readyUserData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const fakeState = join(root, "codex-state");
+const threeLibrary = join(root, "three-library.js");
+await writeFile(threeLibrary, await threeGameLibrary(resolve(import.meta.dirname, "..")));
+const PRIVATE_REASON = "Unexpected reply from private-host.example";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -49,12 +70,13 @@ process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, readFileSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const STATE = readFileSync(${JSON.stringify(fakeState)}, "utf8");
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -68,13 +90,17 @@ const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    case "account/read": {
+      if (STATE === "broken") return write({ id: message.id, error: { code: -32000, message: ${JSON.stringify(PRIVATE_REASON)} } });
+      if (STATE === "signed-out") return write({ id: message.id, result: { account: null, requiresOpenaiAuth: true } });
+      return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    }
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
+    case "model/list": return write({ id: message.id, result: { data: STATE === "no-models" ? [] : [{ model: "gpt-6-luna", displayName: "GPT-6 Luna", defaultReasoningEffort: "medium", supportedReasoningEfforts: [{ reasoningEffort: "medium" }, { reasoningEffort: "high" }] }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
+    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
@@ -116,9 +142,11 @@ process.stdin.on("data", (chunk) => {
 });
 `;
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+await writeFile(fakeState, "ready");
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { newAgentRefusal } = await import("../src/backend/agent/new-agent-refusal");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -154,6 +182,7 @@ plugin({
 
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { TeamStore } = await import("../src/main/team-store");
+const { isThreeGamePage, threeGameHost } = await import("../src/main/three-game-builder");
 
 interface Step {
   name: string;
@@ -167,6 +196,7 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   unverified: [
     "A real provider. A fake Codex app-server answers each turn.",
     "A lost answer on a real network. The checks send the retry themselves, as a client does after a failed request.",
+    "A retry of a quiet create after a host restart. The host keeps that operation id in memory only.",
     "A host crash after the agent is saved and before its initial message is stored: a retry then makes a second agent.",
   ],
   steps: [],
@@ -225,6 +255,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  clearSiteData: unused,
   answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
@@ -242,6 +273,7 @@ const teamBrowser: TeamApiBrowser = {
   dispatchViewInput: unused,
   copyViewSelection: unused,
   answerViewDialog: unused,
+  answerViewFileChooser: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
   changeElementNotes: unused,
@@ -261,7 +293,7 @@ interface Host {
 let host: Host | null = null;
 let agentLimit = 500;
 
-async function startHost(): Promise<Host> {
+async function startHost(userData = readyUserData, codexOff = false): Promise<Host> {
   const database = new OpenBotDatabase(userData);
   const agentStore = new AgentStore(userData, home, database, undefined, undefined, () => agentLimit);
   const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.database);
@@ -276,8 +308,9 @@ async function startHost(): Promise<Host> {
     browser: agentBrowser,
     sidebarLayout: sidebar,
     preferredProvider: "codex",
-    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+    offProviders: AGENT_PROVIDERS.filter((provider) => codexOff || provider !== "codex"),
     timezone: () => "UTC",
+    gameBuild: threeGameHost(threeLibrary),
   });
   const events: AgentEvent[] = [];
   agents.on("event", (event) => events.push(event));
@@ -332,13 +365,16 @@ async function waitFor<T>(read: () => T | null | undefined | false | Promise<T |
 async function call(
   method: string,
   path: string,
-  input: { token?: string; body?: unknown } = {},
+  input: { token?: string; body?: unknown; protocol?: typeof TEAM_PROTOCOL_V9 | typeof TEAM_PROTOCOL_V10 } = {},
 ): Promise<{ status: number; body: unknown }> {
+  const protocol = input.protocol ?? TEAM_PROTOCOL_V9;
   const headers: Record<string, string> = {
     Accept: "application/json",
-    [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V9),
+    [TEAM_PROTOCOL_VERSION_HEADER]: String(protocol),
     [TEAM_APP_VERSION_HEADER]: HOST_VERSION,
-    [TEAM_CAPABILITIES_HEADER]: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).join(","),
+    ...(protocol === TEAM_PROTOCOL_V10
+      ? teamCapabilityHeaders(protocol, teamCapabilitiesForProtocol(protocol))
+      : { [TEAM_CAPABILITIES_HEADER]: teamCapabilitiesForProtocol(protocol).join(",") }),
   };
   if (input.body !== undefined) headers["Content-Type"] = "application/json";
   if (input.token) headers.Authorization = `Bearer ${input.token}`;
@@ -389,7 +425,9 @@ async function settled(agentId: string) {
   return waitFor(async () => {
     const conversation = await runCauseEffect(agents.readConversation(agentId));
     const answered = conversation.messages.some((message) => message.author === "assistant");
-    return answered && conversation.activeTurnId === null && agents.listQueue(agentId).deliveries.length === 0
+    return answered &&
+      conversation.activeTurnId === null &&
+      agents.listQueue(agentId).deliveries.every((delivery) => delivery.status === "completed")
       ? conversation
       : null;
   });
@@ -402,6 +440,54 @@ async function sentFor(agentId: string, marker: string): Promise<{ messages: num
       .length,
     turns: turns().filter((turn) => turn.text.includes(marker)).length,
   };
+}
+
+async function createStarter(token: string, starter: StudioStarter) {
+  const request = {
+    token,
+    protocol: TEAM_PROTOCOL_V10,
+    body: {
+      name: starter.app,
+      description: GAME_STUDIO_PROMPT,
+      avatarSeed: starter.app,
+      avatarHue: null,
+      initialMessage: `starter-marker ${starter.app}`,
+      firstRequest: true,
+      operationId: crypto.randomUUID(),
+      starter,
+    },
+  } as const;
+  const answers = [
+    await call("POST", TEAM_API_ROUTES.agents.all, request),
+    await call("POST", TEAM_API_ROUTES.agents.all, request),
+  ];
+  for (const answer of answers) assert.equal(answer.status, 201, JSON.stringify(answer.body));
+  const ids = new Set(answers.map((answer) => (isRecord(answer.body) ? answer.body.id : null)));
+  assert.equal(ids.size, 1, "A retry made a second app.");
+  const agent = current()
+    .agents.listAgents()
+    .find((item) => ids.has(item.id));
+  assert.ok(agent);
+  const page = await readFile(join(agent.workspacePath, WEB_GAME_FILE), "utf8");
+  assert.ok(page.includes(`<html lang="${starter.language}" dir="${localeDirection(starter.language)}">`));
+  const words = /<script id="words" type="application\/json">([\s\S]*?)<\/script>/u.exec(page)?.[1];
+  const values = Object.values(JSON.parse(words ?? "{}"));
+  assert.ok(values.length > 5 && values.every((value) => typeof value === "string" && value.length > 0));
+  const conversation = await runCauseEffect(current().agents.readConversation(agent.id));
+  assert.equal(conversation.messages.length, 0, "The app has a message that the person did not send.");
+  assert.equal(conversation.activeTurnId, null);
+  const history = await call("POST", STUDIO_HISTORY_ROUTE, {
+    token,
+    protocol: TEAM_PROTOCOL_V10,
+    body: { kind: "list", agentId: agent.id },
+  });
+  assert.ok(isRecord(history.body) && Array.isArray(history.body.items), JSON.stringify(history));
+  assert.equal(history.body.items.length, 1, "The app has no first version to go back to.");
+  const in3d = isThreeGamePage(page);
+  assert.equal(in3d, STARTERS_IN_3D.includes(starter.app));
+  assert.equal(existsSync(join(agent.workspacePath, THREE_GAME_FILE)), in3d);
+  assert.equal(page.includes("openbot-three.js"), false, "The app asks for a file that it does not have.");
+  return { app: starter.app, language: starter.language, in3d, bytes: page.length, words: values.length };
 }
 
 try {
@@ -554,6 +640,108 @@ try {
     return { agents: results.length };
   });
 
+  await step("the protocol 10 codecs keep quietStart, protocol 9 drops it and a bad value is refused", async () => {
+    const body = {
+      name: "codec",
+      description: "",
+      avatarSeed: "codec",
+      avatarHue: null,
+      initialMessage: "codec",
+      quietStart: true,
+    };
+    const path = TEAM_API_ROUTES.agents.all;
+    const http = JSON.parse(teamHttpCodec(TEAM_PROTOCOL_V10).encodeRequest("POST", path, body, {}));
+    const frame = encodeTeamProtocolV10WebRtcHttpRequest("POST", path, body);
+    for (const value of [
+      http,
+      teamHttpCodec(TEAM_PROTOCOL_V10).decodeRequest("POST", path, http, {}),
+      frame,
+      decodeTeamProtocolV10WebRtcHttpRequest("POST", path, frame),
+    ])
+      assert.ok(isRecord(value) && value.quietStart === true, "A protocol 10 codec dropped quietStart.");
+    const v9 = JSON.parse(teamHttpCodec(TEAM_PROTOCOL_V9).encodeRequest("POST", path, body, {}));
+    assert.equal(v9.quietStart, undefined, "The protocol 9 codec carried quietStart.");
+    const token = await login(OWNER);
+    const refused = await call("POST", path, {
+      token,
+      protocol: TEAM_PROTOCOL_V10,
+      body: { ...body, quietStart: "yes" },
+    });
+    assert.equal(refused.status, 400);
+    return { kept: 4, protocol9: "dropped", invalid: refused.status };
+  });
+
+  await step("a quiet create starts no turn, leaves nothing unread and gives one agent on a retry", async () => {
+    const support = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    assert.ok(isRecord(support.body) && Array.isArray(support.body.capabilities));
+    assert.ok(support.body.capabilities.includes(AGENT_QUIET_START_CAPABILITY), "The host does not advertise it.");
+    const token = await login(OWNER);
+    const { agents, events } = current();
+    const before = agentIds().length;
+    const eventsBefore = events.length;
+    const request = {
+      token,
+      protocol: TEAM_PROTOCOL_V10,
+      body: {
+        name: "Quiet",
+        description: "Checks orders.",
+        avatarSeed: "quiet",
+        avatarHue: null,
+        initialMessage: "Say hello. quiet-marker",
+        operationId: crypto.randomUUID(),
+        quietStart: true,
+      },
+    } as const;
+    const parallel = await Promise.all([
+      call("POST", TEAM_API_ROUTES.agents.all, request),
+      call("POST", TEAM_API_ROUTES.agents.all, request),
+    ]);
+    const answers = [...parallel, await call("POST", TEAM_API_ROUTES.agents.all, request)];
+    const ids = new Set(answers.map((answer) => (isRecord(answer.body) ? answer.body.id : null)));
+    assert.deepEqual(
+      answers.map((answer) => answer.status),
+      [201, 201, 201],
+    );
+    assert.equal(ids.size, 1, "A retry made a second quiet agent.");
+    assert.equal(agentIds().length - before, 1);
+    const [id] = ids;
+    assert.ok(typeof id === "string");
+    const quiet = await runCauseEffect(agents.readConversation(id));
+    assert.equal(quiet.messages.length, 0, "The quiet agent has a message.");
+    assert.equal(quiet.activeTurnId, null);
+    assert.equal(agents.listQueue(id).deliveries.length, 0, "The quiet agent has queued work.");
+    assert.ok(
+      events.slice(eventsBefore).some((event) => event.type === "agents-changed"),
+      "The host did not announce the quiet agent.",
+    );
+    const reads = await call("GET", TEAM_API_ROUTES.agents.conversationReads, { token, protocol: TEAM_PROTOCOL_V10 });
+    const read = isRecord(reads.body) ? reads.body[id] : undefined;
+    assert.ok(!isRecord(read) || !read.unreadCount, "The quiet agent has unread messages.");
+    const loud = await create(token, "after-quiet");
+    assert.ok(loud.id);
+    await settled(loud.id);
+    assert.equal(turns().filter((turn) => turn.text.includes("quiet-marker")).length, 0, "The quiet agent ran a turn.");
+    const sent = await call("POST", TEAM_API_ROUTES.agent.messages(id), {
+      token,
+      protocol: TEAM_PROTOCOL_V10,
+      body: { text: "first-real-message", attachmentDraftIds: [], clientMessageId: crypto.randomUUID() },
+    });
+    assert.ok(sent.status < 300, `The first message returned ${sent.status}.`);
+    const first = await sentFor(id, "first-real-message");
+    assert.deepEqual(first, { messages: 1, turns: 1 });
+    return { newAgents: 1, messages: 0, unread: 0, turns: 0, firstMessage: first };
+  });
+
+  await step("each App Studio starter opens as a finished app in the language of the person", async () => {
+    const token = await login(OWNER);
+    const languages = ["en", "ar", "de", "zh-Hant"] as const;
+    const opened = [];
+    for (const [index, app] of STUDIO_STARTER_APPS.entries())
+      opened.push(await createStarter(token, { app, language: languages[index] ?? "en" }));
+    assert.equal(turns().filter((turn) => turn.text.includes("starter-marker")).length, 0, "A starter ran a turn.");
+    return opened;
+  });
+
   await step(
     "the host refuses a new agent at the agent limit of the server, and allows it above the limit",
     async () => {
@@ -582,6 +770,85 @@ try {
       return { limit: before, refused: refused.status, refusedError, allowed: allowed.status };
     },
   );
+
+  const provider = "ChatGPT";
+  const PROVIDER_STATES = [
+    { state: "signed-out", status: 409, error: sourceText("error.agent.providerNotConnected", { provider }) },
+    { state: "off", status: 409, error: sourceText("error.provider.off", { provider }) },
+    { state: "no-models", status: 409, error: sourceText("error.agent.noStartingModelInSettings", { provider }) },
+    { state: "missing", status: 409, error: sourceText("error.provider.codexMissing") },
+    { state: "broken", status: 500, error: sourceText("error.team.requestFailed") },
+  ] as const;
+  for (const expected of PROVIDER_STATES)
+    await step(`provider ${expected.state}: the host refuses a new agent with ${expected.status}`, async () => {
+      await stopHost();
+      if (expected.state === "missing") rmSync(fakeCodex);
+      else await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+      await writeFile(fakeState, expected.state);
+      host = await startHost(join(root, `user-data-${expected.state}`), expected.state === "off");
+      const token = await login(OWNER);
+      const refused = await call("POST", TEAM_API_ROUTES.agents.all, {
+        token,
+        body: {
+          name: "Refused",
+          description: "",
+          avatarSeed: "refused",
+          avatarHue: null,
+          initialMessage: "Say hello.",
+        },
+      });
+      assert.deepEqual(refused, { status: expected.status, body: { error: expected.error } });
+      assert.equal(JSON.stringify(refused).includes(PRIVATE_REASON), false, "The host sent an unknown reason.");
+      assert.equal(agentIds().length, 0, "The refused create left an agent.");
+      return refused;
+    });
+
+  await step("a starter opens while no AI is connected", async () => {
+    await stopHost();
+    await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+    await writeFile(fakeState, "signed-out");
+    host = await startHost(join(root, "user-data-starter"));
+    return createStarter(await login(OWNER), { app: "rocket", language: "pl" });
+  });
+
+  await step("a signed-out provider keeps its own catalog instruction", async () => {
+    const instruction = sourceText("error.provider.deepseekSignIn");
+    assert.equal(newAgentRefusal(new Error(instruction), "deepseek")?.message, instruction);
+    assert.equal(
+      newAgentRefusal(new Error(PRIVATE_REASON), "deepseek")?.message,
+      sourceText("error.agent.providerNotConnected", { provider: "DeepSeek" }),
+    );
+    assert.equal(newAgentRefusal(new Error(instruction), null), null);
+    return { instruction };
+  });
+
+  await step("after the provider signs in, the same host makes the agent", async () => {
+    await stopHost();
+    await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+    await writeFile(fakeState, "ready");
+    host = await startHost(join(root, "user-data-signed-out"));
+    const created = await create(await login(OWNER), "signed-in");
+    assert.equal(created.status, 201);
+    return { status: created.status };
+  });
+
+  await step("a new agent with no model of its own starts on the default model and effort of the host", async () => {
+    const { agents } = current();
+    const model = "gpt-6-luna";
+    const add = async (name: string) => {
+      const agent = await runCauseEffect(
+        agents.createAgentProfile({ name, description: "", avatarSeed: name, avatarHue: null }),
+      );
+      return { model: agent.model, effort: agent.reasoningEffort };
+    };
+    await runCauseEffect(agents.setPreferredProvider("codex", model, "high"));
+    assert.deepEqual(await add("chosen"), { model, effort: "high" });
+    await runCauseEffect(agents.setPreferredProvider("codex", model, "ultra"));
+    assert.deepEqual(await add("unsupported"), { model, effort: "medium" });
+    await runCauseEffect(agents.setPreferredProvider("codex", null));
+    assert.deepEqual(await add("recommended"), { model, effort: "medium" });
+    return { model };
+  });
 
   report.passed = true;
 } finally {

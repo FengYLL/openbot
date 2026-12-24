@@ -3,9 +3,15 @@ import { spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { accountUsageHasReading, isAccountUsage, usageQuotaForModel } from "@openbot/contracts/ipc";
+import {
+  type AccountUsageLimit,
+  accountUsageHasReading,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
+  isAccountUsage,
+  usageQuotaForModel,
+} from "@openbot/contracts/ipc";
 import { teeLogLines } from "@openbot/logging";
-import { planLimitRows } from "@openbot/team-client/plan-limits";
+import { planLimitRows, spentUsageWindow } from "@openbot/team-client/plan-limits";
 import { normalizeAccountUsage, UsageReadFailed } from "../src/backend/agent/account-usage";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AgentCliInfo, resolveAntigravityCli } from "../src/backend/cli";
@@ -524,6 +530,26 @@ try {
     secondary: { usedPercent: 100, windowDurationMins: 10_080, resetsAt: at(ARGON_RESET) },
   });
   assert.equal(report.secondAccount.readings[2]?.rateLimits ?? null, null, "no Claude pool, no Claude reading");
+  const spentGroup = (limit: AccountUsageLimit, model: string) =>
+    spentUsageWindow(
+      [{ ...limit, id: "antigravity" }],
+      "antigravity",
+      DEFAULT_PROVIDER_ACCOUNT_ID,
+      model,
+      (at(FIVE_HOUR_RESET) - 3_600) * 1_000,
+    )?.group;
+  const argonSpent = normalizeAccountUsage(report.secondAccount.readings[0] ?? null).limits[0];
+  assert.ok(argonSpent);
+  assert.equal(spentGroup(argonSpent, "gemini-4-argon"), "Gemini 4 Argon", "a used Argon pool gives its own name");
+  assert.equal(spentGroup(argonSpent, "gemini-4-neon"), undefined, "other Gemini models still have quota");
+  const geminiSpent = {
+    ...argonSpent,
+    groups: (argonSpent.groups ?? []).map((group) => ({
+      ...group,
+      secondary: group.secondary && { ...group.secondary, usedPercent: 100 },
+    })),
+  };
+  assert.equal(spentGroup(geminiSpent, "gemini-4-neon"), null, "the main Gemini pool keeps the provider name");
 
   const claudePool = {
     primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: at(FIVE_HOUR_RESET) },
@@ -546,6 +572,7 @@ try {
   assert.deepEqual(claudeAgent?.rateLimits, { limitId: "antigravity", ...claudePool }, "a Claude model reads its pool");
   const claudeLimit = normalizeAccountUsage(claudeDock ?? null).limits[0];
   assert.ok(claudeLimit && accountUsageHasReading(claudeLimit), "a reading with only groups is kept");
+  assert.equal(spentGroup(claudeLimit, "claude-sonnet-5-5"), "Claude Sonnet 5.5", "a used Claude pool gives its name");
   const [claudeRow] = planLimitRows({ limits: [{ ...claudeLimit, id: "antigravity" }] });
   assert.deepEqual(claudeRow?.windows, [], "the phone ring has no Claude windows");
   assert.deepEqual(

@@ -138,6 +138,7 @@ async function main(): Promise<void> {
     const snapshot = await runCauseEffect(host.snapshot(tab.id));
     assert.equal(snapshot.challenge?.vendor, "http-sign-in");
     assert.equal(snapshot.challenge?.status, "needs-user");
+    assert.equal(snapshot.emptyPageNote, undefined, "A page that needs a sign-in has the empty page note.");
     assert.match(snapshot.challenge?.next ?? "", /request_takeover/u);
     recordCases("snapshot-tells-agent-to-ask-for-takeover");
 

@@ -1,8 +1,7 @@
 import type { DashboardPageEventAction } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { Button, LayoutDashboard } from "@openbot/ui";
+import { LayoutDashboard } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { Show } from "solid-js";
 import { UiBlockCard } from "../conversation/ui-blocks/UiBlockCard";
 
 const SUBTITLES = {
@@ -21,25 +20,13 @@ export function DashboardPageChatCard(props: DashboardPageChatCardProps) {
   const { t } = useText();
   return (
     <UiBlockCard
-      class="marketplace-suggestion setting-link-card"
+      class="setting-link-card"
       status="pending"
-      inlineActions
-      icon={
-        <span class="ui-block-icon setting-link-icon">
-          <LayoutDashboard aria-hidden="true" />
-        </span>
-      }
+      report
+      icon={<LayoutDashboard aria-hidden="true" />}
       title={props.title}
       subtitle={t(SUBTITLES[props.action])}
-      actions={
-        <Show when={props.onOpen}>
-          {(open) => (
-            <Button type="button" size="sm" onClick={(event) => open()(event.currentTarget)}>
-              {t("chat.actionCard.open")}
-            </Button>
-          )}
-        </Show>
-      }
+      onOpen={props.onOpen}
     />
   );
 }

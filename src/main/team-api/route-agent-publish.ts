@@ -1,7 +1,11 @@
 import type { AgentTemplatePreview, AgentTemplatePublication } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { isString } from "@openbot/contracts/runtime-values";
-import { AGENT_PUBLISH_CAPABILITY, AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
+import {
+  AGENT_PUBLISH_CAPABILITY,
+  AGENT_PUBLISH_PREVIEW_SKILLS,
+  AGENT_PUBLISH_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -71,11 +75,13 @@ function previewBody({ avatarUrl: _avatarUrl, publication, ...preview }: AgentTe
     name: redactText(preview.name),
     title: redactText(preview.title),
     description: redactText(preview.description),
-    skills: preview.skills.map((skill) =>
-      skill.kind === "embedded"
-        ? { ...skill, name: redactText(skill.name), markdown: redactText(skill.markdown) }
-        : { ...skill, name: redactText(skill.name) },
-    ),
+    skills: preview.skills
+      .slice(0, AGENT_PUBLISH_PREVIEW_SKILLS)
+      .map((skill) =>
+        skill.kind === "embedded"
+          ? { ...skill, name: redactText(skill.name), markdown: redactText(skill.markdown) }
+          : { ...skill, name: redactText(skill.name) },
+      ),
     routines: preview.routines.map((routine) => ({
       ...routine,
       name: redactText(routine.name),

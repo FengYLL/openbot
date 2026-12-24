@@ -11,10 +11,11 @@ import {
   type SkillConversationEvent,
   type SkillLearningMode,
 } from "@openbot/contracts/ipc";
+import type { UiConfirmBlock } from "@openbot/contracts/ui-blocks";
 import { translateFor } from "@openbot/i18n";
 import { notificationForAgentEvent } from "@openbot/team-client/agent-notifications";
 import { Effect } from "effect";
-import type { LearnedSkillDraft, SkillLearner } from "../src/backend/agent/skill-learning";
+import type { LearnedSkillDraft, SkillInstallSource, SkillLearner } from "../src/backend/agent/skill-learning";
 import type { LocalSkillTools } from "../src/backend/agent/skill-tools";
 import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -33,9 +34,11 @@ const SECRET = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
 const IDLE_MS = 1_500;
 let followedAgent: string | null = null;
 const LOCAL_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000001";
+const UNSAVED_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000010";
 const REVIEW_SKILLS = [
-  { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes." },
-  { skillId: "docs-style", name: "Docs style", description: "A Marketplace skill." },
+  { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes.", updatable: true },
+  { skillId: "docs-style", name: "Docs style", description: "A Marketplace skill.", updatable: false },
+  { skillId: UNSAVED_SKILL_ID, name: "Old checklist", description: "Not in the skill library.", updatable: false },
 ];
 
 process.env.HOME = home;
@@ -50,10 +53,17 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { USER_BROWSING_RETENTION_MS, UserBrowsingLog } = await import("../src/backend/user-browsing-log");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-interface FakeCall {
-  tool: "remember" | "search_memories" | "revise_skill";
-  arguments: Record<string, string | number>;
+interface FakeQuestion {
+  id: string;
+  header: string;
+  question: string;
+  isSecret?: boolean;
 }
+
+type FakeCall =
+  | { tool: "remember" | "search_memories" | "revise_skill"; arguments: Record<string, string | number> }
+  | { tool: "ask_user"; arguments: { questions: FakeQuestion[] } }
+  | { tool: "ask_ui"; arguments: { block: UiConfirmBlock } };
 
 const calls = (...items: FakeCall[]) => `<<CALLS${JSON.stringify(items)}CALLS>>`;
 
@@ -247,13 +257,14 @@ const LOCAL_SKILL_TOOLS: LocalSkillTools = {
   list: unused,
   get: unused,
   install: unused,
+  edits: unused,
   listInstalled: unused,
   setEnabled: unused,
   uninstall: unused,
 };
 
 const LEARNED_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000002";
-const learned: { agentId: string; draft: LearnedSkillDraft }[] = [];
+const learned: { agentId: string; draft: LearnedSkillDraft; source: SkillInstallSource }[] = [];
 let saveFails = false;
 let localSkillInstructions = "Write release notes as a short list.";
 const SKILL_LEARNER: SkillLearner = {
@@ -265,11 +276,11 @@ const SKILL_LEARNER: SkillLearner = {
           revision: 1,
         })
       : Effect.fail(new Error("No such skill.")),
-  save: (agentId, draft) =>
+  save: (agentId, draft, source) =>
     saveFails
       ? Effect.fail(new Error("The install failed."))
       : Effect.sync((): SkillConversationEvent => {
-          learned.push({ agentId, draft });
+          learned.push({ agentId, draft, source });
           return draft.action === "create"
             ? { action: "created", skillId: LEARNED_SKILL_ID, revision: 1, skillName: draft.name }
             : { action: "revised", skillId: draft.skillId, revision: 2, skillName: "Release notes" };
@@ -883,6 +894,7 @@ try {
     assert.ok(prompt.includes(`"id":"${LOCAL_SKILL_ID}"`), "The prompt lists the local skill.");
     assert.ok(/"name":"Release notes"[^}]*"canUpdate":true/.test(prompt), "A local skill can take an update.");
     assert.ok(/"name":"Docs style"[^}]*"canUpdate":false/.test(prompt), "A Marketplace skill cannot.");
+    assert.ok(/"name":"Old checklist"[^}]*"canUpdate":false/.test(prompt), "A skill missing from the library cannot.");
     assert.ok(prompt.includes("<work_steps>"), "The prompt has the work steps.");
     assert.ok(prompt.includes("<earlier_skill_questions>\n[]\n"), "No question came before.");
     control({ operations: [] });
@@ -899,6 +911,71 @@ try {
     assert.ok((reviews().at(-1) ?? "").includes(question), "A later review sees the earlier question.");
     assert.equal(suggestionLines(learner.id).length, 1, "The empty answer asks nothing.");
     return { agreedCharacters: agreed.length };
+  });
+
+  await check("a side thread review sees the agent's earlier skill questions, also after a restart", async () => {
+    const asker = await createAgent("Questions");
+    const other = await createAgent("Colleague");
+    const lesson = (index: number) => `Should I save lesson ${index} as the skill Lesson ${index}?`;
+    const reviewSideThread = async (agentId: string, text: string) => {
+      const count = reviews().length;
+      const task = await startTask(agentId, text);
+      await runCauseEffect(service.closeTask({ agentId, taskId: task.id }));
+      await reviewed(count + 1);
+      const prompt = reviews().at(-1) ?? "";
+      assert.ok(prompt.includes(text), "The review reads the side thread.");
+      return { task, prompt };
+    };
+    const askInSideThread = async (agentId: string, index: number) => {
+      control({
+        operations: [],
+        skill: { action: "create", signal: "technique", name: `Lesson ${index}`, message: lesson(index) },
+      });
+      const { task } = await reviewSideThread(agentId, `Work on lesson ${index}.`);
+      await waitFor(`question ${index}`, () =>
+        service.readTask(agentId, task.id).messages.some((message) => message.text === lesson(index)),
+      );
+      control({ operations: [] });
+      return task;
+    };
+
+    await askInSideThread(other.id, 99);
+    const first = await askInSideThread(asker.id, 1);
+    for (let index = 2; index <= 7; index += 1) await askInSideThread(asker.id, index);
+    await restart();
+    await send(asker.id, "Back after the restart.");
+    const { prompt } = await reviewSideThread(asker.id, "Work after the restart.");
+    for (let index = 1; index <= 7; index += 1)
+      assert.ok(prompt.includes(lesson(index)), `The review sees question ${index}.`);
+    assert.ok(!prompt.includes(lesson(99)), "The review does not see the question of another agent.");
+
+    await runCauseEffect(service.deleteTask({ agentId: asker.id, taskId: first.id }));
+    const afterDelete = (await reviewSideThread(asker.id, "Work after the delete.")).prompt;
+    assert.ok(!afterDelete.includes(lesson(1)), "A deleted side thread takes its question with it.");
+    assert.ok(afterDelete.includes(lesson(2)), "The other questions stay.");
+
+    for (let index = 8; index <= 21; index += 1) await askInSideThread(asker.id, index);
+    const branched = await askInSideThread(asker.id, 22);
+    service.reopenTask({ agentId: asker.id, taskId: branched.id });
+    await send(asker.id, "Go on in this thread.", branched.id);
+    const messageId = service
+      .readTask(asker.id, branched.id)
+      .messages.findLast((message) => message.author === "assistant")?.id;
+    assert.ok(messageId, "The side thread has an answer after its question.");
+    for (const requestId of ["branch-1", "branch-2", "branch-3"]) {
+      const branch = await runCauseEffect(
+        service.branchTask({ agentId: asker.id, taskId: branched.id, messageId, requestId }, "local"),
+      );
+      assert.ok(
+        service.readTask(asker.id, branch.id).messages.some((message) => message.text === lesson(22)),
+        "The branched thread has a copy of the question.",
+      );
+    }
+    const latest = (await reviewSideThread(asker.id, "Work after many questions.")).prompt;
+    assert.ok(!latest.includes(lesson(2)), "Only the last 20 questions go to the review.");
+    for (let index = 3; index <= 22; index += 1)
+      assert.equal(latest.split(lesson(index)).length, 2, `The review sees question ${index} one time.`);
+    return { promptCharacters: latest.length };
   });
 
   await check("a suggestion that does not fit is dropped, and the memory changes apply", async () => {
@@ -921,6 +998,16 @@ try {
           skillId: "local-skill-00000000-0000-4000-8000-000000000009",
           name: "Gone",
           message: "Add it to Gone?",
+        },
+      },
+      {
+        text: "The user checks the list twice.",
+        skill: {
+          action: "update",
+          signal: "technique",
+          skillId: UNSAVED_SKILL_ID,
+          name: "Old checklist",
+          message: "Add it to Old checklist?",
         },
       },
       {
@@ -1096,6 +1183,7 @@ try {
     assert.equal(learned.length, saves + 1, "The skill was saved once.");
     assert.deepEqual(learned.at(-1), {
       agentId: asker.id,
+      source: "manual",
       draft: { action: "create", name: "Worker deploys", ...WORKER_SKILL },
     });
     assert.equal(logged("turn").length, turns, "No agent turn ran.");
@@ -1179,6 +1267,7 @@ try {
     assert.equal(suggestionLines(auto.id).length, 0, "No question shows.");
     assert.deepEqual(learned.at(-1), {
       agentId: auto.id,
+      source: "automatic",
       draft: { action: "create", name: "Worker deploys", ...WORKER_SKILL },
     });
     assert.ok(
@@ -1227,6 +1316,7 @@ try {
     const line = await waitFor("the revised skill line", () => learnedLines(improver.id)[0]);
     assert.equal(line.itemType, `skill-event:revised:${LOCAL_SKILL_ID}:2`);
     assert.equal(line.text, "Release notes", "The line names the library skill.");
+    assert.equal(learned.at(-1)?.source, "automatic");
     assert.deepEqual(learned.at(-1)?.draft, {
       action: "update",
       skillId: LOCAL_SKILL_ID,
@@ -1359,6 +1449,90 @@ try {
     },
   );
 
+  await check("automatic: a revision that the secret filter would change asks the user", async () => {
+    const filtered = await createAgent("Filtered");
+    const saves = learned.length;
+    const count = reviews().length;
+    writer({
+      description: "How the user wants release notes.",
+      instructions: [
+        "Write release notes as a short list.",
+        "```python",
+        "prompt_tokens = None",
+        'body = {"model": model,',
+        '        "stream": True}',
+        "```",
+        "## Check",
+        "Count the tokens of each answer.",
+      ].join("\n"),
+    });
+    control({
+      operations: [],
+      skill: {
+        action: "update",
+        signal: "technique",
+        skillId: LOCAL_SKILL_ID,
+        name: "Notes",
+        message: "Change the notes with the token count?",
+      },
+    });
+    try {
+      await chat(filtered.id, 2, "Filtered tokens");
+      await reviewed(count + 1);
+      const question = await waitFor("the question after a filtered revision", () => suggestionLines(filtered.id)[0]);
+      assert.equal(question.itemType, `skill-suggestion:update:${LOCAL_SKILL_ID}`);
+      assert.equal(learnedLines(filtered.id).length, 0, "No saved skill shows.");
+      assert.equal(learned.length, saves, "Nothing was saved.");
+      return { questions: suggestionLines(filtered.id).length };
+    } finally {
+      control({ operations: [] });
+    }
+  });
+
+  await check("automatic: a skill with filter marks copied from the chat asks the user", async () => {
+    const saves = learned.length;
+    const copied = {
+      description: "How the user counts tokens.",
+      instructions: "Count the tokens.\nprompt_tokens = [redacted]\nbody = [redacted-unscanned]",
+    };
+    const documented = "Write release notes as a short list.\nWrite [redacted] in place of a customer name.";
+    const instructions = `${documented}\nTag each release first.`;
+    const update = { action: "update", skillId: LOCAL_SKILL_ID, name: "Notes" };
+    const learn = async (label: string, skill: { action: string; name: string; skillId?: string }) => {
+      const copier = await createAgent(`Copier-${label}`);
+      const count = reviews().length;
+      control({
+        operations: [],
+        skill: { signal: "technique", message: `Save the token count (${label})?`, ...skill },
+      });
+      await chat(copier.id, 1, `Copier ${label}`);
+      await send(copier.id, `Copier ${label}:\nprompt_tokens = None\nbody = {"model": model, "stream": True}`);
+      await reviewed(count + 1);
+      return copier.id;
+    };
+    try {
+      writer(copied);
+      const creator = await learn("create", { action: "create", name: "Token count" });
+      await waitFor("the question for the new skill", () => suggestionLines(creator)[0]);
+      const prompt = writers().at(-1) ?? "";
+      assert.ok(prompt.includes("prompt_tokens = [redacted]"), "The writer reads the filtered chat.");
+      assert.ok(!prompt.includes("prompt_tokens = None"), "The writer does not read the code.");
+      writer({ ...copied, instructions: "Write release notes as a short list.\nDeploy with REGION=•••." });
+      const reviser = await learn("update", update);
+      await waitFor("the question for the revision", () => suggestionLines(reviser)[0]);
+      assert.equal(learned.length, saves, "Nothing was saved.");
+      localSkillInstructions = documented;
+      writer({ description: "How the user wants release notes.", instructions });
+      const keeper = await learn("documented", update);
+      await waitFor("the revision that keeps its own mark", () => learnedLines(keeper)[0]);
+      assert.equal(learned.at(-1)?.draft.instructions, instructions);
+      return { saved: learned.length - saves };
+    } finally {
+      localSkillInstructions = "Write release notes as a short list.";
+      control({ operations: [] });
+    }
+  });
+
   await check("off: a review does not look for skills", async () => {
     skillLearningMode = "off";
     const quiet = await createAgent("Quiet");
@@ -1403,6 +1577,110 @@ try {
       "The review reads the turn with the memory save.",
     );
     return { reviews: reviews().length };
+  });
+
+  await check("a review does not show the text of a routine as the user's words", async () => {
+    const count = reviews().length;
+    control({ operations: [] });
+    const agent = await createAgent("Planner");
+    const instruction = "Production check: all production is stopped until further notice.";
+    const routine = service.createRoutine(
+      {
+        agentId: agent.id,
+        name: "Production check",
+        instruction,
+        active: true,
+        timezone: "UTC",
+        schedule: { kind: "daily", time: "09:00" },
+        missedPolicy: "skip",
+        runIn: "chat",
+      },
+      { legacyChat: true },
+    );
+    const run = await runCauseEffect(service.testRoutine({ agentId: agent.id, routineId: routine.id }));
+    await waitFor("the routine run to end", () =>
+      service
+        .listRoutineRuns({ agentId: agent.id, routineId: routine.id })
+        .some((entry) => entry.id === run.id && entry.status === "succeeded"),
+    );
+    await send(agent.id, "Please make four new voices.");
+    await runCauseEffect(service.clearAgentContext(agent.id));
+    await reviewed(count + 1);
+    const prompt = reviews().at(-1) ?? "";
+    const chatText = /<chat>\n([^\n]*)\n<\/chat>/u.exec(prompt)?.[1] ?? "";
+    assert.ok(chatText.includes(JSON.stringify({ from: "Routine", text: instruction })), "The routine has its label.");
+    assert.ok(
+      chatText.includes(JSON.stringify({ from: "User", text: "Please make four new voices." })),
+      "The user's message keeps its label.",
+    );
+    assert.ok(prompt.includes("shows what the user said, wants, decided or ordered"), "The review has the rule.");
+    return { routineLabel: "Routine", userLabel: "User" };
+  });
+
+  await check("a review shows a person's card answer as their words, not a teammate's or a private one", async () => {
+    const count = reviews().length;
+    const interval = reviewInterval;
+    reviewInterval = 20;
+    control({ operations: [] });
+    const agent = await createAgent("Chooser");
+    const ask = async (call: FakeCall, answer: string, teammate?: string) => {
+      const since = events.length;
+      const sent = send(agent.id, `Go on. ${calls(call)}`);
+      const prompt = await waitFor("the card", () =>
+        events.slice(since).find((event) => event.type === "prompt" && event.agentId === agent.id),
+      );
+      assert.ok(prompt.type === "prompt");
+      const answers = Object.fromEntries(prompt.questions.map((question) => [question.id, [answer]]));
+      await runCauseEffect(
+        service.respondToPrompt(
+          { requestId: prompt.requestId, answers },
+          teammate ? { privileged: true, teammate } : undefined,
+        ),
+      );
+      await sent;
+    };
+    const question = (text: string, isSecret = false): FakeCall => ({
+      tool: "ask_user",
+      arguments: { questions: [{ id: "q1", header: "Choice", question: text, ...(isSecret ? { isSecret } : {}) }] },
+    });
+    await ask(question("Which language should reports use?"), "Polish");
+    await ask(question("Which narrator style fits?"), "Calm style", "Leo");
+    await ask(question("What is the one-time code?", true), "code-4821");
+    await ask(question("Which key does the old server use?"), SECRET);
+    await ask(
+      {
+        tool: "ask_ui",
+        arguments: {
+          block: {
+            type: "confirm",
+            title: "Stop production until 15 January?",
+            preview: "The user ordered this draft.",
+            actions: [
+              { id: "stop", label: "Stop production" },
+              { id: "keep", label: "Keep going" },
+            ],
+          },
+        },
+      },
+      "Stop production",
+    );
+    await runCauseEffect(service.clearAgentContext(agent.id));
+    await reviewed(count + 1);
+    reviewInterval = interval;
+    const prompt = reviews().at(-1) ?? "";
+    const chatText = /<chat>\n([^\n]*)\n<\/chat>/u.exec(prompt)?.[1] ?? "";
+    const card = (question: string, answer: string) =>
+      `${JSON.stringify({ from: "Chooser", text: question })},${JSON.stringify({ from: "User", text: answer })}`;
+    assert.ok(chatText.includes(card("Which language should reports use?", "Polish")), "The answer is the person's.");
+    assert.ok(
+      chatText.includes(card("Stop production until 15 January?", "Stop production")),
+      "The approval shows its title and the answer only.",
+    );
+    assert.ok(chatText.includes(card("Which key does the old server use?", "[redacted]")), "The key is redacted.");
+    assert.ok(!prompt.includes(SECRET), "The key is nowhere in the prompt.");
+    assert.ok(!prompt.includes("Calm style"), "A teammate's answer stays out.");
+    assert.ok(!prompt.includes("code-4821"), "A private answer stays out.");
+    return { cardAnswers: 3 };
   });
 
   await check("a review adds a site memory, keeps a fact whose site is bad or null, and shows each site", async () => {

@@ -1,6 +1,6 @@
 import type { TooltipRootOptions } from "@kobalte/core/tooltip";
 import type { JSX } from "@solidjs/web";
-import { createContext, createSignal, useContext } from "solid-js";
+import { createContext, createEffect, createSignal, useContext } from "solid-js";
 import { Tooltip } from "./complex";
 import { cx } from "./utils";
 
@@ -20,6 +20,13 @@ export function LabelTooltip(props: LabelTooltipProps): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [side, setSide] = createSignal<Side>("top");
   let trigger: HTMLElement | undefined;
+  const shown = () => open() && !props.disabled;
+  createEffect(
+    () => props.disabled,
+    (disabled) => {
+      if (disabled) setOpen(false);
+    },
+  );
   return (
     <TriggerContext
       value={(element) => {
@@ -27,7 +34,7 @@ export function LabelTooltip(props: LabelTooltipProps): JSX.Element {
       }}
     >
       <Tooltip.Root
-        open={open()}
+        open={shown()}
         onOpenChange={(next) =>
           setOpen(next && (!trigger || trigger.matches(":hover") || trigger.matches(":focus-visible")))
         }

@@ -12,7 +12,8 @@ import {
   OPENBOT_DOWNLOAD_PAGE_LINKS,
   OPENBOT_LINKS,
 } from "../lib/landing-links";
-import { PLUGINS_DESCRIPTION, pluginIndexUrl } from "../lib/plugins";
+import { pluginIndexUrl } from "../lib/plugin-links";
+import { PLUGINS_DESCRIPTION } from "../lib/plugins";
 import { OPENBOT_SITE_DESCRIPTION, OPENBOT_SITE_URL } from "../lib/site-metadata";
 import { FEED_CACHE_CONTROL } from "./content-feed";
 

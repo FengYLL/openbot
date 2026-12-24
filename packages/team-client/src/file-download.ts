@@ -6,9 +6,10 @@ import {
 } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { bytesToBase64 } from "./base64";
+import { base64ToBytes, bytesToBase64 } from "./base64";
 import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { FileTransferError, fileTransferError, MOBILE_ATTACHMENT_BYTES } from "./file-upload";
+import { EncodedFileChunk, joinedPartText } from "./webrtc-packet-text";
 
 function transferFailure(message: string): FileTransferError {
   return new FileTransferError({ message });
@@ -28,7 +29,12 @@ export interface NativeDownloadDigest {
   file: (ref: string) => Effect.Effect<string, FileTransferError>;
 }
 
-function joinedBytes(parts: readonly Uint8Array[]): Uint8Array {
+function partBytes(part: Uint8Array | string): Uint8Array {
+  return typeof part === "string" ? base64ToBytes(part) : part;
+}
+
+function joinedBytes(encodedParts: readonly (Uint8Array | string)[]): Uint8Array {
+  const parts = encodedParts.map(partBytes);
   if (parts.length === 1 && parts[0]) return parts[0];
   const joined = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
   let offset = 0;
@@ -37,6 +43,13 @@ function joinedBytes(parts: readonly Uint8Array[]): Uint8Array {
     offset += part.length;
   }
   return joined;
+}
+
+function receivedChunk(data: ArrayBuffer | EncodedFileChunk) {
+  if (data instanceof EncodedFileChunk)
+    return { transferId: data.transferId, offset: data.offset, size: data.size, part: data.base64 };
+  const { transferId, offset, bytes } = decodeTeamProtocolV2FileChunk(data);
+  return { transferId, offset, size: bytes.length, part: bytes };
 }
 
 const hexDigest = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -49,7 +62,7 @@ interface Download {
   acknowledged: number;
   hash: ReturnType<typeof sha256.create> | null;
   native: NativeDownloadDigest | null;
-  parts: Uint8Array[];
+  parts: (Uint8Array | string)[];
   base64: string[];
   buffered: number;
   carry: Uint8Array;
@@ -174,8 +187,11 @@ export function createRemoteFileReceiver<E, R>(
       entry.base64 = [];
       return target.write(base64, entry.saved);
     }
-    const bytes = joinedBytes(entry.parts);
+    const { parts } = entry;
     entry.parts = [];
+    const text = joinedPartText(parts);
+    if (text !== null) return target.write(text, entry.saved);
+    const bytes = joinedBytes(parts);
     return target.writeBytes ? target.writeBytes(bytes, entry.saved) : target.write(bytesToBase64(bytes), entry.saved);
   };
   const save = Effect.fn("RemoteFileReceiver.save")(function* (id: string, entry: Download) {
@@ -201,10 +217,32 @@ export function createRemoteFileReceiver<E, R>(
     );
     return false;
   });
+  const cancelTarget = Effect.fn("RemoteFileReceiver.cancelTarget")(function* (
+    ref: string,
+    stop: (requestId: string, error: Error) => void,
+  ) {
+    const stopped = new Error(sourceText("error.remote.downloadStopped"));
+    const requested = [...allowances].filter((allowance) => allowance.target?.ref === ref);
+    const untargeted = [...downloads].filter(
+      ([, entry]) =>
+        !entry.complete &&
+        !entry.target &&
+        entry.requestId === undefined &&
+        requested.some(({ maxBytes, mimeType }) => entry.size === maxBytes && entry.mimeType === mimeType),
+    );
+    const running = [...downloads].filter(([, entry]) => !entry.complete && entry.target?.ref === ref);
+    const matches = running.length === 0 && untargeted.length === 1 ? untargeted : running;
+    for (const [id] of matches) {
+      rememberCancelled(id);
+      fail(id, stopped.message);
+      yield* cancelInactive(id).pipe(Effect.catch(() => Effect.sync(() => cancelled.delete(id))));
+    }
+    for (const { requestId } of requested) if (requestId !== undefined) stop(requestId, stopped);
+  });
   const nativeFileDigest = (entry: Download): Effect.Effect<string | null, FileTransferError> => {
     if (!entry.native) return Effect.succeed(null);
     if (entry.target) return entry.native.file(entry.target.ref);
-    return entry.native.bytes(entry.parts[0] ?? new Uint8Array(0));
+    return entry.native.bytes(joinedBytes(entry.parts));
   };
   const take = Effect.fn("RemoteFileReceiver.take")(function* (id: string) {
     const reason = ended.get(id);
@@ -235,38 +273,39 @@ export function createRemoteFileReceiver<E, R>(
     return receivedFile(entry);
   });
   const receive = Effect.fn("RemoteFileReceiver.receive")(function* (
-    data: string | ArrayBuffer,
+    data: string | ArrayBuffer | EncodedFileChunk,
     fileRequestId: boolean = false,
   ) {
     if (typeof data !== "string") {
-      const chunk = yield* Effect.try({ try: () => decodeTeamProtocolV2FileChunk(data), catch: fileTransferError });
+      const chunk = yield* Effect.try({ try: () => receivedChunk(data), catch: fileTransferError });
       const entry = downloads.get(chunk.transferId);
       if (!entry) {
         if (!cancelled.has(chunk.transferId)) yield* cancelInactive(chunk.transferId);
         return true;
       }
-      if (chunk.offset < entry.received && chunk.offset + chunk.bytes.length <= entry.received) return true;
-      if (entry.complete || chunk.offset !== entry.received || chunk.offset + chunk.bytes.length > entry.size)
+      if (chunk.offset < entry.received && chunk.offset + chunk.size <= entry.received) return true;
+      if (entry.complete || chunk.offset !== entry.received || chunk.offset + chunk.size > entry.size)
         return yield* transferFailure("The host sent an invalid attachment chunk.");
-      entry.received += chunk.bytes.length;
+      entry.received += chunk.size;
       if (entry.hash) {
-        entry.hash.update(chunk.bytes);
-        let pending = chunk.bytes;
+        const bytes = partBytes(chunk.part);
+        entry.hash.update(bytes);
+        let pending = bytes;
         if (entry.carry.length > 0) {
-          pending = new Uint8Array(entry.carry.length + chunk.bytes.length);
+          pending = new Uint8Array(entry.carry.length + bytes.length);
           pending.set(entry.carry);
-          pending.set(chunk.bytes, entry.carry.length);
+          pending.set(bytes, entry.carry.length);
         }
         const whole = pending.length - (pending.length % 3);
         entry.base64.push(bytesToBase64(pending.subarray(0, whole)));
         entry.buffered += whole;
         entry.carry = pending.slice(whole);
       } else {
-        entry.parts.push(chunk.bytes);
-        entry.buffered += chunk.bytes.length;
+        entry.parts.push(entry.target ? chunk.part : partBytes(chunk.part));
+        entry.buffered += chunk.size;
       }
       if (entry.buffered >= SAVED_PART_BYTES && !(yield* save(chunk.transferId, entry))) return true;
-      if (chunk.bytes.length > 0) touch(chunk.transferId);
+      if (chunk.size > 0) touch(chunk.transferId);
       report(chunk.transferId, entry.received, entry.size);
       if (entry.received < entry.size && entry.received - entry.acknowledged < ACK_BYTES) return true;
       entry.acknowledged = entry.received;
@@ -453,6 +492,7 @@ export function createRemoteFileReceiver<E, R>(
       }
       waiters.clear();
     },
+    cancelTarget,
     take,
     receive,
   };

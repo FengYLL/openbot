@@ -12,6 +12,8 @@ export const messages = {
   "error.team.notConfigured": "Этот OpenBot ещё не настроен.",
   "error.team.keyRotationMissing": "Нет ожидающей смены ключа сервера.",
   "error.team.serverNotActive": "Для текущей учётной записи этот сервер больше не активен.",
+  "error.team.newServerHasWallet":
+    "Подключённым здесь криптокошельком может пользоваться только старый сервер. Переведите нужные средства, выберите «Отключить кошелёк» в Vault и повторите попытку.",
   "error.team.logoInvalid": "Выберите допустимое изображение PNG, JPEG или WebP размером до 512 КБ.",
   "error.team.ownerMembershipConflict": "Членство владельца в плоскости управления конфликтует с этим хостом.",
   "error.team.ownerIdentityMismatch": "Идентификатор владельца в плоскости управления не соответствует этому хосту.",
@@ -20,6 +22,13 @@ export const messages = {
   "error.team.activeInviteLimit": "У хоста может быть не больше {limit} активных приглашений.",
   "error.team.inviteInvalid": "Приглашение недействительно или срок его действия истёк.",
   "error.team.inviteEmailMismatch": "Это приглашение выдано на другой адрес электронной почты.",
+  "error.team.inviteEmailRateLimited": {
+    one: "OpenBot сейчас не может отправить больше писем. Подождите {count} минуту, затем отправьте приглашение ещё раз.",
+    few: "OpenBot сейчас не может отправить больше писем. Подождите {count} минуты, затем отправьте приглашение ещё раз.",
+    many: "OpenBot сейчас не может отправить больше писем. Подождите {count} минут, затем отправьте приглашение ещё раз.",
+    other:
+      "OpenBot сейчас не может отправить больше писем. Подождите {count} минуты, затем отправьте приглашение ещё раз.",
+  },
   "error.team.memberDisabled": "Этого участника команды отключили.",
   "error.team.memberLimit": "У хоста может быть не больше {limit} участников.",
   "error.team.accountNotMember": "Эта учётная запись OpenBot не состоит в команде.",
@@ -43,6 +52,7 @@ export const messages = {
   "error.team.avatarUrlInvalid": "URL аватара аккаунта недопустим.",
   "error.team.serverNameLength": "Имя сервера должно содержать от {min} до {max} символов.",
   "error.team.serverNameHostname": "Из имени сервера должно получаться допустимое публичное имя хоста.",
+  "error.team.serverNameControlCharacters": "Удалите из имени сервера переносы строк и управляющие символы.",
   "error.team.usernameInvalid":
     "Имя пользователя: от 3 до 32 символов, допускаются буквы, цифры, точки, дефисы и подчёркивания.",
   "error.team.passwordLength": "Длина пароля: от 12 до 256 символов.",
@@ -52,6 +62,10 @@ export const messages = {
   "error.team.agentNotFound": "Такого агента нет.",
   "error.team.routeNotFound": "Такого маршрута нет.",
   "error.team.requestFailed": "Запрос не выполнен.",
+  "error.team.browserPageNotOpened":
+    "Браузер на сервере не смог открыть эту страницу. Проверьте, что адрес работает на сервере.",
+  "error.team.browserProfileProxyFailed":
+    "Страница не открылась, потому что прокси этого профиля браузера не отвечает или отклонил вход. Владелец или администратор может проверить прокси.",
   "error.team.tooManySignInAttempts": "Слишком много попыток входа. Повторите попытку позже.",
   "error.team.newAddressSignInLimit":
     "У этого адреса эл. почты ещё нет аккаунта OpenBot, поэтому он получает только несколько кодов входа. Попробуйте позже.",
@@ -71,6 +85,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "Удаление каналов через это подключение недоступно.",
   "error.team.routineCheckScriptsUnsupported": "Это подключение не поддерживает скрипты проверки регулярных задач.",
   "error.team.routineEndTimesUnsupported": "Это подключение не поддерживает время окончания регулярных задач.",
+  "error.team.routineModelsUnsupported": "Это подключение не поддерживает выбор модели для регулярных задач.",
   "error.team.historyDeleteUnsupported": "Это подключение не поддерживает удаление истории.",
   "error.team.channelTaskCancelUnsupported": "Это подключение не поддерживает отмену задач каналов.",
   "error.team.membersCannotDeleteChannels": "Удалять каналы участникам нельзя.",
@@ -156,7 +171,10 @@ export const messages = {
   "error.team.hostKeyRotationUnsupported": "Это подключение не поддерживает смену ключа сервера.",
   "error.team.localServersUnsupported": "Это подключение не поддерживает серверы на этом компьютере.",
   "error.team.routineResultsUnsupported": "Это подключение не поддерживает места отправки рутин.",
+  "error.team.agentSkillLimitUnsupported": "Это подключение не поддерживает лимит навыков агентов.",
+  "error.team.newAgentSkillsUnsupported": "Это подключение не поддерживает навыки для новых агентов.",
   "error.team.agentMemoryLimitUnsupported": "Это подключение не поддерживает лимит памяти агентов.",
+  "error.team.retentionUnsupported": "Это подключение не поддерживает настройки хранения данных.",
   "error.team.agentMemoryArchiveUnsupported": "Этот сервер не может архивировать записи памяти. Обновите сервер.",
   "error.team.agentFoldersUnsupported": "Это подключение не поддерживает папки агентов.",
   "error.team.channelFoldersUnsupported": "Это подключение не поддерживает папки каналов.",
@@ -169,6 +187,7 @@ export const messages = {
   "error.team.claudeCompactWindowUnsupported": "Это подключение не поддерживает размер сжатия Claude.",
   "error.team.contextCompactionSizesUnsupported": "Это подключение не поддерживает размер сжатия для этого провайдера.",
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
+  "error.team.appStudioUnsupported": "Это подключение не поддерживает настройку App Studio.",
   "error.team.backgroundCompactionUnsupported": "Это подключение не поддерживает фоновое сжатие.",
   "error.team.promptSuggestionsUnsupported": "Это подключение не поддерживает подсказки следующего сообщения.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",

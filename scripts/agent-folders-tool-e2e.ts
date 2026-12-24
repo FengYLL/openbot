@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +10,12 @@ import { Effect } from "effect";
 import type { z } from "zod";
 import type { AgentFolderGrants, addAgentFoldersToolSchema } from "../src/backend/agent/agent-folders-tool";
 import type { createAgentToolSchema } from "../src/backend/agent/profile-tools";
+import type {
+  assignAgentSectionToolSchema,
+  createSectionToolSchema,
+  deleteSectionToolSchema,
+  moveSectionToolSchema,
+} from "../src/backend/agent/sidebar-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
 
@@ -32,11 +39,13 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { SidebarLayoutStore } = await import("../src/backend/sidebar-layout-store");
 const { LibraryFoldersStore } = await import("../src/backend/library-folders-store");
 const { createAgentFolders } = await import("../src/main/agent-folders");
+const { OWNER_PIN_KEY, SidebarPinStore, sidebarPinKeyForPerson } = await import("../src/main/sidebar-pin-store");
 
 const CALL_MARK = "FOLDERS-CALL";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
 const ADMIN = { id: "admin-remote", name: "Robin" };
+const SIGNED_IN = { id: "local-user:account-1", name: "Alex" };
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -198,6 +207,8 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
+const sidebarPins = new SidebarPinStore(join(userData, "sidebar-pins.json"));
+let pinWritesFail = false;
 const library = new LibraryFoldersStore(join(userData, "library-folders.json"));
 let folderGrants: AgentFolderGrants | null = null;
 const agents = new AgentService({
@@ -205,6 +216,10 @@ const agents = new AgentService({
   mailbox,
   browser,
   sidebarLayout: sidebar,
+  sidebarUnpin: (personId, chat) =>
+    pinWritesFail
+      ? Effect.fail(new Error("The pin file is not writable."))
+      : sidebarPins.unpin(sidebarPinKeyForPerson(personId, null), chat),
   libraryFolders: {
     getSnapshot: () => library.getSnapshot(),
     placeInPath: (agentId, names, fileIds, context) => library.placeInPath(agentId, names, fileIds, context),
@@ -216,6 +231,7 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
+  sentFromThisApp: (sender) => sender.id === SIGNED_IN.id,
   channelRemotePerson: (personId) => personId === MEMBER.id || personId === ADMIN.id,
   personCanAdminister: (personId) => personId !== MEMBER.id,
   agentFolders: () => folderGrants,
@@ -248,7 +264,11 @@ async function logged(name: string, before: number) {
 
 type ToolCall =
   | ({ __tool: "add_agent_folders" } & z.input<typeof addAgentFoldersToolSchema>)
-  | ({ __tool: "create_agent" } & z.input<typeof createAgentToolSchema>);
+  | ({ __tool: "create_agent" } & z.input<typeof createAgentToolSchema>)
+  | ({ __tool: "create_section" } & z.input<typeof createSectionToolSchema>)
+  | ({ __tool: "move_section"; revision?: number } & z.input<typeof moveSectionToolSchema>)
+  | ({ __tool: "delete_section" } & z.input<typeof deleteSectionToolSchema>)
+  | ({ __tool: "assign_agent_section"; revision?: number } & z.input<typeof assignAgentSectionToolSchema>);
 
 const callText = (call: ToolCall) => `${CALL_MARK} <<ARGS${JSON.stringify(call)}ARGS>>`;
 
@@ -281,6 +301,7 @@ const foldersOf = (agentId: string) =>
 
 try {
   await runCauseEffect(sidebar.initialize());
+  await runCauseEffect(sidebarPins.load());
   await runCauseEffect(library.initialize());
   await runCauseEffect(agents.initialize());
   await mkdir(join(root, "vault"), { recursive: true });
@@ -520,6 +541,270 @@ try {
     fromAdmin.success && foldersOf(editor.id).includes(await realpath(adminNotes)),
     fromAdmin.text,
   );
+
+  const sectionId = (name: string) => {
+    const id = sidebar.getSnapshot().sections.find((section) => section.name === name)?.id;
+    assert.ok(id, `The sidebar has no folder ${name}.`);
+    return id;
+  };
+  const parentName = (name: string) => {
+    const { sections } = sidebar.getSnapshot();
+    const parentId = sections.find((section) => section.name === name)?.parentId;
+    return sections.find((section) => section.id === parentId)?.name ?? null;
+  };
+  const sidebarCall = (name: string, call: ToolCall) => callFromChat(name, chief.id, call);
+
+  const clients = await sidebarCall("create a top folder", {
+    __tool: "create_section",
+    name: "Clients",
+    parentId: null,
+  });
+  pass("A null parentId makes a top-level folder", clients.success && parentName("Clients") === null, clients.text);
+  const acme = await sidebarCall("create a folder in a folder", {
+    __tool: "create_section",
+    name: "Acme",
+    parentId: sectionId("Clients"),
+  });
+  pass("An agent makes a folder in a folder", acme.success && parentName("Acme") === "Clients", acme.text);
+  await sidebarCall("create a second top folder", { __tool: "create_section", name: "Launch" });
+  await sidebarCall("put an agent in the folder", {
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: sectionId("Launch"),
+  });
+  const moved = await sidebarCall("move a folder into a folder", {
+    __tool: "move_section",
+    sectionId: sectionId("Launch"),
+    parentId: sectionId("Acme"),
+  });
+  pass(
+    "An agent moves a folder into a folder, and its agent stays in it",
+    moved.success &&
+      parentName("Launch") === "Acme" &&
+      sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Launch"),
+    moved.text,
+  );
+
+  await sidebarCall("create a sibling folder", {
+    __tool: "create_section",
+    name: "Support",
+    parentId: sectionId("Clients"),
+  });
+  const beforeRefusals = sidebar.getSnapshot();
+  const repeated = await sidebarCall("move a folder to its own parent", {
+    __tool: "move_section",
+    sectionId: sectionId("Acme"),
+    parentId: sectionId("Clients"),
+  });
+  pass("A repeated move succeeds", repeated.success, repeated.text);
+  const loop = await sidebarCall("move a folder into its own folder", {
+    __tool: "move_section",
+    sectionId: sectionId("Clients"),
+    parentId: sectionId("Launch"),
+  });
+  pass("A folder cannot go into a folder that it holds", !loop.success && loop.text.includes("into itself"), loop.text);
+  const tooDeep = await sidebarCall("create a fourth level", {
+    __tool: "create_section",
+    name: "Fourth",
+    parentId: sectionId("Launch"),
+  });
+  pass(
+    "A fourth level is refused with the limit",
+    !tooDeep.success && tooDeep.text.includes(sourceText("error.backend.sidebarFolderTooDeep")),
+    tooDeep.text,
+  );
+  const byName = await sidebarCall("use a folder name as the parent", {
+    __tool: "move_section",
+    sectionId: sectionId("Support"),
+    parentId: "Acme",
+  });
+  pass(
+    "A folder name in place of an id is refused, and the agent is told where ids come from",
+    !byName.success &&
+      JSON.parse(byName.text).error.includes('"Acme"') &&
+      byName.text.includes("openbot.list_sections"),
+    byName.text,
+  );
+  const extraAssignKey = await sidebarCall("assign with an extra revision", {
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: sectionId("Support"),
+    revision: beforeRefusals.revision,
+  });
+  pass(
+    "An extra key in assign_agent_section names the fields that it takes",
+    !extraAssignKey.success && extraAssignKey.text.includes("assign_agent_section takes only: agentId, sectionId."),
+    extraAssignKey.text,
+  );
+  const extraMoveKey = await sidebarCall("move a folder with an extra revision", {
+    __tool: "move_section",
+    sectionId: sectionId("Support"),
+    parentId: null,
+    revision: beforeRefusals.revision,
+  });
+  pass(
+    "An extra key in move_section names the fields that it takes",
+    !extraMoveKey.success && extraMoveKey.text.includes("move_section takes only: sectionId, parentId."),
+    extraMoveKey.text,
+  );
+  assert.deepEqual(sidebar.getSnapshot(), beforeRefusals);
+  pass("The repeated and refused calls changed nothing", true);
+
+  const toTop = await sidebarCall("move a folder to the top level", {
+    __tool: "move_section",
+    sectionId: sectionId("Acme"),
+    parentId: null,
+  });
+  pass(
+    "An agent moves a folder back to the top level with its folders",
+    toTop.success && parentName("Acme") === null && parentName("Launch") === "Acme",
+    toTop.text,
+  );
+  await sidebarCall("delete a folder with a folder", { __tool: "delete_section", sectionId: sectionId("Launch") });
+  pass(
+    "The agent of a deleted folder moves up one level",
+    sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Acme"),
+  );
+
+  const pinnedIds = (key: string) => sidebarPins.snapshot(key).items.map((pin) => pin.id);
+  const editorPin = { kind: "agent", id: editor.id } as const;
+  const chiefPin = { kind: "agent", id: chief.id } as const;
+  await runCauseEffect(sidebarPins.set(OWNER_PIN_KEY, [editorPin, chiefPin], undefined, [editorPin]));
+  await runCauseEffect(sidebarPins.set(MEMBER.id, [chiefPin, editorPin]));
+  const assignEditor = (target: string | null): ToolCall => ({
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: target,
+  });
+  const ungrouped = await sidebarCall("take a pinned agent out of its folder", assignEditor(null));
+  pass(
+    "An agent that ungroups a pinned chat keeps the pin",
+    ungrouped.success &&
+      sidebar.getSnapshot().agentAssignments[editor.id] === undefined &&
+      pinnedIds(OWNER_PIN_KEY).includes(editor.id),
+    ungrouped.text,
+  );
+  pinWritesFail = true;
+  const unsavedPin = await sidebarCall("move while pins cannot be saved", assignEditor(sectionId("Support")));
+  pinWritesFail = false;
+  pass(
+    "A pin that cannot be saved does not stop the folder move",
+    unsavedPin.success && sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Support"),
+    unsavedPin.text,
+  );
+  const pinnedMove = await sidebarCall("move a pinned agent into a folder", assignEditor(sectionId("Acme")));
+  pass(
+    "A folder move by an agent removes the top pin of the person who asked, and no other pin",
+    pinnedMove.success &&
+      sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Acme") &&
+      pinnedIds(OWNER_PIN_KEY).join() === chief.id &&
+      sidebarPins.snapshot(OWNER_PIN_KEY).folderItems?.length === 1 &&
+      pinnedIds(MEMBER.id).join() === [chief.id, editor.id].join(),
+    `${pinnedMove.text} ${JSON.stringify([sidebarPins.snapshot(OWNER_PIN_KEY), sidebarPins.snapshot(MEMBER.id)])}`,
+  );
+  await runCauseEffect(sidebarPins.set(OWNER_PIN_KEY, [editorPin, chiefPin]));
+  const memberMove = await callFromChat(
+    "a member moves a pinned agent",
+    chief.id,
+    assignEditor(sectionId("Support")),
+    MEMBER,
+  );
+  pass(
+    "A move that a member asks for removes only the pin of that member",
+    memberMove.success &&
+      pinnedIds(MEMBER.id).join() === chief.id &&
+      pinnedIds(OWNER_PIN_KEY).join() === [editor.id, chief.id].join(),
+    memberMove.text,
+  );
+
+  await runCauseEffect(sidebarPins.set(MEMBER.id, [chiefPin, editorPin]));
+  const keptPins = () => pinnedIds(OWNER_PIN_KEY).includes(editor.id) && pinnedIds(MEMBER.id).includes(editor.id);
+  const channelId = randomUUID();
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: {
+          name: "Planning",
+          title: "",
+          instructions: "",
+          members: [{ agentId: chief.id }],
+          leadAgentId: chief.id,
+        },
+      },
+      PERSON,
+    ),
+  );
+  const beforeChannel = toolLogs().length;
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text: callText(assignEditor(sectionId("Acme"))),
+        recipientAgentId: chief.id,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      MEMBER,
+    ),
+  );
+  const channelMove = await logged("a member asks in a channel", beforeChannel);
+  await idle(chief.id);
+  pass(
+    "A move that a member asks for in a channel removes no pin",
+    channelMove.success && sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Acme") && keptPins(),
+    channelMove.text,
+  );
+
+  const routineMove = await callFromRoutine("move from a routine run", chief.id, assignEditor(sectionId("Support")));
+  pass(
+    "A move in a routine run removes no pin",
+    routineMove.success && sidebar.getSnapshot().agentAssignments[editor.id] === sectionId("Support") && keptPins(),
+    routineMove.text,
+  );
+
+  const connection = agents.messaging.store.ensureConnection("whatsapp", "48100000000", "Phone");
+  agents.messaging.store.updateConnection(connection.connectionId, { enabled: true });
+  const beforeOutside = toolLogs().length;
+  const received = await runCauseEffect(
+    agents.messaging.receive({
+      connectionId: connection.connectionId,
+      agentId: chief.id,
+      platformChannelId: "folders@g.us",
+      threadKey: "folders",
+      isDirect: false,
+      title: "Group",
+      text: callText(assignEditor(sectionId("Acme"))),
+      sourcePaths: [],
+      origin: { authorId: "48200000000", authorName: "Client", platformMessageId: "folders-message" },
+      idempotencyKey: "whatsapp:folders",
+    }),
+  );
+  assert.equal(received.status, "queued");
+  await logged("a person asks in an outside chat", beforeOutside);
+  await idle(chief.id);
+  pass("A request from an outside chat removes no pin", keptPins());
+
+  const signedInMove = await callFromChat(
+    "a signed-in person moves a pinned agent in this app",
+    chief.id,
+    assignEditor(sectionId("Clients")),
+    SIGNED_IN,
+  );
+  pass(
+    "A move that a signed-in person asks for in this app removes the pin of this app",
+    signedInMove.success && pinnedIds(OWNER_PIN_KEY).join() === chief.id && pinnedIds(MEMBER.id).includes(editor.id),
+    signedInMove.text,
+  );
+
+  const reopened = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
+  await runCauseEffect(reopened.initialize());
+  assert.deepEqual(reopened.getSnapshot(), sidebar.getSnapshot());
+  pass("The folders are the same after a restart", parentName("Support") === "Clients");
 
   report.passed = true;
 } catch (error) {

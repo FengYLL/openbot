@@ -1,4 +1,8 @@
-import type { ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
+import {
+  CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
+  type ConversationMessage,
+  type ConversationSnapshot,
+} from "@openbot/contracts/ipc";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useMobileWorkspaceActions,
@@ -84,6 +88,7 @@ export function useThreadOlderMessages({
   const oldestId = messages?.[0]?.id ?? null;
   const known = paging.cursor !== null && paging.cursor === oldestId;
   const hasOlder = allowed && known && paging.hasOlder;
+  const snapshotIsFull = (snapshot?.messages.length ?? 0) >= CONVERSATION_SNAPSHOT_MESSAGE_LIMIT;
 
   const probing = allowed && oldestId !== null && !known && !paging.loading;
   useEffect(() => {
@@ -143,6 +148,7 @@ export function useThreadOlderMessages({
   return {
     messages,
     hasOlder,
+    expectsOlder: hasOlder || (allowed && !known && snapshotIsFull),
     olderCursor: hasOlder ? oldestId : null,
     olderLoading: loading,
     olderChecking: allowed && oldestId !== null && !known,

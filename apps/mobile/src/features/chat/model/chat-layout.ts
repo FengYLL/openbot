@@ -3,7 +3,7 @@ export function chatContentIsVisible(
   viewportHeight: number,
   offset: number,
   obscuredHeight: number,
-  tolerance = 2,
+  tolerance = 8,
 ): boolean {
   "worklet";
   const bottomEdge = offset + viewportHeight - obscuredHeight;

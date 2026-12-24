@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "방화벽에서 Chrome을 허용하세요.",
   "extension.signIn.connected": "OpenBot에 연결됨",
   "extension.home.settings": "설정",
+  "extension.chat.queued": "대기 중",
+  "extension.chat.sendNowFailed": "지금은 메시지를 보내지 못했어요. 에이전트가 작업을 마치면 받아요.",
   "extension.browser.shareTabs": "브라우저 탭 공유",
   "extension.browser.shareTabsDescription":
     "에이전트가 쿼리 매개변수 없이 열린 탭 제목과 페이지 주소를 보고, 탭을 사용하기 전에 확인을 요청해요.",
+  "extension.browser.action.select": "{detail}에서 옵션 선택",
   "extension.signIn.withApp": "내 OpenBot 앱으로 보내기",
   "extension.signIn.appDescription": "컴퓨터와 휴대폰의 OpenBot으로 로그인 요청을 보내요.",
   "extension.signIn.email": "이메일",
@@ -29,6 +32,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "요청 만료됨",
   "extension.signIn.expiredBody": "5분 동안 아무도 응답하지 않았어요. 아무도 로그인하지 않았어요.",
   "extension.signIn.rateLimited": "로그인 요청이 너무 많아요. {minutes}분 후에 다시 시도하세요.",
+  "extension.signIn.appHint":
+    "입력한 이메일을 쓰는 OpenBot 앱만 요청을 받아요. OpenBot의 설정 → 프로필에서 이메일을 확인하세요. 거기서 로그인 요청이 일시 중지되어 있으면 다시 켜기를 클릭하세요.",
   "extension.obsidian.open": "채팅 열기",
   "extension.obsidian.ask": "선택한 텍스트에 관해 질문하기",
   "extension.obsidian.service": "계정 서비스 URL",

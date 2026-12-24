@@ -19,7 +19,7 @@ export function createSignInHost() {
   let sequence = 0;
 
   const runtime: BrowserViewRuntime = {
-    async startLiveView(tabId) {
+    async startLiveView({ tabId }) {
       watching = tabId;
       const page = pagesByTab.get(tabId);
       if (!page) return;
@@ -31,6 +31,7 @@ export function createSignInHost() {
     stopLiveView: async () => {
       watching = null;
     },
+    sendLiveViewFiles: async () => undefined,
     sendLiveViewInput: async (input) => {
       if (input.type !== "pointer" || input.action !== "down" || !watching) return;
       const x = input.x * WIDTH;

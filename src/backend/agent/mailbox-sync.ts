@@ -7,6 +7,7 @@ import {
   type ConversationPage,
   type ConversationSnapshot,
   modelSwitchReason,
+  type QueueChannelRequest,
   type QueueDeliveryStatus,
   type QueueHold,
   type QueueSnapshot,
@@ -37,6 +38,7 @@ export interface MailboxSyncHooks {
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string): void;
   queueHold(agentId: string): QueueHold | null;
+  channelRequests(agentId: string): QueueChannelRequest[];
   threadRequestsChanged(agentId: string): void;
 }
 
@@ -115,7 +117,8 @@ export class MailboxSync {
     const indexes = new Map(snapshot.messages.map((message, index) => [message.id, index]));
     for (const mailboxMessage of incomingMailboxMessages) {
       const index = indexes.get(mailboxMessage.id);
-      if (index !== undefined) snapshot.messages[index] = mailboxMessage;
+      const placed = index === undefined ? undefined : snapshot.messages[index];
+      if (index !== undefined && placed) snapshot.messages[index] = keepPlacedTime(placed, mailboxMessage);
       else {
         indexes.set(mailboxMessage.id, snapshot.messages.length);
         snapshot.messages.push(mailboxMessage);
@@ -264,7 +267,9 @@ export class MailboxSync {
   }
 
   queueSnapshot(agentId: string): QueueSnapshot {
-    return this.withHold(this.#mailbox.listQueue(agentId));
+    const queue = this.withHold(this.#mailbox.listQueue(agentId));
+    const channelRequests = this.#hooks.channelRequests(agentId);
+    return channelRequests.length ? { ...queue, channelRequests } : queue;
   }
 
   withHold(queue: QueueSnapshot): QueueSnapshot {
@@ -324,6 +329,12 @@ export class MailboxSync {
       );
     });
   }
+}
+
+function keepPlacedTime(placed: ConversationMessage, mailboxMessage: ConversationMessage): ConversationMessage {
+  const movesBack = Date.parse(mailboxMessage.createdAt) < Date.parse(placed.createdAt);
+  const returnedToQueue = placed.steered === true && mailboxMessage.steered !== true;
+  return movesBack && !returnedToQueue ? { ...mailboxMessage, createdAt: placed.createdAt } : mailboxMessage;
 }
 
 interface SyncedMessageFields {

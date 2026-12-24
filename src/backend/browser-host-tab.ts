@@ -40,6 +40,7 @@ export interface BrowserHostTab {
   secretShown?: boolean;
   keptSecrets?: readonly string[] | undefined;
   filledCard?: boolean;
+  chargedCardFill?: { payment: string; numberField: string } | undefined;
   scriptedOrigins?: Set<string>;
   workerExposedOrigins?: Set<string>;
   privateSession?: Session;
@@ -52,6 +53,7 @@ export interface BrowserHostTab {
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;
   openedByPerson?: boolean;
+  kept?: boolean;
   revision: number;
   delivered?: DeliveredSnapshot;
   operations?: number;
@@ -67,18 +69,25 @@ export interface BrowserHostTab {
   challengeClick?: { document: number; waited: boolean };
   checkOrigin?: string;
   checkAfterTakeover?: string;
+  untriedCheckOrigin?: string | undefined;
+  triedCheckOrigin?: string | undefined;
   siteRecall?: { turnId: string; host: string };
   preview?: (BrowserPreviewPage & { frame: BrowserPreview }) | undefined;
   previewCapture?:
     | (BrowserPreviewPage & { frame: Deferred.Deferred<BrowserPreview, BrowserOperationError> })
     | undefined;
-  pendingRestore?: (() => Effect.Effect<void, BrowserOperationError>) | undefined;
+  pendingRestore?:
+    | ((tab: BrowserHostTab, keepQueueBlocked: KeepQueueBlocked) => Effect.Effect<void, BrowserOperationError>)
+    | undefined;
   sleeping?: { title: string; preview: BrowserPreview | null } | undefined;
   idleUnloadNoted?: Set<string>;
   unsentText?: boolean;
   lastUsedAt: number;
+  unseenSince?: number | undefined;
   lastToolChat?: { threadId: string; at: number } | undefined;
   activeToolTurns?: Map<string, string>;
+  personPressedAt?: number | undefined;
+  takeoverInputAt?: number;
   focusOnVisible: boolean;
   focusOnCommit?: boolean | undefined;
   focusedAtPageClose?: boolean | undefined;
@@ -91,7 +100,9 @@ export interface BrowserHostTab {
   viewInvalidations: Set<() => void>;
   viewContextMenu: { deliver: (menu: BrowserViewContextMenu) => void; until: number } | null;
   visitedHost?: string | undefined;
-  secret?: { origin: string; submitted: boolean; replaced: boolean; running: boolean } | undefined;
+  secret?:
+    | { origin: string; submitted: boolean; replaced: boolean; running: boolean; pageAlerts: string[] }
+    | undefined;
   httpSignIn?: BrowserHttpSignInPrompt | undefined;
   mainFrameRequestUrl?: string | undefined;
   httpSignInAnswer?: (BrowserHttpSignInRealm & { username: string; password: string }) | undefined;

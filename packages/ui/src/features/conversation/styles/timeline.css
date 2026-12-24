@@ -33,7 +33,48 @@
 }
 
 .virtual-chat-row[data-grouped="sender"] {
+  --chat-card-gap: 0px;
+
   padding-top: var(--openbot-chat-sender-gap);
+}
+
+.conversation-live[data-grouped="sender"] {
+  --chat-card-gap: var(--openbot-chat-sender-gap);
+}
+
+.conversation-live[data-grouped="sender"] :is(.ui-block-card, .question-prompt-bubble) > .ui-bubble-content,
+.virtual-chat-row[data-grouped="sender"] > .ui-block-card:first-child > .ui-bubble-content,
+.virtual-chat-row[data-grouped="sender"]
+  > :is(.question-prompt-history-entry, .result-wave-stack):first-child
+  :is(.ui-block-card, .question-prompt-bubble)
+  > .ui-bubble-content {
+  border-start-start-radius: var(--openbot-radius-sm);
+}
+
+.virtual-chat-list[data-authors]
+  > .virtual-chat-row
+  > :is(
+    .question-prompt-history-entry,
+    .result-wave-stack,
+    .ui-block-card,
+    article:has(> :is(.ui-block-card, .result-wave-stack, .task-list, .subagents-group, .meet-transcript-card))
+  ),
+.conversation-live[data-authors] > :is(.ui-block-card, .result-wave-stack) {
+  max-width: calc(100% - var(--message-author-column) - var(--openbot-space-2));
+  margin-inline-start: calc(var(--message-author-column) + var(--openbot-space-2));
+}
+
+.virtual-chat-row[data-next-grouped="agent"]
+  > .message-entry-agent.message-entry-actions-beside
+  .message-shell:not(:has(> .agent-steps-panel)) {
+  flex-wrap: nowrap;
+}
+
+.virtual-chat-row[data-next-grouped="agent"]
+  > .message-entry-agent.message-entry-actions-beside
+  .message-shell
+  > .ui-bubble:not(:has(~ .agent-steps-panel)) {
+  min-width: 0;
 }
 
 .virtual-chat-row-activity {
@@ -406,13 +447,14 @@
   align-items: center;
   justify-content: center;
   max-width: 656px;
-  height: 24px;
-  margin: var(--openbot-space-2) auto var(--openbot-space-4);
-  padding: 4px 0;
+  height: 28px;
+  margin: var(--openbot-space-1-5) auto var(--openbot-space-3);
+  padding: 6px 0;
   color: var(--openbot-text-muted);
-  font-size: var(--openbot-text-sm);
-  line-height: 16px;
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
   text-align: center;
+  white-space: nowrap;
 }
 
 :dir(rtl) .unread-messages-divider[data-arrive] hr:first-child {

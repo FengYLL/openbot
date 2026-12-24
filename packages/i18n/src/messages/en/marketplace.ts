@@ -101,6 +101,8 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.reconnect": "Reconnect",
   "marketplace.app.connectNamed": "Connect {name}",
   "marketplace.app.reconnectNamed": "Reconnect {name}",
+  "marketplace.app.addAgent": "Add agent",
+  "marketplace.app.addAgentNamed": "Add agent for {name}",
   "marketplace.app.connected": "Connected",
   "marketplace.app.attention": "Needs attention",
   "marketplace.app.partialTitle": "{name} is not complete",
@@ -319,7 +321,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.figma.prompt.handoff": "Hand off the checkout file: list screens, components, and styles.",
   "marketplace.plugin.figma.prompt.audit": "Audit this file for inconsistent spacing and color use.",
   "marketplace.plugin.figma.prompt.assets": "Extract the marketing icons at 2x for the app bundle.",
-  "marketplace.plugin.paper.tagline": "Design canvas built on HTML and CSS",
+  "marketplace.plugin.paper.tagline": "Uses Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper lets agents read and write the design file that is open in Paper Desktop: inspect artboards, selections, computed styles, JSX and tokens, and create or change frames, text and styles. Install Paper Desktop, open it once, and open a file before you start. OpenBot starts the Paper CLI that Paper Desktop installs. Paper needs no key. Write tools change the open file, so review each write before you approve it.",
   "marketplace.plugin.paper.app":
@@ -330,6 +332,13 @@ export const messages = defineMessages("marketplace", {
     "Use the styles in this repository and design a settings page in Paper.",
   "marketplace.plugin.paper.prompt.tokens":
     "List the design tokens in the open Paper file and compare them with our theme.",
+  "marketplace.plugin.paperCloud.tagline": "No Paper Desktop needed",
+  "marketplace.plugin.paperCloud.description":
+    "Paper lets agents read and write your Paper design files: inspect artboards, selections, computed styles, JSX and tokens, and create or change frames, text and styles. Sign in with your Paper account. OpenBot connects to the remote Paper MCP server, so you do not need Paper Desktop, also when your agents run on a server. Paper calls this server early access. Write tools change your file, so review each write before you approve it.",
+  "marketplace.plugin.paperCloud.app":
+    "Reads and writes your Paper files, over the remote Paper MCP server. Each user signs in to their own Paper account.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "List the design tokens in my Paper file and compare them with our theme.",
   "marketplace.plugin.higgsfield.tagline": "AI images, videos and audio",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield lets agents generate images, videos, characters and audio with Higgsfield models such as Seedance, Kling, Veo and MiniMax Hailuo, check the credit balance, and browse the Asset Library. Results are saved to the user's Higgsfield Assets. Each user signs in to their own Higgsfield account through the browser. Every generation uses credits of that account at standard rates, also on an unlimited plan.",
@@ -474,7 +483,8 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.obsidian.prompt.recall": "What do my notes say about the decisions on this project?",
   "marketplace.plugin.obsidian.prompt.save": "Save this decision as a new note in my vault.",
   "marketplace.plugin.obsidian.prompt.log": "Add a summary of today's work to my Work log note.",
-  "marketplace.plugin.obsidian.hint.apiKey": "In Obsidian, open Settings > Local REST API and copy the API key.",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    'In Obsidian, open Settings > Community plugins > Browse, then install and enable "Local REST API with MCP" by Adam Coddington. Copy the API key from the plugin\'s settings.',
   "marketplace.plugin.resend.tagline": "Transactional email",
   "marketplace.plugin.resend.description":
     "Resend lets agents send transactional email and check delivery through one API. An API key from the Resend dashboard is passed to the local server as one environment variable.",
@@ -723,6 +733,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.skills.github.openName": "Open {repository} on GitHub",
   "marketplace.skills.status.notAdded": "Not added",
   "marketplace.skills.status.on": "On {agents}",
+  "marketplace.skills.status.newAgents": "On new agents",
   "marketplace.skills.agentCount": { one: "{count} agent", other: "{count} agents" },
   "marketplace.skills.allAgents": "all agents",
   "marketplace.skills.agentsTitle": "Agents · {total}",
@@ -742,6 +753,11 @@ export const messages = defineMessages("marketplace", {
   "marketplace.skills.addToAgents": "Add to agents",
   "marketplace.skills.onOf": "On {have} of {total}",
   "marketplace.skills.chooseAgents": "{name} is on {agents}. Choose agents",
+  "marketplace.skills.newAgents.choice": "Add to new agents too",
+  "marketplace.skills.newAgents.title": "New agents",
+  "marketplace.skills.newAgents.description": "Agents created later get this skill",
+  "marketplace.skills.newAgents.inline": "new agents",
+  "marketplace.skills.newAgents.removeName": "Remove {name} from new agents",
   "marketplace.skills.dialog.list": "Agents with {name}",
   "marketplace.skills.dialog.search": { one: "Search {count} agent", other: "Search {count} agents" },
   "marketplace.skills.dialog.all": { one: "All {count} agent", other: "All {count} agents" },
@@ -785,6 +801,8 @@ export const messages = defineMessages("marketplace", {
     one: "{name} removed from {count} agent.",
     other: "{name} removed from {count} agents.",
   },
+  "marketplace.notice.newAgentsOn": "{name} is added to each new agent.",
+  "marketplace.notice.newAgentsOff": "{name} is no longer added to new agents.",
   "marketplace.error.skillPartial": "{name} did not change on these agents: {agents}. {reason}",
 
   "marketplace.error.openLink": "Could not open the link.",

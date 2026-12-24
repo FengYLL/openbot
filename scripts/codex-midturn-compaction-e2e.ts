@@ -19,6 +19,8 @@ const fakeLog = join(root, "codex.jsonl");
 const NOTE_MARKER = "OpenBot note, not a message from the user";
 const CODEX_ERROR = "Error running remote compact task: Connection failed: error sending request";
 const COMPACTION_TIMEOUT_MS = 200;
+const AUTO_COMPACT_LIMIT = 30_000;
+const CONTEXT_WINDOW = 100_000;
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -31,7 +33,7 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-type FakeTurn = "ok" | "fail" | "stall" | "loop";
+type FakeTurn = "ok" | "fail" | "stall" | "loop" | "refused";
 const turns = (...list: FakeTurn[]) => `<<TURNS${JSON.stringify(list)}TURNS>>`;
 
 const FAKE_CODEX = `#!/usr/bin/env node
@@ -60,8 +62,12 @@ const compaction = (threadId, turnId) => {
   const item = { type: "contextCompaction", id: "compact-" + turnId };
   write({ method: "item/started", params: { threadId, turnId, item } });
 };
+const tokenUsage = { total: { totalTokens: 30000 }, last: { totalTokens: 30000 }, modelContextWindow: ${CONTEXT_WINDOW} };
 const run = (threadId, turnId, kind) => {
-  const tokenUsage = { total: { totalTokens: 30000 }, last: { totalTokens: 30000 }, modelContextWindow: 100000 };
+  if (kind === "refused") {
+    const error = { message: "The model refused the turn." };
+    return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
+  }
   write({ method: "thread/tokenUsage/updated", params: { threadId, turnId, tokenUsage } });
   const work = { type: "commandExecution", id: "command-" + turnId, command: "ls", status: "completed", aggregatedOutput: "" };
   write({ method: "item/completed", params: { threadId, turnId, item: work } });
@@ -116,10 +122,16 @@ const answer = (message) => {
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
+    case "config/read": {
+      if (!params.cwd) return write({ id: message.id, result: config });
+      const limited = { ...config, config: { ...config.config, model_auto_compact_token_limit: ${AUTO_COMPACT_LIMIT} } };
+      return setTimeout(() => write({ id: message.id, result: limited }), 50);
+    }
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
-    case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "thread/resume":
+      write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+      return write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId: "turn-saved", tokenUsage } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
@@ -234,16 +246,20 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
-const service = new AgentService({
-  store,
-  mailbox,
-  browser,
-  preferredProvider: "codex",
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
-  contextCompactionTimeoutMs: COMPACTION_TIMEOUT_MS,
-});
 const events: AgentEvent[] = [];
-service.on("event", (event) => events.push(event));
+function newService() {
+  const created = new AgentService({
+    store,
+    mailbox,
+    browser,
+    preferredProvider: "codex",
+    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+    contextCompactionTimeoutMs: COMPACTION_TIMEOUT_MS,
+  });
+  created.on("event", (event) => events.push(event));
+  return created;
+}
+let service = newService();
 
 const ended = (status: string | undefined) =>
   status === "completed" || status === "failed" || status === "interrupted" || status === "cancelled";
@@ -382,6 +398,28 @@ try {
     assert.equal(third.status, "completed", "The third message did not complete.");
     assert.equal(third.threadIds[0], second.threadIds[0], "OpenBot started another fresh session.");
     return { first, second, third };
+  });
+
+  await check("the meter shows the Codex limit in a new chat, and in a resumed chat whose turn fails", async () => {
+    const shownPoint = (agentId: string, since: number) =>
+      events
+        .slice(since)
+        .flatMap((event) => (event.type === "runtime-snapshot" ? [event.snapshot.contextStates ?? []] : []))
+        .at(-1)
+        ?.find((state) => state.agentId === agentId)?.usage?.autoCompactAt ?? null;
+    const limitPoint = AUTO_COMPACT_LIMIT / CONTEXT_WINDOW;
+    const started = events.length;
+    const first = await request("Limited", ["ok"]);
+    await waitFor("the limit of the new chat", () => shownPoint(first.agent.id, started) === limitPoint);
+    await runCauseEffect(service.stop());
+    service = newService();
+    await runCauseEffect(service.initialize());
+    const restarted = events.length;
+    const resumed = await request("Limited", ["refused"], first.agent);
+    assert.equal(resumed.status, "failed", "The refused turn did not fail.");
+    assert.equal(resumed.threadIds[0], first.threadIds[0], "The chat did not resume its thread.");
+    await waitFor("the limit of the resumed chat", () => shownPoint(first.agent.id, restarted) === limitPoint, 5_000);
+    return { limitPoint, resumedStatus: resumed.status };
   });
 
   report.passed = true;

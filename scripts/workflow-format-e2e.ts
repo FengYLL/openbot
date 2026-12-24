@@ -430,6 +430,19 @@ const FIXTURES: Fixture[] = [
     steps: { writer: "done" },
   },
   {
+    title: "Agent step in its own thread",
+    pr: "workflow agent step threads",
+    format: 6,
+    graph: graphOf(
+      [
+        node("start", "trigger", 0, { trigger: "manual" }),
+        node("writer", "agent", 300, { agentId: AGENT_A, task: "Write a note.", runIn: "thread" }),
+      ],
+      [edge("start", "writer")],
+    ),
+    steps: { start: "done", writer: "done" },
+  },
+  {
     title: "Email",
     pr: "email workflow blocks",
     format: 5,

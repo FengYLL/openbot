@@ -75,6 +75,13 @@ async function leaveChannel(agentName: string): Promise<void> {
   await header().waitFor({ state: "detached", timeout: UI_WAIT_MS });
 }
 
+async function openSchedule(): Promise<void> {
+  const railButton = page.getByRole("button", { name: english("app.rail.schedule"), exact: true });
+  if (await railButton.isVisible()) return railButton.click();
+  await page.getByRole("button", { name: new RegExp(`^${literal(english("app.rail.more"))}( ·|$)`) }).click();
+  await page.getByRole("menuitem", { name: english("app.rail.schedule"), exact: true }).click();
+}
+
 try {
   const agents = await client.agents();
   assert.ok(agents.length >= 2, "This check needs two visible agents.");
@@ -139,7 +146,7 @@ try {
   };
   const routine = await page.evaluate((input) => window.openbot.agent.createChannelRoutine(input), routineInput);
   routineId = routine.id;
-  await page.getByRole("button", { name: english("app.rail.schedule"), exact: true }).click();
+  await openSchedule();
   await page
     .getByRole("button", { name: english("routine.card.open", { name: routine.name }), exact: true })
     .first()

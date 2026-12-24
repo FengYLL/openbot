@@ -49,7 +49,9 @@ const answerSchema = z.union([
     ok: z.literal(false),
     error_code: z.int(),
     description: z.string(),
-    parameters: z.object({ retry_after: z.int().nonnegative().optional() }).optional(),
+    parameters: z
+      .object({ retry_after: z.int().nonnegative().optional(), migrate_to_chat_id: z.int().optional() })
+      .optional(),
   }),
 ]);
 const getMeSchema = z.object({ id: z.int().positive(), username: z.string().min(1).max(64) });
@@ -63,12 +65,14 @@ export function telegramFailure(
   errorCode: number,
   description: string,
   retryAfter?: number,
+  migratedTo?: number,
 ): { ok: false } & TelegramCallFailure {
   return {
     ok: false,
     errorCode,
     description: description.slice(0, 256),
     ...(retryAfter === undefined ? {} : { retryAfter }),
+    ...(migratedTo === undefined ? {} : { migratedTo: String(migratedTo) }),
   };
 }
 
@@ -121,7 +125,12 @@ export class TelegramBotApi {
         if (!answer) return UNAVAILABLE;
         if (!answer.success) return UNEXPECTED;
         if (answer.data.ok) return { ok: true as const, result: answer.data.result };
-        return telegramFailure(answer.data.error_code, answer.data.description, answer.data.parameters?.retry_after);
+        return telegramFailure(
+          answer.data.error_code,
+          answer.data.description,
+          answer.data.parameters?.retry_after,
+          answer.data.parameters?.migrate_to_chat_id,
+        );
       }),
   );
 

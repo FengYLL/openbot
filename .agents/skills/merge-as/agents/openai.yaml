@@ -1,0 +1,6 @@
+interface:
+  display_name: "Merge as"
+  short_description: "Switch the branch to a second GitHub account"
+  default_prompt: "Use $merge-as to switch this branch to my second GitHub account."
+policy:
+  allow_implicit_invocation: false

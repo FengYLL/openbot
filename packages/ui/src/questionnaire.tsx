@@ -1,12 +1,12 @@
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { createContext, omit, useContext } from "solid-js";
+import { createContext, createUniqueId, omit, Show, useContext } from "solid-js";
 import { Button, type ButtonProps } from "./button";
+import { Checkbox } from "./checkbox";
 import { Input, type InputProps } from "./form";
 import { useText } from "./text";
 import { cx } from "./utils";
 
 interface QuestionnaireContextValue {
-  cancel: () => void;
   readonly current: number;
   readonly disabled: boolean;
   readonly first: boolean;
@@ -29,16 +29,14 @@ export interface QuestionnaireRootProps extends ComponentProps<"form"> {
   current: number;
   disabled?: boolean;
   total: number;
-  onCancel?: () => void;
   onNext?: () => void;
   onPrevious?: () => void;
   onSkip?: () => void;
 }
 
 function QuestionnaireRoot(props: QuestionnaireRootProps): JSX.Element {
-  const others = omit(props, "class", "current", "disabled", "total", "onCancel", "onNext", "onPrevious", "onSkip");
+  const others = omit(props, "class", "current", "disabled", "total", "onNext", "onPrevious", "onSkip");
   const context: QuestionnaireContextValue = {
-    cancel: () => props.onCancel?.(),
     get current() {
       return props.current;
     },
@@ -143,15 +141,29 @@ export interface QuestionnaireChoiceProps extends Omit<ComponentProps<"label">, 
   checked: boolean;
   disabled?: boolean;
   multiple?: boolean;
+  showCheckbox?: boolean;
   name: string;
   value: string;
   onChange: (value: string) => void;
 }
 
 function QuestionnaireChoice(props: QuestionnaireChoiceProps): JSX.Element {
-  const others = omit(props, "checked", "children", "class", "disabled", "multiple", "name", "onChange", "value");
+  const id = createUniqueId();
+  const others = omit(
+    props,
+    "checked",
+    "children",
+    "class",
+    "disabled",
+    "multiple",
+    "name",
+    "onChange",
+    "showCheckbox",
+    "value",
+  );
   return (
     <label
+      for={id}
       data-slot="questionnaire-choice"
       data-checked={props.checked ? "" : undefined}
       data-disabled={props.disabled ? "" : undefined}
@@ -159,18 +171,33 @@ function QuestionnaireChoice(props: QuestionnaireChoiceProps): JSX.Element {
       class={cx("ui-questionnaire-choice", props.class)}
       {...others}
     >
-      <input
-        class="ui-questionnaire-choice-input"
-        type={props.multiple ? "checkbox" : "radio"}
-        name={props.name}
-        value={props.value}
-        checked={props.checked}
-        disabled={props.disabled}
-        onClick={() => {
-          if (!props.multiple && props.checked) props.onChange(props.value);
-        }}
-        onChange={() => props.onChange(props.value)}
-      />
+      <Show
+        when={props.multiple && props.showCheckbox}
+        fallback={
+          <input
+            id={id}
+            class="ui-questionnaire-choice-input"
+            type={props.multiple ? "checkbox" : "radio"}
+            name={props.name}
+            value={props.value}
+            checked={props.checked}
+            disabled={props.disabled}
+            onClick={() => {
+              if (!props.multiple && props.checked) props.onChange(props.value);
+            }}
+            onChange={() => props.onChange(props.value)}
+          />
+        }
+      >
+        <Checkbox
+          id={id}
+          name={props.name}
+          value={props.value}
+          checked={props.checked}
+          disabled={props.disabled}
+          onChange={() => props.onChange(props.value)}
+        />
+      </Show>
       {props.children}
     </label>
   );
@@ -241,24 +268,6 @@ function QuestionnaireSkip(props: QuestionnaireNavigationProps): JSX.Element {
   );
 }
 
-function QuestionnaireCancel(props: QuestionnaireNavigationProps): JSX.Element {
-  const context = useQuestionnaireContext("Questionnaire.Cancel");
-  const others = omit(props, "children", "disabled", "variant");
-  return (
-    <Button
-      data-slot="questionnaire-cancel"
-      data-cuelume-tap="close"
-      type="button"
-      variant={props.variant ?? "ghost"}
-      disabled={context.disabled || Boolean(props.disabled)}
-      onClick={context.cancel}
-      {...others}
-    >
-      {props.children ?? "Cancel"}
-    </Button>
-  );
-}
-
 function QuestionnaireNext(props: QuestionnaireNavigationProps): JSX.Element {
   const context = useQuestionnaireContext("Questionnaire.Next");
   const others = omit(props, "children", "disabled");
@@ -306,7 +315,6 @@ export const Questionnaire = {
   Actions: QuestionnaireActions,
   Previous: QuestionnairePrevious,
   Skip: QuestionnaireSkip,
-  Cancel: QuestionnaireCancel,
   Next: QuestionnaireNext,
   Submit: QuestionnaireSubmit,
 };

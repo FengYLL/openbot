@@ -4,6 +4,8 @@ import {
   type RoutineFields,
   type RoutineLimitPolicy,
   type RoutineMissedPolicy,
+  type RoutineModelChoice,
+  type RoutineModelEntry,
   type RoutineResultConnectionOption,
   type RoutineResultDelivery,
   type RoutineResultDestination,
@@ -41,6 +43,11 @@ interface RoutineSaveResult {
   urlToken?: string | undefined;
 }
 
+interface RoutineModelsPort {
+  list: () => Promise<RoutineModelEntry[]>;
+  set: (routineId: string, model: RoutineModelChoice | null) => Promise<RoutineModelChoice | null>;
+}
+
 interface RoutineResultsPort {
   options: () => Promise<RoutineResultConnectionOption[]>;
   destination: (routineId: string) => Promise<RoutineResultDestination | null>;
@@ -74,7 +81,10 @@ export interface RoutinesPort {
   subscribe: (reload: () => void) => () => void;
   events?: { owner: EventRoutineOwner; api: RoutineWebhooksApi };
   results?: RoutineResultsPort;
+  models?: RoutineModelsPort;
 }
+
+export type RoutineModelsCalls = OpenBotDesktopApi["routineModels"];
 
 export interface RoutineResultsCalls {
   options: () => Promise<RoutineResultConnectionOption[]>;
@@ -104,6 +114,13 @@ function agentRoutineResults(agentId: string, serverId?: string | RoutineResults
   };
 }
 
+function agentRoutineModels(agentId: string, serverId: string, calls: RoutineModelsCalls): RoutineModelsPort {
+  return {
+    list: () => calls.list({ agentId }, serverId),
+    set: (routineId, model) => calls.set({ agentId, routineId, model }, serverId),
+  };
+}
+
 export type AgentRoutinesApi = Pick<
   OpenBotDesktopApi["agent"],
   "listRoutines" | "listRoutineRuns" | "createRoutine" | "updateRoutine" | "deleteRoutine" | "testRoutine" | "onEvent"
@@ -116,6 +133,7 @@ interface AgentRoutinesOptions {
   api?: AgentRoutinesApi | undefined;
   runPlace?: boolean | undefined;
   resultsServerId?: string | RoutineResultsCalls | undefined;
+  modelsServer?: { id: string; calls?: RoutineModelsCalls | undefined } | undefined;
   onceSchedule?: boolean | undefined;
   checkScripts?: boolean | undefined;
   endTimes?: boolean | undefined;
@@ -128,6 +146,7 @@ export function agentRoutinesPort(agentId: string, options: AgentRoutinesOptions
   const checkScripts = localHost || options.checkScripts === true;
   const endTimes = localHost || options.endTimes === true;
   const results = localHost || resultsServerId ? agentRoutineResults(agentId, resultsServerId) : undefined;
+  const modelsServer = options.modelsServer ?? (localHost ? { id: LOCAL_SERVER_ID } : undefined);
   return {
     ownerId: agentId,
     ownerNoun: "agent",
@@ -191,6 +210,11 @@ export function agentRoutinesPort(agentId: string, options: AgentRoutinesOptions
       : {}),
     ...(runCommand ? { runCommand: (routineId: string) => runCommand({ agentId, routineId }) } : {}),
     ...(results ? { results } : {}),
+    ...(modelsServer
+      ? {
+          models: agentRoutineModels(agentId, modelsServer.id, modelsServer.calls ?? window.openbot.routineModels),
+        }
+      : {}),
     subscribe: (reload) => {
       const stopEvents = api.onEvent((event) => {
         if (event.type === "routines-changed" && event.agentId === agentId) reload();
@@ -274,9 +298,10 @@ export function eventRoutinesPort(
     | "setEndTime"
     | "endTimeInSave"
     | "results"
+    | "models"
   >,
 ): RoutinesPort {
-  const { runCommand, results } = legacy;
+  const { runCommand, results, models } = legacy;
   const removeCheckScript = legacy.checkScripts && owner.kind === "agent" ? legacy.removeCheckScript : undefined;
   const checkScripts = removeCheckScript !== undefined;
   const setEndTime = owner.kind === "agent" ? legacy.setEndTime : undefined;
@@ -341,6 +366,7 @@ export function eventRoutinesPort(
     ...(removeCheckScript ? { removeCheckScript } : {}),
     ...(setEndTime ? { setEndTime } : {}),
     ...(results ? { results } : {}),
+    ...(models ? { models } : {}),
     subscribe: legacy.subscribe,
   };
 }

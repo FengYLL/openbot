@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { open, readFile, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { open, readFile, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   assertSupportedAttachmentName,
@@ -14,6 +15,7 @@ import {
   teamCapabilitiesForProtocol,
 } from "@openbot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V9_CAPABILITY_LIMIT } from "@openbot/contracts/team-protocol/v9";
+import { plugin } from "bun";
 import { Effect } from "effect";
 import { digest, runAttachmentCase } from "./attachment-e2e-fixture";
 
@@ -29,6 +31,110 @@ function ftyp(...brands: string[]): Uint8Array {
   for (const [index, brand] of compatible.entries()) box.write(brand, 16 + index * 4, "latin1");
   return new Uint8Array(Buffer.concat([box, Buffer.alloc(16)]));
 }
+const GIB = 1024 ** 3;
+const MIB = 1024 ** 2;
+const JOINED_SERVER = "joined-server";
+type IpcListener = (event: { senderFrame: { url: string } }, payload: unknown) => Promise<unknown>;
+
+async function checkJoinedServerUploads(sources: string) {
+  const listeners = new Map<string, IpcListener>();
+  const picker: { filePaths: string[] } = { filePaths: [] };
+  delete process.env.ELECTRON_RENDERER_URL;
+  plugin({
+    name: "any-file-attachment-electron-boundary",
+    setup(build) {
+      build.module("electron", () => ({
+        loader: "object",
+        exports: {
+          app: {},
+          BrowserWindow: class {},
+          dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: picker.filePaths }) },
+          ipcMain: { handle: (channel: string, listener: IpcListener) => listeners.set(channel, listener) },
+          protocol: {},
+          shell: {},
+        },
+      }));
+    },
+  });
+  const { attachmentIpcHandlers } = await import("../src/main/ipc/attachment-handlers");
+  const received: { name: string; sha256: string }[] = [];
+  const stub = <Methods extends object>(methods: Methods) => Object.assign(Object.create(null), methods);
+  const { agentAttachments, attachmentImports } = attachmentIpcHandlers(
+    stub({
+      getMainWindow: () => null,
+      translate: (key: string) => key,
+      remoteServers: {
+        supportsCapability: () => true,
+        uploadAttachment: (name: string, _mimeType: string, bytes: Uint8Array) =>
+          Effect.sync(() => received.push({ name, sha256: digest(bytes) })),
+      },
+    }),
+  );
+  agentAttachments.chooseAttachments("choose");
+  attachmentImports.importAttachments("import");
+  const invoke = (channel: string, payload: unknown) => {
+    const listener = listeners.get(channel);
+    assert.ok(listener);
+    return Promise.resolve(
+      listener({ senderFrame: { url: "openbot-app://app/" } }, { serverId: JOINED_SERVER, payload }),
+    );
+  };
+  const choose = (paths: string[]) => {
+    picker.filePaths = paths;
+    return invoke("choose", { filter: "all" });
+  };
+  const importFiles = (paths: string[], data: { name: string; mimeType: string; bytes: Uint8Array }[] = []) =>
+    invoke("import", { paths, data });
+  const sized = async (name: string, size: number) => {
+    const path = join(sources, name);
+    await writeFile(path, "");
+    await truncate(path, size);
+    return path;
+  };
+
+  const small = join(sources, "small.bin");
+  await writeFile(small, binary);
+  const empty = await sized("empty.bin", 0);
+  const veryLarge = await sized("large.bin", GIB);
+  const parts = await Promise.all(["a.bin", "b.bin", "c.bin"].map((name) => sized(name, 90 * MIB)));
+  const missing = join(sources, "missing.bin");
+  const fileTooLarge = { message: "A file exceeds the 100 MB limit." };
+  const totalTooLarge = { message: "Attachments exceed the 250 MB total limit." };
+
+  const peakBefore = process.resourceUsage().maxRSS;
+  for (const send of [choose, importFiles]) {
+    await assert.rejects(send([small, veryLarge]), fileTooLarge);
+    await assert.rejects(send([...parts, veryLarge]), fileTooLarge);
+    await assert.rejects(send(parts), totalTooLarge);
+    await assert.rejects(send([veryLarge, missing]), /ENOENT/u);
+    await assert.rejects(send([sources]), /EISDIR/u);
+  }
+  const refusedPeakMiB = Math.round((process.resourceUsage().maxRSS - peakBefore) / 1024);
+  assert.ok(refusedPeakMiB < 100, `Refused files used ${refusedPeakMiB} MiB of memory.`);
+  const pasted = { name: "pasted.bin", mimeType: "", bytes: new Uint8Array(90 * MIB) };
+  await assert.rejects(importFiles(parts.slice(1), [pasted]), totalTooLarge);
+  if (process.platform !== "win32") {
+    const pipe = join(sources, "pipe");
+    execFileSync("mkfifo", [pipe]);
+    await assert.rejects(choose([pipe]), { message: "Only regular files can be attached: pipe" });
+  }
+  assert.deepEqual(received, []);
+
+  await choose([small, empty]);
+  await importFiles([small], [{ name: "profile.ovpn", mimeType: "", bytes: profile }]);
+  const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name);
+  assert.deepEqual(
+    received.sort(byName),
+    [
+      { name: "small.bin", sha256: digest(binary) },
+      { name: "empty.bin", sha256: digest(new Uint8Array()) },
+      { name: "small.bin", sha256: digest(binary) },
+      { name: "profile.ovpn", sha256: digest(profile) },
+    ].sort(byName),
+  );
+  return { refusedPeakMiB, received };
+}
+
 const heif = ftyp("mif1", "mif1", "heic");
 const avif = ftyp("avif", "mif1", "miaf");
 
@@ -152,8 +258,11 @@ await runAttachmentCase("any-file", async ({ files, sources }) => {
   assert.ok(teamCapabilitiesForProtocol(8).length <= 128);
   assert.ok(teamCapabilitiesForProtocol(9).length <= TEAM_PROTOCOL_V9_CAPABILITY_LIMIT);
 
+  const joinedServerUploads = await checkJoinedServerUploads(sources);
+
   return {
     status: "pass",
+    joinedServerUploads,
     picked: sent.map((item) => ({
       name: item.name,
       kind: item.kind,

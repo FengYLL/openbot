@@ -150,6 +150,7 @@ export const messages = {
   "mobile.workflow.step.gone": "このステップは現在ワークフローにありません。",
   "mobile.workflow.step.agent": "エージェント",
   "mobile.workflow.step.agentHint": "エージェントは前のステップの出力を使ってタスクを実行します。",
+  "mobile.workflow.step.runInThread": "別のスレッドで実行",
   "mobile.workflow.step.noAgents": "このサーバーには使用できるエージェントがありません。",
   "mobile.workflow.step.task": "タスク",
   "mobile.workflow.step.model": "モデル",
@@ -244,6 +245,10 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "出力を隠す",
   "mobile.workflow.run.answerYes": "回答: はい",
   "mobile.workflow.run.answerNo": "回答: いいえ",
+  "mobile.workflow.run.startWaitRetry": "{provider} が起動しませんでした。OpenBot は {time} に再試行します。",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider} の準備ができていません。このステップは {provider} の準備ができると始まります。確認するには、OpenBot を実行しているコンピューターでプロバイダーを開いてください。",
+  "mobile.workflow.run.inputShortened": "入力が長すぎました。このステップは入力の一部しか受け取っていません。",
   "mobile.workflow.run.approve": "承認",
   "mobile.workflow.run.decline": "却下",
   "mobile.workflow.run.retry": "再実行",
@@ -304,7 +309,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Issue のクローズ",
   "mobile.workflow.github.event.issue.labeled": "Issue へのラベル付け",
   "mobile.workflow.github.event.pr.opened": "プルリクエストの作成",
-  "mobile.workflow.github.event.pr.updated": "新しいコミット",
+  "mobile.workflow.github.event.pr.updated": "プルリクエストへの新しいコミット",
   "mobile.workflow.github.event.pr.reviewRequested": "レビューの依頼",
   "mobile.workflow.github.event.pr.reviewSubmitted": "レビューの送信",
   "mobile.workflow.github.event.pr.checksFailed": "チェックの失敗",
@@ -328,6 +333,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot は GitHub 上の {repository} を参照できません。",
   "mobile.workflow.github.alert.readOnly": "OpenBot は {repository} の Issue とプルリクエストを変更できません。",
   "mobile.workflow.github.alert.eventsOff": "GitHub はまだ {repository} のイベントを送信していません。",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot は現在 {repository} のイベントを受信していません。再接続するまで、新しいイベントで実行は始まりません。",
   "mobile.workflow.github.alert.noEvent":
     "トリガーが GitHub イベントではありません。リポジトリを選択し、番号は入力から取得してください。",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -424,6 +431,10 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot へのメンション",
   "mobile.workflow.telegram.text": "テキストを含む",
   "mobile.workflow.telegram.anyText": "すべてのテキスト",
+  "mobile.workflow.telegram.directChatText":
+    "ボットとの個別チャットでは、このテキストを含むメッセージでワークフローが開始します。",
+  "mobile.workflow.telegram.directChatNoText":
+    "ボットとの個別チャットからワークフローを開始するには、上にテキストを追加してください。",
   "mobile.workflow.telegram.on": "対象",
   "mobile.workflow.telegram.sameMessage": "同じメッセージ",
   "mobile.workflow.telegram.action": "アクション",

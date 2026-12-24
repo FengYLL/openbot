@@ -46,7 +46,12 @@ if (provider === "claude") {
 }
 const methods = {
   initialize: () => ({}),
-  "model/list": () => ({ data: [{ displayName: "GPT-5.5", model: "gpt-5.5" }] }),
+  "model/list": () => ({
+    data: [
+      { displayName: "GPT-5.5", model: "gpt-5.5" },
+      ...(folder.includes("default-") ? [] : [{ displayName: "GPT-6.2 Astra", model: "gpt-6.2-astra" }]),
+    ],
+  }),
   "config/batchWrite": () => ({}),
   "config/read": () => ({ layers: [], config: { mcp_servers: {} } }),
   "plugin/list": () => ({ marketplaces: [] }),
@@ -167,17 +172,12 @@ export async function checkProviderAccountReload(): Promise<void> {
     });
   }
 
-  async function waitForAccounts(runtime: ProviderRuntime, expected: ProviderAccountState) {
+  async function waitForStatus(missing: string, ready: () => boolean) {
     const pending = Promise.withResolvers<void>();
     const check = () => {
-      const providers = runtime.status().providers;
-      for (const id of providersToCheck) {
-        const accounts = providers?.find((provider) => provider.id === id)?.accounts;
-        if (accounts?.length !== 2 || accounts[0]?.state !== "connected" || accounts[1]?.state !== expected) return;
-      }
-      pending.resolve();
+      if (ready()) pending.resolve();
     };
-    const timeout = setTimeout(() => pending.reject(new Error(`The second accounts did not reach ${expected}.`)), 5000);
+    const timeout = setTimeout(() => pending.reject(new Error(missing)), 5000);
     changes.on("status", check);
     try {
       check();
@@ -186,6 +186,18 @@ export async function checkProviderAccountReload(): Promise<void> {
       clearTimeout(timeout);
       changes.off("status", check);
     }
+  }
+
+  const accountRows = (runtime: ProviderRuntime, id: Provider) =>
+    runtime.status().providers?.find((provider) => provider.id === id)?.accounts;
+
+  function waitForAccounts(runtime: ProviderRuntime, expected: ProviderAccountState) {
+    return waitForStatus(`The second accounts did not reach ${expected}.`, () =>
+      providersToCheck.every((id) => {
+        const accounts = accountRows(runtime, id);
+        return accounts?.length === 2 && accounts[0]?.state === "connected" && accounts[1]?.state === expected;
+      }),
+    );
   }
 
   async function stop(instance: ProviderRuntime) {
@@ -332,6 +344,25 @@ export async function checkProviderAccountReload(): Promise<void> {
       await waitForAccounts(runtime, expected);
       await verifySavedAccounts(name);
       results.push({ passed: true, name });
+      if (expected === "error") {
+        const recovering = runtime;
+        for (const record of accounts.list()) {
+          await saveAccount(accounts.home(record), "recovered@example.invalid");
+          const { provider, id: providerAccountId } = record;
+          await runCauseEffect(recovering.ensureAgentClient({ ...agent, provider, providerAccountId }));
+          if (provider === "codex")
+            await waitForStatus("The recovered account did not list its own model.", () =>
+              Boolean(accountRows(recovering, provider)?.[1]?.models?.some((model) => model.id === "gpt-6.2-astra")),
+            );
+        }
+        await waitForAccounts(recovering, "connected");
+        for (const id of providersToCheck)
+          assert.equal(accountRows(recovering, id)?.[1]?.email, "recovered@example.invalid");
+        results.push({
+          passed: true,
+          name: "an agent that starts on a failed account makes the account available again",
+        });
+      }
       await stop(runtime);
       runtime = undefined;
     }

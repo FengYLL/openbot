@@ -1,4 +1,5 @@
 import { Dynamic } from "@solidjs/web";
+import { Table2 } from "../../editor-icons";
 import {
   Activity,
   Bot,
@@ -7,6 +8,7 @@ import {
   CircleQuestionMark,
   Ellipsis,
   Folders,
+  Gamepad,
   LayoutDashboard,
   Mail,
   MessageCircle,
@@ -24,8 +26,10 @@ const pages = {
   schedule: CalendarDays,
   usage: Activity,
   library: Folders,
+  "game-studio": Gamepad,
   providers: Sparkles,
   crm: BriefcaseBusiness,
+  tables: Table2,
   email: Mail,
   more: Ellipsis,
   marketplace: Store,

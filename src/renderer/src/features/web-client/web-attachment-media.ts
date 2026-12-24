@@ -5,8 +5,8 @@ import {
   ATTACHMENT_PREVIEW_SOURCE_PIXELS,
   ATTACHMENT_PREVIEW_SOURCE_TYPES,
 } from "@openbot/contracts/team-protocol/attachment-preview-v1";
+import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
 import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
-import { MOBILE_ATTACHMENT_BYTES } from "@openbot/team-client/remote-peer";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
 import { createEffect, createRoot, createStore } from "solid-js";
 import { createDownloadLimit } from "./web-download-limit";
@@ -15,7 +15,7 @@ import type { WebFile, WebWorkspaceRuntime } from "./web-runtime";
 const WEB_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 const WEB_COPY_BYTES = 4 * 1024 * 1024;
 const WEB_GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
-const WEB_MEDIA_BYTES = MOBILE_ATTACHMENT_BYTES;
+const WEB_MEDIA_BYTES = TEAM_PROTOCOL_V2_MAX_FILE_BYTES;
 const CACHE_BYTES = 64 * 1024 * 1024;
 const CONCURRENT_DOWNLOADS = 2;
 const CONCURRENT_COPY_DOWNLOADS = 6;
@@ -66,7 +66,9 @@ export function createWebAttachmentMedia(
     revoke: (url) => URL.revokeObjectURL(url),
   },
   copies?: () => boolean | undefined,
+  mediaBytes = WEB_MEDIA_BYTES,
 ): WebAttachmentMedia {
+  const cacheBytes = mediaBytes + CACHE_BYTES;
   const entries = new Map<string, Entry>();
   const [shown, setShown] = createStore<Record<string, string>>({});
   const loading = new Map<string, Promise<boolean>>();
@@ -97,7 +99,7 @@ export function createWebAttachmentMedia(
     setShown((urlsByKey) => {
       urlsByKey[key] = entry.url;
       for (const [oldKey, old] of entries) {
-        if (total <= CACHE_BYTES || oldKey === key) break;
+        if (total <= cacheBytes || oldKey === key) break;
         entries.delete(oldKey);
         delete urlsByKey[oldKey];
         total -= old.bytes;
@@ -116,7 +118,7 @@ export function createWebAttachmentMedia(
       : { ...base, url: urls.create(blob), object: true };
   };
   const limitFor = (type: string, size: "thumbnail" | "generated") =>
-    playableMediaKind(type) ? WEB_MEDIA_BYTES : size === "generated" ? WEB_GENERATED_IMAGE_BYTES : WEB_THUMBNAIL_BYTES;
+    playableMediaKind(type) ? mediaBytes : size === "generated" ? WEB_GENERATED_IMAGE_BYTES : WEB_THUMBNAIL_BYTES;
 
   async function download(attachment: AttachmentSummary, type: string, limit: number, key: string, copy = false) {
     const started = generation;
@@ -205,7 +207,7 @@ export function createWebAttachmentMedia(
   const limits = {
     thumbnailLimit: WEB_THUMBNAIL_BYTES,
     generatedImageLimit: WEB_GENERATED_IMAGE_BYTES,
-    mediaLimit: WEB_MEDIA_BYTES,
+    mediaLimit: mediaBytes,
   };
 
   return {

@@ -7,7 +7,9 @@ import {
   decodeRemoteInstanceTransferResult,
   decodeRemoteInstanceTransferSummary,
   type ExportInstanceInput,
+  FIXED_AGENT_SKILL_LIMIT,
   type InstanceExportResult,
+  type InstanceTransferCopyStep,
   type InstanceTransferPreview,
   type InstanceTransferResult,
   type InstanceTransferUploadProgress,
@@ -18,6 +20,7 @@ import {
   resolveRemoteInstanceTransferResult,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import { AGENT_SKILL_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-skill-limit-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import {
   INSTANCE_TRANSFER_FULL_COPY_CAPABILITY,
@@ -34,6 +37,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { downloadsSaveDialogPath } from "../downloads-folder";
 import type { InstanceTransferService } from "../instance-transfer-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
 import {
@@ -62,6 +66,7 @@ export interface InstanceTransferIpcDependencies {
   getMainWindow: () => BrowserWindow | null;
   translate: AppTranslate;
   reportUploadProgress: (progress: InstanceTransferUploadProgress) => void;
+  reportDownloadProgress: (progress: InstanceTransferUploadProgress) => void;
 }
 
 export function instanceTransferIpcHandlers({
@@ -70,6 +75,7 @@ export function instanceTransferIpcHandlers({
   getMainWindow,
   translate,
   reportUploadProgress,
+  reportDownloadProgress,
 }: InstanceTransferIpcDependencies): Pick<IpcGroupHandlers, "instanceTransfer"> {
   const filters = [{ name: translate("dialog.filter.transfer"), extensions: ["zip"] }];
   let lastExport: string | null = null;
@@ -79,7 +85,7 @@ export function instanceTransferIpcHandlers({
     const date = new Date().toISOString().slice(0, 10);
     const options: SaveDialogOptions = {
       title: translate("dialog.saveTransfer"),
-      defaultPath: join(app.getPath("downloads"), `openbot-transfer-${date}.zip`),
+      defaultPath: await downloadsSaveDialogPath(`openbot-transfer-${date}.zip`),
       filters,
       showsTagField: false,
     };
@@ -123,9 +129,12 @@ export function instanceTransferIpcHandlers({
     requireRemote(serverId);
     const path = await chooseDestination();
     if (!path) return { saved: false, fileName: null, warnings: [] };
+    reportDownloadProgress({ serverId, sent: 0, total: 0 });
     if (inParts(serverId)) {
       const { warnings } = await runCauseEffect(
-        downloadTransferInParts(remoteServers, serverId, input, path, exportRoute(serverId)),
+        downloadTransferInParts(remoteServers, serverId, input, path, exportRoute(serverId), (sent, total) =>
+          reportDownloadProgress({ serverId, sent, total }),
+        ),
       );
       lastExport = path;
       return { saved: true, fileName: basename(path), warnings };
@@ -154,22 +163,20 @@ export function instanceTransferIpcHandlers({
 
   const runningUploads = new Map<string, { file: string; preview: Promise<InstanceTransferPreview> }>();
 
-  const uploadOnce = async (serverId: string, path: string): Promise<InstanceTransferPreview> => {
+  type ReportProgress = (sent: number, total: number) => void;
+
+  const uploadOnce = async (
+    serverId: string,
+    path: string,
+    report: ReportProgress = (sent, total) => reportUploadProgress({ serverId, sent, total }),
+  ): Promise<InstanceTransferPreview> => {
     const info = await stat(path);
     const file = JSON.stringify([path, info.size, info.mtimeMs]);
     const running = runningUploads.get(serverId);
     if (running?.file === file) return running.preview;
     const upload = {
       file,
-      preview: runCauseEffect(
-        uploadTransferInParts(
-          remoteServers,
-          serverId,
-          path,
-          (sent, total) => reportUploadProgress({ serverId, sent, total }),
-          large(serverId),
-        ),
-      ),
+      preview: runCauseEffect(uploadTransferInParts(remoteServers, serverId, path, report, large(serverId))),
     };
     runningUploads.set(serverId, upload);
     const release = () => {
@@ -179,8 +186,12 @@ export function instanceTransferIpcHandlers({
     return upload.preview;
   };
 
-  const stageRemoteFile = async (serverId: string, path: string): Promise<InstanceTransferPreview> => {
-    if (inParts(serverId)) return uploadOnce(serverId, path);
+  const stageRemoteFile = async (
+    serverId: string,
+    path: string,
+    report?: ReportProgress,
+  ): Promise<InstanceTransferPreview> => {
+    if (inParts(serverId)) return uploadOnce(serverId, path, report);
     const info = await stat(path);
     if (!info.isFile() || info.size === 0) throw new Error(sourceText("error.import.chooseZip"));
     if (info.size > INSTANCE_TRANSFER_REMOTE_BYTES) throw new Error(sourceText("error.import.transferRemoteTooLarge"));
@@ -223,6 +234,7 @@ export function instanceTransferIpcHandlers({
     agentIds: string[],
     includeFiles: boolean,
     path: string,
+    report: ReportProgress,
   ): Promise<string[]> => {
     const input: ExportInstanceInput = { agentIds, includeFiles, includeSettings: true };
     if (serverId === LOCAL_SERVER_ID) {
@@ -235,19 +247,19 @@ export function instanceTransferIpcHandlers({
     if (inParts(serverId))
       return (
         await runCauseEffect(
-          downloadTransferInParts(remoteServers, serverId, input, path, large(serverId) ? "large" : "chunks"),
+          downloadTransferInParts(remoteServers, serverId, input, path, large(serverId) ? "large" : "chunks", report),
         )
       ).warnings;
     await writeFile(path, await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, input)));
     return [];
   };
 
-  const stageAt = (serverId: string, path: string) =>
+  const stageAt = (serverId: string, path: string, report: ReportProgress) =>
     routeToServer(serverId, {
       local: () => runCauseEffect(instanceTransfer.stage(path)),
       remote: (target) => {
         requireRemote(target);
-        return stageRemoteFile(target, path);
+        return stageRemoteFile(target, path, report);
       },
     });
 
@@ -256,15 +268,25 @@ export function instanceTransferIpcHandlers({
     serverId: string,
   ): Promise<InstanceTransferResult> => {
     if (fromServerId === serverId) throw new Error("Invalid copy request: the servers are the same.");
+    const reportStep =
+      (step: InstanceTransferCopyStep): ReportProgress =>
+      (sent, total) =>
+        reportUploadProgress({ serverId, sent, total, copy: { fromServerId, step } });
+    reportStep("preparing")(0, 0);
     const directory = await mkdtemp(join(app.getPath("temp"), "openbot-copy-"));
     try {
       const path = join(directory, "agents.zip");
       const sharedSkills = sourceText("error.import.transferSharedSkillsSkipped");
-      const exportWarnings = (await exportTo(fromServerId, agentIds, includeFiles, path)).filter(
-        (text) => text !== sharedSkills,
-      );
+      const olderSkillLimit = sourceText("error.import.transferOlderSkillLimit", { limit: FIXED_AGENT_SKILL_LIMIT });
+      const takesAllSkills =
+        serverId === LOCAL_SERVER_ID || remoteServers.supportsCapability(serverId, AGENT_SKILL_LIMIT_CAPABILITY);
+      const exportWarnings = (
+        await exportTo(fromServerId, agentIds, includeFiles, path, reportStep("downloading"))
+      ).filter((text) => text !== sharedSkills && !(takesAllSkills && text === olderSkillLimit));
       await runCauseEffect(instanceTransfer.keepCopiedSettings(path));
-      const preview = await stageAt(serverId, path);
+      reportStep(serverId === LOCAL_SERVER_ID ? "installing" : "uploading")(0, 0);
+      const preview = await stageAt(serverId, path, reportStep("uploading"));
+      reportStep("installing")(0, 0);
       const input: ApplyInstanceTransferInput = {
         token: preview.token,
         keys: preview.agents.map((agent) => agent.key),

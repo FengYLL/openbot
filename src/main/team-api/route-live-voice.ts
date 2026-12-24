@@ -11,6 +11,7 @@ import {
   LIVE_VOICE_EVENT,
   LIVE_VOICE_REASON_LIMIT,
   LIVE_VOICE_ROUTES,
+  LIVE_VOICE_THREADS_CAPABILITY,
   LIVE_VOICE_TRANSCRIPT_LIMIT,
   type LiveVoiceEvent,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
@@ -140,6 +141,8 @@ export async function routeLiveVoice(
   } catch {
     throw new HttpError(400, sourceText("error.team.requestFailed"));
   }
+  if (input.taskId !== undefined && !capabilities.has(LIVE_VOICE_THREADS_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.liveVoiceUnsupported"));
   requireVoiceChat(context, options, input.agentId);
   if (!options.hasEventConnection(sessionId, member.id))
     throw new HttpError(409, sourceText("error.voice.live.disconnected"));
@@ -147,7 +150,13 @@ export async function routeLiveVoice(
   try {
     session = await runCauseEffect(
       liveVoice.startLiveVoice(
-        { agentId: input.agentId, sdp: input.sdp },
+        {
+          agentId: input.agentId,
+          sdp: input.sdp,
+          ...(input.model ? { model: input.model } : {}),
+          ...(input.taskId ? { taskId: input.taskId } : {}),
+          ...(input.languages ? { languages: input.languages } : {}),
+        },
         isCodexLiveVoice(input.voice) ? input.voice : null,
         { memberId: member.id, sender: memberSender(member), privileged: canAdministerServer(member.role) },
       ),

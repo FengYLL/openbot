@@ -15,7 +15,7 @@ export const messages = {
   "error.site.astroDistNotDirectory": "Astro dist/ moet een echte map zijn.",
   "error.site.astroDistOutside": "Astro dist/ moet in de projectmap blijven.",
   "error.site.directoryOutsideRoot": "Sitemappen moeten in de hoofdmap van de bron blijven.",
-  "error.site.siteTooLarge": "De site is groter dan de limiet van 2 MB.",
+  "error.site.siteTooLarge": "De site is groter dan de limiet van 10 MB.",
   "error.site.missingIndex": "De hoofdmap van de site moet index.html bevatten.",
   "error.site.symlink": "Symlinks zijn niet toegestaan: {name}",
   "error.site.unsupportedEntry": "Niet-ondersteund item in de site: {name}",
@@ -25,7 +25,15 @@ export const messages = {
   "error.site.secretFile": "Inloggegevens, privésleutels en serverbroncode zijn niet toegestaan: {path}",
   "error.site.fileType": "Dit bestandstype is niet toegestaan: {path}",
   "error.site.fileOutsideRoot": "Sitebestanden moeten in de hoofdmap van de bron blijven: {path}",
-  "error.site.fileTooLarge": "Een bestand is groter dan de limiet van 1 MB: {path}",
+  "error.site.fileTooLarge": "Een bestand is groter dan de limiet van 10 MB: {path}",
+  "error.site.uploadReleased":
+    "OpenBot heeft de plek voor de site vrijgegeven. Bij de volgende publicatie begint een nieuwe upload. {reason}",
+  "error.site.uploadUnconfirmed":
+    "Controleer de lijst met sites. Ontbreekt de site, probeer dan dezelfde publicatie te hervatten waar je die hebt gestart, zonder OpenBot opnieuw te starten. Een onvoltooide upload kan tot {minutes} min een plek bezet houden. Een andere publicatie kan die plek mogelijk eerder gebruiken. {reason}",
+  "error.site.hiddenUploadLimit":
+    "Een onvoltooide upload houdt tot {minutes} min een plek bezet en staat niet in de lijst met sites. Publiceer dezelfde bestanden opnieuw om de upload te voltooien. {reason}",
+  "error.site.notListedHere":
+    "Deze server kan deze site niet vinden. De site kan van een andere server of een ander OpenBot-account zijn, of is verlopen of verwijderd. Vraag het een agent op de server die de site heeft gepubliceerd, of publiceer een nieuwe site op een nieuw adres.",
   "error.site.serverLimit": {
     one: "Deze server heeft de limiet van {count} actieve site bereikt. Verwijder een site of gebruik een cloudserver met een abonnement met meer sites om nog een site te publiceren.",
     other:

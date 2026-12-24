@@ -72,6 +72,8 @@ export function createWebChannelsPort(
       listChannels: channels?.listChannels ?? unavailable,
       readChannel: channels?.readChannel ?? unavailable,
       channelCommand: channels?.channelCommand ?? unavailable,
+      listChannelThreads: channels?.listChannelThreads ?? unavailable,
+      channelThreadCommand: channels?.channelThreadCommand ?? unavailable,
       setChannelImage: channels?.setChannelImage ?? unavailable,
       listChannelMemories: channels?.listChannelMemories ?? unavailable,
       createChannelMemory: channels?.createChannelMemory ?? unavailable,

@@ -1,14 +1,16 @@
-import {
-  FOLLOW_UP_LIMITS,
-  type FollowUpChange,
-  type FollowUpItem,
-  type FollowUpSettings,
-} from "@openbot/contracts/team-protocol/follow-ups-v1";
+import type { AttentionLevel } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
+import { FOLLOW_UP_LIMITS, type FollowUpChange } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { followUpCheckBackAt, followUpLocalDate, followUpOrderAt, followUpRank } from "@openbot/team-client/follow-ups";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
 import { Schema } from "effect";
-import type { FollowUpEntry, FollowUpParked, FollowUpSignal, FollowUpState } from "./store";
+import {
+  type FollowUpEntry,
+  type FollowUpParked,
+  type FollowUpSignal,
+  type FollowUpState,
+  readsMailbox,
+} from "./store";
 
 export class FollowUpChangeError extends Schema.TaggedError<FollowUpChangeError>()("FollowUpChangeError", {
   code: Schema.Literals(["invalid", "stale"]),
@@ -59,7 +61,15 @@ export function changeTimezone(state: FollowUpState, timezone: string, now: numb
   };
 }
 
-export function expires(item: FollowUpItem): number {
+export const attentionOf = (state: Pick<FollowUpState, "attention">): AttentionLevel => state.attention ?? "normal";
+
+export const alertsOn = (state: Pick<FollowUpState, "attention" | "settings">) =>
+  state.settings.alerts && attentionOf(state) !== "off";
+
+export const digestSize = (state: Pick<FollowUpState, "attention">) => (attentionOf(state) === "low" ? 6 : 3);
+
+export function expires({ item, calendar }: Pick<FollowUpEntry, "item" | "calendar">): number {
+  if (calendar && item.dueAt) return Date.parse(item.dueAt) + DAY;
   if (item.state !== "open") return Date.parse(item.updatedAt) + 30 * DAY;
   if (item.pinned) return Number.POSITIVE_INFINITY;
   return (
@@ -76,7 +86,7 @@ const sourceExpiry = ({ at, mailReview }: Pick<FollowUpSignal, "at" | "mailRevie
   Date.parse(at) + (mailReview ? 2 : 7) * DAY;
 
 function prune<T extends Pick<FollowUpParked, "pending" | "items" | "watches">>(rows: T, now: number): T {
-  const items = rows.items.filter(({ item }) => expires(item) > now);
+  const items = rows.items.filter((entry) => expires(entry) > now);
   const watches = rows.watches.filter((watch) => sourceExpiry(watch) > now);
   const pending = rows.pending.filter((signal) => sourceExpiry(signal) > now);
   if (
@@ -92,11 +102,19 @@ export function expireFollowUps(state: FollowUpState, now: number): FollowUpStat
   const active = prune(state, now);
   const parked = state.parked && prune(state.parked, now);
   const unwatched = state.unwatched?.filter((entry) => sourceExpiry(entry) > now);
-  if (active === state && parked === state.parked && unwatched?.length === state.unwatched?.length) return state;
+  const cleared = state.cleared && Date.parse(state.cleared.at) + DAY > now ? state.cleared : undefined;
+  if (
+    active === state &&
+    parked === state.parked &&
+    cleared === state.cleared &&
+    unwatched?.length === state.unwatched?.length
+  )
+    return state;
   return {
     ...active,
     parked,
     unwatched,
+    cleared,
     reviewAt: active.pending.length ? active.reviewAt : null,
     issue: active.pending.length ? active.issue : null,
   };
@@ -106,18 +124,19 @@ export function nextExpiry(state: FollowUpState): number {
   let next = Number.POSITIVE_INFINITY;
   for (const rows of [state, state.parked]) {
     if (!rows) continue;
-    for (const { item } of rows.items) next = Math.min(next, expires(item));
+    for (const entry of rows.items) next = Math.min(next, expires(entry));
     for (const input of rows.pending) next = Math.min(next, sourceExpiry(input));
     for (const watch of rows.watches) next = Math.min(next, sourceExpiry(watch));
   }
   for (const entry of state.unwatched ?? []) next = Math.min(next, sourceExpiry(entry));
+  if (state.cleared) next = Math.min(next, Date.parse(state.cleared.at) + DAY);
   return next;
 }
 
 export function today(state: FollowUpState, now: number): string[] {
   const day = localTime(now, state.settings.timezone).slice(0, 10);
   const ranked = state.items
-    .filter(({ item }) => state.settings.topics.includes(item.topic))
+    .filter(({ item, calendar }) => !calendar && state.settings.topics.includes(item.topic))
     .map(({ item, privateAlerted, notified, notifiedAt }) => ({
       item,
       score: followUpRank(item, now, day),
@@ -138,10 +157,13 @@ export function today(state: FollowUpState, now: number): string[] {
     .map(({ item }) => item.id);
 }
 
-function alertAt(entry: FollowUpEntry, settings: FollowUpSettings): number | null {
+type AlertRules = Pick<FollowUpState, "attention" | "settings">;
+
+function promptAlertAt(entry: FollowUpEntry, state: AlertRules): number | null {
+  const { settings } = state;
   const { item, notified } = entry;
   if (
-    !settings.alerts ||
+    !alertsOn(state) ||
     notified ||
     item.state !== "open" ||
     item.topic === "idea" ||
@@ -150,7 +172,10 @@ function alertAt(entry: FollowUpEntry, settings: FollowUpSettings): number | nul
     return null;
   if (entry.wait) return entry.wait.settledAt ? Date.parse(entry.wait.settledAt) : null;
   if (!item.dueAt) return item.source === "github" ? Date.parse(item.updatedAt) : null;
-  if (item.dueAt.length === 10) return null;
+  if (item.dueAt.length === 10)
+    return attentionOf(state) === "high"
+      ? Math.max(dayAt(item.dueAt, settings.startHour, settings.timezone), Date.parse(item.sourceAt) + 2 * HOUR)
+      : null;
   const deadline = Date.parse(item.dueAt);
   const local = localTime(deadline, settings.timezone);
   const day = local.slice(0, 10);
@@ -167,17 +192,33 @@ function alertAt(entry: FollowUpEntry, settings: FollowUpSettings): number | nul
   return Math.max(at, source + pause);
 }
 
-export function reviewBeforeAlert(
-  entries: readonly FollowUpEntry[],
-  settings: FollowUpSettings,
-  now: number,
-  delay: number,
-) {
-  if (delay <= MINUTE || !settings.alerts) return delay;
+function alertEnd({ item, wait }: FollowUpEntry, state: AlertRules): number {
+  const { settings } = state;
+  if (wait?.settledAt) return Date.parse(wait.settledAt) + DAY;
+  if (!item.dueAt) return Date.parse(item.updatedAt) + (attentionOf(state) === "low" ? DAY : 4 * HOUR);
+  return item.dueAt.length === 10 ? dayAt(item.dueAt, settings.endHour, settings.timezone) : Date.parse(item.dueAt);
+}
+
+function alertAt(entry: FollowUpEntry, state: AlertRules): number | null {
+  const at = promptAlertAt(entry, state);
+  if (at === null || attentionOf(state) !== "low") return at;
+  const { settings } = state;
+  const day = localTime(at, settings.timezone).slice(0, 10);
+  const known = Date.parse(entry.wait?.settledAt ?? entry.item.updatedAt);
+  const end = alertEnd(entry, state);
+  for (const offset of [0, 1]) {
+    const digest = dayAt(day, settings.startHour, settings.timezone, offset);
+    if (digest >= known && digest < end) return digest;
+  }
+  return at;
+}
+
+export function reviewBeforeAlert(entries: readonly FollowUpEntry[], state: AlertRules, now: number, delay: number) {
+  if (delay <= MINUTE || !alertsOn(state)) return delay;
   for (const entry of entries) {
     const { dueAt, snoozedUntil } = entry.item;
     if (!dueAt || Date.parse(dueAt) <= now) continue;
-    const at = alertAt(entry, settings);
+    const at = alertAt(entry, state);
     if (at === null) continue;
     const alert = snoozedUntil ? Math.max(at, Date.parse(snoozedUntil)) : at;
     delay = Math.min(delay, Math.max(MINUTE, alert - now));
@@ -220,7 +261,7 @@ function alertTiming(state: FollowUpState, lastContact: string | undefined, now:
     last = Math.max(last, at);
     if (item.state !== "done" && !answered.has(item.id)) unanswered.add(at);
   }
-  let wait = 15 * MINUTE;
+  let wait = attentionOf(state) === "high" ? 5 * MINUTE : 15 * MINUTE;
   for (const at of unanswered) wait += 15 * MINUTE * 2 ** (-(last - at) / (4 * HOUR));
   return (end: number) => last + Math.ceil(Math.min(wait, (lastChance(end, state) - last) / 4));
 }
@@ -233,14 +274,10 @@ export function delivery(state: FollowUpState, now: number, checks: DeliveryChec
   let next = Number.POSITIVE_INFINITY;
   for (const entry of state.items) {
     const { item } = entry;
-    const at = alertAt(entry, settings);
+    const at = alertAt(entry, state);
     if (at === null || (item.snoozedUntil && Date.parse(item.snoozedUntil) > now) || !checks.canContact(item.agentId))
       continue;
-    const end = entry.wait?.settledAt
-      ? Date.parse(entry.wait.settledAt) + DAY
-      : item.dueAt
-        ? Date.parse(item.dueAt)
-        : Date.parse(item.updatedAt) + 4 * HOUR;
+    const end = alertEnd(entry, state);
     if (at > now) {
       next = Math.min(next, at);
       continue;
@@ -278,7 +315,7 @@ export function delivery(state: FollowUpState, now: number, checks: DeliveryChec
     else next = Math.min(next, send);
   }
   ready.sort((a, b) => a.end - b.end);
-  const notify = new Set(ready.slice(0, 3).map((entry) => entry.id));
+  const notify = new Set(ready.slice(0, digestSize(state)).map((entry) => entry.id));
   return { day, notify, next };
 }
 
@@ -287,11 +324,13 @@ export function nextCheck(state: FollowUpState, now: number, checks: DeliveryChe
   for (const entry of state.items) {
     const { item, verifyAt } = entry;
     if (item.state !== "open" || !state.settings.enabled || !state.settings.topics.includes(item.topic)) continue;
-    if (entry.wait) next = Math.min(next, replyCutoff(entry, state.settings.timezone));
+    if (entry.wait && readsMailbox(state, entry.wait.mailboxId, item.agentId))
+      next = Math.min(next, replyCutoff(entry, state.settings.timezone));
     if (verifyAt) next = Math.min(next, Date.parse(verifyAt));
     if (item.snoozedUntil) next = Math.min(next, Date.parse(item.snoozedUntil));
     if (item.resumedAt && Date.parse(item.resumedAt) + DAY > now)
       next = Math.min(next, Date.parse(item.resumedAt) + DAY);
+    if (entry.calendar) continue;
     const revisit = followUpCheckBackAt(item);
     if (revisit !== null && revisit + DAY > now) next = Math.min(next, revisit > now ? revisit : revisit + DAY);
     if (item.dueAt) {
@@ -322,6 +361,7 @@ export function nextCheck(state: FollowUpState, now: number, checks: DeliveryChe
     if (state.reviewAt && state.pending.length) next = Math.min(next, Date.parse(state.reviewAt));
     if (state.settings.github && state.settings.topics.includes("waiting"))
       for (const watch of state.watches) next = Math.min(next, Date.parse(watch.nextCheck));
+    for (const calendar of state.calendars ?? []) next = Math.min(next, Date.parse(calendar.nextCheck));
     const { notify, next: alert } = delivery(state, now, checks);
     next = Math.min(next, notify.size ? now : alert);
   }

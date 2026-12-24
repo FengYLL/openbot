@@ -5,12 +5,14 @@ import { isOtherOpenBotPost } from "./whatsapp/whatsapp-loop-guard";
 
 const stalled = sourceText("status.messaging.stalled");
 const turnStalled = (provider: string) => sourceText("error.agent.turnStalled", { provider });
+const unreachable = (provider: string) => sourceText("error.agent.endpointUnreachable", { provider });
 const stepStalled = (detail: string) => sourceText("error.agent.stepStalled", { detail });
 
 describe("chatFailureReason for a stalled turn", () => {
   it("posts the stall reason that names the model", () => {
     expect(chatFailureReason(turnStalled("My Lab"))).toBe(turnStalled("My Lab"));
     expect(chatFailureReason(turnStalled("Claude"))).toBe(turnStalled("Claude"));
+    expect(chatFailureReason(unreachable("My Lab"))).toBe(unreachable("My Lab"));
   });
 
   it("posts the fixed stall text when the model name is a path or holds a secret", () => {
@@ -19,8 +21,10 @@ describe("chatFailureReason for a stalled turn", () => {
       "C:\\models\\local",
       "~/models",
       "lab sk-ant-api03-abcdefghijkl",
-    ])
+    ]) {
       expect(chatFailureReason(turnStalled(provider))).toBe(stalled);
+      expect(chatFailureReason(unreachable(provider))).toBe(stalled);
+    }
   });
 
   it("never posts the step of a stalled turn", () => {
@@ -34,9 +38,20 @@ describe("chatFailureReason for a stalled turn", () => {
   });
 });
 
+describe("chatFailureReason for a Claude folder failure", () => {
+  it("posts the sign-in reason and keeps the folder path out of the chat", () => {
+    const signInExpired = sourceText("error.provider.signInExpired", { provider: "Claude" });
+    for (const path of ["~/.claude", "/Volumes/Ana/claude", "C:\\Users\\ana\\.claude"]) {
+      expect(chatFailureReason(sourceText("error.provider.claudeFolderUnavailable", { path }))).toBe(signInExpired);
+      expect(chatFailureReason(sourceText("error.provider.claudeFolderReadOnly", { path }))).toBe(signInExpired);
+    }
+  });
+});
+
 describe("isOtherOpenBotPost for a stall post", () => {
   it("finds the stall posts of another OpenBot on the same number", () => {
     expect(isOtherOpenBotPost(turnStalled("My Lab"))).toBe(true);
+    expect(isOtherOpenBotPost(unreachable("My Lab"))).toBe(true);
     expect(isOtherOpenBotPost(stalled)).toBe(true);
   });
 

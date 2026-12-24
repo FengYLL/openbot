@@ -16,6 +16,7 @@ export const messages = {
   "error.auth.hostCredentialUnavailable":
     "La credencial del host remoto no está disponible. Registra el host de nuevo.",
   "error.auth.codeNotVerified": "No se pudo verificar el código de inicio de sesión.",
+  "error.auth.earlierCodeExpired": "Este código caducó. Usa el código de tu correo más reciente.",
   "error.auth.serviceError": "El servicio de cuentas devolvió un error.",
   "error.auth.serviceUnreachable":
     "OpenBot no pudo acceder al servicio de cuentas. Comprueba tu conexión e inténtalo de nuevo.",

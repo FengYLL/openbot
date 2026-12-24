@@ -4,7 +4,7 @@ import type { messages as source } from "../en/connector";
 export const messages = {
   "connector.github.title": "GitHub",
   "connector.github.description":
-    "このコンピューターのすべてのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
+    "このコンピューターのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
   "connector.github.connect": "GitHub を接続",
   "connector.github.pendingTitle": "このコードを GitHub に入力してください",
   "connector.github.pendingDescription":
@@ -18,6 +18,8 @@ export const messages = {
   "connector.github.repositoriesTitle": "リポジトリ",
   "connector.github.repositoriesDescription":
     "エージェントが使えるのは、OpenBot GitHub App がインストールされたリポジトリだけです。",
+  "connector.github.agentsNote":
+    "GitHub ツール、gh、git が対象です。エージェントは、実行中のコンピューターに保存された GitHub のサインイン情報を見つけられる場合があります。",
   "connector.github.chooseRepositories": "リポジトリを選ぶ",
   "connector.github.repositoriesLoading": "GitHub からリポジトリを読み込んでいます",
   "connector.github.repositoriesFailed": "OpenBot は GitHub からリポジトリを読み込めませんでした。",
@@ -47,7 +49,7 @@ export const messages = {
   "connector.github.failedTitle": "GitHub に接続できませんでした",
   "connector.github.cancelConnecting": "GitHub の接続をキャンセル",
   "connector.github.connectedSummary": {
-    other: "リポジトリ {count} 件 · このコンピューターのすべてのエージェント",
+    other: "リポジトリ {count} 件",
   },
   "connector.github.done": "完了",
   "connector.github.later": "後で",
@@ -58,10 +60,7 @@ export const messages = {
   "connector.github.disconnectEffectRevoke": "その後 GitHub が開き、OpenBot のアクセスを取り消せます。",
   "connector.github.disconnectEffectKept": "チャット、ファイル、エージェントのメモリーはこのコンピューターに残ります。",
   "connector.github.descriptionHost":
-    "{host} のすべてのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
-  "connector.github.connectedSummaryHost": {
-    other: "リポジトリ {count} 件 · {host} のすべてのエージェント",
-  },
+    "{host} のエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
   "connector.github.disconnectConfirmDescriptionHost":
     "切断すると、@{login} のサインイン情報が {host} から削除されます。",
   "connector.github.disconnectEffectKeptHost": "チャット、ファイル、エージェントのメモリーは {host} に残ります。",
@@ -96,6 +95,9 @@ export const messages = {
     other: "{count} 件のワークスペースに対応が必要です",
   },
   "connector.slack.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.slack.noAgentTitle": {
+    other: "{count} 件のワークスペースにエージェントがいません",
+  },
   "connector.slack.connect": "Slack を接続",
   "connector.slack.addAgent": "エージェントを追加",
   "connector.slack.actionFailed": "Slack は変更を受け付けませんでした",
@@ -132,6 +134,7 @@ export const messages = {
   "connector.slack.connectStepReturn": "Slack での操作が終わると、このダイアログが続行します",
   "connector.slack.connectInSlack": "Slack で接続",
   "connector.slack.connectWaiting": "Slack を待っています。ブラウザーでインストールを完了してください。",
+  "connector.slack.connectFailed": "Slack との接続が完了しませんでした。下のボタンを選んでもう一度お試しください。",
   "connector.slack.agentStepTitle": "Slack Orchestrator を追加",
   "connector.slack.agentStepDescription":
     "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
@@ -175,6 +178,9 @@ export const messages = {
     other: "{count} 件の Discord サーバーに対応が必要です",
   },
   "connector.discord.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.discord.noAgentTitle": {
+    other: "{count} 件の Discord サーバーにエージェントがいません",
+  },
   "connector.discord.connect": "Discord を接続",
   "connector.discord.addAgent": "エージェントを追加",
   "connector.discord.actionFailed": "Discord は変更を受け付けませんでした",
@@ -210,6 +216,7 @@ export const messages = {
   "connector.discord.connectStepReturn": "Discord での操作が終わると、このダイアログが続行します",
   "connector.discord.connectInDiscord": "Discord で接続",
   "connector.discord.connectWaiting": "Discord を待っています。ブラウザーで認証を完了してください。",
+  "connector.discord.connectFailed": "Discord との接続が完了しませんでした。下のボタンを選んでもう一度お試しください。",
   "connector.discord.agentStepTitle": "Discord Orchestrator を追加",
   "connector.discord.agentStepDescription":
     "この新しいエージェントは、{workspace} で @OpenBot に送られたすべてのメッセージに回答します。",
@@ -272,6 +279,9 @@ export const messages = {
     other: "{count} 件のチャットに対応が必要です",
   },
   "connector.telegram.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.telegram.noAgentTitle": {
+    other: "{count} 件のチャットにエージェントがいません",
+  },
   "connector.telegram.connect": "Telegram を接続",
   "connector.telegram.addAgent": "エージェントを追加",
   "connector.telegram.actionFailed": "Telegram は変更を受け付けませんでした",
@@ -314,10 +324,16 @@ export const messages = {
   "connector.telegram.connectTitle": "Telegram チャットをリンク",
   "connector.telegram.connectDescription":
     "OpenBot ボットをグループに追加するか、ボットとのダイレクトチャットを開きます。1 つのボットがすべてのチャットに対応します。",
-  "connector.telegram.connectStepBrowser": "ブラウザーで Telegram が開きます",
+  "connector.telegram.connectStepBrowser": "ブラウザーで Telegram のリンクが開きます",
   "connector.telegram.connectStepPick": "グループを選ぶか、ダイレクトチャットで「開始」を押します",
   "connector.telegram.connectStepReturn": "チャットがリンクされると、このダイアログが続行します",
   "connector.telegram.connectWaiting": "Telegram を待っています。Telegram でチャットを選んでください。",
+  "connector.telegram.qrLabel": "Telegram リンクの QR コード",
+  "connector.telegram.linkScan":
+    "Telegram が開きませんか？スマートフォンの Telegram アプリでこのコードをスキャンしてください。",
+  "connector.telegram.copyLink": "リンクをコピー",
+  "connector.telegram.openAgain": "もう一度開く",
+  "connector.telegram.linkExpired": "リンクの有効期限が切れました。下のボタンを選ぶと新しいリンクを取得できます。",
   "connector.telegram.agentStepTitle": "Telegram Orchestrator を追加",
   "connector.telegram.agentStepDescription":
     "この新しいエージェントは、{chat} と、あとでリンクする各チャットで、OpenBot 宛てのメッセージに回答します。",
@@ -345,16 +361,21 @@ export const messages = {
     "WhatsApp の番号をこのサーバーにリンクします。WhatsApp Orchestrator が適切なエージェントに依頼して回答します。",
   "connector.whatsapp.statusConnected": "接続済み",
   "connector.whatsapp.statusAttention": "対応が必要",
+  "connector.whatsapp.statusReconnecting": "再接続中",
   "connector.whatsapp.summaryConnected": {
     other: "番号 {count} 件 · WhatsApp Orchestrator が回答します",
   },
   "connector.whatsapp.summaryNoAgent": {
     other: "番号 {count} 件 · 回答するエージェントはまだいません",
   },
+  "connector.whatsapp.summaryReconnecting": "OpenBot が WhatsApp に再接続しています",
   "connector.whatsapp.attentionTitle": {
     other: "{count} 件の番号に対応が必要です",
   },
   "connector.whatsapp.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.whatsapp.noAgentTitle": {
+    other: "{count} 件の番号にエージェントがいません",
+  },
   "connector.whatsapp.connect": "WhatsApp をリンク",
   "connector.whatsapp.addAgent": "エージェントを追加",
   "connector.whatsapp.actionFailed": "WhatsApp は変更を受け付けませんでした",
@@ -369,6 +390,8 @@ export const messages = {
     "WhatsApp がこのサーバーをリンク済みデバイスから削除しました。番号をもう一度リンクしてください。",
   "connector.whatsapp.helpError":
     "OpenBot はこの番号で WhatsApp に接続できません。再接続するか、番号を切断してください。",
+  "connector.whatsapp.helpReconnecting":
+    "OpenBot は WhatsApp との接続が切れたため、自動で再接続しています。エージェントの投稿は数分間待機します。",
   "connector.whatsapp.helpKeysUnreadable":
     "OpenBot はこの番号の保存済みキーを読み取れません。番号をもう一度リンクしてください。",
   "connector.whatsapp.retryAt": "WhatsApp から待機するよう求められました。{time} に再試行します。",
@@ -444,6 +467,8 @@ export const messages = {
   "connector.whatsapp.failedBusy": "別のリンクを実行中です。終わるのを待ってから、もう一度お試しください。",
   "connector.whatsapp.failedUnavailable":
     "OpenBot は WhatsApp に接続できません。インターネット接続を確認してください。",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp が OpenBot からの接続を受け付けませんでした。数分待ってから、もう一度お試しください。",
   "connector.whatsapp.tryAgain": "もう一度試す",
   "connector.whatsapp.agentStepTitle": "WhatsApp Orchestrator を追加",
   "connector.whatsapp.agentStepDescription":

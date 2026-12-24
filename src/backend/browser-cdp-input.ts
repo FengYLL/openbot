@@ -104,6 +104,29 @@ export const dispatchMouseClick = Effect.fn("Browser.dispatchMouseClick")(functi
   }
 });
 
+type CommandParams = NonNullable<Parameters<SendCommand>[1]>;
+
+export function pressesMouse(method: string, params: CommandParams): boolean {
+  return method === "Input.dispatchMouseEvent" && params.type === "mousePressed";
+}
+
+export function startsInput(method: string, params: CommandParams): boolean {
+  return (
+    method === "DOM.focus" ||
+    method === "Input.insertText" ||
+    (method === "Input.imeSetComposition" && params.text !== "") ||
+    pressesMouse(method, params) ||
+    (method === "Input.dispatchKeyEvent" && (params.type === "rawKeyDown" || params.type === "keyDown"))
+  );
+}
+
+export function releasesInput(method: string, params: CommandParams): boolean {
+  return (
+    (method === "Input.dispatchMouseEvent" && params.type === "mouseReleased") ||
+    (method === "Input.dispatchKeyEvent" && params.type === "keyUp")
+  );
+}
+
 export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* (
   send: SendCommand,
   shortcut: string,
@@ -144,7 +167,11 @@ export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* 
       );
       pressedModifiers.push(modifier);
     }
-    yield* send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...keyInfo, modifiers }, sessionId);
+    yield* send(
+      "Input.dispatchKeyEvent",
+      { type: "rawKeyDown", ...keyInfo, modifiers, ...macEditingCommands(keyInfo.code, modifiers) },
+      sessionId,
+    );
     keyPressed = true;
     if (character !== undefined && (modifiers === 0 || shiftOnly))
       yield* send("Input.dispatchKeyEvent", { type: "char", ...keyInfo, modifiers, text: character }, sessionId);
@@ -353,6 +380,59 @@ export const dispatchTextKey = Effect.fn("Browser.dispatchTextKey")(function* (
   );
 });
 
+const COMBINING_SCRIPT =
+  /(?![\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Variation_Selector}])[\p{Lo}\p{Mn}\p{Mc}]/u;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+interface FocusedTextPiece {
+  readonly text: string;
+  readonly combining: boolean;
+}
+
+export function focusedTextPieces(text: string): FocusedTextPiece[] {
+  if (!COMBINING_SCRIPT.test(text)) return [{ text, combining: false }];
+  const runs: Array<{ text: string; pressed: boolean }> = [];
+  for (const { segment } of graphemes.segment(text)) {
+    const pressed = segment === "\n" || segment === "\t" || US_KEYS.has(segment);
+    const last = runs.at(-1);
+    if (last?.pressed === pressed) last.text += segment;
+    else runs.push({ text: segment, pressed });
+  }
+  return runs.map((run) => ({ text: run.text, combining: !run.pressed && COMBINING_SCRIPT.test(run.text) }));
+}
+
+export const dispatchComposition = Effect.fn("Browser.dispatchComposition")(function* (
+  send: SendCommand,
+  text: string,
+  sessionId?: string,
+) {
+  let open = false;
+  const opened = Effect.sync(() => {
+    open = true;
+  });
+  yield* Effect.gen(function* () {
+    yield* send(
+      "Input.imeSetComposition",
+      { text, selectionStart: text.length, selectionEnd: text.length },
+      sessionId,
+    ).pipe(Effect.onInterrupt(() => opened));
+    yield* opened;
+    yield* send("Input.insertText", { text }, sessionId);
+    open = false;
+  }).pipe(
+    Effect.ensuring(
+      Effect.suspend(() =>
+        open
+          ? send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 }, sessionId).pipe(
+              Effect.ignore,
+            )
+          : Effect.void,
+      ),
+    ),
+  );
+});
+
 const KEY_ALIASES: Record<string, [string, string, number?, string?]> = {
   enter: ["Enter", "Enter", 13, "\r"],
   tab: ["Tab", "Tab", 9],
@@ -453,6 +533,23 @@ export function modifierMask(values: string[]) {
     if (normalized === "Shift") result |= SHIFT_MODIFIER;
   }
   return result;
+}
+
+const META_MODIFIER = modifierMask(["Meta"]);
+
+const MAC_EDITING_COMMANDS: ReadonlyMap<string, string> = new Map([
+  [`${META_MODIFIER}+KeyA`, "selectAll"],
+  [`${META_MODIFIER}+KeyC`, "copy"],
+  [`${META_MODIFIER}+KeyX`, "cut"],
+  [`${META_MODIFIER}+KeyV`, "paste"],
+  [`${META_MODIFIER}+KeyZ`, "undo"],
+  [`${META_MODIFIER | SHIFT_MODIFIER}+KeyZ`, "redo"],
+]);
+
+function macEditingCommands(code: string, modifiers: number): { commands?: string[] } {
+  if (process.platform !== "darwin") return {};
+  const command = MAC_EDITING_COMMANDS.get(`${modifiers}+${code}`);
+  return command === undefined ? {} : { commands: [command] };
 }
 
 export function buttonMask(button: "left" | "middle" | "right"): 1 | 2 | 4 {

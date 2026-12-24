@@ -23,8 +23,6 @@ import {
   type ChannelSummary,
   isAttachmentSummary,
   LOCAL_SERVER_ID,
-  sameAgentModelChoice,
-  withOpenBotSource,
 } from "@openbot/contracts/ipc";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
@@ -51,8 +49,10 @@ import { sidebarChannelWaits, sidebarUnreadBadge } from "@openbot/ui/features/si
 import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-types";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Match, onCleanup, onSettled, Show, Switch, untrack } from "solid-js";
+import { useShowAcpNotes } from "../../acp-notes-preference";
 import { toAgentMessages } from "../../app-message-projection";
 import { appPort } from "../../app-port";
+import { chatLinkAddress } from "../../link-source-preference";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
@@ -72,18 +72,26 @@ import {
   laterSentChannelMessageId,
   sentChannelMessageId,
 } from "../channels/channel-conversation-rows";
+import { withThreadRequests } from "../channels/channel-threads";
 import { useChannels } from "../channels/channels-context";
 import { browserSecretVault } from "../conversation/browser-secret-vault";
 import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { useDesktopMediaApproval } from "../conversation/desktop-media-approval";
-import { createAgentConversationAccess, desktopAgentMessageDeleteAccess } from "../conversation/message-delete-access";
-import { narrationRows, placeTurnRowsByTime } from "../conversation/narration-rows";
+import {
+  narrationRows,
+  naturalThreadRows,
+  placeTurnRowsByTime,
+  questionContextRows,
+  sameRow,
+} from "../conversation/narration-rows";
+import { useServerUsageLimitAsk } from "../conversation/server-usage-limit-ask";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
-import { usageLimitAskFrom } from "../conversation/usage-limit-ask";
+import { withQuestionContext } from "../conversation/stores/scroll-store";
+import { createTurnStreamHold, heldWhileWritten } from "../conversation/turn-stream-hold";
 import { openScreenAsk, screenAskAvailable } from "../screen-ask/screen-ask-preference";
-import { serverSupportsCapability } from "../servers/server-capabilities";
+import { createServerResponseStyle } from "../servers/server-personality";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
@@ -92,6 +100,7 @@ import {
   type AgentDockPlacement,
   agentDockSeats,
   sameAgentDockSeats,
+  saveAgentDockDisplayBounds,
   saveAgentDockOffset,
   setAgentDockPreference,
   setAgentDockSeats,
@@ -177,8 +186,7 @@ export function AgentDockHost() {
 }
 
 function createServerDock(serverId: string, options: { readWhenHidden: boolean }) {
-  const { activeAgentId, agentList, userHiddenAgentIds, agentStatus, modelOptions, updateAgent, appendUiError } =
-    useAgents();
+  const { activeAgentId, agentList, userHiddenAgentIds, appendUiError } = useAgents();
   const {
     conversations,
     markAgentMessagesRead,
@@ -214,10 +222,6 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     answerPromptRequest,
     respondToBrowserTakeoverRequest,
     queues,
-    usageLimits,
-    usageLimitedModels,
-    waitedUsageLimits,
-    setWaitedUsageLimits,
   } = useTurns();
   const { asOwn, isOwnSender } = useDockReader();
   const threadWaits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
@@ -262,7 +266,12 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
 
   const shownAgents = createMemo(() => agentList().filter((agent) => !userHiddenAgentIds().has(agent.id)));
   const shownChannels = createMemo(() =>
-    channels.supported() ? channels.state.channels.filter((channel) => !channel.archived) : [],
+    channels.supported()
+      ? withThreadRequests(
+          channels.state.channels.filter((channel) => !channel.archived),
+          channels.state.threads,
+        )
+      : [],
   );
   const channelWaits = createMemo(() => {
     const prompts = Object.values(pendingPrompts());
@@ -385,23 +394,57 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     const channelId = shownChannelId();
     const page = channelId ? channelPage(channelId) : null;
     if (!page) return [];
-    return withStepAnswers(
-      channelConversationRows(page.messages.filter(channelMessageHasContent), page.tasks, sourceText).map(asOwn),
-      new Set(channelWorkingTurns(page, new Set())),
-      (row) => agentList().find((agent) => agent.id === row.senderAgentId)?.provider,
+    return latestDockRows(
+      withStepAnswers(
+        channelConversationRows(page.messages.filter(channelMessageHasContent), page.tasks, sourceText).map(asOwn),
+        new Set(channelWorkingTurns(page, new Set())),
+        (row) => agentList().find((agent) => agent.id === row.senderAgentId)?.provider,
+      ),
     );
   });
-  const agentMessages = (agentId: string): AgentMessage[] => {
+  const responseStyle = createServerResponseStyle(activeServer, window.openbot.hostAdmin);
+  const showAcpNotes = useShowAcpNotes();
+  const runningTurn = (agentId: string) => {
+    const thread = openThread(agentId);
+    return thread ? thread.activeTurnId : workingTurns()[agentId];
+  };
+  const openAgentId = createMemo(() => {
+    const seat = openSeat();
+    return seat?.kind === "agent" ? seat.id : null;
+  });
+  const streamHeld = createTurnStreamHold(() => {
+    const agentId = openAgentId();
+    return agentId ? runningTurn(agentId) : undefined;
+  });
+  const shownNotes = new Map<string, ReadonlyMap<string, AgentMessage>>();
+  const agentRows = (agentId: string): AgentMessage[] => {
     if (draftShown(agentId)) return [];
     const thread = openThread(agentId);
-    const running = thread ? thread.activeTurnId : workingTurns()[agentId];
+    const messages = (thread ? threadMessages(agentId, thread) : (conversations[agentId]?.messages ?? [])).map(asOwn);
+    const provider = agentList().find((agent) => agent.id === agentId)?.provider;
     const asking = promptOf({ kind: "agent", id: agentId })?.turnId;
-    return withStepAnswers(
-      (thread ? threadMessages(agentId, thread) : (conversations[agentId]?.messages ?? [])).map(asOwn),
-      new Set(running && running !== asking ? [running] : []),
-      () => agentList().find((agent) => agent.id === agentId)?.provider,
+    const running = runningTurn(agentId);
+    if (responseStyle() === "natural") {
+      const held =
+        agentId === openAgentId()
+          ? streamHeld
+          : (message: AgentMessage) =>
+              heldWhileWritten(message) && message.turnId !== undefined && message.turnId === running;
+      const rows = naturalDockRows(messages, provider, held, showAcpNotes(), asking);
+      const { kept, notes } = keepNoteIdentity(rows, messages, shownNotes.get(agentId));
+      shownNotes.set(agentId, notes);
+      return kept;
+    }
+    return latestDockRows(
+      withStepAnswers(messages, new Set(running && running !== asking ? [running] : []), () => provider),
     );
   };
+  const openAgentRows = createMemo(() => {
+    const agentId = openAgentId();
+    return agentId ? agentRows(agentId) : [];
+  });
+  const agentMessages = (agentId: string): AgentMessage[] =>
+    agentId === openAgentId() ? openAgentRows() : agentRows(agentId);
 
   const [failedAnswers, setFailedAnswers] = createSignal<Record<string, number>>({});
   const attemptOf = (key: string) => Math.min(failedAnswers()[key] ?? 0, AGENT_DOCK_LIMITS.count);
@@ -476,23 +519,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     return null;
   };
 
-  const { deletesAnyAgentMessage } = createAgentConversationAccess(desktopAgentMessageDeleteAccess(activeServer));
-  const remote = () => activeServer()?.kind === "remote";
-  const usageLimitAskFor = usageLimitAskFrom({
-    available: (agentId) =>
-      serverSupportsCapability(activeServer(), "agent-usage-limit-v1") &&
-      (!remote() || deletesAnyAgentMessage(agentId)),
-    rememberable: () => !remote(),
-    usageLimits,
-    waited: waitedUsageLimits,
-    wait: (agentId, resetsAt) => setWaitedUsageLimits((current) => ({ ...current, [agentId]: resetsAt })),
-    modelOptions,
-    providers: () => agentStatus().providers,
-    limited: (choice) => usageLimitedModels().some((held) => sameAgentModelChoice(held, choice)),
-    update: async (agentId, updates) => {
-      await updateAgent(agentId, updates);
-    },
-  });
+  const usageLimitAskFor = useServerUsageLimitAsk();
   const usageLimitAsk = (agentId: string): UsageLimitAskCardProps | undefined => {
     if (!queues()[agentId]?.deliveries.some((delivery) => delivery.status === "queued")) return undefined;
     return usageLimitAskFor(shownAgents().find((agent) => agent.id === agentId));
@@ -913,7 +940,7 @@ function WindowAgentDock(props: { serverId: string }) {
       voice={voice}
       agents={dock.agents()}
       onSelectAgent={(agentId) => selectAgent(agentId)}
-      onOpenLink={(url) => void appPort().openUrl(withOpenBotSource(url))}
+      onOpenLink={(url) => void appPort().openUrl(chatLinkAddress(url))}
       onOpenSettings={() => openAppSettings(null, "agent-dock")}
       onHide={() => setAgentDockPreference({ shown: false })}
       results={dock.results()}
@@ -926,15 +953,18 @@ function ScreenAgentDock(props: { serverId: string }) {
   const channels = useChannels();
   const { openAppSettings } = useSettings();
   const preference = useAgentDockPreference();
+  const { appFocused } = usePlatform();
   const dock = createServerDock(props.serverId, { readWhenHidden: true });
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
+  const tuckedOverMainWindow = () => appFocused() && preference().display.kind === "window";
+  const autoHide = () => preference().autoHide || tuckedOverMainWindow();
 
   const presentation = createMemo(
     (): AgentDockPresentation => ({
       serverId: props.serverId,
       display: { ...preference().display },
       edge: preference().edge,
-      autoHide: preference().autoHide,
+      autoHide: autoHide(),
       edgeStrip: preference().edgeStrip,
       canAskScreen: screenAskAvailable(),
       sizePercent: preference().sizePercent,
@@ -994,11 +1024,21 @@ function ScreenAgentDock(props: { serverId: string }) {
     void drain();
   };
   createEffect(presentation, (next) => publish(next));
+  createEffect(appFocused, () => {
+    const checked = untrack(() => preference().display);
+    if (checked.kind !== "display") return;
+    void agentDockPort()
+      .agentDock.listDisplays()
+      .then((displays) => {
+        if (!disposed) saveAgentDockDisplayBounds(displays, checked);
+      })
+      .catch(() => undefined);
+  });
 
   onSettled(() => {
     const unsubscribe = agentDockPort().agentDock.onAction((action) => {
       if (action.type === "open-link") {
-        void appPort().openUrl(withOpenBotSource(action.url));
+        void appPort().openUrl(chatLinkAddress(action.url));
         return;
       }
       if (action.type === "open-settings") {
@@ -1138,7 +1178,7 @@ function openChats(
       threads: model.threads
         ? { activeId: model.threads.activeId, threads: model.threads.threads.map(dockThreadChoice) }
         : null,
-      messages: messages(seat).filter(isDockMessage).slice(-AGENT_DOCK_LIMITS.messages).map(dockMessage),
+      messages: messages(seat).map(dockMessage),
       working: model.working,
       wait: model.wait,
       approval: model.approval ? dockApproval(model.approval) : null,
@@ -1195,14 +1235,19 @@ function dockThreadChoice(thread: ThreadItem): AgentDockThreadChoice {
   };
 }
 
+function answeredTurns(messages: readonly AgentMessage[]): ReadonlySet<string> {
+  const answered = new Set<string>();
+  for (const message of messages)
+    if (message.turnId && message.author === "agent" && isDockAnswer(message)) answered.add(message.turnId);
+  return answered;
+}
+
 function withStepAnswers(
   messages: readonly AgentMessage[],
   running: ReadonlySet<string>,
   provider: (row: AgentMessage) => AgentProviderRef | undefined,
 ): AgentMessage[] {
-  const answered = new Set<string>();
-  for (const message of messages)
-    if (message.turnId && message.author === "agent" && isDockAnswer(message)) answered.add(message.turnId);
+  const answered = answeredTurns(messages);
   const notes: AgentMessage[][] = [];
   const rows = messages.flatMap((message) => {
     const turnId = message.turnId;
@@ -1215,6 +1260,61 @@ function withStepAnswers(
     return [];
   });
   return notes.length > 0 ? placeTurnRowsByTime(rows, notes) : rows;
+}
+
+function naturalDockRows(
+  messages: AgentMessage[],
+  provider: AgentProviderRef | undefined,
+  held: (message: AgentMessage) => boolean,
+  showAcpNotes: boolean,
+  askingTurnId: string | undefined,
+): AgentMessage[] {
+  const rows = withQuestionContext(
+    naturalThreadRows(messages, provider, held, showAcpNotes),
+    messages,
+    askingTurnId,
+    (thinking) => questionContextRows(thinking, provider),
+  );
+  const source = new Set(messages);
+  const notes = rows.filter((row) => !source.has(row) && isDockMessage(row));
+  const answered = answeredTurns(messages);
+  const lastNotes = new Map(notes.map((note) => [note.turnId, note]));
+  const extra = new Set(
+    notes.filter((note) => !note.turnId || answered.has(note.turnId) || lastNotes.get(note.turnId) !== note),
+  );
+  return latestDockRows(rows, extra);
+}
+
+function latestDockRows(
+  rows: readonly AgentMessage[],
+  extraNotes: ReadonlySet<AgentMessage> = new Set(),
+): AgentMessage[] {
+  const shown = rows.filter(isDockMessage);
+  const allMessages = shown.filter((row) => !extraNotes.has(row));
+  const messages = allMessages.slice(-AGENT_DOCK_LIMITS.messages);
+  const cut = messages.length < allMessages.length ? messages[0] : undefined;
+  const notes = (cut ? shown.slice(shown.indexOf(cut)) : shown)
+    .filter((row) => extraNotes.has(row))
+    .slice(-AGENT_DOCK_LIMITS.notes);
+  const kept = new Set([...messages, ...notes]);
+  return shown.filter((row) => kept.has(row));
+}
+
+function keepNoteIdentity(
+  rows: AgentMessage[],
+  messages: readonly AgentMessage[],
+  previous: ReadonlyMap<string, AgentMessage> = new Map(),
+): { kept: AgentMessage[]; notes: ReadonlyMap<string, AgentMessage> } {
+  const source = new Set(messages);
+  const notes = new Map<string, AgentMessage>();
+  const kept = rows.map((row) => {
+    if (source.has(row)) return row;
+    const known = previous.get(row.id);
+    const note = known && sameRow(known, row) ? known : row;
+    notes.set(row.id, note);
+    return note;
+  });
+  return { kept, notes };
 }
 
 const stepNotes = new WeakMap<AgentMessage, { count: number; note: AgentMessage | undefined }>();

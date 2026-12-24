@@ -164,6 +164,15 @@ export const NotUnderstood: Story = {
   },
 };
 
+export const CallEnded: Story = {
+  args: {
+    phase: "ended",
+    muted: true,
+    error: "Call ended. Your unsent words are in the message box.",
+    onCycleSpeed: undefined,
+  },
+};
+
 export const ServerOffline: Story = {
   args: {
     phase: "offline",

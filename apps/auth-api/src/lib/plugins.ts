@@ -1,9 +1,7 @@
 import { SKILL_CATEGORY_LABELS } from "@openbot/contracts/ipc-skills";
 import { createPluginShareUrl } from "@openbot/contracts/plugin-links";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { MARKETPLACE_APPS_ROUTE } from "./marketplace-routes";
 import { PLUGIN_CATALOG_DETAILS, PLUGIN_CATALOG_INDEX, type PluginCatalogDetail } from "./plugin-catalog.generated";
-import { OPENBOT_SITE_URL } from "./site-metadata";
 
 export interface SitePlugin extends PluginCatalogDetail {
   featured: boolean;
@@ -14,9 +12,6 @@ export interface SitePluginSkill {
   slug: string;
   description: string;
 }
-
-const PLUGIN_INDEX_ROUTE = "/plugins";
-export const PLUGIN_DETAIL_ROUTE = "/plugins/$slug";
 
 export const PLUGINS_DESCRIPTION =
   "Apps and skills an OpenBot agent can use. Open a plugin in the app, and decide there what it connects to.";
@@ -144,23 +139,6 @@ export function pluginConnectSteps(plugin: SitePlugin): SitePluginConnectStep[] 
   });
 }
 
-export function pluginPath(slug: string): string {
-  return `${PLUGIN_INDEX_ROUTE}/${slug}`;
-}
-
-export function pluginIconPath(slug: string, appId?: string): string {
-  const path = `${PLUGIN_INDEX_ROUTE}/icon/${encodeURIComponent(slug)}`;
-  return appId ? `${path}?app=${encodeURIComponent(appId)}` : path;
-}
-
-export function pluginUrl(slug: string, siteUrl: string = OPENBOT_SITE_URL): string {
-  return new URL(pluginPath(slug), siteUrl).toString();
-}
-
-export function pluginIndexUrl(siteUrl: string = OPENBOT_SITE_URL): string {
-  return new URL(MARKETPLACE_APPS_ROUTE, siteUrl).toString();
-}
-
 export function pluginExternalHref(url: string | null): string | null {
   if (!url) return null;
   try {
@@ -202,8 +180,4 @@ export function matchesPluginTags(plugin: SitePlugin, selected: readonly string[
   }
 
   return [...asked.values()].every((group) => group.some((label) => carried.has(label)));
-}
-
-export function pluginMonogram(name: string): string {
-  return [...name.trim()][0]?.toUpperCase() ?? "?";
 }

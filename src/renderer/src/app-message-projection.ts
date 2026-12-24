@@ -30,8 +30,9 @@ import {
   signInFailureProvider,
   skillConversationEvent,
   skillSuggestionEvent,
+  usageReadingEvent,
 } from "@openbot/contracts/ipc";
-import { sourceText as englishSourceText } from "@openbot/i18n/source";
+import { readFeedbackCardText } from "@openbot/i18n/feedback-card";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
 import { meetWorkNote } from "@openbot/team-client/meet-transcript";
@@ -52,14 +53,6 @@ import type { TaskListItem } from "@openbot/ui/features/conversation/TaskList";
 import { currentText } from "@openbot/ui/text";
 import { messagePromptRequestKey, promptRequestKey } from "./features/conversation/conversation-keys";
 import { isRoutineEventItem } from "./features/conversation/conversation-read-state";
-
-function feedbackSentTitle(text: string): string {
-  for (const key of ["status.agent.feedbackSent", "status.agent.feedbackWithdrawn"] as const) {
-    const prefix = englishSourceText(key, { title: "" });
-    if (text.startsWith(prefix)) return text.slice(prefix.length);
-  }
-  return "";
-}
 
 function conversationMessageBody(message: ConversationMessage): string {
   if (feedbackRequest(message)) return currentText().sourceText(message.text);
@@ -123,6 +116,7 @@ export function toAgentMessage(message: ConversationMessage, ownerAgentId?: stri
   return {
     id: message.id,
     ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
+    ...(message.turnStartedAt === undefined ? {} : { turnStartedAt: message.turnStartedAt }),
     author: message.author === "user" ? "you" : "agent",
     body: meetingRequest?.speaker ? meetingRequest.text : body,
     ...(meetingRequest?.speaker ? { meetSpeaker: currentText().sourceText(meetingRequest.speaker) } : {}),
@@ -266,6 +260,7 @@ export function toAgentMessages(
 export function agentProfilesEqual(left: AgentProfile, right: AgentProfile): boolean {
   return (
     left.id === right.id &&
+    left.setupGuide === right.setupGuide &&
     left.name === right.name &&
     left.title === right.title &&
     left.description === right.description &&
@@ -329,6 +324,7 @@ export function agentMessagesEqual(left: AgentMessage, right: AgentMessage): boo
   return (
     left.id === right.id &&
     left.turnId === right.turnId &&
+    left.turnStartedAt === right.turnStartedAt &&
     left.author === right.author &&
     left.body === right.body &&
     left.time === right.time &&
@@ -444,6 +440,7 @@ function chatActionMarker(
       replyToMessageId: message.exchange.replyToMessageId,
       expectsReply: message.exchange.expectsReply !== false,
       ...(message.exchange.senderTaskId === undefined ? {} : { senderTaskId: message.exchange.senderTaskId }),
+      ...(message.exchange.recipientThread === undefined ? {} : { recipientThread: message.exchange.recipientThread }),
     };
   }
   if (isContextResetMarker(message)) return { kind: "context-reset", timestamp: message.createdAt };
@@ -479,6 +476,8 @@ function chatActionMarker(
   if (suggestion) return { kind: "marketplace-suggestion", appId: suggestion.appId, timestamp: message.createdAt };
   const settingLink = settingLinkEvent(message);
   if (settingLink) return { kind: "setting-link", settingId: settingLink.settingId, timestamp: message.createdAt };
+  const usageReading = usageReadingEvent(message);
+  if (usageReading) return { kind: "usage-reading", usage: usageReading, timestamp: message.createdAt };
   const googleAppsStop = googleAppsStopEvent(message);
   if (googleAppsStop) return { kind: "google-apps-stop", ...googleAppsStop, timestamp: message.createdAt };
   const customWidget = customWidgetEvent(message);
@@ -499,7 +498,7 @@ function chatActionMarker(
       kind: "feedback-sent",
       messageId: message.id,
       ...issue,
-      title: feedbackSentTitle(message.text),
+      ...readFeedbackCardText(message.text),
       timestamp: message.createdAt,
     };
   if (routineEvent) {

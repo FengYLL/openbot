@@ -185,15 +185,18 @@ again when memory is available. A message from a person starts first. The browse
 and unloads idle pages sooner. By default, a fixed number of turns run at the same time: 2 up to
 5 GiB of memory, 8 up to 10 GiB, and 16 above. An owner or admin can choose another number, 1 to 128, or
 Unlimited, in Server Settings > Agent defaults > Threads at the same time. Low memory still holds a new turn.
-A server has at most 100 agents by default. An owner or admin can choose 1 to 500 in Server Settings >
-Agent defaults > Agents on this server. While a server has more than 100 agents, OpenBot apps of an
-older version cannot connect to it until they update.
+A server has at most 100 agents by default. An owner or admin can choose another limit in Server Settings >
+Agent defaults > Agents on this server. The list has fixed choices from 1 to 500: 1, 2, 3, 5, 10, 15, 25, 50,
+150, 200, 300, 400 and 500. A lower limit does not remove agents; it only stops new ones. While a server
+has more than 100 agents, OpenBot apps of an older version cannot connect to it until they update.
 
 The memory ceiling is the smaller of the machine memory and the limit of `openbot.service`
 (`MemoryMax=90%`). To give OpenBot less memory, lower the limit with
 `sudo systemctl edit openbot.service`, for example `MemoryMax=2G`, and restart the service. The
-turn limit and the low-memory levels then use the new ceiling. `openbot status` shows the ceiling,
-the free memory, the level (`ok`, `low` or `critical`) and the turn limit:
+turn limit and the low-memory levels then use the new ceiling.
+`sudo systemctl set-property openbot.service MemoryMax=2G` changes the limit without a restart: the
+memory limit of the agents follows it within one minute. `openbot status` shows the ceiling, the
+free memory, the level (`ok`, `low` or `critical`) and the turn limit:
 
 ```text
 Memory: 1228 MiB free of 3481 MiB (ok)
@@ -212,6 +215,18 @@ of agents that fill the server do not stop OpenBot. See [agent processes](hosted
 `openbot.service` asks `systemd-oomd` to stop and restart OpenBot when the machine runs out of
 memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
 when the computer already runs it, as Ubuntu desktop does.
+
+## File permissions
+
+`openbot.service` sets `UMask=0077`, so new files of OpenBot and of its agents are readable only by
+the service user. For a shared folder that the members of a group must read, set another mask with
+`sudo systemctl edit openbot.service`, for example `UMask=0027`, and restart the service. OpenBot and
+its agents then use that mask for all their new files, also for the data of OpenBot in the home
+folder of the service user, such as the sign-ins of the OpenBot browser and the logs. With
+`UMask=0027`, each member of the group of the service user can read them, so add only people that you
+trust to that group. Do not use a mask that lets all users read files, such as `0022`, on a computer
+that other people use. Files that exist keep their mode. The files that the start script makes, such
+as the keyring folder, stay readable only by the service user.
 
 ## Display size
 
@@ -275,7 +290,7 @@ An image costs `⌈width / 28⌉ × ⌈height / 28⌉` visual tokens on Claude. 
 
 ### Screenshots and clicks
 
-The computer use driver (cua-driver, `cua-driver-rs-v0.73.7`) has two screenshots on Linux:
+The computer use driver (cua-driver, `cua-driver-rs-v0.78.0`) has two screenshots on Linux:
 
 - **One window** (`get_window_state`). The driver makes the image 1.15 megapixels or less, with a long
   edge of 1568 px or less, and changes the x and y of each click back to screen pixels. A 1260x780
@@ -376,7 +391,7 @@ the script names it in `OPENBOT_AGENT_DISPLAY`. The inner one starts the display
 its windows on, at 1280x800. Main gives that display to Computer Use, to remote desktop and to the agent
 processes, so an agent's screenshot and remote desktop do not show the OpenBot window. The agent
 display has a window manager (Openbox) and a dark background with the OpenBot logo: windows have
-title bars, and a right-click on the empty screen opens a menu with a terminal and a file manager. See
+title bars, and a panel at the bottom has buttons for a terminal, a file manager and the open windows. See
 [Computer Use and remote desktop](architecture/computer-use.md#agent-display-on-a-server).
 
 Updates work as on a hosted server (see [Updates](hosted-servers.md#updates)): the timer stages a

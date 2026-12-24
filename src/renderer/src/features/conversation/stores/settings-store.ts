@@ -1,11 +1,18 @@
 import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
-import type { AgentModelId, AgentProviderId, AgentReasoningEffort, UpdateAgentInput } from "@openbot/contracts/ipc";
+import {
+  type AgentModelId,
+  type AgentProviderId,
+  type AgentReasoningEffort,
+  agentNextProviderAccountId,
+  type UpdateAgentInput,
+} from "@openbot/contracts/ipc";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import type {
   AgentRuntimeSettings,
   AgentRuntimeSettingsPatch,
 } from "@openbot/ui/features/conversation/AgentSettingsPanel";
 import { currentText } from "@openbot/ui/text";
+import { createEffect, createSignal } from "solid-js";
 import { agentConversationKey } from "../conversation-keys";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 
@@ -45,12 +52,53 @@ export interface SettingsStoreDeps {
   saveAgentPatch: (updates: Omit<UpdateAgentInput, "agentId">, targetAgentId?: string) => Promise<boolean>;
 }
 
+interface AccountPick {
+  accountId: string | null;
+  saving: boolean;
+  shownAccountId?: string | undefined;
+}
+
 interface RuntimeSettingsSave {
   saved: boolean;
   refusal?: { error: unknown } | undefined;
 }
 
 export function createSettingsStore(deps: SettingsStoreDeps) {
+  const [accountPicks, setAccountPicks] = createSignal<ReadonlyMap<string, AccountPick>>(new Map());
+
+  function pendingAccountPick(serverId: string, agentId: string): AccountPick | undefined {
+    return accountPicks().get(agentConversationKey(serverId, agentId));
+  }
+
+  function settleAccountPick(key: string, pick: AccountPick, shown: { accountId: string | undefined } | null): void {
+    if (accountPicks().get(key) !== pick) return;
+    setAccountPicks((current) => {
+      const next = new Map(current);
+      if (shown) next.set(key, { accountId: pick.accountId, saving: false, shownAccountId: shown.accountId });
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  createEffect(
+    () => {
+      const agent = deps.props.agent;
+      const shownKey = agent ? agentConversationKey(deps.props.server?.id ?? "local", agent.id) : undefined;
+      const shownAccountId = agent ? agentNextProviderAccountId(agent) : undefined;
+      return [...accountPicks()]
+        .filter(([key, pick]) => !pick.saving && (key !== shownKey || pick.shownAccountId !== shownAccountId))
+        .map(([key]) => key);
+    },
+    (settledKeys) => {
+      if (!settledKeys.length) return;
+      setAccountPicks((current) => {
+        const next = new Map(current);
+        for (const key of settledKeys) if (next.get(key)?.saving === false) next.delete(key);
+        return next;
+      });
+    },
+  );
+
   async function saveRuntimeSettings(
     settings: AgentRuntimeSettings,
     updates: AgentRuntimeSettingsPatch,
@@ -65,6 +113,15 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     const previousAttempt = deps.runtimeSettingsAttempts.get(settingsKey);
     const generation = (previousAttempt?.generation ?? 0) + 1;
     deps.runtimeSettingsAttempts.set(settingsKey, { generation, pending: true, settings });
+    const shownAccount = () => {
+      const agent = deps.props.agent;
+      return agent?.id === agentId ? { accountId: agentNextProviderAccountId(agent) } : null;
+    };
+    const pick =
+      "providerAccountId" in updates && updates.providerAccountId !== undefined
+        ? { accountId: updates.providerAccountId, saving: true }
+        : undefined;
+    if (pick) setAccountPicks((current) => new Map(current).set(settingsKey, pick));
     if (errorMessage) deps.setComposerError(null, target);
 
     const previousSave = deps.runtimeSettingsSaveTails.get(settingsKey);
@@ -77,11 +134,13 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     let refusal: RuntimeSettingsSave["refusal"];
     let baseValid = true;
     let abandoned = false;
+    let shownBefore: ReturnType<typeof shownAccount> = null;
     try {
       if (previousSave) baseValid = await previousSave;
       abandoned = !deps.viewIsMounted();
       const completePatch = isCompleteRuntimeSettingsPatch(updates);
       if (!abandoned && (baseValid || completePatch)) {
+        shownBefore = shownAccount();
         try {
           saved = await deps.saveAgentPatch(updates, agentId);
         } catch (error) {
@@ -90,6 +149,11 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
       }
       if (completePatch) baseValid = saved;
     } finally {
+      if (pick) {
+        const shown = shownAccount();
+        const showsOldAccount = saved && shown !== null && shown.accountId === shownBefore?.accountId;
+        settleAccountPick(settingsKey, pick, showsOldAccount ? shown : null);
+      }
       releaseSave(baseValid);
       if (deps.runtimeSettingsSaveTails.get(settingsKey) === saveTail) {
         deps.runtimeSettingsSaveTails.delete(settingsKey);
@@ -190,6 +254,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
   }
 
   return {
+    pendingAccountPick,
     saveRuntimeSettings,
     updateRuntimeSettings,
     selectModel,

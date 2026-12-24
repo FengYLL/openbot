@@ -472,11 +472,6 @@
   background: var(--credits-explainer-tone);
 }
 
-.setting-link-icon .credit-icon {
-  width: 16px;
-  height: 16px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .credits-explainer,
   .credits-explainer *,

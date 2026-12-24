@@ -38,6 +38,7 @@ import {
   AGENT_WAIT_STATE,
   agentListStateLabel,
 } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/agents/components/chat-row";
 import { FeltCount, FeltSurface } from "@/features/agents/components/felt-surface";
@@ -630,6 +631,7 @@ function GroupHeader({
   const unreadCount = useAgentListUnreadCount(agent.id) + useAgentListUnreadThreadCount(agent.id);
   const [menuKey, setMenuKey] = useState(0);
   const first = entries[0];
+  const mood = groupMood(entries, agentActivityMood(activity));
   const preview = markdownPreviewText(agent.preview);
   const openLabel = agent.title.trim()
     ? t("mobile.agent.list.openWithTitle", { name: agent.name, title: agent.title.trim() })
@@ -661,10 +663,12 @@ function GroupHeader({
               avatarUrl={agent.avatarUrl}
               size={CHAT_ROW_AVATAR_SIZE}
               animateIdle={false}
-              rings
-              activityMood={groupMood(entries, agentActivityMood(activity))}
+              thinkingDots={false}
+              activityMood={mood}
             />
-            {unreadCount > 0 ? (
+            {mood === "working" ? (
+              <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
+            ) : unreadCount > 0 ? (
               <AgentUnreadBadge count={unreadCount} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
             ) : first ? (
               <KindBadge kind={first.kind} />

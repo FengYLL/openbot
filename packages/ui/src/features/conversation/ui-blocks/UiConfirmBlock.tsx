@@ -7,30 +7,33 @@ import {
   type UiConfirmBlock as UiConfirmSpec,
   uiConfirmPreviewEditable,
 } from "@openbot/contracts/ui-blocks";
-import { Button, type ButtonProps, NativeSelect, Textarea } from "@openbot/ui";
+import { Button, type ButtonProps, ShieldCheck, Textarea } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, createUniqueId, For, flush, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, flush, onSettled, Show, untrack } from "solid-js";
 import { useText } from "../../../text";
 import { cx } from "../../../utils";
+import { UiBlockActions } from "./UiBlockActions";
 import { UiBlockCard } from "./UiBlockCard";
+import { UiBlockSelect } from "./UiBlockSelect";
 import { UiHoldButton } from "./UiHoldButton";
-import { createBlockInteraction, type UiBlockProps } from "./ui-block-support";
+import { createBlockInteraction, textColumns, type UiBlockProps } from "./ui-block-support";
 
 export interface UiConfirmBlockProps extends UiBlockProps<UiConfirmSpec> {
   onRespond(response: UiBlockResponse, preview?: string): void;
   canEditPreview?: boolean | undefined;
   onDraftChange?: ((draft: string | undefined) => void) | undefined;
+  confirmingActionId?: string | undefined;
+  onConfirmingChange?: ((actionId: string | undefined) => void) | undefined;
   renderPreview?: ((markdown: string) => JSX.Element) | undefined;
+  refusedActionIds?: readonly string[] | undefined;
 }
 
-function variantFor({ style }: UiAction): ButtonProps["variant"] {
+function variantFor({ style }: UiAction, main: boolean): ButtonProps["variant"] {
   switch (style) {
     case "danger":
       return "destructive";
-    case "primary":
-      return "default";
     default:
-      return style ?? "secondary";
+      return main ? "default" : "ghost";
   }
 }
 
@@ -39,8 +42,18 @@ function needsHold(spec: UiConfirmSpec, action: UiAction) {
   return !!spec.danger || spec.confirmHold !== undefined;
 }
 
+const INLINE_ROW_COLUMNS = 34;
+
+function selectRowsStack(fields: readonly UiConfirmField[] = []): boolean {
+  const selects = fields.flatMap((field) => ("select" in field ? [field] : []));
+  const label = Math.max(0, ...selects.map((field) => textColumns(field.label)));
+  const option = Math.max(0, ...selects.flatMap((field) => field.options.map(textColumns)));
+  return label + option > INLINE_ROW_COLUMNS;
+}
+
 function createConfirmationFields(props: UiConfirmBlockProps) {
   const [choices, setChoices] = createSignal(new Map<string, string>());
+  const stacking = createMemo(() => selectRowsStack(props.spec.fields));
   function selection(field: Extract<UiConfirmField, { select: string }>) {
     const current = props.state;
     const saved = current && current.status !== "pending" ? current.response?.values?.[field.select] : undefined;
@@ -55,24 +68,25 @@ function createConfirmationFields(props: UiConfirmBlockProps) {
     return pairs?.length ? { actionId, values: Object.fromEntries(pairs) } : { actionId };
   }
 
-  function display(field: UiConfirmField, disabled: () => boolean) {
+  function display(field: UiConfirmField, disabled: () => boolean, frozen: () => boolean) {
     if ("value" in field) return field.value;
     return (
-      <NativeSelect
-        value={selection(field)}
-        disabled={disabled()}
-        size="sm"
-        aria-label={field.label}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          setChoices((previous) => new Map(previous).set(field.select, value));
-        }}
-      >
-        <For each={field.options}>{(text) => <option value={text}>{text}</option>}</For>
-      </NativeSelect>
+      <Show when={!frozen()} fallback={selection(field)}>
+        <UiBlockSelect
+          inline
+          label={field.label}
+          options={field.options}
+          value={selection(field)}
+          disabled={disabled()}
+          onChange={(value) => {
+            setChoices((previous) => new Map(previous).set(field.select, value));
+            props.onConfirmingChange?.(undefined);
+          }}
+        />
+      </Show>
     );
   }
-  return { response, display };
+  return { response, display, stacking, changed: () => choices().size > 0 };
 }
 
 function UiConfirmPreview(props: { children: JSX.Element }) {
@@ -123,7 +137,7 @@ function UiConfirmPreview(props: { children: JSX.Element }) {
       <Show when={clamped() || expanded()}>
         <Button
           type="button"
-          variant="link"
+          variant="ghost"
           size="xs"
           class="ui-block-preview-toggle"
           aria-expanded={expanded() ? "true" : "false"}
@@ -149,9 +163,16 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
   const { card, state, locked, frozen, respond: send } = createBlockInteraction(props);
   const fields = createConfirmationFields(props);
   const holdHint = createUniqueId();
-  const [confirming, setConfirming] = createSignal<UiAction>();
+  const refusedHint = createUniqueId();
+  const [confirming, setConfirming] = createSignal<UiAction | undefined>(
+    untrack(() => props.spec.actions.find((action) => action.id === props.confirmingActionId)),
+  );
   const buttons = createMemo(() => props.spec.actions.toReversed());
-  const holdHintVisible = () => !frozen() && !confirming() && buttons().some((action) => needsHold(props.spec, action));
+  const mainAction = () => props.spec.actions.find((action) => action.style === "primary");
+  const refused = (action: UiAction) => props.refusedActionIds?.includes(action.id) === true;
+  const holdHintVisible = () =>
+    !frozen() && !confirming() && buttons().some((action) => needsHold(props.spec, action) && !refused(action));
+  const refusedHintVisible = () => !frozen() && buttons().some(refused);
   const autoAnswer = () => state().autoAnswer;
   const [now, setNow] = createSignal(Date.now());
   createEffect(
@@ -196,11 +217,12 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
   }
 
   function setConfirmation(next?: UiAction) {
-    if (next && locked()) return;
+    if (next && (locked() || refused(next))) return;
     pendingFocus = { actionId: next ? undefined : confirming()?.id };
     try {
       setConfirming(next);
       flush();
+      props.onConfirmingChange?.(draft() === undefined && !fields.changed() ? next?.id : undefined);
       pendingFocus.target?.focus();
     } finally {
       pendingFocus = undefined;
@@ -219,8 +241,9 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
   }
 
   function respond(action: UiAction): void {
-    if (locked() || blankDraft()) return;
+    if (locked() || blankDraft() || refused(action)) return;
     setConfirming(undefined);
+    props.onConfirmingChange?.(undefined);
     if (opensEditor(action)) {
       startEditing();
       return;
@@ -236,7 +259,7 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
     const capture = (button: HTMLButtonElement) => registerFocusTarget(button, action.id);
     const ask = () => setConfirmation(action);
     const accept = () => respond(action);
-    const unavailable = () => locked() || blankDraft();
+    const unavailable = () => locked() || blankDraft() || refused(action);
     return (
       <Show when={!editing() || !opensEditor(action)}>
         <Show
@@ -247,7 +270,8 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
               type="button"
               ref={capture}
               disabled={unavailable()}
-              variant={variantFor(action)}
+              aria-describedby={refused(action) ? refusedHint : undefined}
+              variant={variantFor(action, action === mainAction())}
               onClick={() => (action.confirm ? ask() : accept())}
             >
               {actionLabel(action)}
@@ -257,8 +281,8 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
           <UiHoldButton
             ref={capture}
             disabled={unavailable()}
-            describedBy={holdHint}
-            variant={variantFor(action)}
+            describedBy={refused(action) ? refusedHint : holdHint}
+            variant={variantFor(action, action === mainAction())}
             holdMs={props.spec.confirmHold ?? 800}
             onClickWithoutHold={ask}
             onComplete={accept}
@@ -269,25 +293,28 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
       </Show>
     );
   }
-  const skip = () => (confirming() || autoAnswer() ? undefined : card.onSkip);
+  const skipLabel = () => t("uiBlock.skip").toLocaleLowerCase();
+  const agentGivesSkip = () => buttons().some((action) => action.label.trim().toLocaleLowerCase() === skipLabel());
+  const skip = () => (confirming() || autoAnswer() || agentGivesSkip() ? undefined : card.onSkip);
   const actions = () => (confirming() ? undefined : <For each={buttons()}>{actionControl}</For>);
 
   return (
     <UiBlockCard
       {...card}
       outcome={outcome()}
+      icon={<ShieldCheck />}
       danger={props.spec.danger}
       class={cx("ui-block-confirm", props.class)}
       actions={actions()}
       onSkip={skip()}
     >
       <Show when={props.spec.fields?.length}>
-        <dl class="ui-block-fields">
+        <dl class="ui-block-fields" data-stack-selects={fields.stacking() ? "" : undefined}>
           <For each={props.spec.fields}>
             {(field) => (
               <>
                 <dt>{field.label}</dt>
-                <dd>{fields.display(field, locked)}</dd>
+                <dd>{fields.display(field, locked, frozen)}</dd>
               </>
             )}
           </For>
@@ -324,14 +351,8 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
           <legend class="ui-block-confirm-question">
             {t("uiBlock.confirm.prompt", { action: confirming()?.label ?? "" })}
           </legend>
-          <div class="ui-block-actions">
-            <Button
-              size="sm"
-              type="button"
-              onClick={() => setConfirmation()}
-              variant="secondary"
-              disabled={!!props.busy}
-            >
+          <UiBlockActions>
+            <Button size="sm" type="button" onClick={() => setConfirmation()} variant="ghost" disabled={!!props.busy}>
               {t("common.cancel")}
             </Button>
             <Show when={confirming()} keyed>
@@ -340,19 +361,24 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
                   size="sm"
                   type="button"
                   onClick={() => respond(action)}
-                  disabled={locked()}
+                  disabled={locked() || refused(action)}
                   ref={registerFocusTarget}
-                  variant={variantFor(action)}
+                  variant={variantFor(action, true)}
                 >
                   {t("uiBlock.confirm.accept")}
                 </Button>
               )}
             </Show>
-          </div>
+          </UiBlockActions>
         </fieldset>
       </Show>
+      <Show when={refusedHintVisible()}>
+        <p class="ui-block-hint" id={refusedHint}>
+          {t("error.backend.uiBlockActionNotAllowed")}
+        </p>
+      </Show>
       <Show when={holdHintVisible()}>
-        <p class="ui-block-hint" id={holdHint}>
+        <p class="sr-only" id={holdHint}>
           {t("uiBlock.confirm.holdHint")}
         </p>
       </Show>

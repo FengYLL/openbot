@@ -185,6 +185,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  clearSiteData: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -206,6 +207,7 @@ const teamBrowser: TeamApiBrowser = {
   changeElementNotes: unused,
   takeElementNotes: unused,
   answerViewDialog: unused,
+  answerViewFileChooser: unused,
 };
 
 const database = new OpenBotDatabase(userData);

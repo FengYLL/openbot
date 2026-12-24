@@ -34,6 +34,9 @@ export const messages = {
     "Önceki bir adım son çalıştığında başarısız oldu veya durduruldu. Önce o adımı yeniden çalıştırın.",
   "error.workflow.checkInvalid": "Bu adımın denetimi geçerli değil. Düzeltin, sonra adımı yeniden çalıştırın.",
   "error.workflow.modelFailed": "Model yanıt veremedi. Adımı yeniden çalıştırın.",
+  "error.workflow.modelNoAnswer":
+    "Model kullanılabilir bir yanıt vermedi. Başka bir model seçin ya da adımı yeniden çalıştırın.",
+  "error.workflow.modelStopped": "Model yanıt vermeden durdu. Adımı yeniden çalıştırın ya da başka bir model seçin.",
   "error.workflow.modelTimedOut":
     "Model zamanında yanıt vermedi. Bu adım için daha düşük bir efor veya daha hızlı bir model seçin, sonra adımı yeniden çalıştırın.",
   "error.workflow.modelToolUse":
@@ -43,6 +46,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "Model adımı yalnızca PNG, JPEG, GIF ve WebP resimlerini okuyabilir. Bu türlerden birinde bir resim bağlayın.",
   "error.workflow.modelUnavailable": "Bu adımın modeli kullanılamıyor. Bu adım için başka bir model seçin.",
+  "error.workflow.providerNoSteps":
+    "{provider} iş akışı adımlarını çalıştıramaz. Bu adım için başka bir sağlayıcının modelini seçin.",
   "error.workflow.providerBusy": "Sağlayıcı meşgul. Birkaç dakika bekleyin, sonra adımı yeniden çalıştırın.",
   "error.workflow.providerOffline":
     "OpenBot sağlayıcıya ulaşamadı. İnternet bağlantısını kontrol edin, sonra adımı yeniden çalıştırın.",
@@ -150,6 +155,8 @@ export const messages = {
     "Bu Higgsfield modeli bir Higgsfield planı gerektirir. higgsfield.ai/pricing adresinden bir plan seçin veya başka bir model seçin.",
   "error.workflow.higgsfieldBlocked":
     "İçerik denetimi durdurduğu için Higgsfield dosyayı oluşturmadı. İstemi veya giriş resimlerini değiştirin, ardından adımı yeniden çalıştırın.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Bu Higgsfield modeli başlangıç veya bitiş karelerini referans medyayla birlikte kullanamaz. Kareleri ya da referansları kaldırın, ardından adımı yeniden çalıştırın.",
   "error.workflow.higgsfieldFailed": "Higgsfield dosyayı oluşturamadı: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield dosyayı zamanında bitirmedi. Adımı yeniden çalıştırmadan önce higgsfield.ai üzerindeki geçmişinize bakın.",

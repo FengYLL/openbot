@@ -28,9 +28,9 @@
     },
     {
       "slug": "obsidian",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "featured": false,
-      "detailSha256": "3869f8c6df24d2ea40bdc12fe627eedc27c2fc6886b486c30dcb26a48ef1b079"
+      "detailSha256": "f45954bc8111dd8c0f26ada5649a03a1f3cfe6e26202b4bb70c9e418a5dc07ec"
     },
     {
       "slug": "atlassian",
@@ -124,9 +124,15 @@
     },
     {
       "slug": "paper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "featured": false,
-      "detailSha256": "d15a140eec6ab0a0a6e79e354ccaba88d035435112bdb7a044528b2a4c7a1548"
+      "detailSha256": "8982507cf6fe3b683ef9c049162836c543f2ad6fef35a2f49e4d983fa04b75d7"
+    },
+    {
+      "slug": "paper-cloud",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1e2a727ba457d640bc1641fd310beb7c3d28d2b12559d40cd0553ed16671156e"
     },
     {
       "slug": "higgsfield",
@@ -319,6 +325,12 @@
       "version": "1.2.1",
       "featured": false,
       "detailSha256": "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff"
+    },
+    {
+      "slug": "plugent",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "e2ef252c126913d8022fbff2584a9a8dc65f1d0d1ebeb8096f349f5c870df9bc"
     },
     {
       "slug": "clickup",
@@ -628,9 +640,15 @@
     },
     {
       "slug": "customerio",
+      "version": "1.0.1",
+      "featured": false,
+      "detailSha256": "493fb0c0c70db38a67f017e2efd2b66205e28fd404d01224f2c2ecb229207fbb"
+    },
+    {
+      "slug": "customerio-eu",
       "version": "1.0.0",
       "featured": false,
-      "detailSha256": "81225b1043b52c653925c06179ed3ef690bdcee93015d070a598747625c6f4b3"
+      "detailSha256": "e9f368bcda2ce6e33eb49c6ee8fcc68b7682af4fa83713895b61d28005b89280"
     },
     {
       "slug": "dart",
@@ -723,12 +741,6 @@
       "detailSha256": "703fb926aec018a3ca52da6d3f60768ffb3d3da457e0bfee71926dce1031c1ec"
     },
     {
-      "slug": "excalidraw",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "889c76436e79a7271e744382d360881f68c9d6bcc3fe6a5c63bff675026eb3b5"
-    },
-    {
       "slug": "extend",
       "version": "1.0.0",
       "featured": false,
@@ -808,9 +820,9 @@
     },
     {
       "slug": "godaddy",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "featured": false,
-      "detailSha256": "47c2cf0ed0ce9e1c85ce4ba6b8966601cdd4bf8c6e6dbac932f30f83677b5a30"
+      "detailSha256": "b979729d599f60ca698e7617a1c5deda0fe63c27ffdcafeffb414c01034bed17"
     },
     {
       "slug": "gojiberry",
@@ -871,12 +883,6 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "91e0e08b776ade344b4128d798cc95ffb513deca4768aa1bb6a93876984f4a2f"
-    },
-    {
-      "slug": "heyreach",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "affb224fa6519d44327bc724015d2f449c7a386dcfd73a3a12241123204591da"
     },
     {
       "slug": "highlevel",
@@ -1111,6 +1117,12 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "d2aece992ac04b73ed82f7ad8bf318a30b4ff1829d835987dce81af836f6ec6f"
+    },
+    {
+      "slug": "monid",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "be7c9f1d4496d4820bdd4b5cea1472fad4b15266626ff9c509ed1ed0680465a5"
     },
     {
       "slug": "moomoo",

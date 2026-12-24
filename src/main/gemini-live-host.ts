@@ -23,7 +23,7 @@ export function geminiLiveHost(service: GeminiLiveService, keys: VoiceApiKeyStor
   return {
     available: () => service.geminiLiveAvailable(),
     setKey: (key) => keys.set(key).pipe(Effect.mapError(({ cause }) => ({ cause: keySaveError(cause) }))),
-    start: (agentId, owner) => service.startGeminiLive(agentId, owner),
+    start: (input, owner) => service.startGeminiLive(input, owner),
     ask: (input, memberId) => service.askGeminiLive(input, memberId),
     stop: (sessionId, memberId) => service.stopGeminiLive(sessionId, memberId),
     subscribe: (listener) => {

@@ -10,6 +10,7 @@ gnome-keyring
 iproute2
 libsecret-1-0
 openssl
+tzdata-legacy
 x11-utils
 # xsetroot: an arrow pointer on the agent display, in place of the default "×".
 x11-xserver-utils

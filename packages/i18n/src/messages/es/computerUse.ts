@@ -12,6 +12,8 @@ export const messages = {
   "computerUse.permission.accessibility.stillMissing":
     "Si el interruptor ya está activado, quita OpenBot de Accesibilidad con − y añádelo de nuevo.",
   "computerUse.permission.accessibility.pane": "Accesibilidad",
+  "computerUse.permission.accessibility.newName":
+    "En macOS 27, «Accesibilidad» se llama «Anulación de las protecciones del sistema y las apps».",
   "computerUse.error.check": "OpenBot no pudo comprobar el uso del equipo.",
   "computerUse.error.openSettings": "OpenBot no pudo abrir los Ajustes del Sistema.",
   "computerUse.error.startDriver": "OpenBot no pudo iniciar el controlador de uso del equipo.",

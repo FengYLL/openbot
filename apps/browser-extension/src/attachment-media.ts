@@ -1,7 +1,7 @@
 import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
 import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
-import { MOBILE_ATTACHMENT_BYTES } from "@openbot/team-client/remote-peer";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
 import { createSignal } from "solid-js";
 
@@ -13,8 +13,8 @@ export interface HostFile {
 
 const THUMBNAIL_BYTES = 2 * 1024 * 1024;
 const GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
-const MEDIA_BYTES = MOBILE_ATTACHMENT_BYTES;
-const CACHE_BYTES = 64 * 1024 * 1024;
+const MEDIA_BYTES = TEAM_PROTOCOL_V2_MAX_FILE_BYTES;
+const CACHE_BYTES = MEDIA_BYTES + 64 * 1024 * 1024;
 const CONCURRENT_DOWNLOADS = 2;
 
 const MEDIA_TYPES: ReadonlySet<string> = new Set([

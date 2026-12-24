@@ -23,6 +23,7 @@ const UNNAMED_STEP_PROGRESS = sourceText("status.agent.toolStepWorking");
 const STEP_RESULT_PROGRESS = sourceText("status.agent.toolResultReviewing");
 const PROVIDER_SILENT_AFTER_MS = 60_000;
 const OFFLINE_SILENT_AFTER_MS = 30_000;
+const SLOW_START_AFTER_MS = 2_000;
 
 export interface RenderedAgentActivity {
   activityId: string;
@@ -43,9 +44,10 @@ export interface TurnRuntime {
 
 export interface ActivityStoreDeps {
   props: ConversationProps;
-  activeDeliveries: () => Array<{ id: string }>;
+  activeDeliveries: () => Array<{ id: string; status?: string }>;
   agentActivityLabels: Map<string, { activityId: string; label: AgentActivityLabel }>;
   turnRuntimes: Map<string, TurnRuntime>;
+  providerName: () => string | undefined;
 }
 
 export function createActivityStore(deps: ActivityStoreDeps) {
@@ -80,6 +82,22 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (current?.agent?.id === agentId) return current.activityId;
     return `${agentId}:message:${streamingMessage.id}`;
   });
+  const startingDeliveryId = createMemo(() => {
+    if (deps.props.activeTurnId) return null;
+    const delivery = deps.activeDeliveries()[0];
+    return delivery?.status === "starting" ? delivery.id : null;
+  });
+  const [slowStartDeliveryId, setSlowStartDeliveryId] = createSignal<string | null>(null);
+  createEffect(startingDeliveryId, (deliveryId) => {
+    setSlowStartDeliveryId(null);
+    if (!deliveryId) return;
+    const timer = window.setTimeout(() => setSlowStartDeliveryId(deliveryId), SLOW_START_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  });
+  const slowStartProvider = () => {
+    const deliveryId = startingDeliveryId();
+    return deliveryId !== null && slowStartDeliveryId() === deliveryId ? deps.providerName() : undefined;
+  };
   const latestActiveCommentary = createMemo(() => {
     const activeTurnId = deps.props.activeTurnId;
     if (!activeTurnId) return null;
@@ -131,6 +149,8 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (deps.props.browserTakeover) return currentText().t("chat.activity.waitingForBrowser");
     const hold = heldByOwnChannelWork();
     if (hold) return currentText().t("chat.activity.workingIn", { channel: hold.channelName });
+    const startingProvider = slowStartProvider();
+    if (startingProvider) return currentText().t("chat.activity.startingProvider", { provider: startingProvider });
     if (reviewingUnnamedStep()) return null;
     const progress = deps.props.activityDetail?.trim();
     return latestActiveCommentary() ?? (progress ? currentText().sourceText(progress) : null);
@@ -286,12 +306,13 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     const agent = deps.props.agent;
     return state?.compaction?.status === "running" && state.agentId === agent?.id && state.threadId === agent?.threadId;
   };
-  const turnUpdate = () => {
+  const turnUpdate = createMemo(() => {
     const turnId = deps.props.activeTurnId;
     if (!turnId) return null;
     const parts: unknown[] = [
       turnId,
       deps.props.activityDetail,
+      deps.props.activityRunning,
       deps.props.turnStepLines?.[turnId]?.at(-1)?.id,
       compactionRunning(),
     ];
@@ -305,15 +326,15 @@ export function createActivityStore(deps: ActivityStoreDeps) {
         parts.push(subagent.id, subagent.status, subagent.steps.at(-1)?.id, subagent.steps.at(-1)?.text.length);
     }
     return parts.join("\u0000");
-  };
-  const [lastTurnUpdateAt, setLastTurnUpdateAt] = createSignal(Date.now());
-  createEffect(turnUpdate, () => {
-    setLastTurnUpdateAt(Date.now());
+  });
+  const lastTurnUpdateAt = createMemo(() => {
+    turnUpdate();
+    waitsForProvider();
+    return Date.now();
   });
   const [clock, setClock] = createSignal(Date.now());
   createEffect(waitsForProvider, (waiting) => {
     if (!waiting) return;
-    setLastTurnUpdateAt(Date.now());
     setClock(Date.now());
     const timer = window.setInterval(() => setClock(Date.now()), 1_000);
     return () => window.clearInterval(timer);

@@ -77,6 +77,10 @@ export const messages = {
   "browser.liveView.dialog.page": "Diese Seite meldet",
   "browser.liveView.dialog.waiting": "Die Seite wartet auf deine Antwort.",
   "browser.liveView.dialog.ok": "OK",
+  "browser.liveView.files.site": "Auf {site} hochladen",
+  "browser.liveView.files.page": "Auf diese Seite hochladen",
+  "browser.liveView.files.choose": "Von diesem Computer auswählen…",
+  "browser.liveView.files.failed": "Die Dateien konnten dieser Seite nicht hinzugefügt werden. Versuche es erneut.",
   "browser.previews.label": "Browser-Vorschauen",
   "browser.previews.resize": "Größe des rechten Bereichs ändern",
   "browser.previews.empty": "Keine Browser-Tabs",
@@ -164,6 +168,12 @@ export const messages = {
   "browser.dock.held.sending": "Warte, bis die letzte Nachricht gesendet ist. Sende dann erneut.",
   "browser.tab.newRight": "Neuer Tab rechts",
   "browser.tab.duplicate": "Duplizieren",
+  "browser.siteData.action": "Websitedaten löschen",
+  "browser.siteData.title": "Daten von {site} löschen?",
+  "browser.siteData.description":
+    "Dadurch wirst du von {site} abgemeldet, und die Cookies und gespeicherten Daten der Website in diesem Browserprofil werden gelöscht. Andere Websites bleiben angemeldet. Die geöffneten Seiten von {site} werden neu geladen.",
+  "browser.siteData.confirm": "Daten löschen",
+  "browser.siteData.failed": "OpenBot konnte die Websitedaten nicht löschen.",
   "browser.tab.moveLeft": "Tab nach links",
   "browser.tab.moveRight": "Tab nach rechts",
   "browser.tab.close": "Tab schließen",
@@ -193,6 +203,7 @@ export const messages = {
   "browser.signIn.windowClosed":
     "Das Anmeldefenster ist geschlossen. Wähle Fertig, um die Anmeldung zu senden, oder öffne das Fenster erneut.",
   "browser.signIn.reopen": "Anmeldefenster öffnen",
+  "browser.signIn.restart": "Neu beginnen",
   "browser.signIn.sending": "Wird an {server} gesendet…",
   "browser.signIn.sent": "{site}-Anmeldung an {server} gesendet",
   "browser.signIn.notFound":
@@ -276,7 +287,12 @@ export const messages = {
   "browser.location.block": "Blockieren",
   "browser.location.allow": "Erlauben",
   "browser.location.allowAlways": "Immer erlauben",
-  "browser.location.unavailable": "Der Standort dieses Geräts ist nicht verfügbar.",
+  "browser.location.retry":
+    "Der Standort dieses Geräts ist nicht verfügbar. Klicke auf Erlauben, um es erneut zu versuchen, oder auf Blockieren.",
+  "browser.location.denied":
+    "Dieses Gerät hat seinen Standort nicht freigegeben. Schalte den Standort für OpenBot in den Einstellungen dieses Geräts oder Browsers ein und klicke dann erneut auf Erlauben. Um die Anfrage zu beenden, klicke auf Blockieren.",
+  "browser.location.deniedMac":
+    "Dieser Mac hat seinen Standort nicht freigegeben. Öffne Systemeinstellungen > Datenschutz & Sicherheit > Ortungsdienste, schalte die Ortungsdienste und OpenBot ein und klicke dann erneut auf Erlauben. Um die Anfrage zu beenden, klicke auf Blockieren.",
   "browser.location.answerFailed": "Die Standortanfrage konnte nicht beantwortet werden.",
   "browser.elementNotes.pick": "Elemente kommentieren",
   "browser.elementNotes.list": "Notizen zu Seitenelementen",

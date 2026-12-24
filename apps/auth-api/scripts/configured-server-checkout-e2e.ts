@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { slugifyTeamServerName } from "@openbot/contracts/validation";
 import { Effect, Result, Schema } from "effect";
 import { assignDelivery, pendingDeliveries } from "../../../scripts/hosting/leaseweb-pool";
 import type { AccountAnalyticsEvent } from "../src/server/account-analytics";
@@ -168,7 +170,7 @@ const { billing, hosting } = createHostedBilling(
 );
 const returnTo = { target: "web", origin: "https://example.test" } as const;
 const order = {
-  name: "Checkout machine",
+  name: "우리 회사의 아주 긴 이름을 가진 디자인 팀 서버",
   plan: "custom",
   interval: "month",
   currency: "usd",
@@ -304,8 +306,12 @@ const notice = () =>
 assert.equal(notice(), undefined);
 const assignment = await Effect.runPromise(hosting.poolAssignment("leaseweb:5", token));
 assert(assignment.state === "assigned");
-const claim = await Effect.runPromise(hosting.redeemClaim(assignment.claim));
+const claim = await Effect.runPromise(hosting.redeemClaim(assignment.claim, false));
 assert.equal(claim.hostId, serverId);
+assert.equal(next.server.name, order.name);
+assert.equal(claim.name, "OpenBot 우리 회사의 아주 긴 이름을 가진 디자인 팀");
+assert(claim.name.length <= INPUT_LIMITS.serverName);
+assert(slugifyTeamServerName(claim.name).length >= INPUT_LIMITS.serverNameMin);
 const ready = Date.now();
 await tickMail(ready);
 assert.equal(messages.length, 0);
@@ -387,7 +393,8 @@ assert.equal(messages.length, 0);
 await Promise.all([tickMail(tick + 60_000), tickMail(tick + 60_000)]);
 assert.equal(notice()?.status, "accepted");
 assert.equal(notice()?.attempts, 2);
-await Effect.runPromise(hosting.redeemClaim(assignment.claim));
+const currentHostClaim = await Effect.runPromise(hosting.redeemClaim(assignment.claim, true));
+assert.equal(currentHostClaim.name, order.name);
 await tickMail(tick + 180_000);
 assert.equal(messages.length, 1);
 const [message] = messages;
@@ -424,6 +431,7 @@ await writeFile(
       sessions: sessions.length,
       amount: 85500,
       host: host(),
+      name: { stored: next.server.name, olderHost: claim.name, currentHost: currentHostClaim.name },
       alerts,
       readyEmail: {
         accepted: messages.length,

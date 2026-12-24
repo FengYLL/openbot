@@ -89,6 +89,37 @@ export const AppToolLongInput: Story = {
     approval: appToolApproval(`{"query":"${"Q4 launch plan and the open budget questions ".repeat(24).trim()}…`),
   },
 };
+const skillApproval = (reason: string): AgentApproval => ({
+  ...approval,
+  kind: "permissions",
+  command: null,
+  cwd: null,
+  reason,
+});
+export const ReplaceEditedSkill: Story = {
+  args: {
+    agentName: "Chief",
+    onAlwaysAllow: fn(async () => false),
+    approval: skillApproval(
+      sourceText("status.agent.skillReplaceEdits", {
+        skill: "Weekly report",
+        version: 4,
+        files: "SKILL.md, templates/summary.md",
+      }),
+    ),
+  },
+};
+export const RemoveEditedSkill: Story = {
+  args: {
+    agentName: "Chief",
+    approval: skillApproval(
+      sourceText("status.agent.skillRemoveEdits", {
+        skill: "Weekly report (Nova)",
+        files: "SKILL.md, examples/january.md, examples/february.md (+4)",
+      }),
+    ),
+  },
+};
 export const Minimal: Story = {
   args: { approval: { ...approval, command: null, cwd: null, reason: null } },
 };

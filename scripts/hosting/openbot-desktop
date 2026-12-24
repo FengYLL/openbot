@@ -14,14 +14,25 @@ export XDG_DATA_DIRS="$desktop:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
 cd "$HOME" || true
 
-failures=0
-while [ "$failures" -lt 5 ] && xdpyinfo >/dev/null 2>&1; do
-  started=$SECONDS
-  (
-    echo 500 >/proc/self/oom_score_adj 2>/dev/null
-    exec nice -n 10 openbox --config-file "$desktop/openbox/openbot-rc.xml" >/dev/null 2>&1
-  )
-  if [ $((SECONDS - started)) -lt 10 ]; then failures=$((failures + 1)); else failures=0; fi
-  sleep 2
-done
-[ "$failures" -lt 5 ] || echo "openbox stopped 5 times at start. The agent display has no window manager." >&2
+keep_running() {
+  local failures=0 started
+  while [ "$failures" -lt 5 ] && xdpyinfo >/dev/null 2>&1; do
+    started=$SECONDS
+    (
+      echo 500 >/proc/self/oom_score_adj 2>/dev/null
+      exec nice -n 10 "$@" >/dev/null 2>&1
+    )
+    if [ $((SECONDS - started)) -lt 10 ]; then failures=$((failures + 1)); else failures=0; fi
+    sleep 2
+  done
+  [ "$failures" -lt 5 ]
+}
+
+if command -v tint2 >/dev/null; then
+  {
+    keep_running tint2 -c "$desktop/tint2/openbot-panelrc" ||
+      echo "tint2 stopped 5 times at start. The agent display has no panel." >&2
+  } &
+fi
+keep_running openbox --config-file "$desktop/openbox/openbot-rc.xml" ||
+  echo "openbox stopped 5 times at start. The agent display has no window manager." >&2

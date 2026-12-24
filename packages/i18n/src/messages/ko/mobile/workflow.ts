@@ -145,6 +145,7 @@ export const messages = {
   "mobile.workflow.step.gone": "이 단계는 이제 워크플로에 없어요.",
   "mobile.workflow.step.agent": "에이전트",
   "mobile.workflow.step.agentHint": "에이전트가 이전 단계의 출력으로 작업을 수행해요.",
+  "mobile.workflow.step.runInThread": "별도 스레드에서 실행",
   "mobile.workflow.step.noAgents": "이 서버에는 사용할 수 있는 에이전트가 없어요.",
   "mobile.workflow.step.task": "작업",
   "mobile.workflow.step.model": "모델",
@@ -238,6 +239,10 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "출력 숨기기",
   "mobile.workflow.run.answerYes": "답: 예",
   "mobile.workflow.run.answerNo": "답: 아니요",
+  "mobile.workflow.run.startWaitRetry": "{provider}이(가) 시작되지 않았어요. OpenBot이 {time}에 다시 시도해요.",
+  "mobile.workflow.run.startWaitNotReady":
+    "{provider}이(가) 준비되지 않았어요. 이 단계는 {provider}이(가) 준비되면 시작돼요. 확인하려면 OpenBot을 실행하는 컴퓨터에서 제공자를 여세요.",
+  "mobile.workflow.run.inputShortened": "입력이 너무 길었습니다. 이 단계는 입력의 일부만 받았습니다.",
   "mobile.workflow.run.approve": "승인",
   "mobile.workflow.run.decline": "거절",
   "mobile.workflow.run.retry": "단계 재시도",
@@ -297,7 +302,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "이슈 닫힘",
   "mobile.workflow.github.event.issue.labeled": "이슈에 레이블 추가됨",
   "mobile.workflow.github.event.pr.opened": "풀 리퀘스트 열림",
-  "mobile.workflow.github.event.pr.updated": "새 커밋",
+  "mobile.workflow.github.event.pr.updated": "풀 리퀘스트의 새 커밋",
   "mobile.workflow.github.event.pr.reviewRequested": "리뷰 요청됨",
   "mobile.workflow.github.event.pr.reviewSubmitted": "리뷰 제출됨",
   "mobile.workflow.github.event.pr.checksFailed": "검사 실패",
@@ -321,6 +326,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot이 GitHub에서 {repository}을(를) 볼 수 없어요.",
   "mobile.workflow.github.alert.readOnly": "OpenBot이 {repository}의 이슈와 풀 리퀘스트를 변경할 수 없어요.",
   "mobile.workflow.github.alert.eventsOff": "GitHub가 아직 {repository}의 이벤트를 보내지 않아요.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot이 지금 {repository}의 이벤트를 받지 못하고 있어요. 다시 연결될 때까지 새 이벤트로 실행이 시작되지 않아요.",
   "mobile.workflow.github.alert.noEvent":
     "트리거가 GitHub 이벤트가 아니에요. 저장소를 선택하고, 번호는 입력에서 가져오세요.",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -415,6 +422,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot 멘션",
   "mobile.workflow.telegram.text": "텍스트 포함",
   "mobile.workflow.telegram.anyText": "모든 텍스트",
+  "mobile.workflow.telegram.directChatText": "봇과의 개인 채팅에서는 이 텍스트가 있는 메시지가 워크플로를 시작합니다.",
+  "mobile.workflow.telegram.directChatNoText": "봇과의 개인 채팅에서 워크플로를 시작하려면 위에 텍스트를 추가하세요.",
   "mobile.workflow.telegram.on": "대상",
   "mobile.workflow.telegram.sameMessage": "같은 메시지",
   "mobile.workflow.telegram.action": "작업",

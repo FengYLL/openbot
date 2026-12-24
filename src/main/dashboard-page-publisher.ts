@@ -117,6 +117,18 @@ export class DashboardPagePublisher {
     );
   }
 
+  forgetPublications(): Effect.Effect<void, DashboardPagePublishFailure> {
+    return this.#serialized(
+      Effect.suspend(() =>
+        Effect.forEach(
+          this.#options.store.getSnapshot().pages.filter((page) => page.published),
+          (page) => this.#setPublication(page.id, null),
+          { discard: true },
+        ),
+      ),
+    );
+  }
+
   #serialized<A>(
     operation: Effect.Effect<A, DashboardPagePublishFailure>,
   ): Effect.Effect<A, DashboardPagePublishFailure> {

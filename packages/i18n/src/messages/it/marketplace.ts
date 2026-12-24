@@ -101,6 +101,8 @@ export const messages = {
   "marketplace.app.reconnect": "Riconnetti",
   "marketplace.app.connectNamed": "Connetti {name}",
   "marketplace.app.reconnectNamed": "Riconnetti {name}",
+  "marketplace.app.addAgent": "Aggiungi agente",
+  "marketplace.app.addAgentNamed": "Aggiungi agente per {name}",
   "marketplace.app.connected": "Connesso",
   "marketplace.app.attention": "Da controllare",
 
@@ -335,7 +337,7 @@ export const messages = {
     "Prepara la consegna del file del checkout: elenca schermate, componenti e stili.",
   "marketplace.plugin.figma.prompt.audit": "Controlla in questo file l'uso incoerente di spaziatura e colori.",
   "marketplace.plugin.figma.prompt.assets": "Estrai le icone di marketing a 2x per il bundle dell’app.",
-  "marketplace.plugin.paper.tagline": "Canvas di design basato su HTML e CSS",
+  "marketplace.plugin.paper.tagline": "Usa Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper permette agli agenti di leggere e scrivere il file di design aperto in Paper Desktop: ispezionare artboard, selezioni, stili calcolati, JSX e token, e creare o modificare frame, testo e stili. Installa Paper Desktop, aprilo una volta e apri un file prima di iniziare. OpenBot avvia la CLI di Paper che Paper Desktop installa. Paper non richiede nessuna chiave. Gli strumenti di scrittura modificano il file aperto, quindi controlla ogni scrittura prima di approvarla.",
   "marketplace.plugin.paper.app":
@@ -346,6 +348,13 @@ export const messages = {
     "Usa gli stili di questo repository e disegna una pagina delle impostazioni in Paper.",
   "marketplace.plugin.paper.prompt.tokens":
     "Elenca i token di design nel file Paper aperto e confrontali con il nostro tema.",
+  "marketplace.plugin.paperCloud.tagline": "Senza Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper permette agli agenti di leggere e scrivere i tuoi file di design Paper: ispezionare artboard, selezioni, stili calcolati, JSX e token, e creare o modificare frame, testi e stili. Accedi con il tuo account Paper. OpenBot si collega al server MCP remoto di Paper, quindi non ti serve Paper Desktop, anche quando i tuoi agenti girano su un server. Paper definisce questo server come accesso anticipato. Gli strumenti di scrittura modificano il tuo file, quindi controlla ogni scrittura prima di approvarla.",
+  "marketplace.plugin.paperCloud.app":
+    "Legge e scrive i tuoi file Paper, tramite il server MCP remoto di Paper. Ogni utente accede con il proprio account Paper.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "Elenca i design token del mio file Paper e confrontali con il nostro tema.",
   "marketplace.plugin.higgsfield.tagline": "Immagini, video e audio con l'IA",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield permette agli agenti di generare immagini, video, personaggi e audio con modelli Higgsfield come Seedance, Kling, Veo e MiniMax Hailuo, controllare il saldo dei crediti e sfogliare la Asset Library. I risultati vengono salvati negli Assets Higgsfield dell'utente. Ogni utente accede al proprio account Higgsfield nel browser. Ogni generazione usa crediti di quell'account alla tariffa standard, anche con un piano illimitato.",
@@ -496,7 +505,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.save": "Salva questa decisione come nuova nota nel mio vault.",
   "marketplace.plugin.obsidian.prompt.log":
     "Aggiungi un riepilogo del lavoro di oggi alla mia nota Registro di lavoro.",
-  "marketplace.plugin.obsidian.hint.apiKey": "In Obsidian, apri Settings > Local REST API e copia la chiave API.",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    'In Obsidian, apri Impostazioni > Plugin della comunità > Sfoglia, poi installa e attiva "Local REST API with MCP" di Adam Coddington. Copia la chiave API dalle impostazioni del plugin.',
   "marketplace.plugin.resend.tagline": "Email di tipo transazionale",
   "marketplace.plugin.resend.description":
     "Resend permette agli agenti di inviare email transazionali e controllarne la consegna tramite un'unica API. Una chiave API dalla dashboard di Resend viene passata al server locale come un'unica variabile d'ambiente.",
@@ -769,6 +779,7 @@ export const messages = {
   "marketplace.skills.github.openName": "Apri {repository} su GitHub",
   "marketplace.skills.status.notAdded": "Non aggiunta",
   "marketplace.skills.status.on": "Attiva su {agents}",
+  "marketplace.skills.status.newAgents": "Sui nuovi agenti",
   "marketplace.skills.agentCount": { one: "{count} agente", other: "{count} agenti" },
   "marketplace.skills.allAgents": "tutti gli agenti",
   "marketplace.skills.agentsTitle": "Agenti · {total}",
@@ -788,6 +799,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Aggiungi agli agenti",
   "marketplace.skills.onOf": "Attiva su {have} di {total}",
   "marketplace.skills.chooseAgents": "{name} è su {agents}. Scegli gli agenti",
+  "marketplace.skills.newAgents.choice": "Aggiungi anche ai nuovi agenti",
+  "marketplace.skills.newAgents.title": "Nuovi agenti",
+  "marketplace.skills.newAgents.description": "Gli agenti creati in seguito ricevono questa skill",
+  "marketplace.skills.newAgents.inline": "nuovi agenti",
+  "marketplace.skills.newAgents.removeName": "Rimuovi {name} dai nuovi agenti",
   "marketplace.skills.dialog.list": "Agenti con {name}",
   "marketplace.skills.dialog.search": { one: "Cerca tra {count} agente", other: "Cerca tra {count} agenti" },
   "marketplace.skills.dialog.all": { one: "{count} agente", other: "Tutti i {count} agenti" },
@@ -837,6 +853,8 @@ export const messages = {
     many: "{name} è stata rimossa da {count} di agenti.",
     other: "{name} è stata rimossa da {count} agenti.",
   },
+  "marketplace.notice.newAgentsOn": "{name} viene aggiunta a ogni nuovo agente.",
+  "marketplace.notice.newAgentsOff": "{name} non viene più aggiunta ai nuovi agenti.",
   "marketplace.error.skillPartial": "Per questi agenti {name} è rimasta invariata: {agents}. {reason}",
   "marketplace.error.openLink": "Il link non si è aperto.",
   "marketplace.error.copyLink": "Il link non è stato copiato.",

@@ -136,9 +136,9 @@
   align-items: center;
   gap: var(--openbot-space-2);
   border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-card);
-  background: var(--openbot-bg-canvas);
-  padding: var(--openbot-space-1-5) var(--openbot-space-3);
+  border-radius: var(--openbot-radius-bubble);
+  background: var(--openbot-bg-surface);
+  padding: var(--openbot-space-1-5) var(--openbot-space-4);
   color: inherit;
   font-size: var(--openbot-text-md);
   font-weight: var(--openbot-weight-regular);
@@ -148,7 +148,7 @@
 
 .subagents-dock .subagents-dock-bar:hover {
   border-color: var(--openbot-border-strong);
-  background: var(--openbot-bg-canvas);
+  background: var(--openbot-bg-surface);
 }
 
 .subagents-dock-live {
@@ -182,10 +182,9 @@
   width: var(--message-wide-bubble-width);
   flex-direction: column;
   margin: 0;
-  border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-card);
-  background: var(--openbot-bg-canvas);
-  padding: var(--openbot-space-1);
+  border-radius: var(--openbot-radius-bubble);
+  background: var(--openbot-bg-surface);
+  padding: var(--openbot-space-1-5);
   list-style: none;
 }
 
@@ -194,12 +193,12 @@
   width: 100%;
   height: auto;
   align-items: start;
-  grid-template-columns: var(--openbot-icon-sm) minmax(0, 1fr) auto auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
   gap: 2px var(--openbot-space-2);
   border: 0;
-  border-radius: var(--openbot-radius-sm);
+  border-radius: var(--openbot-radius-card);
   background: transparent;
-  padding: var(--openbot-space-2);
+  padding: var(--openbot-space-2) 10px;
   color: inherit;
   font-weight: var(--openbot-weight-regular);
   line-height: inherit;
@@ -213,7 +212,7 @@
 }
 
 .subagents-list .subagents-row.subagents-row-selected {
-  background: var(--openbot-bg-surface);
+  background: var(--openbot-bg-control);
 }
 
 .subagents-row:focus-visible {
@@ -234,6 +233,10 @@
   line-height: var(--openbot-leading-md);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
+}
+
+.subagents-row .subagents-status {
+  width: 20px;
 }
 
 .subagents-row .subagents-elapsed {

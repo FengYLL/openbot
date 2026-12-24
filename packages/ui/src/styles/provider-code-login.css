@@ -77,6 +77,12 @@
   align-self: stretch;
 }
 
+.provider-code-login-instead {
+  align-self: flex-start;
+  height: auto;
+  padding: 0;
+}
+
 .provider-code-login-url {
   display: inline-flex;
   height: auto;

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { once } from "node:events";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -13,8 +13,17 @@ import {
   writeDevStackRecord,
 } from "./dev-automation/stack-registry";
 import { stopGroupWhenSupervisorExits } from "./dev-automation/supervisor-guard";
+import { type DevServerCommand, devServerCommand, devServerEnvironment } from "./dev-server-command";
 import { findAvailablePort, stopOwnedProcesses } from "./dev-services";
-import { packageCommand, resolvePackageBin } from "./package-bin";
+import {
+  keepStaticStorybook,
+  STATIC_STORYBOOK_FOLDER,
+  staticStorybookBuildCommand,
+  staticStorybookIsCurrent,
+  staticStorybookServerCommand,
+  staticStorybookSourceKey,
+} from "./static-storybook";
+import { takeWorkSlot } from "./work-slots";
 
 const logger = createOpenBotLogger("dev-storybook");
 
@@ -25,6 +34,7 @@ export const DEFAULT_STORYBOOK_PORT = 6_006;
 
 export interface StorybookInvocation {
   force: boolean;
+  staticBuild: boolean;
   passthrough: string[];
 }
 
@@ -38,14 +48,13 @@ export function parseStorybookInvocation(args: string[]): StorybookInvocation {
         "Set OPENBOT_STORYBOOK_PORT to change where the search starts.",
     );
   }
-  return {
-    force: args.includes("--force"),
-    passthrough: args.filter((argument) => argument !== "--force"),
-  };
-}
-
-export function storybookExecutable(root = projectRoot): string {
-  return resolvePackageBin(root, "storybook");
+  const staticBuild = args.includes("--static");
+  const passthrough = args.filter((argument) => argument !== "--force" && argument !== "--static");
+  const unsupported = passthrough.filter((argument) => argument !== "--no-open");
+  if (staticBuild && unsupported.length > 0) {
+    throw new Error(`The static Storybook does not support ${unsupported.join(" ")}.`);
+  }
+  return { force: args.includes("--force"), staticBuild, passthrough };
 }
 
 export function createStorybookStackRecord(port: number, supervisorPid: number, startedAt: number): DevStackRecord {
@@ -69,11 +78,7 @@ function readPreferredPort(value: string | undefined): number {
 }
 
 async function main(): Promise<void> {
-  const { force, passthrough } = parseStorybookInvocation(process.argv.slice(2));
-  const executable = storybookExecutable();
-  if (!existsSync(executable)) {
-    throw new Error(`storybook is missing at ${executable}. Run bun install.`);
-  }
+  const { force, staticBuild, passthrough } = parseStorybookInvocation(process.argv.slice(2));
 
   const { port, stack } = await withDevPortAllocation(async (records) => {
     const conflicts = conflictingDevStacks(records, { projectRoot, services: ["storybook"] });
@@ -95,33 +100,12 @@ async function main(): Promise<void> {
     return { port: allocated, stack: record };
   });
 
-  logger.info(`Storybook: http://localhost:${port}`);
-  const { command, args, options } = packageCommand(executable, [
-    "dev",
-    "--port",
-    String(port),
-    "--exact-port",
-    ...passthrough,
-  ]);
-  const child: ChildProcess = spawn(command, args, {
-    ...options,
-    cwd: projectRoot,
-
-    detached: process.platform !== "win32",
-  });
-  stopGroupWhenSupervisorExits(child.pid, (error) =>
-    logger.warn("Storybook will keep running if this script is killed:", error.message),
-  );
-  if (child.pid) {
-    stack.processes.push({ name: "storybook", pid: child.pid, startedAt: Date.now() });
-    writeDevStackRecord(stack);
-  }
-
+  const running = new Set<ChildProcess>();
   let stopping = false;
   const stopAll = async (signal: NodeJS.Signals): Promise<void> => {
     if (stopping) return;
     stopping = true;
-    await stopOwnedProcesses([child], signal);
+    await stopOwnedProcesses([...running], signal);
     removeDevStackRecord(stack);
   };
 
@@ -129,17 +113,67 @@ async function main(): Promise<void> {
   process.once("SIGTERM", () => void stopAll("SIGTERM").then(() => process.exit(143)));
   process.once("SIGHUP", () => void stopAll("SIGTERM").then(() => process.exit(129)));
 
-  child.once("error", (error) => {
-    logger.error("Could not start Storybook:", error.message);
-    void stopAll("SIGTERM").then(() => {
-      process.exitCode = 1;
+  const run = async (command: DevServerCommand, environment = process.env): Promise<number> => {
+    const child = spawn(command.executable, command.args, {
+      cwd: projectRoot,
+      env: devServerEnvironment(environment),
+      stdio: "inherit",
+      detached: process.platform !== "win32",
     });
-  });
-  child.once("exit", (code, signal) => {
-    if (stopping) return;
-    removeDevStackRecord(stack);
-    process.exitCode = signal ? 1 : (code ?? 0);
-  });
+    running.add(child);
+    const exited = once(child, "exit");
+    stopGroupWhenSupervisorExits(child.pid, (error) =>
+      logger.warn("Storybook will keep running if this script is killed:", error.message),
+    );
+    if (child.pid) {
+      stack.processes = [{ name: "storybook", pid: child.pid, startedAt: Date.now() }];
+      writeDevStackRecord(stack);
+    }
+    const [code] = await exited;
+    if (stopping) return new Promise<never>(() => {});
+    running.delete(child);
+    return typeof code === "number" ? code : 1;
+  };
+
+  try {
+    if (staticBuild) await prepareStaticStorybook(run);
+    logger.info(`Storybook: http://localhost:${port}`);
+    process.exitCode = staticBuild
+      ? await run(staticStorybookServerCommand(projectRoot, port), {
+          ...process.env,
+          VITE_CONFIG_NATIVE_IGNORE_WARNING: "true",
+        })
+      : await run(
+          devServerCommand(projectRoot, "storybook", ["dev", ...passthrough, "--port", String(port), "--exact-port"]),
+        );
+  } finally {
+    if (!stopping) removeDevStackRecord(stack);
+  }
+}
+
+async function prepareStaticStorybook(
+  run: (command: DevServerCommand, environment: NodeJS.ProcessEnv) => Promise<number>,
+): Promise<void> {
+  if (staticStorybookIsCurrent(projectRoot, staticStorybookSourceKey(projectRoot))) {
+    logger.info(`No source file changed. Using the build in ${STATIC_STORYBOOK_FOLDER}.`);
+    return;
+  }
+  const slot = await takeWorkSlot("build");
+  try {
+    const key = staticStorybookSourceKey(projectRoot);
+    logger.info("Building all stories. The server starts after the build.");
+    const exitCode = await run(staticStorybookBuildCommand(projectRoot), {
+      ...process.env,
+      NODE_ENV: "development",
+      STORYBOOK_DISABLE_TELEMETRY: "1",
+    });
+    if (exitCode !== 0) throw new Error(`The Storybook build stopped with code ${exitCode}.`);
+    const changedDuringBuild = staticStorybookSourceKey(projectRoot) !== key;
+    if (changedDuringBuild) logger.warn("A source file changed during the build. The next start builds again.");
+    keepStaticStorybook(projectRoot, changedDuringBuild ? null : key);
+  } finally {
+    slot.release();
+  }
 }
 
 const invokedFile = process.argv[1] ? resolve(process.argv[1]) : "";

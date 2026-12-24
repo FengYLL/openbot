@@ -88,11 +88,12 @@ export const readUploadBody = Effect.fn("HostedSites.readUploadBody")(
       siteDecode(() => body.getReader()),
       (reader) =>
         Effect.gen(function* () {
-          const chunks: Uint8Array[] = [];
+          const bytes = new Uint8Array(expectedSize);
           let totalSize = 0;
           while (true) {
             const result = yield* siteCall(() => reader.read());
             if (result.done) break;
+            const start = totalSize;
             totalSize += result.value.byteLength;
             if (totalSize > expectedSize) {
               yield* siteCall(() => reader.cancel()).pipe(Effect.catch(() => Effect.void));
@@ -102,18 +103,12 @@ export const readUploadBody = Effect.fn("HostedSites.readUploadBody")(
                 "The file size does not match the manifest.",
               );
             }
-            chunks.push(result.value);
+            bytes.set(result.value, start);
           }
           if (totalSize !== expectedSize) {
             return yield* new HostedSiteInputError(400, "size_mismatch", "The file size does not match the manifest.");
           }
-          const combined = new Uint8Array(totalSize);
-          let offset = 0;
-          for (const chunk of chunks) {
-            combined.set(chunk, offset);
-            offset += chunk.byteLength;
-          }
-          return combined;
+          return bytes;
         }),
       (reader) => Effect.sync(() => reader.releaseLock()),
     ),

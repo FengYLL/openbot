@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "Detalles de {name}",
   "skill.assignedDescription": "Habilidades asignadas a {name}",
   "skill.addFromMarketplace": "Añadir desde el marketplace",
+  "skill.showLocal": "Ver habilidades locales",
   "skill.limitReached":
     "Este agente ha alcanzado el límite de {limit} habilidades. Elimina una habilidad antes de añadir otra.",
   "skill.managedOnHost": "Las habilidades de este agente se gestionan en el host.",
@@ -58,6 +59,9 @@ export const messages = {
   "skill.local.add": "Añadir habilidad",
   "skill.local.loading": "Cargando habilidades locales…",
   "skill.local.empty": "Todavía no hay habilidades locales.",
+  "skill.local.deleteDescription":
+    "Esto elimina la habilidad de la biblioteca de habilidades y de cada agente que la tiene, con sus cambios locales. No se puede deshacer.",
+  "skill.local.deleteFailed": "No se pudo eliminar la habilidad. Inténtalo de nuevo.",
   "skill.preview.label": "Vista previa de {name}",
   "skill.preview.creator": "Por {name}",
   "skill.preview.examplePrompt": "Ayúdame a usar esta habilidad.",

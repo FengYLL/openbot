@@ -60,6 +60,8 @@ export const messages = {
   "mobile.agent.menu.actionFailed": "서버가 이 작업을 완료하지 못했어요. 다시 시도해 주세요.",
   "mobile.agent.menu.deleteTitle": "{name}을(를) 삭제할까요?",
   "mobile.agent.menu.deleteBody": "이 서버에서 에이전트가 제거돼요.",
+  "mobile.agent.menu.deleteBodyWithProviderHistory":
+    "앱에서 에이전트와 OpenBot 대화가 삭제돼요. 에이전트의 대기열, 메모리, 루틴, 워크스페이스도 삭제돼요. 연결된 CLI 제공자가 저장한 채팅 기록도 삭제돼요. Codex는 채팅을 보관만 하고, 제공자 기록 일부가 남을 수 있어요.",
   "mobile.agent.menu.markRead": "읽음으로 표시",
   "mobile.agent.menu.markUnread": "읽지 않음으로 표시",
   "mobile.agent.menu.mute": "음소거",
@@ -149,8 +151,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "이 호스트는 스킬을 지원하지 않아요. 호스트의 OpenBot을 업데이트해 주세요.",
   "mobile.agent.info.noSkills": "아직 스킬이 없어요.",
   "mobile.agent.info.skillsManaged": "이 에이전트의 스킬은 호스트에서 관리해요.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "+를 눌러 이 에이전트와 함께 스킬을 만들 수 있어요. 마켓플레이스 스킬은 컴퓨터의 OpenBot 또는 웹 앱에서 추가해 주세요.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "+를 눌러 이 에이전트와 함께 스킬을 만들 수 있어요. 다른 스킬은 마켓플레이스에서 추가해 주세요.",
   "mobile.agent.info.filesUnsupported":
     "이 호스트는 파일 관리를 지원하지 않아요. 호스트의 OpenBot을 업데이트해 주세요.",
   "mobile.agent.info.memoryGone": "이 메모리는 더 이상 사용할 수 없어요.",
@@ -189,6 +191,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "변경 사항을 저장할 수 없어요. 다시 시도해 주세요.",
   "mobile.agent.record.testFailed": "테스트 실행을 시작할 수 없어요.",
   "mobile.agent.record.memory": "메모리",
+  "mobile.agent.record.memoryTooLong":
+    "메모리를 {limit}자 이하로 줄이거나 여러 메모리로 나누세요. 더 긴 메모리는 저장되지 않습니다.",
   "mobile.agent.record.deleteMemoryTitle": "메모리를 삭제할까요?",
   "mobile.agent.record.deleteMemoryBody": "이 메모리가 삭제돼요.",
   "mobile.agent.record.deleteMemory": "메모리 삭제",
@@ -206,6 +210,8 @@ export const messages = {
   "mobile.agent.trigger.monthlyDescription": "선택한 날짜에 매월",
   "mobile.agent.trigger.yearlyDescription": "선택한 날짜에 매년",
   "mobile.agent.trigger.customDescription": "cron 일정에 따라",
+  "mobile.agent.trigger.interval": "일정 간격",
+  "mobile.agent.trigger.intervalDescription": "정해진 간격으로",
   "mobile.agent.trigger.webhookDescription": "이 웹훅이 요청을 받을 때",
   "mobile.agent.record.eventType": "이벤트 유형",
   "mobile.agent.record.eventTypePlaceholder": "build.completed",
@@ -283,6 +289,11 @@ export const messages = {
   "mobile.agent.record.month": "월",
   "mobile.agent.record.lateMonthDay": "{day}일이 없는 달은 건너뛰어요.",
   "mobile.agent.record.cronHint": "필드 다섯 개: 분, 시, 일, 월, 요일. 예를 들어 0 9 * * 1-5는 평일 9:00에 실행돼요.",
+  "mobile.agent.record.intervalMinutes": "{amount}분마다",
+  "mobile.agent.record.intervalHours": "{amount}시간마다",
+  "mobile.agent.record.intervalDays": "{amount}일마다",
+  "mobile.agent.record.intervalFirstRun": "첫 실행: {start}",
+  "mobile.agent.record.intervalStarted": "시작: {start}",
   "mobile.agent.record.problem.invalidDate": "이 달에는 이 날짜가 없어요.",
   "mobile.agent.record.problem.cronRequired": "cron 표현식을 입력해 주세요.",
   "mobile.agent.record.problem.cronTooLong": "cron 표현식이 너무 길어요.",
@@ -345,6 +356,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API 키 {number}",
   "mobile.agent.runtime.accountApiKey": "API 키",
   "mobile.agent.runtime.accountUnsupported": "이 호스트는 원격 기기에서 에이전트 계정을 변경할 수 없어요.",
+  "mobile.agent.record.model.agent": "에이전트와 동일 ({model}, {effort})",
+  "mobile.agent.record.model.own": "다른 모델",
   "mobile.agent.runtime.model": "모델",
   "mobile.agent.runtime.reasoning": "추론",
   "mobile.agent.runtime.effort.none": "없음",
@@ -356,6 +369,7 @@ export const messages = {
   "mobile.agent.runtime.effort.max": "최대",
   "mobile.agent.runtime.effort.ultra": "울트라",
   "mobile.agent.runtime.effort.persistent": "지속",
+  "mobile.agent.runtime.effortFixed": "{effort} ({provider}에서 고정)",
   "mobile.agent.runtime.loadingModels": "모델 불러오는 중…",
   "mobile.agent.runtime.noModels": "이 제공자에서 사용할 수 있는 모델이 없어요.",
   "mobile.agent.runtime.searchModels": "모델 검색",
@@ -367,6 +381,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "사용 한도에 도달했어요",
   "mobile.agent.runtime.usageLimitWindow": "{window} 한도",
   "mobile.agent.runtime.usageLimitResets": "{limit} · {time} 초기화",
+  "mobile.agent.runtime.pendingWait":
+    "이 모델은 사이드 스레드를 포함해 에이전트의 현재 작업이 끝나면 시작돼요. 그때까지 새 메시지는 기다려요.",
+  "mobile.agent.runtime.keepCurrent": "현재 모델 유지",
   "mobile.agent.access.title": "접근 권한",
   "mobile.agent.access.label": "에이전트 접근 권한",
   "mobile.agent.access.workspace": "워크스페이스만",
@@ -401,8 +418,13 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "{name}이(가) 글을 쓰기 시작하기 전에 {model}의 사용 한도에 도달하면, 어떤 모델을 사용할지 {name}이(가) 물어봐요.",
   "mobile.agent.backupModels.introAutomatic":
-    "{model}의 사용 한도나 지출 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {name}이(가) 글을 쓰기 시작하기 전에 {model}이(가) 제공자 오류로 실패해도 전환해요.",
+    "{model}의 사용 한도나 지출 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {model}이(가) 제공자 오류로 실패해도 전환할 수 있어요.",
+  "mobile.agent.backupModels.introLowUsage":
+    "{model}의 사용 한도가 {percent} 이하로 남으면 {name}이(가) 다음 메시지를 순서상 사용 가능한 첫 번째 모델로 시작해요. 한도가 재설정되면 {model}(으)로 돌아가요. {model}이(가) 제공자 오류로 실패해도 전환할 수 있어요.",
   "mobile.agent.backupModels.ask": "전환 전에 묻기",
+  "mobile.agent.backupModels.switchAt": "전환 시점",
+  "mobile.agent.backupModels.switchAtLimit": "한도 도달 시",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} 남음",
   "mobile.agent.backupModels.order": "순서",
   "mobile.agent.backupModels.empty": "설정된 순서가 없어요. {name}이(가) 사용 가능한 모든 모델을 제안해요.",
   "mobile.agent.backupModels.add": "백업 모델 추가",
@@ -513,7 +535,8 @@ export const messages = {
   "mobile.agent.newChat.failedBody": "호스트가 새 채팅을 시작하지 못했어요.",
   "mobile.agent.newChat.unsupported": "이 호스트는 원격 기기에서 새 채팅을 시작할 수 없어요.",
   "mobile.agent.agentNewChat.title": "에이전트가 새 채팅 시작",
-  "mobile.agent.agentNewChat.footer": "채팅이 길어지면 에이전트가 새 채팅을 시작하도록 허용해요. 먼저 메모를 저장해요.",
+  "mobile.agent.agentNewChat.footer":
+    "채팅이 길어지면 에이전트가 새 채팅을 시작하도록 허용해요. 먼저 메모를 저장해요. 다른 에이전트도 이 에이전트의 새 채팅을 시작할 수 있어요.",
   "mobile.agent.tables.title": "테이블",
   "mobile.agent.tables.loading": "테이블 불러오는 중…",
   "mobile.agent.tables.failed": "테이블을 불러올 수 없어요.",
@@ -752,6 +775,7 @@ export const messages = {
   "mobile.agent.folders.inFolder": "{folder}은(는) 이미 추가된 {parent} 안에 있어요",
   "mobile.agent.folders.protected":
     "{folder}은(는) 추가할 수 없어요. OpenBot 데이터나 다른 에이전트의 파일이 들어 있어요",
+  "mobile.agent.folders.wholeDrive": "{folder}은(는) 드라이브 전체예요. 그 안의 폴더를 추가하세요",
   "mobile.agent.folders.missing": "{folder}은(는) 호스트 컴퓨터의 폴더가 아니에요",
   "mobile.agent.folders.limit": { other: "폴더는 최대 {count}개까지 추가할 수 있어요" },
   "mobile.agent.folders.failed": "폴더를 변경하지 못했어요",

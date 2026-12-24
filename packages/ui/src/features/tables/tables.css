@@ -1,0 +1,146 @@
+.tables-page {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.tables-page > :is(.tables-error, .crm-empty) {
+  grid-column: 1 / -1;
+}
+
+.tables-nav {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--openbot-space-0-5);
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--openbot-border);
+  padding: var(--openbot-space-2);
+}
+
+.tables-nav h1 {
+  margin: 0;
+  padding: var(--openbot-space-1) var(--openbot-space-2) var(--openbot-space-2);
+  font-size: var(--openbot-text-lg);
+  font-weight: var(--openbot-weight-semibold);
+}
+
+.tables-nav-item.ui-button {
+  flex: none;
+  justify-content: space-between;
+  gap: var(--openbot-space-2);
+  padding-inline: var(--openbot-space-2);
+}
+
+.tables-nav-item > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tables-nav-item[aria-current="true"] {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.tables-nav-item[aria-current="true"] > .crm-count {
+  color: var(--openbot-text-secondary);
+}
+
+.tables-search {
+  width: 200px;
+}
+
+.tables-bar .file-list-search-input {
+  height: var(--openbot-control-sm);
+  font-size: var(--openbot-text-md);
+}
+
+.tables-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: start;
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+  color: var(--openbot-danger-text);
+  font-size: var(--openbot-text-md);
+}
+
+.tables-page .crm-sheet-view .tables-error {
+  align-self: stretch;
+}
+
+.tables-fields {
+  display: grid;
+  gap: var(--openbot-space-3);
+  margin: 0;
+  font-size: var(--openbot-text-md);
+  line-height: var(--openbot-leading-md);
+}
+
+.tables-fields dt {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+}
+
+.tables-fields dd {
+  margin: 0;
+  color: var(--openbot-text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tables-link.ui-button {
+  height: auto;
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .tables-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .tables-nav {
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--openbot-border);
+  }
+
+  .tables-nav h1 {
+    padding-block-end: var(--openbot-space-1);
+  }
+
+  .tables-nav-item.ui-button {
+    max-width: 200px;
+  }
+
+  .tables-bar {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: var(--openbot-space-1);
+  }
+
+  .tables-bar .crm-sheet-view-tools {
+    width: 100%;
+  }
+
+  .tables-search {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+}

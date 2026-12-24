@@ -130,6 +130,28 @@ const turn = (message) => {
       snapshot: { note: "文".repeat(24000) } }) + "\\r\\n");
   save({ type: "user", uuid: message.uuid, message: message.message });
   setTokens(tokens);
+  const step = (type, message, parent) => {
+    if (parent) parentUuid = parent;
+    const uuid = randomUUID();
+    save({ type, uuid, ...message });
+    return uuid;
+  };
+  const says = (id, block, stopReason) => ({ message: { id, type: "message", role: "assistant",
+    model: ${JSON.stringify(CLAUDE_MODEL)}, content: [block], stop_reason: stopReason } });
+  const callTool = (id) => says("msg_calls", { type: "tool_use", id, name: "Read", input: {} }, "tool_use");
+  const toolResult = (id) => ({ message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: id }] } });
+  if (text.includes("PARALLEL")) {
+    const first = step("assistant", callTool("toolu_1"));
+    const second = step("assistant", callTool("toolu_2"));
+    step("user", toolResult("toolu_1"), first);
+    step("user", toolResult("toolu_2"), second);
+  }
+  if (text.includes("QUEUED"))
+    step("attachment", { attachment: { type: "queued_command", prompt: "A message during the turn." } });
+  if (text.includes("REWOUND")) {
+    step("assistant", says("msg_rewound", { type: "text", text: "Rewound." }, "end_turn"));
+    parentUuid = message.uuid;
+  }
   const uuid = randomUUID();
   const reply = { id: "msg_" + uuid, type: "message", role: "assistant", model: ${JSON.stringify(CLAUDE_MODEL)},
     content: [{ type: "text", text: "Answer " + tokens + "." }], stop_reason: "end_turn",
@@ -378,7 +400,22 @@ async function historyOf(sessionId: string) {
   return turns.reverse();
 }
 
-type CaseMode = "turn" | "cacheExpiry" | "off" | "changedCopy" | "discard";
+type CaseMode =
+  | "turn"
+  | "cacheExpiry"
+  | "off"
+  | "changedCopy"
+  | "discard"
+  | "parallelTools"
+  | "queuedMessage"
+  | "rewound";
+
+const THIRD_TURN_MARK: Partial<Record<CaseMode, string>> = {
+  parallelTools: " PARALLEL",
+  queuedMessage: " PARALLEL QUEUED",
+  rewound: " REWOUND",
+};
+const THIRD_TURN_ENTRIES: Partial<Record<CaseMode, number>> = { turn: 2, parallelTools: 6, queuedMessage: 7 };
 
 interface CaseReport {
   mode: CaseMode;
@@ -390,7 +427,14 @@ interface CaseReport {
   copyCompactions: number;
   liveCompactions: number;
   copyProcessExited?: boolean;
-  tail?: { sourceUuids: string[]; copiedFrom: string[]; sessionIds: string[] };
+  tail?: {
+    sourceUuids: string[];
+    sourceItems: string[];
+    messageUuids: string[];
+    copiedFrom: string[];
+    sessionIds: string[];
+    usage: DynamicRecord[];
+  };
   copyHistory?: { turnId: string; items: string[] }[];
   messagesBefore?: string[];
   messagesAfterRestart?: string[];
@@ -496,7 +540,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
         await waitFor("the copy to wait for its compaction", () =>
           readLog(logPath).some((e) => e.event === "compact-wait"),
         );
-      await runTurn("Third message while the copy compacts TOKENS=700000.");
+      await runTurn(`Third message while the copy compacts TOKENS=700000.${THIRD_TURN_MARK[mode] ?? ""}`);
       sourceBefore = readFileSync(join(projectsDir, `${first}.jsonl`), "utf8");
       writeFileSync(releasePath, "");
       if (enabled) await waitFor("the copy to be ready", () => calls.prepared.includes(true));
@@ -535,20 +579,23 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       .readConversationPage(agent.id, threadId, { type: "latest" }, 200)
       .messages.map((message) => `${message.id}|${message.author}|${message.text}`);
 
-    if (mode === "turn" && result.copySession) {
-      const sourceTurn3 = transcriptEntries(first).filter(
-        (entry) =>
-          typeof entry.uuid === "string" &&
-          (entry.type === "user" || entry.type === "assistant") &&
-          JSON.stringify(entry.message).includes("700000"),
-      );
+    if (mode in THIRD_TURN_ENTRIES && result.copySession) {
+      const source = transcriptEntries(first).filter((entry) => typeof entry.uuid === "string");
+      const sourceTurn3 = source.slice(source.findIndex((entry) => JSON.stringify(entry).includes("Third message")));
       const copied = transcriptEntries(result.copySession).filter((entry) =>
         sourceTurn3.some((source) => isRecord(entry.forkedFrom) && entry.forkedFrom.messageUuid === source.uuid),
       );
       result.tail = {
         sourceUuids: sourceTurn3.map((entry) => String(entry.uuid)),
+        sourceItems: (await historyOf(first)).at(-1)?.items ?? [],
+        messageUuids: sourceTurn3
+          .filter((entry) => JSON.stringify(entry).includes("700000"))
+          .map((entry) => String(entry.uuid)),
         copiedFrom: copied.map((entry) => (isRecord(entry.forkedFrom) ? String(entry.forkedFrom.messageUuid) : "")),
         sessionIds: copied.map((entry) => String(entry.sessionId)),
+        usage: copied.flatMap((entry) =>
+          isRecord(entry.message) && isRecord(entry.message.usage) ? [entry.message.usage] : [],
+        ),
       };
     }
     if (enabled && result.copySession) result.copyHistory = await historyOf(result.copySession);
@@ -566,12 +613,12 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       .readConversationPage(agent.id, threadId, { type: "latest" }, 200)
       .messages.map((message) => `${message.id}|${message.author}|${message.text}`);
 
-    if (mode === "changedCopy" || mode === "discard") {
+    if (mode === "changedCopy" || mode === "discard" || mode === "rewound") {
       if (!calls.applied.includes(null) || calls.applied.some(Boolean) || result.activeSession !== first)
-        failures.push("Claude adopted a changed or discarded copy.");
+        failures.push("Claude adopted a changed, discarded or rewound copy.");
       if (log.find((entry) => entry.event === "turn" && entry.tokens === 150000)?.session !== first)
         failures.push("The fourth turn did not run on the original session.");
-      if (mode === "discard" && result.copySession && existsSync(join(projectsDir, `${result.copySession}.jsonl`)))
+      if (mode !== "changedCopy" && result.copySession && existsSync(join(projectsDir, `${result.copySession}.jsonl`)))
         failures.push("The discarded copy still exists.");
     } else if (enabled) {
       if (!calls.prepared.includes(true)) failures.push("Claude did not prepare a compacted copy.");
@@ -586,18 +633,31 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       const fourth = log.find((entry) => entry.event === "turn" && entry.tokens === 150000);
       if (fourth?.session !== result.copySession) failures.push("The fourth turn did not run on the copy.");
       const itemIds = result.copyHistory?.flatMap((turn) => turn.items) ?? [];
-      if (new Set(itemIds).size !== itemIds.length) failures.push("The copy history repeats an item.");
+      const messageIds = itemIds.filter((id) => !id.startsWith("toolu_"));
+      if (new Set(messageIds).size !== messageIds.length) failures.push("The copy history repeats an item.");
       const turnIds = result.copyHistory?.map((turn) => turn.turnId) ?? [];
       if (turnIds.join() !== [third?.uuid, fourth?.uuid].join())
         failures.push(`The copy history has the turns ${JSON.stringify(turnIds)}.`);
-      if (mode === "turn") {
+      if (mode in THIRD_TURN_ENTRIES) {
         if (
-          result.tail?.sourceUuids.length !== 2 ||
+          !result.tail ||
+          result.tail.sourceUuids.length !== THIRD_TURN_ENTRIES[mode] ||
           result.tail.copiedFrom.join() !== result.tail.sourceUuids.join() ||
           result.tail.sessionIds.some((id) => id !== result.copySession)
         )
           failures.push("The copy did not keep the third turn that ran after the cut.");
-        if (!result.tail?.sourceUuids.every((uuid) => itemIds.includes(uuid)))
+        if (
+          result.tail?.usage.length !== 1 ||
+          result.tail.usage.some((usage) =>
+            ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"].some(
+              (count) => usage[count] !== 0,
+            ),
+          )
+        )
+          failures.push("The copy kept the token counts of the original session, so Claude would compact it again.");
+        if (result.copyHistory?.[0]?.items.join() !== result.tail?.sourceItems.join())
+          failures.push("The copy history of the third turn is not the history of the original.");
+        if (!result.tail?.messageUuids.every((uuid) => itemIds.includes(uuid)))
           failures.push("The copy history does not use the ids of the original third turn.");
       } else {
         if (third?.session !== result.copySession) failures.push("The third turn did not run on the copy.");
@@ -616,7 +676,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       if (result.activeSession !== first) failures.push("The active session changed while the switch was off.");
     }
     if (result.liveCompactions !== 0) failures.push("The live session got a compact command.");
-    if ((mode === "turn" || viaCacheExpiry) && result.sourceUnchanged !== true)
+    if ((mode in THIRD_TURN_ENTRIES || viaCacheExpiry) && result.sourceUnchanged !== true)
       failures.push("The source transcript changed after the third turn.");
     if (!enabled && log.find((entry) => entry.event === "turn" && entry.tokens === 150000)?.session !== first)
       failures.push("The fourth turn did not run on the first session.");
@@ -646,6 +706,9 @@ try {
   report.cases.push(await runCase("off"));
   report.cases.push(await runCase("changedCopy"));
   report.cases.push(await runCase("discard"));
+  report.cases.push(await runCase("parallelTools"));
+  report.cases.push(await runCase("queuedMessage"));
+  report.cases.push(await runCase("rewound"));
   report.passed = report.cases.every((entry) => entry.failures.length === 0);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

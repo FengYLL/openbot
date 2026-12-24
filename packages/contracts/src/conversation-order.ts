@@ -19,7 +19,15 @@ export function sortConversationMessages(messages: ConversationMessage[]): Conve
       groups.set(groupKey, { startedAt: createdAt, firstIndex: index });
     }
   }
-  const steeredAt = turnSteerTimes(messages);
+  const questionTimes = turnQuestionTimes(messages);
+  const steeredAt = turnSteerTimes(messages, questionTimes);
+  const rankOf = (message: ConversationMessage) => {
+    const rank = turnMessageRank(message);
+    const askedAt = message.turnId ? questionTimes.get(message.turnId) : undefined;
+    const sentAfterQuestion =
+      message.exchange?.direction === "outgoing" && askedAt !== undefined && messageTime(message) >= askedAt;
+    return rank === 2 && sentAfterQuestion ? 3 : rank;
+  };
 
   messages.sort((left, right) => {
     const leftGroup = groups.get(groupKeys.get(left) ?? "");
@@ -34,7 +42,7 @@ export function sortConversationMessages(messages: ConversationMessage[]): Conve
       const leftSteered = steerAt !== undefined && messageTime(left) >= steerAt;
       const rightSteered = steerAt !== undefined && messageTime(right) >= steerAt;
       if (leftSteered !== rightSteered) return leftSteered ? 1 : -1;
-      const rankDifference = leftSteered ? 0 : turnMessageRank(left) - turnMessageRank(right);
+      const rankDifference = leftSteered ? 0 : rankOf(left) - rankOf(right);
       if (rankDifference !== 0) return rankDifference;
     }
     const timeDifference = messageTime(left) - messageTime(right);
@@ -44,16 +52,26 @@ export function sortConversationMessages(messages: ConversationMessage[]): Conve
   return messages;
 }
 
-function turnSteerTimes(messages: readonly ConversationMessage[]): Map<string, number> {
+function turnQuestionTimes(messages: readonly ConversationMessage[]): Map<string, number> {
+  const questionTimes = new Map<string, number>();
+  for (const message of messages) {
+    if (!message.turnId || !message.questionPrompt) continue;
+    const time = messageTime(message);
+    questionTimes.set(message.turnId, Math.min(questionTimes.get(message.turnId) ?? time, time));
+  }
+  return questionTimes;
+}
+
+function turnSteerTimes(
+  messages: readonly ConversationMessage[],
+  questionTimes: ReadonlyMap<string, number>,
+): Map<string, number> {
   const userTimes = new Map<string, number[]>();
   const firstTimes = new Map<string, number>();
-  const questionTimes = new Map<string, number>();
   for (const message of messages) {
     if (!message.turnId) continue;
     const time = messageTime(message);
     firstTimes.set(message.turnId, Math.min(firstTimes.get(message.turnId) ?? time, time));
-    if (message.questionPrompt)
-      questionTimes.set(message.turnId, Math.min(questionTimes.get(message.turnId) ?? time, time));
     if (turnMessageRank(message) !== 0) continue;
     const times = userTimes.get(message.turnId) ?? [];
     times.push(time);

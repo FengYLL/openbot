@@ -135,6 +135,12 @@ export class CustomEndpoints {
     return keys;
   }
 
+  isEndpointModel(modelId: string, provider: AgentProvider): boolean {
+    if (!isCustomProviderHarness(provider)) return false;
+    const separator = modelId.indexOf("/");
+    return separator > 0 && this.#hooks.endpointHarness(modelId.slice(0, separator)) === provider;
+  }
+
   serves(modelId: string, provider: AgentProvider): boolean {
     return this.#releasedAt(modelId, provider) === null;
   }
@@ -526,6 +532,13 @@ export class CustomEndpoints {
     return offered([...models, ...own.filter((model) => !models.some((listed) => listed.id === model.id))]);
   }
 
+  #listIsKnown(provider: AgentProvider, agent: AgentSummary): boolean {
+    const accountId = agent.providerAccountId ?? "";
+    return (
+      !this.#providers.hasProviderAccount(provider, accountId) || this.#providers.agentListedAccountModels(accountId)
+    );
+  }
+
   #offered(provider: AgentProvider, agent: AgentSummary, model: AgentModelOption): boolean {
     return !this.#hooks.offersNoMore({ provider, accountId: agentProviderAccount(agent), model: model.id });
   }
@@ -570,7 +583,7 @@ export class CustomEndpoints {
       const unlisted = new Map(
         this.#store
           .list()
-          .filter((agent) => this.#missingModel(agent, provider, models))
+          .filter((agent) => this.#missingModel(agent, provider, models) && this.#listIsKnown(provider, agent))
           .map((agent) => [agent.id, agent.model] as const),
       );
       const twice = new Set<string>();

@@ -9,8 +9,7 @@ export const messages = {
   "mcp.connect.getKey": "Obtenir une clé",
   "mcp.connect.useKey": "Utiliser plutôt une clé API",
   "mcp.connect.useSignIn": "Se connecter plutôt",
-  "mcp.connect.keyDescription":
-    "Collez un identifiant de votre compte {name}. OpenBot se connecte avec et le conserve sur {host}.",
+  "mcp.connect.keyDescription": "Collez l’identifiant pour {name}. OpenBot se connecte avec et le conserve sur {host}.",
   "mcp.connect.thisComputer": "cet ordinateur",
   "mcp.connect.noCredentialDescription":
     "{name} ne demande aucun identifiant. OpenBot se connecte une fois pour voir les outils proposés.",
@@ -49,7 +48,7 @@ export const messages = {
   "mcp.status.didNotStart": "Non démarré",
   "mcp.status.unreachable": "Injoignable",
   "mcp.server.providerLimitNote":
-    "Claude et Codex uniquement : un serveur avec un répertoire de travail n’est pas transmis aux autres fournisseurs.",
+    "Certains fournisseurs ne reçoivent pas ce serveur, car ils ne peuvent pas le démarrer dans un répertoire de travail.",
   "mcp.server.runtimeDownloading":
     "Téléchargement de l’environnement d’exécution des serveurs STDIO. Un serveur peut ne pas démarrer avant la fin.",
   "mcp.server.runtimeDownloadingProgress":
@@ -87,7 +86,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "Supprimer la variable transmise {position}",
   "mcp.panel.workingDirectory": "Répertoire de travail",
   "mcp.panel.workingDirectoryDescription":
-    "Les agents Claude et Codex et le test de connexion démarrent le serveur ici. Laissez vide pour donner ce serveur à tous les fournisseurs : les autres fournisseurs ne peuvent pas définir de répertoire, ils ignorent donc un serveur qui en indique un.",
+    "Les agents et le test de connexion démarrent le serveur ici. Laissez vide pour donner ce serveur à tous les fournisseurs : certains fournisseurs ne peuvent pas définir de répertoire, ils ignorent donc un serveur qui en indique un.",
   "mcp.panel.endpointTitle": "Point de terminaison",
   "mcp.panel.endpointDescription": "Tous les fournisseurs peuvent utiliser un serveur MCP HTTP.",
   "mcp.panel.serverUrl": "URL du serveur",
@@ -105,10 +104,19 @@ export const messages = {
   "mcp.panel.notTested": "Pas encore testé.",
   "mcp.panel.signIn": "Se connecter",
   "mcp.panel.signOut": "Se déconnecter",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot est déjà connecté à {name}. Pour vous reconnecter, choisissez « Se déconnecter », puis « Se connecter ».",
   "mcp.panel.cancelSignIn": "Annuler la connexion",
   "mcp.panel.useAddress": "Utiliser cette adresse",
   "mcp.panel.signInTo": "Se connecter à {name}",
   "mcp.panel.noSignInNeeded": "{name} n’a pas besoin de connexion. Il fonctionne déjà.",
+  "mcp.panel.signInAppNeeded":
+    "Le serveur de connexion ne peut pas enregistrer OpenBot comme application. Pour vous connecter, ajoutez une app de connexion dans la section App de connexion.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Le serveur répond et a {count} outil. Son serveur de connexion ne peut pas enregistrer OpenBot comme application. Pour vous connecter, ajoutez une app de connexion dans la section App de connexion.",
+    other:
+      "Le serveur répond et a {count} outils. Son serveur de connexion ne peut pas enregistrer OpenBot comme application. Pour vous connecter, ajoutez une app de connexion dans la section App de connexion.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Terminez la connexion dans votre navigateur. OpenBot cesse d’attendre après {count} minute.",
     other: "Terminez la connexion dans votre navigateur. OpenBot cesse d’attendre après {count} minutes.",
@@ -117,6 +125,7 @@ export const messages = {
     one: "Ouverture de la page de connexion sur {host}. OpenBot cesse d’attendre après {count} minute.",
     other: "Ouverture de la page de connexion sur {host}. OpenBot cesse d’attendre après {count} minutes.",
   },
+  "mcp.panel.addSignInApp": "Ajouter une app de connexion",
   "mcp.panel.appTitle": "App de connexion",
   "mcp.panel.appDescription":
     "Utilisez une app OAuth que vous avez enregistrée auprès du fournisseur du serveur. OpenBot l’utilise quand le serveur ne peut pas enregistrer OpenBot lui-même. Laissez vide pour qu’OpenBot s’enregistre.",
@@ -158,4 +167,23 @@ export const messages = {
   "mcp.signIn.relaySend": "Envoyer",
   "mcp.panel.callbackUrlRelayed":
     "La page de connexion s’ouvre dans votre navigateur, et OpenBot sur votre ordinateur envoie la connexion à {host}. Ajoutez exactement cette URL aux URL de redirection autorisées de l’app.",
+  "mcp.installLink.title": "Ajouter un serveur MCP depuis un lien",
+  "mcp.installLink.refusedTitle": "OpenBot ne peut pas utiliser ce lien MCP",
+  "mcp.installLink.description":
+    "Une app extérieure à OpenBot a envoyé ce lien. OpenBot remplit le formulaire. Rien n’est enregistré tant que tu n’as pas vérifié les valeurs et choisi Enregistrer.",
+  "mcp.installLink.noServer":
+    "Tu ne peux pas ajouter de serveurs MCP sur tes serveurs OpenBot. Demande l’accès à un admin du serveur.",
+  "mcp.installLink.server": "Serveur où l’ajouter",
+  "mcp.installLink.noticeTitle": "Ces valeurs viennent d’un lien",
+  "mcp.installLink.notice":
+    "Une app extérieure à OpenBot a envoyé ce nom et cette adresse. Vérifie-les avant d’enregistrer. N’ajoute que des serveurs de confiance.",
+  "mcp.installLink.refused.config": "Le lien est endommagé ou incomplet.",
+  "mcp.installLink.refused.name": "Le nom dans le lien manque, est trop long ou est déjà utilisé par OpenBot.",
+  "mcp.installLink.refused.stdio":
+    "Le lien demande à OpenBot d’exécuter une commande. OpenBot n’ajoute que des serveurs MCP HTTP depuis un lien.",
+  "mcp.installLink.refused.transport":
+    "Le serveur utilise SSE. OpenBot se connecte uniquement aux serveurs MCP Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "Le lien contient des en-têtes ou des variables d’environnement. OpenBot n’accepte pas de clés depuis un lien. Le serveur doit utiliser une connexion.",
+  "mcp.installLink.refused.url": "L’adresse du serveur dans le lien n’est pas une adresse http ou https valide.",
 } as const satisfies PartialTranslation<typeof source>;

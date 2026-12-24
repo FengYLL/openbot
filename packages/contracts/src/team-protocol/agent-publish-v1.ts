@@ -26,6 +26,7 @@ export const AGENT_PUBLISH_ROUTES = {
 export const AGENT_PUBLISH_IMAGE_BYTES = 524_288;
 
 const IMAGE_BASE64_LIMIT = 699_052;
+export const AGENT_PUBLISH_PREVIEW_SKILLS = 64;
 
 const kind = (name: string) => ({ kind: oneOf(name) });
 const time = string(5);
@@ -89,7 +90,7 @@ const preview = fields(
     avatarImage: nullable(
       fields({ mimeType: oneOf("image/png", "image/jpeg", "image/webp"), data: string(IMAGE_BASE64_LIMIT) }),
     ),
-    skills: list(skill, 64),
+    skills: list(skill, AGENT_PUBLISH_PREVIEW_SKILLS),
     routines: list(routine, 128),
     updatedAt: nullable(string(64)),
     publication: nullable(publication),

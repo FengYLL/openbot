@@ -13,6 +13,7 @@ export const messages = {
   "error.auth.accountChangedDuringRegister": "تغيّر الحساب المسجّل الدخول أثناء تسجيل هذا الخادم.",
   "error.auth.hostCredentialUnavailable": "بيانات اعتماد المضيف البعيد غير متاحة. سجّل المضيف مرة أخرى.",
   "error.auth.codeNotVerified": "تعذّر التحقق من رمز تسجيل الدخول.",
+  "error.auth.earlierCodeExpired": "انتهت صلاحية هذا الرمز. استخدم الرمز الموجود في أحدث رسالة بريد إلكتروني.",
   "error.auth.serviceError": "أعادت خدمة الحساب خطأً.",
   "error.auth.serviceUnreachable": "تعذّر على OpenBot الوصول إلى خدمة الحساب. تحقّق من اتصالك، ثم أعد المحاولة.",
   "error.auth.serviceTimeout": "لم تستجب خدمة الحساب في الوقت المحدد. أعد المحاولة.",

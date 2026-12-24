@@ -39,6 +39,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Je hebt de volledige planlimiet van {provider} gebruikt. Je agents gebruiken je tegoed tot de limiet {reset} wordt gereset.",
   "composer.usageLimit.creditsTitle": "Tegoed in gebruik",
+  "composer.usageLimit.groupResets":
+    "Je hebt je limiet voor {provider} voor {group} volledig gebruikt. De limiet wordt op {reset} gereset.",
+  "composer.usageLimit.groupSelectModel":
+    "Je hebt je limiet voor {provider} voor {group} volledig gebruikt. Kies een ander model om door te gaan.",
   "composer.usageLimit.resets":
     "Je hebt je limiet voor {provider} volledig gebruikt. De limiet wordt op {reset} gereset.",
   "composer.usageLimit.selectModel":
@@ -73,6 +77,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Niet-beschikbare MCP-server {name}",
   "composer.voice.stop": "Spraakopname stoppen",
   "composer.voice.cancel": "Spraakopname annuleren",
+  "composer.voice.cancelStart": "Spraakinvoer annuleren",
   "composer.voice.preparing": "Spraakmodel downloaden",
   "composer.voice.starting": "Spraakopname starten",
   "composer.voice.requesting": "Toegang tot microfoon vragen",
@@ -91,6 +96,8 @@ export const messages = {
   "composer.reply.cancel": "Antwoord annuleren",
   "composer.attachment.remove": "{name} verwijderen",
   "composer.attachment.adding": "{name} toevoegen",
+  "composer.attachment.missing": "Niet meer beschikbaar. Voeg het opnieuw toe.",
+  "composer.attachment.attachAgain": "{name} opnieuw toevoegen",
   "composer.placeholder.hostSetup": "Rond de configuratie van de aanbieder op je host af om te beginnen",
   "composer.placeholder.connectHost": "Maak verbinding met je host om te beginnen",
   "composer.placeholder.hostSleeping": "Deze server slaapt. Druk op een toets of klik om hem te wekken",
@@ -137,6 +144,7 @@ export const messages = {
   "composer.error.editEnded": "De bewerking in de wachtrij is beëindigd.",
   "composer.error.keepAttachments": "Kan deze bijlagen niet bij de bewerking houden.",
   "composer.error.attachmentLimit": "Je kunt maximaal {limit} bestanden bijvoegen.",
+  "composer.error.folderNotAttached": "Mappen kun je niet bijvoegen: {name}. Voeg de bestanden uit de map toe.",
   "composer.error.queuedUnavailable": "Dit bericht in de wachtrij is niet meer beschikbaar.",
   "composer.error.holdQueued": "Kan het bericht in de wachtrij niet vasthouden om te bewerken.",
   "composer.error.cancelEdit": "Kan de bewerking in de wachtrij niet annuleren. Probeer het opnieuw.",
@@ -151,6 +159,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Kan het spraakmodel niet voorbereiden. Probeer het opnieuw.",
   "composer.voice.noSpeechRecorded": "Er is geen spraak opgenomen.",
   "composer.voice.noSpeechDetected": "Er is geen spraak gedetecteerd.",
+  "composer.voice.transcriptTooShort": "Maar een klein deel van deze opname is uitgeschreven.",
   "composer.voice.silentMicrophone": "De microfoon ‘{microphone}’ stuurde geen geluid.",
   "composer.voice.silentMicrophoneUnnamed": "De microfoon stuurde geen geluid.",
   "composer.voice.silentMicrophoneHelp.mac":

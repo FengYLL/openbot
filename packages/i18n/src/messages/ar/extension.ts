@@ -13,9 +13,12 @@ export const messages = {
   "extension.signIn.tipFirewall": "اسمح لـ Chrome في جدار الحماية.",
   "extension.signIn.connected": "تم الاتصال بـ OpenBot",
   "extension.home.settings": "الإعدادات",
+  "extension.chat.queued": "في قائمة الانتظار",
+  "extension.chat.sendNowFailed": "تعذّر إرسال الرسالة الآن. سيتلقاها الوكيل عندما ينتهي.",
   "extension.browser.shareTabs": "مشاركة علامات تبويب المتصفح",
   "extension.browser.shareTabsDescription":
     "اسمح للوكلاء برؤية عناوين علامات التبويب المفتوحة وعناوين الصفحات دون معاملات الاستعلام، والاستئذان قبل استخدام أي علامة تبويب.",
+  "extension.browser.action.select": "اختيار خيار في {detail}",
   "extension.signIn.withApp": "إرسال إلى تطبيقات OpenBot الخاصة بي",
   "extension.signIn.appDescription": "نرسل طلب تسجيل دخول إلى OpenBot على حاسوبك وهاتفك.",
   "extension.signIn.email": "البريد الإلكتروني",
@@ -29,6 +32,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "انتهت صلاحية الطلب",
   "extension.signIn.expiredBody": "لم يرد أحد خلال 5 دقائق. لم يسجّل أحد الدخول.",
   "extension.signIn.rateLimited": "طلبات تسجيل دخول كثيرة جدًا. حاول مرة أخرى بعد {minutes} دقيقة.",
+  "extension.signIn.appHint":
+    "يصل الطلب فقط إلى تطبيقات OpenBot التي تستخدم البريد الإلكتروني الذي كتبته. في OpenBot، تحقق من البريد في الإعدادات ← الملف الشخصي. إذا كانت طلبات تسجيل الدخول مؤجلة هناك، فانقر على تفعيل مجددًا.",
   "extension.obsidian.open": "فتح المحادثة",
   "extension.obsidian.ask": "طرح سؤال عن النص المحدد",
   "extension.obsidian.service": "عنوان URL لخدمة الحسابات",

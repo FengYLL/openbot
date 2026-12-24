@@ -49,12 +49,17 @@ export interface BrowserFullViewProps {
   onReopenTab: () => void;
   onReload: (tabId: string) => void;
   onStop: (tabId: string) => void;
+  onClearSiteData?: ((tabId: string, origin: string) => Promise<void>) | undefined;
   onNavigate: (tabId: string, direction: "back" | "forward") => void;
   onOpenAddress: (url: string, tabId: string | undefined) => void;
   onSurface: (element: HTMLDivElement | undefined) => void;
   liveViewTabId: string | null;
   liveViewRuntime: BrowserViewRuntime;
   liveViewClipboard: boolean;
+  liveViewFocus?: boolean;
+  onLiveViewFocused?: () => void;
+  onLiveViewPress?: (() => void) | undefined;
+  onLiveViewLeave?: (() => void) | undefined;
   pageShownElsewhere?: BrowserPageShownElsewhere | undefined;
   canCloseTabs?: boolean;
   canEnterPip?: boolean;
@@ -69,7 +74,7 @@ export interface BrowserFullViewProps {
   macWindowControls?: boolean;
   shortcuts?: BrowserShortcutPlatform | undefined;
   teach?: BrowserTeachBarProps | undefined;
-  dock?: JSX.Element;
+  dock?: (() => JSX.Element) | undefined;
   dialogs?: JSX.Element;
 }
 

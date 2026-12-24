@@ -58,6 +58,7 @@ export function providerFailureStatus(
 
 export class ProviderProcessFailed extends Schema.TaggedError<ProviderProcessFailed>()("ProviderProcessFailed", {
   cause: Schema.Defect(),
+  exitCode: Schema.optional(Schema.Number),
 }) {}
 
 export const waitForSuccessfulProcess = Effect.fnUntraced(function* (
@@ -80,7 +81,10 @@ export const waitForSuccessfulProcess = Effect.fnUntraced(function* (
     const failed = (cause: Error) => finish(Effect.fail(new ProviderProcessFailed({ cause })));
     const exited = (code: number | null, signal: NodeJS.Signals | null) => {
       if (code === 0 && signal === null) finish(Effect.void);
-      else failed(new Error(`${description} stopped with ${signal ?? `code ${String(code)}`}.`));
+      else {
+        const cause = new Error(`${description} stopped with ${signal ?? `code ${String(code)}`}.`);
+        finish(Effect.fail(new ProviderProcessFailed({ cause, ...(code === null ? {} : { exitCode: code }) })));
+      }
     };
     child.once("error", failed);
     child.once("exit", exited);
@@ -101,22 +105,30 @@ export const waitForSuccessfulProcess = Effect.fnUntraced(function* (
 const SIGN_IN_OUTPUT_LIMIT = 8 * 1024;
 const SIGN_IN_OUTPUT_DRAIN_MS = 1_000;
 
+export type SignInFailureText = (output: string, exitErrors: string | null) => string | null;
+
 export const waitForSignInProcess = Effect.fnUntraced(function* (
   child: ChildProcess,
-  command: { readonly timeoutMs: number; readonly failureText?: ((output: string) => string | null) | undefined },
+  command: { readonly timeoutMs: number; readonly failureText?: SignInFailureText | undefined },
 ) {
   const { failureText } = command;
   if (!failureText) return yield* waitForSuccessfulProcess(child, command.timeoutMs);
   let output = "";
+  let errors = "";
   let closed = false;
+  const append = (text: string, chunk: Buffer) => (text + chunk.toString("utf8")).slice(-SIGN_IN_OUTPUT_LIMIT);
   const read = (chunk: Buffer) => {
-    output = (output + chunk.toString("utf8")).slice(-SIGN_IN_OUTPUT_LIMIT);
+    output = append(output, chunk);
+  };
+  const readError = (chunk: Buffer) => {
+    read(chunk);
+    errors = append(errors, chunk);
   };
   const close = () => {
     closed = true;
   };
   child.stdout?.on("data", read);
-  child.stderr?.on("data", read);
+  child.stderr?.on("data", readError);
   child.once("close", close);
   const outputEnded = Effect.callback<void>((resume) => {
     if (closed) return resume(Effect.void);
@@ -128,7 +140,7 @@ export const waitForSignInProcess = Effect.fnUntraced(function* (
     Effect.catch((failure) =>
       Effect.gen(function* () {
         yield* outputEnded;
-        const message = failureText(output);
+        const message = failureText(output, failure.exitCode === undefined ? null : errors);
         return yield* new ProviderProcessFailed({
           cause: message ? new ProviderSignInError({ message }) : failure.cause,
         });
@@ -137,9 +149,10 @@ export const waitForSignInProcess = Effect.fnUntraced(function* (
     Effect.ensuring(
       Effect.sync(() => {
         child.stdout?.off("data", read);
-        child.stderr?.off("data", read);
+        child.stderr?.off("data", readError);
         child.off("close", close);
         output = "";
+        errors = "";
       }),
     ),
   );

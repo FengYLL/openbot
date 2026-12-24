@@ -1,9 +1,10 @@
 import { createFileRoute, notFound } from "@tanstack/solid-router";
 import { PluginPage } from "../../components/plugins/PluginPage";
 import { pluginHead } from "../../lib/content-metadata";
-import { findPlugin, type SitePlugin } from "../../lib/plugins";
+import type { SitePlugin } from "../../lib/plugins";
 
-function loadPlugin(slug: string): SitePlugin {
+async function loadPlugin(slug: string): Promise<SitePlugin> {
+  const { findPlugin } = await import("../../lib/plugins");
   const plugin = findPlugin(slug);
   if (!plugin) throw notFound();
   return plugin;

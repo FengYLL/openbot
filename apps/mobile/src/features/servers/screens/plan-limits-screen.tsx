@@ -11,6 +11,7 @@ import {
   lowestPlanLimitsFirst,
   PLAN_LIMIT_RESET_FORMAT,
   planLimitListedWindowLabel,
+  planLimitMoney,
   planLimitName,
   planLimitResetDate,
   planLimitUnavailableText,
@@ -23,7 +24,8 @@ import { useText } from "@/shared/lib/text";
 const RING_SIZE = 34;
 
 export function PlanLimitsScreen() {
-  const { t } = useText();
+  const text = useText();
+  const { t } = text;
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { rows, notReported, accounts, loading } = usePlanLimits(serverId);
   const lowest = lowestPlanLimitsFirst(rows);
@@ -47,6 +49,14 @@ export function PlanLimitsScreen() {
           ) : null}
           {row.listedWindows.map((window, index) => (
             <PlanLimitWindowRow key={planLimitWindowKey(window, index)} window={window} />
+          ))}
+          {planLimitMoney(row, text).map(({ label, amount }) => (
+            <View key={`${label}-${amount}`} className="flex-row items-baseline justify-between gap-3 px-4 py-3">
+              <Typography.Paragraph numberOfLines={1} className="shrink">
+                {label}
+              </Typography.Paragraph>
+              <Typography.Paragraph style={{ fontVariant: ["tabular-nums"] }}>{amount}</Typography.Paragraph>
+            </View>
           ))}
         </SettingsSection>
       ))}

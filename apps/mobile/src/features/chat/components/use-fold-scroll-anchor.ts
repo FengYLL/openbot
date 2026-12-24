@@ -10,7 +10,7 @@ function shortSide(size: ScaledSize): number {
   return Math.min(size.width, size.height);
 }
 
-type Anchor = { kind: "end" } | { kind: "row"; index: number; position: number; scroll: number };
+type Anchor = { kind: "end" } | { kind: "row"; index: number; distance: number };
 
 function anchorOf(list: LegendListRef): Anchor | null {
   const state = list.getState();
@@ -19,12 +19,13 @@ function anchorOf(list: LegendListRef): Anchor | null {
   const index = Math.max(0, state.start);
   const position = index < state.data.length ? state.positionAtIndex(index) : undefined;
   if (position === undefined) return null;
-  return { kind: "row", index, position, scroll: state.scroll };
+  return { kind: "row", index, distance: state.scroll - state.startOffset - position };
 }
 
 function keptOffset(list: LegendListRef, anchor: Extract<Anchor, { kind: "row" }>): number {
-  const position = list.getState().positionAtIndex(anchor.index);
-  return anchor.scroll + (position === undefined ? 0 : position - anchor.position);
+  const { positionAtIndex, startOffset, scroll } = list.getState();
+  const position = positionAtIndex(anchor.index);
+  return position === undefined ? scroll : position + startOffset + anchor.distance;
 }
 
 export function useFoldScrollAnchor(listRef: RefObject<LegendListRef | null>): void {

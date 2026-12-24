@@ -1,7 +1,6 @@
 import type {
   AccountUsage,
   AgentStatus,
-  AgentSubmission,
   AttachmentSummary,
   BrowserControlState,
   BrowserTab,
@@ -26,9 +25,6 @@ import type {
   RemoteDesktopSession,
   ServerAuditEntry,
   ServerSummary,
-  SharedTable,
-  SkillPackagePreview,
-  SkillSubmission,
   TeamInviteSummary,
   TeamMemberSummary,
   TeamPresenceSnapshot,
@@ -138,15 +134,6 @@ export function storyRuntimeSettings(agent: AgentProfile): AgentRuntimeSettings 
   return { provider: agent.provider, model: agent.model, reasoningEffort: agent.reasoningEffort };
 }
 
-export const STORY_SHARED_TABLES: SharedTable[] = [
-  { name: "citations", ownerAgentId: "research", rowCount: null },
-  { name: "companies", ownerAgentId: "chief", rowCount: 37 },
-  { name: "handled_mail", ownerAgentId: null, rowCount: 46 },
-  { name: "people", ownerAgentId: "chief", rowCount: 214 },
-  { name: "sources", ownerAgentId: "research", rowCount: 688 },
-  { name: "touchpoints", ownerAgentId: "chief", rowCount: 1_902 },
-];
-
 export const STORY_MODELS: ClientAgentModelOption[] = [
   {
     provider: "codex",
@@ -199,6 +186,14 @@ export const STORY_MODELS: ClientAgentModelOption[] = [
     description: "",
     defaultReasoningEffort: "medium",
     supportedReasoningEfforts: ["medium"],
+  },
+  {
+    provider: "claude",
+    id: "claude-sonnet-5-6",
+    name: "Claude Sonnet 5.6",
+    description: "Balanced Claude model for general agent work.",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
   },
   {
     provider: "claude",
@@ -661,6 +656,7 @@ export const STORY_SERVERS: [ServerSummary, ...ServerSummary[]] = [
     apiUrl: "https://team.example.com",
     remoteDesktopAvailable: true,
     role: "owner",
+    memberId: "member-self",
     active: false,
   },
   {
@@ -1149,57 +1145,6 @@ export const STORY_MCP_SERVERS: McpServerConfig[] = [
     headers: [],
   },
 ];
-
-export const STORY_SKILL_SUBMISSIONS: SkillSubmission[] = [
-  {
-    id: "submission-standup",
-    skillId: "skill-standup-digest",
-    slug: "standup-digest",
-    name: "Standup digest",
-    description: "Collects yesterday's activity into the three lines a standup actually needs.",
-    category: "productivity",
-    version: 1,
-    status: "pending",
-    rejectionNote: null,
-    iconUrl: null,
-    createdAt: "2026-08-18T08:15:00.000Z",
-  },
-  {
-    id: "submission-source-check",
-    skillId: "skill-source-check",
-    slug: "source-check",
-    name: "Source check",
-    description: "Follows every citation in a draft and flags the ones that do not say what is claimed.",
-    category: "research",
-    version: 3,
-    status: "approved",
-    rejectionNote: null,
-    iconUrl: null,
-    createdAt: "2026-08-04T16:20:00.000Z",
-  },
-  {
-    id: "submission-mail-merge",
-    skillId: "skill-mail-merge",
-    slug: "mail-merge",
-    name: "Mail merge",
-    description: "Fills a template from a spreadsheet and sends the result to each row.",
-    category: "automation",
-    version: 1,
-    status: "rejected",
-    rejectionNote: "Sends mail without a confirmation step. Add one and resubmit.",
-    iconUrl: null,
-    createdAt: "2026-07-30T12:00:00.000Z",
-  },
-];
-
-export const STORY_SKILL_PACKAGE_PREVIEW: SkillPackagePreview = {
-  draftId: "draft-standup-digest",
-  name: "Standup digest",
-  description: "Collects yesterday's activity into the three lines a standup actually needs.",
-  slug: "standup-digest",
-  files: ["SKILL.md", "README.md", "scripts/digest.ts"],
-  size: 18_432,
-};
 
 export const STORY_MARKETPLACE_AGENTS: MarketplaceAgentSummary[] = [
   {
@@ -1977,43 +1922,6 @@ export const STORY_MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
     websiteUrl: null,
     privacyPolicyUrl: null,
     termsUrl: null,
-  },
-];
-
-export const STORY_AGENT_SUBMISSIONS: AgentSubmission[] = [
-  {
-    id: "agent-submission-chief",
-    listingId: "listing-chief-of-staff",
-    name: "Chief",
-    title: "Chief of staff",
-    description: "Coordinates projects, priorities, and next steps across the workspace.",
-    version: 2,
-    status: "pending",
-    rejectionNote: null,
-    avatarSeed: "chief",
-    avatarHue: 245,
-    avatarUrl: null,
-    skillCount: 2,
-    routineCount: 1,
-    activeRoutineCount: 1,
-    createdAt: "2026-08-18T09:00:00.000Z",
-  },
-  {
-    id: "agent-submission-ops",
-    listingId: "listing-ops-watch",
-    name: "Ops Watch",
-    title: "Keeps an eye on the stack",
-    description: "Checks the backups ran, the certificates are current, and the disks have room.",
-    version: 2,
-    status: "approved",
-    rejectionNote: null,
-    avatarSeed: "ops-watch",
-    avatarHue: 320,
-    avatarUrl: null,
-    skillCount: 1,
-    routineCount: 3,
-    activeRoutineCount: 3,
-    createdAt: "2026-08-02T06:00:00.000Z",
   },
 ];
 

@@ -669,12 +669,36 @@ code.routine-webhook-secret {
 
 .routine-webhook-card-endpoint {
   display: grid;
-  border-bottom: 1px solid var(--openbot-border);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--openbot-space-3);
+  row-gap: var(--openbot-space-0-5);
 }
 
-.routine-webhook-card-endpoint > .routine-webhook-field,
-.routine-webhook-card-endpoint > .routine-webhook-note {
-  padding-inline-start: 0;
+.routine-webhook-card-endpoint > * {
+  grid-column: 1 / -1;
+}
+
+.routine-webhook-card-endpoint > .routine-webhook-field {
+  display: grid;
+  min-height: var(--openbot-control-sm);
+  grid-template-columns: subgrid;
+  border: 0;
+  padding: 0;
+}
+
+.routine-webhook-card-endpoint .routine-webhook-value:last-child {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
+.routine-webhook-card-endpoint > .routine-webhook-events-toggle:hover {
+  background: transparent;
+}
+
+.routine-webhook-card-endpoint > .routine-webhook-note,
+.routine-webhook-card-endpoint > .routine-webhook-note > .ui-text {
+  padding: 0;
+  color: var(--openbot-text-secondary);
 }
 
 .routine-webhook-steps {
@@ -857,4 +881,8 @@ code.routine-webhook-secret {
 :dir(rtl) .routine-webhook-events-toggle > svg[class~="openbot-icon-chevron-right"],
 :dir(rtl) svg[class~="openbot-icon-chevron-right"].routine-webhook-disclosure-icon {
   transform: scaleX(-1);
+}
+
+.routine-webhook-card .routine-webhook-filter-link.ui-button {
+  margin-inline-start: calc(-1 * var(--openbot-space-2));
 }

@@ -1,11 +1,13 @@
+import { isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import type {
   AgentProviderId,
   AgentStatus,
   CustomAgentSummary,
   CustomProviderSummary,
   ProviderRuntimeSnapshot,
+  UnreadableCustomProvider,
 } from "@openbot/contracts/ipc";
-import { type QueryKey, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { type ProviderAdmin, providerRows } from "@/features/servers/model/provider-admin";
@@ -122,6 +124,36 @@ export function useServerCustomProviders(serverId: string, admin: ProviderAdmin 
   return { list, applyList };
 }
 
+export function useUnreadableCustomProviders(
+  serverId: string,
+  admin: ProviderAdmin,
+  onRemoveFailed: (cause: unknown, provider: UnreadableCustomProvider) => void,
+) {
+  const queryScope = useQueryScope();
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.unreadableCustomProviders(queryScope, serverId);
+  const unreadable = admin.unreadableCustom;
+  const list = useQuery({
+    queryKey,
+    retry: false,
+    staleTime: 0,
+    queryFn: unreadable ? () => unreadable.list() : skipToken,
+  });
+  const removal = useMutation({
+    mutationFn: async (provider: UnreadableCustomProvider) => {
+      if (!unreadable) return;
+      const remaining = await unreadable.remove(provider.key);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, remaining);
+    },
+    onError: (cause, provider) => {
+      onRemoveFailed(cause, provider);
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    },
+  });
+  return { providers: list.data ?? [], removal };
+}
+
 export function useServerProviderAccounts(serverId: string, admin: ProviderAdmin | null) {
   const queryScope = useQueryScope();
   const accounts = admin?.accounts;
@@ -205,6 +237,21 @@ export function useProviderKeyState(serverId: string, admin: ProviderAdmin | nul
     staleTime: 0,
     gcTime: 0,
     queryFn: admin && provider ? () => admin.keyState(provider) : skipToken,
+  });
+}
+
+export function useProviderDownload(
+  serverId: string,
+  download: ProviderAdmin["providerDownload"] | undefined,
+  provider: AgentProviderId | null,
+) {
+  const queryScope = useQueryScope();
+  return useQuery({
+    queryKey: queryKeys.providerDownload(queryScope, serverId, provider ?? ""),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: download && provider && isManagedRuntimeProvider(provider) ? () => download.measure(provider) : skipToken,
   });
 }
 

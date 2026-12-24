@@ -21,8 +21,9 @@ import {
 import { Cause, Effect, Fiber, Option, Schema, Scope, Semaphore } from "effect";
 import type { WebContents } from "electron";
 import type { AgentStore } from "../agent-store";
-import { browserCall, browserFailure, browserSync } from "../browser-effects";
+import { BrowserOperationError, browserCall, browserFailure, browserSync } from "../browser-effects";
 import type { BrowserHost } from "../browser-host";
+import { waitForLoading } from "../browser-navigation";
 import { installMeetListener } from "../meet-audio";
 import { createAvatarStream, type MeetAvatar } from "../meet-avatar-stream";
 import { meetAvatar } from "./meet-avatar";
@@ -31,8 +32,12 @@ import type { MeetWork } from "./meet-work";
 
 const logger = createOpenBotLogger("meet");
 const origin = "https://meet.google.com";
+const avatarPage = `${origin}/robots.txt`;
 const retry = /^(?:try again(?: now)?|retry|join again|spr[óo]buj (?:ponownie|jeszcze raz))[.!]?$/iu;
 const retryWindowMs = 30 * 60 * 1000;
+const pageLoadMs = 120000;
+const joinStepMs = 45000;
+const callSettleMs = 3000;
 
 function invitation(message: ConversationMessage | undefined) {
   if (
@@ -120,6 +125,16 @@ class MeetFormTimeout extends Schema.TaggedError<MeetFormTimeout>()("MeetFormTim
 class MeetRequestTimeout extends Schema.TaggedError<MeetRequestTimeout>()("MeetRequestTimeout", {}) {}
 class MeetAdmitTimeout extends Schema.TaggedError<MeetAdmitTimeout>()("MeetAdmitTimeout", {}) {}
 
+class MeetPageChanged extends Error {
+  constructor(readonly signIn: boolean) {
+    super(signIn ? "Google asked the guest to sign in." : "Meeting page changed.");
+  }
+}
+
+function pageChange(error: unknown) {
+  return error instanceof BrowserOperationError && error.cause instanceof MeetPageChanged ? error.cause : undefined;
+}
+
 function finalStatus(cause: Cause.Cause<unknown> | undefined, guest: string) {
   if (!cause || Cause.hasInterruptsOnly(cause)) return sourceText("status.agent.meetEnded");
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
@@ -145,11 +160,13 @@ interface Meeting {
   fiber: Fiber.Fiber<void>;
 }
 
+type LostSpeech = "no text" | "queue full" | "call ended";
 type SpeechRead = Fiber.Fiber<{ text: string; name: string } | null, unknown>;
 
 export interface AgentMeetOptions {
   browser: BrowserHost;
   transcribe: (pcm: Uint8Array, modelId: MeetModelId) => Effect.Effect<string, unknown>;
+  hasSpeech: (pcm: Uint8Array) => Effect.Effect<boolean, unknown>;
   models: {
     defaultModel: () => MeetModelId;
     available: () => Effect.Effect<{ available: MeetModelId[]; serverModelName: string | null }, unknown>;
@@ -183,25 +200,46 @@ export const installListener = Effect.fn("Meet.installListener")(function* (
   });
 });
 
+const signInHost = /^accounts\.google\.(?:com|[a-z]{2}|com?\.[a-z]{2})$/u;
+
+function meetingPaths(path: string) {
+  return [path, `/meet${path}`];
+}
+
+function requireMeetingPage(page: WebContents, path: string) {
+  const current = new URL(page.getURL());
+  if (current.origin === origin && meetingPaths(path).includes(current.pathname)) return;
+  throw new MeetPageChanged(current.protocol === "https:" && signInHost.test(current.hostname));
+}
+
 function evaluate(page: WebContents, path: string, code: string) {
   return browserCall(async (): Promise<unknown> => {
-    const current = new URL(page.getURL());
-    if (current.origin !== origin || current.pathname !== path) throw new Error("Meeting page changed.");
-    return page.executeJavaScript(
-      `location.origin===${JSON.stringify(origin)} && location.pathname===${JSON.stringify(path)} && (${code})`,
-      true,
-    );
+    requireMeetingPage(page, path);
+    try {
+      return await page.executeJavaScript(
+        `location.origin===${JSON.stringify(origin)} && ${JSON.stringify(meetingPaths(path))}.includes(location.pathname) && (${code})`,
+        true,
+      );
+    } catch (error) {
+      if (!page.isDestroyed()) requireMeetingPage(page, path);
+      throw error;
+    }
   });
 }
 
-const waitForPage = Effect.fn("Meet.waitForPage")(function* (page: WebContents, path: string, code: string) {
+const waitForPage = Effect.fn("Meet.waitForPage")(function* (
+  page: WebContents,
+  path: string,
+  code: string,
+  accept: (state: unknown) => boolean = (state) => state === true,
+) {
   const check = `[...document.querySelectorAll('h1,h2,[role="heading"]')].some(heading =>
     heading.clientHeight && /you can['’]t join (?:this )?(?:video call|meeting)|request to join was denied|you were denied entry/i.test(heading.innerText)
   ) ? "declined" : (${code})`;
   for (;;) {
     const state = yield* evaluate(page, path, check);
     if (state === "declined") return yield* new MeetDeclined();
-    if (state === true) return;
+    if (accept(state)) return state;
     yield* Effect.sleep(250);
   }
 });
@@ -212,12 +250,32 @@ function showThinking(page: WebContents, path: string, active: boolean) {
 
 const inCall = "!!document.querySelector('[aria-label=\"Leave call\"]')";
 const waitingForHost =
-  "/wait until.{0,30}host|asking to join|let you in|waiting for (?:the |a )?host|request to join has been sent/is.test(document.body.innerText)";
-const connected = `${inCall} && !(${waitingForHost}) && openbotListener.connected()`;
+  "/wait until.{0,30}host|asking to join|let you in|waiting for (?:the |a )?host|request to join has been sent|sent to the waiting room/is.test(document.body.innerText)";
+const callOnlyButton = `[...document.querySelectorAll('button[aria-label]')].some(button =>
+  button.clientHeight && !button.disabled && /^(?:captions and translation|turn on captions|share screen)/i.test(button.ariaLabel)
+)`;
+const admission = `${waitingForHost} ? "waiting" :
+  !(${inCall} && openbotListener.connected()) ? "joining" :
+  ${callOnlyButton} ? "admitted" : "settling"`;
+
+function admissionCheck() {
+  let settlingSince: number | undefined;
+  return (state: unknown) => {
+    if (state === "admitted") return true;
+    if (state !== "settling") {
+      settlingSince = undefined;
+      return false;
+    }
+    settlingSince ??= performance.now();
+    return performance.now() - settlingSince >= callSettleMs;
+  };
+}
+
 const Room = Schema.Struct({
   present: Schema.Boolean,
   people: Schema.NullOr(Schema.Number),
   ambiguousNames: Schema.Array(Schema.String),
+  participants: Schema.Array(Schema.String),
   messages: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, text: Schema.String })),
 });
 const aloneGraceMs = 10000;
@@ -659,7 +717,7 @@ export class AgentMeet {
     let step = "open";
     const progress = (text: string) => browserSync(() => this.#chat.publish(agentId, text, false, undefined, id));
     yield* Effect.acquireUseRelease(
-      browser.openPrivate(origin, "call"),
+      browser.openPrivate(avatarPage, "call"),
       (tab) =>
         Effect.gen({ self: this }, function* () {
           const page = yield* browser.controlPrivateCall(tab.id);
@@ -670,27 +728,27 @@ export class AgentMeet {
           step = "load";
           yield* progress(sourceText("status.agent.meetStepOpen"));
           yield* browser.loadUrl(tab.id, url.href, "ready");
+          yield* waitForLoading(page, pageLoadMs, () => true).pipe(Effect.ignore);
           step = "form";
           yield* Effect.gen(function* () {
             yield* evaluate(page, path, "openbotListener.resume()");
             yield* waitForPage(page, path, guestForm);
-            step = "ask";
+          }).pipe(Effect.timeoutOrElse({ duration: joinStepMs, orElse: () => Effect.fail(new MeetFormTimeout()) }));
+          step = "ask";
+          const admitted = admissionCheck();
+          const asked = yield* Effect.gen(function* () {
             yield* progress(sourceText("status.agent.meetStepName", { guest }));
             yield* askToJoin(page, path, guest);
             yield* progress(sourceText("status.agent.meetStepRequest", { guest }));
-            yield* waitForPage(page, path, `${waitingForHost} || (${connected})`);
-          }).pipe(
-            Effect.timeoutOrElse({
-              duration: 45000,
-              orElse: () => Effect.fail(step === "form" ? new MeetFormTimeout() : new MeetRequestTimeout()),
-            }),
-          );
+            return yield* waitForPage(page, path, admission, (state) => state === "waiting" || admitted(state));
+          }).pipe(Effect.timeoutOrElse({ duration: joinStepMs, orElse: () => Effect.fail(new MeetRequestTimeout()) }));
           step = "admit";
-          if (yield* evaluate(page, path, waitingForHost))
+          if (asked === "waiting") {
             yield* progress(sourceText("status.agent.meetStepAdmit", { guest }));
-          yield* waitForPage(page, path, connected).pipe(
-            Effect.timeoutOrElse({ duration: 180000, orElse: () => Effect.fail(new MeetAdmitTimeout()) }),
-          );
+            yield* waitForPage(page, path, admission, admitted).pipe(
+              Effect.timeoutOrElse({ duration: 180000, orElse: () => Effect.fail(new MeetAdmitTimeout()) }),
+            );
+          }
           if ((yield* evaluate(page, path, "openbotListener.silent()")) !== true)
             return yield* browserFailure("Unexpected audio sender");
           step = "call";
@@ -780,6 +838,7 @@ export class AgentMeet {
                   if (now - aloneSince >= aloneGraceMs) break;
                 } else aloneSince = undefined;
                 replies.observeNames(room.ambiguousNames);
+                replies.observeParticipants(room.participants);
                 for (const message of room.messages) replies.queueChat(message.name, message.text, message.id);
                 if (room.messages.length) yield* replies.start();
               }
@@ -822,10 +881,16 @@ export class AgentMeet {
     ).pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() => {
-          if (!Cause.hasInterruptsOnly(cause))
-            logger.warn("Google Meet call failed.", { step, error: toLogValue(Cause.squash(cause)) });
+          if (Cause.hasInterruptsOnly(cause)) return;
+          const error = Cause.squash(cause);
+          logger.warn("Google Meet call failed.", {
+            step,
+            error: toLogValue(error),
+            reason: pageChange(error)?.message,
+          });
         }),
       ),
+      Effect.mapError((error) => (step !== "call" && pageChange(error)?.signIn ? new MeetDeclined() : error)),
     );
   });
 
@@ -852,7 +917,9 @@ export class AgentMeet {
     }).pipe(
       Effect.interruptible,
       Effect.timeout(5000),
-      Effect.catch(() => Effect.andThen(reading ? Fiber.interrupt(reading) : Effect.void, this.#gap(agentId, id))),
+      Effect.catch(() =>
+        Effect.andThen(reading ? Fiber.interrupt(reading) : Effect.void, this.#gap(agentId, id, "call ended")),
+      ),
     );
     if (page.isDestroyed()) return;
     yield* Effect.gen(function* () {
@@ -875,8 +942,9 @@ export class AgentMeet {
     }).pipe(Effect.timeout(3500), Effect.ignore);
   });
 
-  #gap(agentId: string, id: string) {
+  #gap(agentId: string, id: string, reason: LostSpeech) {
     return browserSync(() => {
+      logger.warn("Google Meet speech was not transcribed.", { reason });
       if (this.#chat.exists(agentId))
         this.#chat.publish(agentId, sourceText("status.agent.meetGap"), false, undefined, id);
     }).pipe(Effect.ignore);
@@ -932,7 +1000,8 @@ export class AgentMeet {
     if (text.trim() && this.#chat.agents.get(agentId)) {
       yield* browserSync(() => this.#chat.publish(agentId, text, true, name || undefined, id));
     }
-    if (!text.trim() || ("gap" in raw && raw.gap === true)) yield* this.#gap(agentId, id);
+    if ("gap" in raw && raw.gap === true) yield* this.#gap(agentId, id, "queue full");
+    else if (!text.trim() && (yield* this.#options.hasSpeech(audio))) yield* this.#gap(agentId, id, "no text");
     return { text, name };
   });
 }

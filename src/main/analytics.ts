@@ -16,6 +16,8 @@ import {
   WORKFLOW_RUN_SOURCES,
 } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isFunction, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { ATTENTION_LEVELS } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
+import { FOLLOW_UP_LIMITS, FOLLOW_UP_TOPICS } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import {
   ANALYTICS_GENERATIONS,
@@ -37,6 +39,7 @@ import type { TurnTiming } from "../backend/agent/turn-lifecycle";
 import type { AgentContextCompactionReport } from "../backend/agent-service";
 import type { BrowserSiteVisit } from "../backend/browser-host";
 import type { TurnModelUsage } from "../backend/database/agent-usage";
+import { PROACTIVITY_ACTIONS, PROACTIVITY_SOURCES, type ProactivityActivity } from "../backend/follow-ups/activity";
 import type { WorkflowRunEnd } from "../backend/workflows/workflows";
 import { type AnalyticsOperationFailure, analyticsIO, analyticsSync } from "./analytics-effects";
 import { PROVIDER_AUTH_KINDS, type ProviderAuthKind } from "./analytics-provider-auth";
@@ -134,6 +137,7 @@ const SESSION_STARTS = [
   "resumed",
   "routine-session",
   "configuration-change",
+  "held-session",
   "missing-session",
   "retired-session",
   "provider-switch",
@@ -259,6 +263,7 @@ type HostEventName =
   | "system_routine_run"
   | "system_workflow_run"
   | "system_credit_media"
+  | "system_proactivity"
   | "system_context_compaction"
   | "system_webhook_delivery"
   | "system_inventory"
@@ -466,6 +471,7 @@ const HOST_ALLOWLIST = {
     "test",
     "skipped_count",
   ],
+  system_proactivity: ["action", "source", "topic", "attention", "item_count"],
   system_workflow_run: [
     "status",
     "source",
@@ -937,6 +943,17 @@ export class HostAnalytics {
       },
       turn?.owner,
     );
+  }
+
+  handleProactivity(activity: ProactivityActivity): void {
+    if (!this.#client) return;
+    this.#track("system_proactivity", {
+      action: activity.action,
+      ...optionalProperty("source", activity.source ?? null),
+      ...optionalProperty("topic", activity.topic ?? null),
+      ...optionalProperty("attention", activity.attention ?? null),
+      ...optionalProperty("item_count", activity.itemCount ?? null),
+    });
   }
 
   handleWebhookDelivery(report: WebhookDeliveryReport): void {
@@ -1615,6 +1632,13 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
     if (key === "skipped_count") return boundedCount(value, 1_000_000);
     if (key === "test") return isBoolean(value) ? value : undefined;
     return undefined;
+  }
+  if (name === "system_proactivity") {
+    if (key === "action") return isOneOf(PROACTIVITY_ACTIONS, value) ? value : undefined;
+    if (key === "source") return isOneOf(PROACTIVITY_SOURCES, value) ? value : undefined;
+    if (key === "topic") return isOneOf(FOLLOW_UP_TOPICS, value) ? value : undefined;
+    if (key === "attention") return isOneOf(ATTENTION_LEVELS, value) ? value : undefined;
+    return boundedCount(value, FOLLOW_UP_LIMITS.items);
   }
   if (name === "system_workflow_run") {
     if (key === "status") return isOneOf(["done", "failed", "stopped"] as const, value) ? value : undefined;

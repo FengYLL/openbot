@@ -9,6 +9,7 @@ export const messages = {
   "routine.kind.monthly": "Co miesiąc",
   "routine.kind.yearly": "Co roku",
   "routine.kind.custom": "Własny",
+  "routine.kind.interval": "Interwał",
 
   "routine.feed.calendarName": "Rutyny OpenBot",
   "routine.feed.eventAgent": "Agent: {name}",
@@ -122,6 +123,8 @@ export const messages = {
   "routine.picker.cronExpression": "Wyrażenie cron",
   "routine.picker.lateMonthDay": "Pomijane w miesiącach bez dnia {day}.",
   "routine.picker.cronHint": "Pięć pól: minuta, godzina, dzień miesiąca, miesiąc, dzień tygodnia.",
+  "routine.picker.intervalFirstRun": "Pierwsze uruchomienie: {start}",
+  "routine.picker.intervalStarted": "Start: {start}",
 
   "routine.history.title": "Historia",
   "routine.history.empty": "Brak uruchomień.",
@@ -148,6 +151,7 @@ export const messages = {
     other: "Pominięto ponad {count}: nie uruchomiono o zaplanowanej porze",
   },
   "routine.history.ranLate": "Uruchomiono z opóźnieniem o {time}",
+  "routine.history.nothingNew": "Nic nowego",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Nie udało się wczytać żądań webhooka.",
 
@@ -169,6 +173,12 @@ export const messages = {
     few: "Zatrzymano {count}",
     many: "Zatrzymano {count}",
     other: "Zatrzymano {count}",
+  },
+  "routine.card.showEarlier": {
+    one: "Pokaż {count} wcześniejsze uruchomienie",
+    few: "Pokaż {count} wcześniejsze uruchomienia",
+    many: "Pokaż {count} wcześniejszych uruchomień",
+    other: "Pokaż {count} wcześniejszego uruchomienia",
   },
   "routine.card.progressLabel": "Zakończone rutyny",
   "routine.card.actions": "Więcej działań: {name}",
@@ -344,6 +354,7 @@ export const messages = {
   "routine.trigger.monthlyDescription": "Co miesiąc w wybranym dniu",
   "routine.trigger.yearlyDescription": "Co roku w wybranym dniu",
   "routine.trigger.customDescription": "Według harmonogramu cron",
+  "routine.trigger.intervalDescription": "W stałych odstępach czasu",
   "routine.trigger.webhookDescription": "Gdy ten webhook otrzyma żądanie",
 
   "routine.webhook.url": "Endpoint",
@@ -411,6 +422,9 @@ export const messages = {
   "routine.settings.instructionPlaceholderChannel": "Opisz, co ten kanał ma robić.",
   "routine.settings.instructionNoUpdateHint":
     "Aby agent nic nie wysyłał, gdy nie ma czego zgłosić, poproś go o odpowiedź [[no-update]].",
+  "routine.settings.model.agent": "Jak agent ({model}, {effort})",
+  "routine.settings.model.own": "Inny model",
+  "routine.settings.model.saveFailed": "Rutyna jest zapisana, ale jej model nie. Spróbuj ponownie.",
   "routine.settings.limitPolicy": "Gdy konto osiągnie limit",
   "routine.settings.limitPolicy.wait": "Zaczekaj i uruchom po resecie",
   "routine.settings.limitPolicy.skip": "Pomiń to uruchomienie",

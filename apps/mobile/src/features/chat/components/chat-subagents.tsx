@@ -5,7 +5,6 @@ import { Pressable, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
-  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -21,6 +20,7 @@ import {
   subagentShownStep,
 } from "@/features/chat/model/subagents";
 import { haptics } from "@/shared/lib/haptics";
+import { useLoopingMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { ChevronRight, CircleCheck, CircleX, GitFork, LoaderCircle, Minus, X } from "@/shared/ui/icons";
 import { ACTIVITY_ICON_SIZE, ChatActivityLine, useActivityColors } from "./chat-activity-line";
@@ -82,12 +82,12 @@ export function useSubagentClock(running: boolean): number {
 
 export function Spinner({ color, size }: { color: string; size: number }) {
   const turn = useSharedValue(0);
+  const loops = useLoopingMotion();
   useEffect(() => {
-    turn.set(
-      withRepeat(withTiming(1, { duration: 900, easing: Easing.linear, reduceMotion: ReduceMotion.System }), -1, false),
-    );
+    turn.set(0);
+    if (loops) turn.set(withRepeat(withTiming(1, { duration: 900, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(turn);
-  }, [turn]);
+  }, [loops, turn]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 360}deg` }] }));
   return (
     <Animated.View style={style}>
@@ -130,7 +130,8 @@ export function SubagentRow({
   const { t } = text;
   const state = t(SUBAGENT_STATE_LABELS[subagent.status]);
   const shown = subagentShownStep(subagent);
-  const line = subagent.status === "failed" ? (subagent.error ?? state) : (shown?.text ?? state);
+  const error = subagent.error ? text.sourceText(subagent.error) : null;
+  const line = subagent.status === "failed" ? (error ?? state) : (shown?.text ?? state);
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : undefined}

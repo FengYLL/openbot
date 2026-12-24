@@ -2,6 +2,7 @@ import { X_AGENT_LISTING_ID, X_EXTENSION_URL } from "@openbot/contracts/browser-
 import {
   AVATAR_HUES,
   type ClientAgentSummary,
+  DEFAULT_AGENT_SKILL_LIMIT,
   DEFAULT_MCP_SERVER_ACCESS,
   type InstalledSkill,
   type LibrarySkill,
@@ -603,6 +604,7 @@ export function MarketplaceStory(props: StoryProps) {
     });
   const serverTools: McpServerTools = {
     servers: customServers,
+    isCatalogServer: () => false,
     signIns,
     save: async (config) => {
       const saved = { ...config, id: config.id || `story-${config.name.toLocaleLowerCase().replace(/\W+/g, "-")}` };
@@ -632,6 +634,7 @@ export function MarketplaceStory(props: StoryProps) {
     signInRequest: () => null,
     endSignInRequest: () => {},
   };
+  const [newAgentSkills, setNewAgentSkills] = createSignal<readonly string[]>([LOCAL_SKILL.skillId]);
   const model: MarketplaceModel = {
     listAgents: async (query) => page<MarketplaceAgentSummary>(agents, query),
     loadAgent: async (id) => (id === X_AGENT_LISTING_ID ? X_LISTING : STORY_MARKETPLACE_AGENT_DETAILS[id]),
@@ -657,8 +660,15 @@ export function MarketplaceStory(props: StoryProps) {
     skillRead: () => "loaded",
     installedSkill: (agentId, skillId) => state.installed[agentId]?.find((skill) => skill.skillId === skillId),
     installedSkills: (agentId) => state.installed[agentId] ?? [],
+    skillLimit: () => DEFAULT_AGENT_SKILL_LIMIT,
     skillBusy: () => false,
     changeSkill: async (skill, change) => changeSkill(skill.id, change),
+    newAgentSkills: member ? undefined : newAgentSkills,
+    setNewAgentSkill: member
+      ? undefined
+      : async (skill, on) => {
+          setNewAgentSkills((ids) => (on ? [...ids, skill.id] : ids.filter((id) => id !== skill.id)));
+        },
     librarySkills: () =>
       member
         ? undefined
@@ -787,6 +797,7 @@ export function MarketplaceStory(props: StoryProps) {
       ? undefined
       : {
           entry: (id) => access()[id] ?? DEFAULT_MCP_SERVER_ACCESS,
+          covers: () => true,
           roles: () => STORY_ROLES,
           busy: () => false,
           set: async (changes) => {

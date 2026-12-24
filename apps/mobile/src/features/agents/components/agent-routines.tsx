@@ -1,6 +1,10 @@
 import type { RoutineSchedule } from "@openbot/contracts/ipc";
-import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
-import { routineScheduleToDraft } from "@openbot/team-client/routine-schedule-draft";
+import { routineOnceInstant, sameZoneClock } from "@openbot/team-client/routine-schedule";
+import {
+  ROUTINE_EVERY_DAY,
+  routineScheduleToDraft,
+  sameRoutineDays,
+} from "@openbot/team-client/routine-schedule-draft";
 import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -16,6 +20,7 @@ import { AlarmClock, CircleCheck, Webhook } from "@/shared/ui/icons";
 import { isWebhookRoutine, type RoutineRecord, saveRoutineActive } from "./agent-record-editor";
 import { RoutineActiveSwitch } from "./routine-active-switch";
 import { routineEndText, routineEndTimePassed } from "./routine-end-time";
+import { routineDaysText } from "./routine-schedule-fields";
 import { TRIGGER_TEXT } from "./routine-trigger-picker";
 
 export function AgentRoutines({
@@ -135,7 +140,7 @@ function RoutineCard({
           <Icon size={20} color={String(active ? success : muted)} />
           <View className="min-w-0 flex-1 gap-1">
             <Typography.Paragraph numberOfLines={1}>{routine.name}</Typography.Paragraph>
-            <Typography.Paragraph type="body-xs" numberOfLines={2} className="text-grouped-secondary">
+            <Typography.Paragraph type="body-xs" numberOfLines={3} className="text-grouped-secondary">
               {summary}
             </Typography.Paragraph>
             {endPassed ? (
@@ -166,14 +171,25 @@ function routineCompleted(routine: RoutineRecord): boolean {
   return Date.parse(routine.updatedAt) >= routineOnceInstant(schedule, routine.timezone).getTime();
 }
 
-function routineSummary(routine: RoutineRecord, completed: boolean, { t, format }: MobileText): string {
+function routineSummary(routine: RoutineRecord, completed: boolean, text: MobileText): string {
+  const { t, format } = text;
   const schedule = routineSchedule(routine);
   if (!schedule) return t(TRIGGER_TEXT.webhook.title);
+  const city = otherZoneCity(routine.timezone);
   const clock = (time: string) => {
     const [hour = 0, minute = 0] = time.split(":").map(Number);
-    return format.date(Date.UTC(2000, 0, 1, hour, minute), { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    const shown = format.date(Date.UTC(2000, 0, 1, hour, minute), {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+    return city ? `${shown} · ${t("mobile.server.routines.zoneTime", { city })}` : shown;
   };
-  const parts = [t(TRIGGER_TEXT[routineScheduleToDraft(schedule).kind].title)];
+  const draft = routineScheduleToDraft(schedule);
+  const someDays =
+    "days" in draft && !sameRoutineDays(draft.days, ROUTINE_EVERY_DAY) ? routineDaysText(draft.days, text) : null;
+  const parts = [draft.kind === "daily" && someDays ? someDays : t(TRIGGER_TEXT[draft.kind].title)];
+  if (draft.kind === "hourly" && someDays) parts.push(someDays);
   if (schedule.kind === "once") {
     const [year = 0, month = 1, day = 1] = schedule.date.split("-").map(Number);
     parts.push(
@@ -182,9 +198,19 @@ function routineSummary(routine: RoutineRecord, completed: boolean, { t, format 
     );
   } else if (schedule.kind === "weekly") {
     parts.push(format.date(new Date(2024, 0, 7 + schedule.weekday), { weekday: "long" }), clock(schedule.time));
-  } else if (schedule.kind === "daily" || schedule.kind === "weekdays" || schedule.kind === "monthly") {
-    parts.push(clock(schedule.time));
+  } else if (draft.kind === "daily" || draft.kind === "monthly") {
+    parts.push(clock(draft.time));
   }
   if (completed) parts.unshift(t("mobile.server.routines.status.completed"));
   return parts.join(" · ");
+}
+
+function otherZoneCity(timeZone: string): string | undefined {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone });
+  } catch {
+    return undefined;
+  }
+  if (sameZoneClock(timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone)) return undefined;
+  return (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
 }

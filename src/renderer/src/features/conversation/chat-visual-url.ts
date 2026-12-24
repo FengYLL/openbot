@@ -1,4 +1,6 @@
-import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
+import { chatVisualReply, isChatVisualMimeType, PAGE_FILE_LIMIT } from "@openbot/contracts/chat-visual";
+import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import type { AgentMessage } from "@openbot/ui/data";
 
 export function chatVisualPageUrl(previewUrl: string | null | undefined): string | undefined {
   if (!previewUrl) return undefined;
@@ -19,8 +21,21 @@ export function htmlFilePageHtml(
   attachment: { mimeType: string } | null | undefined,
   preview: { mimeType: string; bytes: Uint8Array | null } | null | undefined,
 ): string | undefined {
-  if (!preview?.bytes || preview.bytes.byteLength > CHAT_VISUAL_PAGE_LIMIT) return undefined;
+  if (!preview?.bytes || preview.bytes.byteLength > PAGE_FILE_LIMIT) return undefined;
   if (attachment && !isChatVisualMimeType(attachment.mimeType)) return undefined;
   if (!isChatVisualMimeType(preview.mimeType)) return undefined;
   return new TextDecoder().decode(preview.bytes);
+}
+
+export interface ChatVisualPage {
+  attachment: AttachmentSummary;
+  height?: number;
+}
+
+export function shownVisualReply(
+  message: AgentMessage,
+  loadPage: ((attachment: AttachmentSummary) => Promise<string>) | undefined,
+): ChatVisualPage | null {
+  const visual = chatVisualReply(message);
+  return visual && (chatVisualPageUrl(visual.attachment.previewUrl) || loadPage) ? visual : null;
 }

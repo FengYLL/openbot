@@ -247,6 +247,36 @@ export interface AccountUsageGroup {
   secondary: AccountUsageWindow | null;
 }
 
+export const ACCOUNT_USAGE_MONEY_KINDS = ["balance", "spentThisMonth"] as const;
+export type AccountUsageMoneyKind = (typeof ACCOUNT_USAGE_MONEY_KINDS)[number];
+
+export interface AccountUsageMoney {
+  kind: AccountUsageMoneyKind;
+  amount: number;
+  currency: string;
+}
+
+export const MAX_USAGE_MONEY = 8;
+
+export function isUsageCurrency(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Z]{3}$/u.test(value);
+}
+
+export function isAccountUsageMoneyList(value: unknown): value is AccountUsageMoney[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_USAGE_MONEY &&
+    value.every(
+      (money) =>
+        isDynamicRecord(money) &&
+        isOneOf(ACCOUNT_USAGE_MONEY_KINDS, money.kind) &&
+        isFiniteNumber(money.amount) &&
+        isUsageCurrency(money.currency),
+    )
+  );
+}
+
 export interface AccountUsageLimit {
   id: string;
   accountId?: string;
@@ -254,8 +284,10 @@ export interface AccountUsageLimit {
   secondary: AccountUsageWindow | null;
   tertiary?: AccountUsageWindow;
   groups?: AccountUsageGroup[];
+  modelWindows?: AccountUsageGroup[];
   sharedQuotaWith?: AgentProviderId;
   creditsAvailable?: boolean;
+  money?: AccountUsageMoney[];
   readFailed?: true;
   readFailedReason?: AccountUsageReadFailedReason;
 }
@@ -282,12 +314,11 @@ export function isAccountUsage(value: unknown): value is AccountUsage {
         (limit.primary === null || isAccountUsageWindow(limit.primary)) &&
         (limit.secondary === null || isAccountUsageWindow(limit.secondary)) &&
         (limit.tertiary === undefined || isAccountUsageWindow(limit.tertiary)) &&
-        (limit.groups === undefined ||
-          (Array.isArray(limit.groups) &&
-            limit.groups.length <= MAX_USAGE_GROUPS &&
-            limit.groups.every(isAccountUsageGroup))) &&
+        (limit.groups === undefined || isAccountUsageGroupList(limit.groups)) &&
+        (limit.modelWindows === undefined || isAccountUsageGroupList(limit.modelWindows)) &&
         (limit.sharedQuotaWith === undefined || isAgentProvider(limit.sharedQuotaWith)) &&
         (limit.creditsAvailable === undefined || typeof limit.creditsAvailable === "boolean") &&
+        (limit.money === undefined || isAccountUsageMoneyList(limit.money)) &&
         (limit.readFailed === undefined || limit.readFailed === true) &&
         (limit.readFailedReason === undefined ||
           (limit.readFailed === true && isAccountUsageReadFailedReason(limit.readFailedReason))),
@@ -334,6 +365,10 @@ export function withReadCredits(read: AccountUsageLimit | undefined, limit: Acco
 }
 
 export const MAX_USAGE_GROUPS = 16;
+
+function isAccountUsageGroupList(value: unknown): value is AccountUsageGroup[] {
+  return Array.isArray(value) && value.length <= MAX_USAGE_GROUPS && value.every(isAccountUsageGroup);
+}
 
 export function isAccountUsageGroup(value: unknown): value is AccountUsageGroup {
   return (

@@ -4,6 +4,7 @@ import {
   type FollowUpSettings as Settings,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
+  type FollowUpSourceDraft,
   followUpDateFormat,
   followUpInstant,
   followUpLocalDate,
@@ -12,17 +13,25 @@ import {
   followUpSourceStatus,
   followUpSummary,
   removesScope,
+  removesSources,
   removeUnusedSources,
+  settingsWithSources,
+  sourceDraftFor,
+  sourcesChanged,
+  sourcesToSave,
   toggleChoice,
   unavailableReason,
 } from "@openbot/team-client/follow-ups";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { RoutineDatePicker, RoutineTimePicker } from "@/features/agents/components/routine-schedule-time";
-import type { FollowUpsScreenState, usePersonalFollowUps } from "@/features/servers/model/use-follow-ups";
+import { useMinuteClock } from "@/features/servers/components/follow-up-extras";
+import { FollowUpSourceRows } from "@/features/servers/components/follow-up-source-rows";
+import { ServerAvatar } from "@/features/servers/components/server-avatar";
+import type { FollowUpsScreenState, PersonalFollowUps } from "@/features/servers/model/use-follow-ups";
 import {
   SettingsContent,
   SettingsNote,
@@ -133,68 +142,54 @@ function ConfirmChange({
   );
 }
 
-export function PersonalFollowUpSettings({
-  state,
-  children,
-}: {
-  state: ReturnType<typeof usePersonalFollowUps>;
-  children: ReactNode;
-}) {
+export function FollowUpSourceList({ state }: { state: PersonalFollowUps }) {
   const { t, format } = useText();
-  const { preferences, groups, pending, failure, retry, change } = state;
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  const date = (value: string) => format.date(new Date(value), followUpDateFormat(value, preferences.timezone));
+  const { preferences, groups, pending, retry, change } = state;
+  const now = useMinuteClock();
   const next = followUpSummary(groups).next;
   return (
-    <SettingsContent>
-      <SaveError failure={failure} />
-      {groups.map((server) => {
-        const snapshot = server.snapshot;
-        if (!server.online)
+    <>
+      {groups.map((group) => {
+        const { id, name, online, failed, snapshot } = group;
+        const leading = <ServerAvatar server={group.server} size={28} showStatus={false} />;
+        if (online && failed)
           return (
-            <SettingsNote key={server.id}>
-              {server.name} · {t(unavailableReason(server))}
-            </SettingsNote>
-          );
-        if (server.failed)
-          return (
-            <SettingsSection key={server.id} title={server.name}>
+            <SettingsSection key={id}>
               <SettingsRow
+                leading={leading}
                 disabled={pending}
                 supportingText={t("error.agent.followUpsRead")}
+                value={t("common.retry")}
                 disclosure={false}
                 onPress={retry}
               >
-                <Typography.Paragraph>{t("common.retry")}</Typography.Paragraph>
+                <Typography.Paragraph>{name}</Typography.Paragraph>
               </SettingsRow>
             </SettingsSection>
           );
-        if (!snapshot)
+        if (!online || !snapshot)
           return (
-            <SettingsNote key={server.id}>
-              {server.name} · {t("common.loading")}
-            </SettingsNote>
+            <SettingsSection key={id}>
+              <SettingsRow leading={leading} supportingText={t(online ? "common.loading" : unavailableReason(group))}>
+                <Typography.Paragraph>{name}</Typography.Paragraph>
+              </SettingsRow>
+            </SettingsSection>
           );
         return (
-          <SettingsSection key={server.id} title={server.name}>
+          <SettingsSection key={id}>
             <SettingsRow
-              description={followUpSourceStatus(server, t, format, now) ?? undefined}
+              leading={leading}
+              supportingText={followUpSourceStatus(group, t, format, now) ?? undefined}
               disabled={pending}
-              onPress={() =>
-                router.push({ pathname: "/settings/proactivity-sources", params: { serverId: server.id } })
-              }
+              onPress={() => router.push({ pathname: "/settings/proactivity-sources", params: { serverId: id } })}
             >
-              <Typography.Paragraph>{t("followUps.sources")}</Typography.Paragraph>
+              <Typography.Paragraph>{name}</Typography.Paragraph>
             </SettingsRow>
             {preferences.enabled && snapshot.settings.enabled ? (
               <SettingsRow
                 disclosure={false}
                 disabled={pending || snapshot.reviewing}
-                onPress={() => void change(server.id, { kind: "review" })}
+                onPress={() => void change(id, { kind: "review" })}
               >
                 <Typography.Paragraph>
                   {t(snapshot.reviewing ? "followUps.reviewing" : "followUps.review")}
@@ -204,10 +199,13 @@ export function PersonalFollowUpSettings({
           </SettingsSection>
         );
       })}
-      {next ? <SettingsNote>{t("followUps.next", { time: date(next) })}</SettingsNote> : null}
+      {next ? (
+        <SettingsNote>
+          {t("followUps.next", { time: format.date(new Date(next), followUpDateFormat(next, preferences.timezone)) })}
+        </SettingsNote>
+      ) : null}
       <SettingsNote>{t("followUps.sourceNotice")}</SettingsNote>
-      {children}
-    </SettingsContent>
+    </>
   );
 }
 
@@ -215,6 +213,9 @@ export function FollowUpSettings({
   agents,
   snapshot,
   change,
+  saveSettings,
+  hasControls,
+  controlsQuery,
   pending,
   failure,
   serverName,
@@ -230,10 +231,15 @@ export function FollowUpSettings({
   }));
   const stale = base.revision !== snapshot.revision;
   const [draft, setDraft] = useState(base.settings);
+  const controls = hasControls ? controlsQuery.data : undefined;
+  const saved: FollowUpSourceDraft = { mailboxes: controls?.mailboxes ?? [], calendars: controls?.calendars ?? [] };
+  const [picked, setPicked] = useState<FollowUpSourceDraft | null>(null);
+  const sources = sourceDraftFor(picked ?? saved, draft);
   function reload() {
     const settings = { ...snapshot.settings, enabled: snapshot.included };
     setBase({ revision: snapshot.revision, settings });
     setDraft(settings);
+    setPicked(null);
     setRecent(false);
     setConfirmation(null);
     clear();
@@ -242,7 +248,10 @@ export function FollowUpSettings({
   const [confirmation, setConfirmation] = useState<"scope" | "forget" | null>(null);
   const [search, setSearch] = useState("");
   const patch = (delta: Partial<Settings>) => setDraft((current) => ({ ...current, ...delta }));
-  const dirty = recent || JSON.stringify(draft) !== JSON.stringify(base.settings);
+  const dirty =
+    recent ||
+    JSON.stringify(draft) !== JSON.stringify(base.settings) ||
+    (picked !== null && sourcesChanged(saved, picked));
   const valid =
     !stale &&
     draft.agentIds?.length !== 0 &&
@@ -251,11 +260,18 @@ export function FollowUpSettings({
     (draft.agentIds ?? []).every((id) => agents.some((agent) => agent.id === id));
   const finish = useFinish(dirty, pending);
   const selected = followUpMailAgent(draft, agents);
-  const settings = removeUnusedSources(draft, agents);
-  const apply = () => void change({ kind: "settings", revision: base.revision, settings, recent }).then(finish);
+  const settings = controls ? settingsWithSources(draft, sources) : removeUnusedSources(draft, agents);
+  const removed = controls
+    ? removesSources(controls, sources) || removesScope({ ...base.settings, mailboxId: null }, settings)
+    : removesScope(base.settings, settings);
+  const apply = () =>
+    void saveSettings(
+      { kind: "settings", revision: base.revision, settings, recent },
+      controls ? sourcesToSave(controls, sources, base.settings, settings) : undefined,
+    ).then(finish);
   function save() {
     if (!valid || pending) return;
-    if (!removesScope(base.settings, settings)) return apply();
+    if (!removed) return apply();
     setConfirmation("scope");
   }
   if (confirmation && !stale) {
@@ -332,10 +348,25 @@ export function FollowUpSettings({
           )}
         </View>
       ) : null}
-      {!draft.topics.includes("waiting") && (base.settings.mailboxId || base.settings.github) ? (
+      {!draft.topics.includes("waiting") &&
+      (base.settings.mailboxId || base.settings.github || saved.mailboxes.length > 0) ? (
         <SettingsNote>{t("followUps.sourcesPaused")}</SettingsNote>
       ) : null}
-      {(draft.topics.includes("waiting") || base.settings.mailboxId) && snapshot.mailboxes.length > 0 && selected ? (
+      {controls ? (
+        <FollowUpSourceRows
+          controls={controls}
+          draft={sources}
+          mailboxes={followUpMailboxes(snapshot, t, format)}
+          agents={agents.filter((agent) => !draft.agentIds || draft.agentIds.includes(agent.id))}
+          showMail={draft.topics.includes("waiting") || controls.mailboxes.length > 0}
+          pending={pending}
+          onChange={setPicked}
+        />
+      ) : null}
+      {!controls &&
+      (draft.topics.includes("waiting") || base.settings.mailboxId) &&
+      snapshot.mailboxes.length > 0 &&
+      selected ? (
         <SettingsSection
           title={t("followUps.email")}
           footer={selected && draft.mailboxId ? t("followUps.mailDetail", { agent: selected.name }) : undefined}

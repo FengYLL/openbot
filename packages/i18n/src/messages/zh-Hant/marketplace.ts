@@ -88,6 +88,8 @@ export const messages = {
   "marketplace.app.reconnect": "重新接入",
   "marketplace.app.connectNamed": "接入 {name}",
   "marketplace.app.reconnectNamed": "重新接入 {name}",
+  "marketplace.app.addAgent": "新增助手",
+  "marketplace.app.addAgentNamed": "為 {name} 新增助手",
   "marketplace.app.connected": "已接入",
   "marketplace.app.attention": "需要處理",
 
@@ -290,7 +292,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "交付結帳檔案：列出介面、元件和樣式。",
   "marketplace.plugin.figma.prompt.audit": "檢查此檔案中間距和顏色使用不一致的地方。",
   "marketplace.plugin.figma.prompt.assets": "為應用包提取 2 倍尺寸的營銷圖示。",
-  "marketplace.plugin.paper.tagline": "基於 HTML 和 CSS 的設計畫布",
+  "marketplace.plugin.paper.tagline": "使用 Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper 讓智慧體讀寫 Paper Desktop 中開啟的設計檔案：檢查畫板、選區、計算樣式、JSX 和設計令牌，並建立或更改畫框、文字和樣式。開始前請安裝 Paper Desktop，開啟一次，並開啟一個檔案。OpenBot 會啟動 Paper Desktop 安裝的 Paper CLI。Paper 不需要金鑰。寫入工具會更改開啟的檔案，請在批准前審查每次寫入。",
   "marketplace.plugin.paper.app":
@@ -298,6 +300,12 @@ export const messages = {
   "marketplace.plugin.paper.prompt.implement": "按我們的程式碼規範，在此程式碼庫中實現所選的 Paper 畫框。",
   "marketplace.plugin.paper.prompt.codeToDesign": "使用此儲存庫中的樣式，在 Paper 中設計一個設定頁面。",
   "marketplace.plugin.paper.prompt.tokens": "列出開啟的 Paper 檔案中的設計令牌，並與我們的主題對比。",
+  "marketplace.plugin.paperCloud.tagline": "無需 Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper 讓助手讀寫你的 Paper 設計檔案：檢查畫板、選區、計算樣式、JSX 與 token，並建立或修改畫框、文字和樣式。請用你的 Paper 帳號登入。OpenBot 連線 Paper 的遠端 MCP 伺服器，因此不需要 Paper Desktop，助手在伺服器上執行時也一樣。Paper 將這個伺服器列為搶先體驗。寫入類工具會改動你的檔案，因此每次批准前請先核對。",
+  "marketplace.plugin.paperCloud.app":
+    "透過 Paper 的遠端 MCP 伺服器讀寫你的 Paper 檔案。每位使用者用自己的 Paper 帳號登入。",
+  "marketplace.plugin.paperCloud.prompt.tokens": "列出我的 Paper 檔案中的設計 token，並與我們的主題對比。",
   "marketplace.plugin.higgsfield.tagline": "AI 圖片、影片和音訊",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield 讓助手使用 Seedance、Kling、Veo 和 MiniMax Hailuo 等 Higgsfield 模型生成圖片、影片、角色和音訊，檢視點數餘額，並瀏覽 Asset Library。結果儲存到使用者的 Higgsfield Assets。每個使用者在瀏覽器中登入自己的 Higgsfield 帳戶。每次生成都按標準費率消耗該帳戶的點數，無限方案也一樣。",
@@ -424,7 +432,8 @@ export const messages = {
   "marketplace.plugin.obsidian.prompt.recall": "我的筆記裡關於這個專案的決定是怎麼寫的？",
   "marketplace.plugin.obsidian.prompt.save": "把這個決定作為新筆記儲存到我的儲存庫。",
   "marketplace.plugin.obsidian.prompt.log": "把今天工作的總結新增到我的「工作日誌」筆記中。",
-  "marketplace.plugin.obsidian.hint.apiKey": "在 Obsidian 中開啟 Settings > Local REST API，然後複製 API 金鑰。",
+  "marketplace.plugin.obsidian.hint.apiKey":
+    "在 Obsidian 中開啟 設定 > 社群外掛 > 瀏覽，安裝並啟用 Adam Coddington 的「Local REST API with MCP」。然後從該外掛的設定中複製 API 金鑰。",
   "marketplace.plugin.resend.tagline": "事務郵件",
   "marketplace.plugin.resend.description":
     "Resend 讓智慧體通過一個 API 傳送事務郵件並檢查送達情況。Resend 控制台中的 API 金鑰會作為一個環境變數傳給本機伺服器。",
@@ -644,6 +653,7 @@ export const messages = {
   "marketplace.skills.github.openName": "在 GitHub 上開啟 {repository}",
   "marketplace.skills.status.notAdded": "未新增",
   "marketplace.skills.status.on": "已開啟：{agents}",
+  "marketplace.skills.status.newAgents": "已對新助手開啟",
   "marketplace.skills.agentCount": { other: "{count} 個助手" },
   "marketplace.skills.allAgents": "所有助手",
   "marketplace.skills.agentsTitle": "助手 · {total}",
@@ -660,6 +670,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "新增到助手",
   "marketplace.skills.onOf": "已在 {have}/{total} 個助手上開啟",
   "marketplace.skills.chooseAgents": "{name} 已在 {agents} 上。選擇助手",
+  "marketplace.skills.newAgents.choice": "也新增到新助手",
+  "marketplace.skills.newAgents.title": "新助手",
+  "marketplace.skills.newAgents.description": "以後建立的助手會獲得此技能",
+  "marketplace.skills.newAgents.inline": "新助手",
+  "marketplace.skills.newAgents.removeName": "從新助手移除 {name}",
   "marketplace.skills.dialog.list": "擁有 {name} 的助手",
   "marketplace.skills.dialog.search": { other: "搜尋 {count} 個助手" },
   "marketplace.skills.dialog.all": { other: "全部 {count} 個助手" },
@@ -699,6 +714,8 @@ export const messages = {
   "marketplace.notice.skillRemoved": {
     other: "已將 {name} 從 {count} 個智慧體中移除。",
   },
+  "marketplace.notice.newAgentsOn": "{name} 會新增到每個新助手。",
+  "marketplace.notice.newAgentsOff": "{name} 不再新增到新助手。",
   "marketplace.error.skillPartial": "{name} 在這些智慧體上沒有更改：{agents}。{reason}",
   "marketplace.error.openLink": "連結打不開。",
   "marketplace.error.copyLink": "連結複製失敗。",

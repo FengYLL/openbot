@@ -20,6 +20,7 @@ import {
   Maximize2,
   MessageCircleQuestionMark,
   MessageSquare,
+  MessageSquareReply,
   MessagesSquare,
   Minimize2,
   PanelRight,
@@ -98,6 +99,7 @@ const SIDE_PANEL_PANES = {
   },
   transcript: { label: "chat.meet.transcript", icon: () => <AudioLines aria-hidden="true" /> },
   subagent: { label: "conversation.sidePanel.pane.subagent", icon: () => <Workflow aria-hidden="true" /> },
+  teammate: { label: "conversation.sidePanel.pane.teammate", icon: () => <MessageSquareReply aria-hidden="true" /> },
 } as const satisfies Record<string, { label: AppTextKey; icon: () => JSX.Element }>;
 
 export type SidePanelPane = keyof typeof SIDE_PANEL_PANES;
@@ -259,8 +261,10 @@ function FileTabIcon(props: { file: SidePanelFileTab }): JSX.Element {
   );
 }
 
-function paneLabel(t: TextValue["t"], pane: SidePanelPane, settingsLabel: string | undefined): string {
-  return pane === "settings" && settingsLabel !== undefined ? settingsLabel : t(SIDE_PANEL_PANES[pane].label);
+export type SidePanelPaneLabels = Partial<Record<SidePanelPane, string | undefined>>;
+
+function paneLabel(t: TextValue["t"], pane: SidePanelPane, labels: SidePanelPaneLabels | undefined): string {
+  return labels?.[pane] ?? t(SIDE_PANEL_PANES[pane].label);
 }
 
 export interface SidePanelToggleProps {
@@ -309,7 +313,7 @@ export interface SidePanelHeaderProps {
   available: readonly SidePanelPane[];
   badges?: Partial<Record<SidePanelPane, SidePanelPaneBadge>> | undefined;
   maximized: boolean;
-  settingsLabel?: string | undefined;
+  labels?: SidePanelPaneLabels | undefined;
   onSelect: (pane: SidePanelPane) => void;
   onClose: (pane: SidePanelPane) => void;
   onToggleMaximized: () => void;
@@ -704,7 +708,7 @@ function SidePanelTabRow(
   const hasTabs = () => props.panes.length + threads().length + files().length > 0;
   const newBrowserTab = () =>
     props.panes.includes("browser") && props.available.includes("browser") ? props.onNewBrowserTab : undefined;
-  const labelOf = (pane: SidePanelPane) => paneLabel(t, pane, props.settingsLabel);
+  const labelOf = (pane: SidePanelPane) => paneLabel(t, pane, props.labels);
   const actionPane = () =>
     props.threads?.selectedId == null &&
     props.files?.selectedKey == null &&
@@ -1487,7 +1491,7 @@ function SidePanelTabRow(
 export function SidePanelLauncher(props: {
   available: readonly SidePanelPane[];
   badges?: Partial<Record<SidePanelPane, SidePanelPaneBadge>> | undefined;
-  settingsLabel?: string | undefined;
+  labels?: SidePanelPaneLabels | undefined;
   onOpen: (pane: SidePanelPane) => void;
 }) {
   const { t } = useText();
@@ -1502,7 +1506,7 @@ export function SidePanelLauncher(props: {
         {(pane) => (
           <Button variant="secondary" class="side-panel-launch" onClick={() => props.onOpen(pane)}>
             <PaneIcon pane={pane} />
-            {t("conversation.sidePanel.openPane", { name: paneLabel(t, pane, props.settingsLabel) })}
+            {t("conversation.sidePanel.openPane", { name: paneLabel(t, pane, props.labels) })}
             <PaneBadge badge={props.badges?.[pane]} />
           </Button>
         )}

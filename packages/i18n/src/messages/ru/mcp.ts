@@ -10,7 +10,7 @@ export const messages = {
   "mcp.connect.useKey": "Использовать ключ API",
   "mcp.connect.useSignIn": "Войти через аккаунт",
   "mcp.connect.keyDescription":
-    "Вставьте учётные данные из своего аккаунта {name}. OpenBot подключится с ними и сохранит их на {host}.",
+    "Вставьте учётные данные для {name}. OpenBot подключится с ними и сохранит их на {host}.",
   "mcp.connect.thisComputer": "данном компьютере",
   "mcp.connect.noCredentialDescription":
     "{name} не запрашивает учётные данные. OpenBot один раз подключится, чтобы узнать, какие инструменты он предлагает.",
@@ -53,7 +53,8 @@ export const messages = {
   "mcp.status.noAnswer": "Нет ответа",
   "mcp.status.didNotStart": "Не запустился",
   "mcp.status.unreachable": "Недоступен",
-  "mcp.server.providerLimitNote": "Только Claude и Codex: сервер с рабочей папкой не передаётся другим провайдерам.",
+  "mcp.server.providerLimitNote":
+    "Некоторые провайдеры не получают этот сервер, потому что не могут запустить его в рабочей папке.",
   "mcp.server.runtimeDownloading":
     "Скачивается среда выполнения, с которой запускается сервер STDIO. Пока скачивание не завершится, сервер может не запуститься.",
   "mcp.server.runtimeDownloadingProgress":
@@ -91,7 +92,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "Удалить передаваемую переменную {position}",
   "mcp.panel.workingDirectory": "Рабочий каталог",
   "mcp.panel.workingDirectoryDescription":
-    "Агенты Claude и Codex и проверка подключения запускают сервер здесь. Оставьте поле пустым, чтобы дать этот сервер всем провайдерам: другие провайдеры не могут задать каталог, поэтому пропускают сервер, у которого он указан.",
+    "Агенты и проверка подключения запускают сервер здесь. Оставьте поле пустым, чтобы дать этот сервер всем провайдерам: некоторые провайдеры не могут задать каталог, поэтому пропускают сервер, у которого он указан.",
   "mcp.panel.endpointTitle": "Конечная точка",
   "mcp.panel.endpointDescription": "С HTTP MCP-сервером может работать любой провайдер.",
   "mcp.panel.serverUrl": "Адрес сервера (URL)",
@@ -109,10 +110,20 @@ export const messages = {
   "mcp.panel.notTested": "Ещё не проверено.",
   "mcp.panel.signIn": "Войти",
   "mcp.panel.signOut": "Выйти",
+  "mcp.panel.alreadySignedIn": "OpenBot уже вошёл в {name}. Чтобы войти снова, выберите «Выйти», а затем «Войти».",
   "mcp.panel.cancelSignIn": "Отменить вход",
   "mcp.panel.useAddress": "Использовать этот адрес",
   "mcp.panel.signInTo": "Войти в {name}",
   "mcp.panel.noSignInNeeded": "{name} не требует входа. Он уже работает.",
+  "mcp.panel.signInAppNeeded":
+    "Сервер входа не может зарегистрировать OpenBot как приложение. Чтобы войти, добавьте приложение входа в разделе «Приложение входа».",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Сервер отвечает, у него {count} инструмент. Его сервер входа не может зарегистрировать OpenBot как приложение. Чтобы войти, добавьте приложение входа в разделе «Приложение входа».",
+    few: "Сервер отвечает, у него {count} инструмента. Его сервер входа не может зарегистрировать OpenBot как приложение. Чтобы войти, добавьте приложение входа в разделе «Приложение входа».",
+    many: "Сервер отвечает, у него {count} инструментов. Его сервер входа не может зарегистрировать OpenBot как приложение. Чтобы войти, добавьте приложение входа в разделе «Приложение входа».",
+    other:
+      "Сервер отвечает, у него {count} инструмента. Его сервер входа не может зарегистрировать OpenBot как приложение. Чтобы войти, добавьте приложение входа в разделе «Приложение входа».",
+  },
   "mcp.panel.signInWaiting": {
     one: "Завершите вход в браузере. OpenBot ждёт не дольше {count} минуты.",
     few: "Завершите вход в браузере. OpenBot ждёт не дольше {count} минут.",
@@ -125,6 +136,7 @@ export const messages = {
     many: "Открываем страницу входа на {host}. OpenBot ждёт не дольше {count} минут.",
     other: "Открываем страницу входа на {host}. OpenBot ждёт не дольше {count} минуты.",
   },
+  "mcp.panel.addSignInApp": "Добавить приложение входа",
   "mcp.panel.appTitle": "Приложение входа",
   "mcp.panel.appDescription":
     "Используйте OAuth-приложение, которое вы зарегистрировали у провайдера сервера. OpenBot использует его, когда сервер не может сам зарегистрировать OpenBot. Оставьте поле пустым, чтобы OpenBot зарегистрировался сам.",
@@ -162,4 +174,23 @@ export const messages = {
   "mcp.signIn.relaySend": "Отправить",
   "mcp.panel.callbackUrlRelayed":
     "Страница входа открывается в вашем браузере, а OpenBot на вашем компьютере отправляет вход на {host}. Добавьте именно этот URL в разрешённые URL перенаправления приложения.",
+  "mcp.installLink.title": "Добавить MCP-сервер по ссылке",
+  "mcp.installLink.refusedTitle": "OpenBot не может использовать эту MCP-ссылку",
+  "mcp.installLink.description":
+    "Эту ссылку отправило приложение вне OpenBot. OpenBot заполняет форму. Ничего не сохраняется, пока вы не проверите значения и не выберете «Сохранить».",
+  "mcp.installLink.noServer":
+    "Вы не можете добавлять MCP-серверы на своих серверах OpenBot. Попросите доступ у администратора сервера.",
+  "mcp.installLink.server": "Сервер, на который добавить",
+  "mcp.installLink.noticeTitle": "Эти значения пришли из ссылки",
+  "mcp.installLink.notice":
+    "Это имя и адрес отправило приложение вне OpenBot. Проверьте их перед сохранением. Добавляйте только серверы, которым доверяете.",
+  "mcp.installLink.refused.config": "Ссылка повреждена или неполна.",
+  "mcp.installLink.refused.name": "В ссылке нет имени, оно слишком длинное или уже используется OpenBot.",
+  "mcp.installLink.refused.stdio":
+    "Ссылка просит OpenBot выполнить команду. По ссылке OpenBot добавляет только HTTP MCP-серверы.",
+  "mcp.installLink.refused.transport":
+    "Сервер использует SSE. OpenBot подключается только к MCP-серверам Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "Ссылка содержит заголовки или переменные окружения. OpenBot не принимает ключи из ссылки. Сервер должен использовать вход.",
+  "mcp.installLink.refused.url": "Адрес сервера в ссылке не является допустимым адресом http или https.",
 } as const satisfies PartialTranslation<typeof source>;

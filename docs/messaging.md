@@ -129,7 +129,8 @@ OpenBot account and a name for this computer (**Server settings**), because Tele
 updates to OpenBot's Signal service, which passes them to this computer. Signal holds the bot token;
 this computer never has it.
 
-1. Open **Marketplace → Apps → Telegram**.
+1. Open **Marketplace → Apps → Telegram**, and select **Connect Telegram** (**Link a chat** when
+   chats are already linked). The phone app shows the next buttons on the page.
 2. Select **Add to a group** or **Open a direct chat**. Telegram opens with a one-use link (it is
    valid for 15 minutes). Pick the group, or select **Start**. The chat appears in OpenBot by itself.
 3. Pick the model of the Telegram Orchestrator, and select **Add agent**. One orchestrator answers
@@ -154,8 +155,8 @@ agents.
   conversation.
 - The OpenBot bot has privacy mode off, so Telegram sends it every message of a group, and Signal
   passes each one to this computer. OpenBot answers only a mention, a reply to the bot, or a message
-  of a reply chain that an agent answers. It keeps the others in memory only, and an agent can read
-  the last of them with `messaging_history`. With privacy mode on, Telegram does not send a plain
+  of a reply chain that an agent answers. It keeps the others for 90 days, and an agent can read
+  them and get their files with `messaging_history`. With privacy mode on, Telegram does not send a plain
   mention to a bot that is not an admin of the group.
 - 👀 means the message arrived. "Working on it…" is replaced by the answer. 👌, 💔 or 🫡 shows the end.
 - An answer or a post that mentions a person as `@username` or `@<user ID>` pings that person. An
@@ -229,6 +230,8 @@ the WhatsApp Orchestrator is deleted with its conversations, as for Slack.
 
 - A direct chat is one conversation. In a group, a mention of the number starts a conversation, and
   a reply to a message of it continues it without a mention. Other messages of the group start nothing.
+  OpenBot tells the agent when a group message mentions the number. This comes from WhatsApp's own
+  mention list, not from the text.
 - 👀 on your message means it arrived. "Working on it…" is replaced by the answer within 15 minutes;
   later, the answer is a new message. ✅ (done), ❌ (failed) or 🫡 (stopped) on your message shows the end.
 - An answer or a post that mentions a person as `@<user ID>` (the phone number) pings that person. An
@@ -319,8 +322,10 @@ chat each morning. It reads only a place that the list shows. A turn that answer
 or a teammate's turn on a request from it, cannot read a different place: a person there is not the
 OpenBot user. Slack can limit it to one read a minute; it
 then fails at once, and the agent can try again. Discord gives the text only of messages that
-mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives what this
-computer saw since it started. WhatsApp keeps the messages of the allowed chats for 90 days, also
+mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives the messages
+that this computer saw in the last 90 days. A Telegram file has only its name until an agent asks for
+it: with `filesOf` and the ID of a message, the tool downloads the files of that message (up to 20 MB
+each) and gives their paths. The copies follow the same limits as the WhatsApp copies below. WhatsApp keeps the messages of the allowed chats for 90 days, also
 after a restart and also those that do not mention the number. It also keeps the messages that the
 user sends to an allowed chat from the phone or another linked device. Each WhatsApp message has a
 `direction`: `outgoing` when it is from the linked number (the user or OpenBot), `incoming` when it is
@@ -428,6 +433,8 @@ while this computer has no Signal connection is lost, except for a hosted server
 - In a basic Telegram group (not a supergroup), OpenBot finds the reply chain in memory. After a
   restart, a reply to an older message starts a new conversation.
 - When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed.
+  When OpenBot misses that update, it shows the chat as removed after Telegram refuses the first call
+  to the old ID.
   Link the group again with "Link a chat". The old chat keeps its saved history until you disconnect
   it. Agents see a chat that does not run in `messaging_list_places` with a `stopped` text that says
   why and what the user must do.

@@ -19,6 +19,7 @@ import {
   onSettled,
   untrack,
 } from "solid-js";
+import { actionToast } from "../../action-toast";
 import { createShortcut } from "../../keyboard-shortcut-preference";
 import { useNavigation } from "../../navigation";
 import { createSimpleContext } from "../../simple-context";
@@ -27,6 +28,7 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
 import { useChannels } from "../channels/channels-context";
+import { requestedChatLink, takeChatLinkRequest } from "../chat-links/chat-link-requests";
 import { useConversation } from "../conversation/conversation-context";
 import { useDirectMessages } from "../conversation/direct-messages-context";
 import { clearStorageUsageCache } from "../files/storage-usage";
@@ -78,6 +80,7 @@ const ServerScope = createSimpleContext({
     const {
       setModelOptions,
       activeAgent,
+      agentList,
       setAgentStatus,
       applyStoredAgents,
       applyFrameAgents,
@@ -525,6 +528,21 @@ const ServerScope = createSimpleContext({
         if (!selection) return;
         setPendingThreadSelection(null);
         void agentThreads.openConversation(selection.agentId, selection.threadId);
+      },
+    );
+    createEffect(
+      () => (loaded() ? requestedChatLink(activeServerId()) : null),
+      (link) => {
+        if (!link) return;
+        takeChatLinkRequest(link);
+        untrack(() => {
+          if (!agentList().some((agent) => agent.id === link.agentId)) {
+            actionToast.error(currentText().t("chat.link.noAgent"));
+            return;
+          }
+          if (!selectAgent(link.agentId, link.threadId === null ? MAIN_THREAD_ID : undefined)) return;
+          if (link.threadId !== null) void agentThreads.openLinked(link.agentId, link.threadId);
+        });
       },
     );
     createEffect(

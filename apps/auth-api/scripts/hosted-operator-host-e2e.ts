@@ -322,7 +322,7 @@ async function run() {
   database
     .prepare("UPDATE hosted_servers SET claim_token_hash = ?, claim_expires_at = ? WHERE server_id = 'bare'")
     .run(await Effect.runPromise(sha256("operator-claim-for-bare")), at + 60 * MINUTE);
-  const claimed = await Effect.runPromise(service.redeemClaim("operator-claim-for-bare"));
+  const claimed = await Effect.runPromise(service.redeemClaim("operator-claim-for-bare", true));
   const oldSession = database.prepare("SELECT revoked_at FROM auth_sessions WHERE id = 'session-bare'").get();
   await Effect.runPromise(service.reportActivity(claimed.sessionToken, "bare", { inUse: true }));
   check(

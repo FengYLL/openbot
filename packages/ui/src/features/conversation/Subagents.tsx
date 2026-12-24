@@ -1,5 +1,5 @@
 import type { ConversationSubagent, ConversationSubagentStatus } from "@openbot/contracts/ipc";
-import type { AppTextKey, AppTranslate } from "@openbot/i18n";
+import type { AppTextKey } from "@openbot/i18n";
 import { Button, TriangleAlert, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -32,7 +32,7 @@ export interface SubagentGroupProps {
 
 export function subagentGroupModel(
   subagents: readonly ConversationSubagent[],
-  t: AppTranslate,
+  { t, sourceText }: ReturnType<typeof useText>,
   onOpen?: (id: string) => void,
 ): RunGroupModel {
   return {
@@ -50,7 +50,7 @@ export function subagentGroupModel(
         endedAt,
         stateLabel,
         glyph: step?.kind,
-        text: status === "failed" ? (subagent.error ?? stateLabel) : (step?.text ?? stateLabel),
+        text: status === "failed" && subagent.error ? sourceText(subagent.error) : (step?.text ?? stateLabel),
         description: t("chat.subagents.open", { title, state: stateLabel.toLocaleLowerCase() }),
         onOpen: onOpen ? () => onOpen(id) : undefined,
       };
@@ -59,8 +59,8 @@ export function subagentGroupModel(
 }
 
 export function SubagentGroup(props: SubagentGroupProps) {
-  const { t } = useText();
-  const group = createMemo(() => subagentGroupModel(props.subagents, t, props.onOpen));
+  const text = useText();
+  const group = createMemo(() => subagentGroupModel(props.subagents, text, props.onOpen));
   return <RunGroup group={group()} selectedId={props.selectedId} />;
 }
 
@@ -72,7 +72,7 @@ export interface SubagentPanelProps {
 }
 
 export function SubagentPanel(props: SubagentPanelProps) {
-  const { t } = useText();
+  const { t, sourceText } = useText();
   const duration = useDuration();
   const now = createClock(() => props.subagent?.status === "running");
   return (
@@ -147,7 +147,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 {(error) => (
                   <p class="subagents-error">
                     <TriangleAlert class="subagents-error-icon" aria-hidden="true" />
-                    {error()}
+                    {sourceText(error())}
                   </p>
                 )}
               </Show>

@@ -103,6 +103,7 @@ export interface ConversationPage {
 export interface OpenMessageLinkInput {
   agentId: string;
   url: string;
+  showSource: boolean;
 }
 
 export interface PasteMessageLinkInput {

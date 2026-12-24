@@ -1,6 +1,7 @@
 import { mock } from "bun:test";
 import assert from "node:assert/strict";
-import { randomUUID, webcrypto } from "node:crypto";
+import { createHash, randomBytes, randomUUID, webcrypto } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,12 +9,29 @@ import { join, resolve } from "node:path";
 import { TextDecoder as NodeTextDecoder } from "node:util";
 import type { AgentEvent, ClientAgentSummary } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { SIGNAL_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/messages";
+import { SIGNAL_PROTOCOL_VERSION, SIGNAL_TEAM_RELAY_CAPABILITY } from "@openbot/contracts/signal-protocol/messages";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
-import { TEAM_PROTOCOL_V2_CHANNELS } from "@openbot/contracts/team-protocol/webrtc-framing";
+import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import { readTeamHostCompatibility, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
+import {
+  decodeTeamProtocolV2RpcFrame,
+  TEAM_PROTOCOL_V2_CHANNELS,
+} from "@openbot/contracts/team-protocol/webrtc-framing";
+import { sourceText } from "@openbot/i18n/source";
+import {
+  listAgentTasks,
+  listAgentThreadBranches,
+  type TeamApiRequest,
+  uploadAttachmentDraft,
+} from "@openbot/team-client/team-api-requests";
+import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin, type ServerWebSocket } from "bun";
 import { Effect } from "effect";
-import { RTCPeerConnection as LibDataChannelPeerConnection } from "node-datachannel/polyfill";
+import {
+  RTCPeerConnection as LibDataChannelPeerConnection,
+  RTCPeerConnectionIceEvent,
+  RTCSessionDescription,
+} from "node-datachannel/polyfill";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -30,6 +48,7 @@ const STEP_DEADLINE_MS = 30_000;
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const REPLY_CHUNKS = 60;
 const STUN_PLACEHOLDER = [{ urls: "stun:127.0.0.1:9" }];
+const LOCAL_ICE = { bindAddress: "127.0.0.1" };
 
 delete process.env.ELECTRON_RENDERER_URL;
 
@@ -70,18 +89,221 @@ plugin({
   },
 });
 
+const NATIVE_QUEUE_LIMIT_BYTES = 16 * 1024 * 1024;
+const NATIVE_REPORT_BYTES = 100 * 1024;
+const NATIVE_BYTES_PER_MS = 8 * 1024;
+const NATIVE_BURST_BYTES = 256 * 1024;
+const LARGE_FILE_BYTES = 32 * 1024 * 1024;
+const FULL_QUEUE_BYTES = 3 * 1024 * 1024;
+const DRAIN_LIMIT_MS = 60_000;
+const DOWNLOAD_BYTES = [2, 61_441, 3 * 1024 * 1024 + 1, LARGE_FILE_BYTES];
+const HOST_MESSAGE_BYTES = 256 * 1024;
+const MULTI_PART_BYTES = 1024 * 1024;
+const FILES_ONLY = process.argv.includes("--files");
+const FILES_DONE = new Error("The file steps are complete.");
+
+const nativeEvents = new EventEmitter();
+nativeEvents.setMaxListeners(0);
+const nativeChannels = new Map<string, NativeChannel>();
+const nativeQueue = { peakFileBytes: 0, holdFiles: false };
+
+class NativeChannel {
+  readonly tag = randomUUID();
+  private readonly messages: { data: string | ArrayBuffer; bytes: number }[] = [];
+  private waiting = 0;
+  private reported = 0;
+  private budget = NATIVE_BURST_BYTES;
+  private filledAt = performance.now();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(readonly channel: RTCDataChannel) {
+    nativeChannels.set(this.tag, this);
+    channel.binaryType = "arraybuffer";
+    channel.onopen = () => this.state("open");
+    channel.onclose = () => this.state("closed");
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      const binary = event.data instanceof ArrayBuffer;
+      nativeEvents.emit("dataChannelReceiveMessage", {
+        reactTag: this.tag,
+        type: binary ? "binary" : "text",
+        data: event.data instanceof ArrayBuffer ? Buffer.from(event.data).toString("base64") : event.data,
+      });
+    };
+  }
+
+  private state(state: string) {
+    if (state === "closed") clearTimeout(this.timer);
+    nativeEvents.emit("dataChannelStateChanged", { reactTag: this.tag, id: 1, state });
+  }
+
+  send(data: string | ArrayBuffer) {
+    if (this.channel.readyState !== "open") return;
+    const bytes = Buffer.byteLength(data);
+    if (this.waiting + bytes > NATIVE_QUEUE_LIMIT_BYTES) {
+      this.channel.close();
+      return;
+    }
+    this.messages.push({ data, bytes });
+    this.waiting += bytes;
+    this.reported += bytes;
+    if (this.isFiles && this.waiting > nativeQueue.peakFileBytes) {
+      nativeQueue.peakFileBytes = this.waiting;
+      changed();
+    }
+    this.drain();
+  }
+
+  private get isFiles() {
+    return this.channel.label === TEAM_PROTOCOL_V2_CHANNELS.files;
+  }
+
+  private drain() {
+    clearTimeout(this.timer);
+    if (this.channel.readyState !== "open") return;
+    const now = performance.now();
+    this.budget = Math.min(NATIVE_BURST_BYTES, this.budget + (now - this.filledAt) * NATIVE_BYTES_PER_MS);
+    this.filledAt = now;
+    while (!(this.isFiles && nativeQueue.holdFiles) && this.budget > 0) {
+      const message = this.messages.shift();
+      if (!message) break;
+      if (isString(message.data)) this.channel.send(message.data);
+      else this.channel.send(message.data);
+      this.waiting -= message.bytes;
+      this.budget -= message.bytes;
+    }
+    const sentBytes = this.reported - this.waiting;
+    if (sentBytes > NATIVE_REPORT_BYTES || (sentBytes > 0 && this.waiting === 0)) {
+      this.reported = this.waiting;
+      const event = { reactTag: this.tag, bufferedAmount: sentBytes };
+      setTimeout(() => nativeEvents.emit("dataChannelDidChangeBufferedAmount", event), 0);
+    }
+    if (this.messages.length > 0) this.timer = setTimeout(() => this.drain(), 2);
+  }
+}
+
+class PhoneFile {
+  static readonly contents = new Map<string, Uint8Array>();
+  static readonly writes = { base64: 0, bytes: 0 };
+
+  constructor(readonly uri: string) {}
+
+  private get bytes(): Uint8Array {
+    const bytes = PhoneFile.contents.get(this.uri);
+    if (!bytes) throw new Error(`This check has no file ${this.uri}.`);
+    return bytes;
+  }
+
+  get exists() {
+    return PhoneFile.contents.has(this.uri);
+  }
+
+  get size() {
+    return this.bytes.length;
+  }
+
+  async write(data: string | Uint8Array, { append = false }: { append?: boolean } = {}) {
+    PhoneFile.writes[isString(data) ? "base64" : "bytes"] += 1;
+    const added = isString(data) ? Buffer.from(data, "base64") : data;
+    const before = append && this.exists ? this.bytes : new Uint8Array(0);
+    PhoneFile.contents.set(this.uri, new Uint8Array(Buffer.concat([before, added])));
+  }
+
+  async move(target: PhoneFile) {
+    PhoneFile.contents.set(target.uri, this.bytes);
+    this.delete();
+  }
+
+  delete() {
+    PhoneFile.contents.delete(this.uri);
+  }
+
+  async digest() {
+    return createHash("sha256").update(this.bytes).digest("hex");
+  }
+
+  open() {
+    const { bytes } = this;
+    return {
+      offset: 0,
+      async readBytes(length: number) {
+        return bytes.subarray(this.offset, this.offset + length);
+      },
+      close: () => undefined,
+    };
+  }
+}
+
 const secureStore = new Map<string, string>();
 const nativeWebRtc = { registerGlobalsCalls: 0 };
 let phoneConnection: PhoneConnection | undefined;
+let candidateBeforeAnswer = false;
+let relayMode: "silent" | "disabled" | "refused" = "silent";
+let nextOffer: { reject: boolean; inspected: boolean; released: boolean } | null = null;
 
 class PhoneConnection extends LibDataChannelPeerConnection {
+  readonly heldOffer = nextOffer;
+
+  constructor(configuration: RTCConfiguration) {
+    super({ ...configuration, ...LOCAL_ICE });
+    nextOffer = null;
+    counts.phonePeers++;
+  }
+
+  override createDataChannel(
+    label: string,
+    options?: RTCDataChannelInit,
+  ): ReturnType<LibDataChannelPeerConnection["createDataChannel"]> {
+    const native = new NativeChannel(super.createDataChannel(label, options));
+    return new LibraryDataChannel({
+      peerConnectionId: 1,
+      reactTag: native.tag,
+      label,
+      id: -1,
+      readyState: "connecting",
+    });
+  }
+
   failed = false;
+  stats: "live" | "missing" | "stalled" = "live";
   readonly firstCandidate = new Promise<void>((resolveCandidate) => {
     this.addEventListener("icecandidate", () => resolveCandidate(), { once: true });
   });
 
   override get connectionState() {
     return this.failed ? "failed" : super.connectionState;
+  }
+
+  override get localDescription() {
+    if (this.heldOffer && !this.heldOffer.released) {
+      this.heldOffer.inspected = true;
+      changed();
+      return new RTCSessionDescription({ type: "offer", sdp: "" });
+    }
+    return super.localDescription;
+  }
+
+  override close() {
+    counts.phoneCloses++;
+    super.close();
+  }
+
+  override async getStats() {
+    if (this.stats === "missing") return new Map();
+    if (this.stats === "stalled")
+      return new Map([
+        ["pair", { type: "candidate-pair", state: "succeeded", nominated: true, bytesSent: 0, bytesReceived: 0 }],
+      ]);
+    return super.getStats();
+  }
+
+  override async createOffer(): Promise<RTCSessionDescriptionInit> {
+    const offer = await super.createOffer();
+    const held = this.heldOffer;
+    if (held) {
+      await until(() => held.released);
+      if (held.reject) throw new Error("The prepared offer failed.");
+    }
+    return offer;
   }
 
   override async setLocalDescription(description: RTCSessionDescriptionInit) {
@@ -104,30 +326,70 @@ mock.module("expo-secure-store", () => ({
   },
 }));
 mock.module("react-native", () => ({
-  NativeModules: { WebRTCModule: {} },
+  NativeModules: {
+    WebRTCModule: {
+      dataChannelSend: (_peer: number, tag: string, data: string, type: string) =>
+        nativeChannels.get(tag)?.send(type === "binary" ? new Uint8Array(Buffer.from(data, "base64")).buffer : data),
+      dataChannelClose: (_peer: number, tag: string) => nativeChannels.get(tag)?.channel.close(),
+      dataChannelDispose: (_peer: number, tag: string) => nativeChannels.delete(tag),
+    },
+  },
+  NativeEventEmitter: class {
+    addListener(name: string, listener: (event: unknown) => void) {
+      nativeEvents.on(name, listener);
+    }
+  },
   AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
   Platform: { OS: "ios", select: (options: { ios?: unknown; default?: unknown }) => options.ios ?? options.default },
 }));
-mock.module("react-native-webrtc", () => ({
-  registerGlobals: () => {
-    nativeWebRtc.registerGlobalsCalls += 1;
-    Object.defineProperty(globalThis, "RTCPeerConnection", {
-      configurable: true,
-      writable: true,
-      value: PhoneConnection,
-    });
+mock.module("react-native/Libraries/vendor/emitter/EventEmitter", () => ({
+  default: class {
+    private readonly events = new EventEmitter().setMaxListeners(0);
+
+    addListener(name: string, listener: (event: unknown) => void) {
+      this.events.on(name, listener);
+      return { remove: () => this.events.off(name, listener) };
+    }
+
+    emit(name: string, event: unknown) {
+      this.events.emit(name, event);
+    }
   },
 }));
+const library = join(ROOT, "node_modules", "react-native-webrtc", "src");
+const LibraryDataChannel = (await import(join(library, "RTCDataChannel.ts"))).default;
+const { setupNativeEvents } = await import(join(library, "EventEmitter.ts"));
+const packetDecodes = { files: 0 };
+nativeEvents.on("dataChannelReceiveMessage", (event) => {
+  const tag = isDynamicRecord(event) && isString(event.reactTag) ? event.reactTag : "";
+  const files = nativeChannels.get(tag)?.channel.label === TEAM_PROTOCOL_V2_CHANNELS.files;
+  if (files)
+    setImmediate(() => {
+      if (isDynamicRecord(event) && event.type === "binary") packetDecodes.files += 1;
+    });
+});
+mock.module("react-native-webrtc", () => {
+  setupNativeEvents();
+  return {
+    RTCPeerConnection: PhoneConnection,
+    registerGlobals: () => {
+      nativeWebRtc.registerGlobalsCalls += 1;
+      Object.defineProperty(globalThis, "RTCPeerConnection", {
+        configurable: true,
+        writable: true,
+        value: PhoneConnection,
+      });
+    },
+  };
+});
 mock.module("expo-crypto", () => ({
   getRandomValues: <T extends Uint8Array>(array: T) => webcrypto.getRandomValues(array),
   randomUUID: () => randomUUID(),
+  CryptoDigestAlgorithm: { SHA256: "SHA-256" },
+  digest: (algorithm: string, bytes: Uint8Array<ArrayBuffer>) => webcrypto.subtle.digest(algorithm, bytes),
 }));
 mock.module("expo-file-system", () => ({
-  File: class {
-    constructor() {
-      throw new Error("This check sends no files.");
-    }
-  },
+  File: PhoneFile,
   FileMode: { ReadOnly: "r" },
 }));
 mock.module("expo-network", () => ({
@@ -164,11 +426,11 @@ const report: {
 } = {
   passed: false,
   transport:
-    "apps/mobile native-team-transport.ts (the phone transport in the React Native runtime) with libdatachannel WebRTC in place of react-native-webrtc",
+    "apps/mobile native-team-transport.ts (the phone transport in the React Native runtime) with the RTCDataChannel class of react-native-webrtc over libdatachannel WebRTC",
   unverified: [
-    "react-native-webrtc itself and Hermes. libdatachannel (node-datachannel) gives the real ICE, DTLS and SCTP data channels here; the phone build and its native WebRTC module are checked on a device.",
+    "The native code of react-native-webrtc and Hermes. A model gives its send queue: it closes a channel over 16 MiB and reports the bytes that it sent. libdatachannel (node-datachannel) gives the real ICE, DTLS and SCTP data channels here; the phone build and its native WebRTC module are checked on a device.",
     "The account service and the production Signal. A local Signal stand-in relays hello, ready, offer, answer and ICE candidates as the Signal protocol defines; the ticket check is the host's own verifyClientTicket.",
-    "File upload and download, the browser view and the remote desktop streams over the native transport.",
+    "The browser view and the remote desktop streams over the native transport.",
     "ServerConnection, the webViewTeamTransport flag, the saved flag value and the automatic switch to the web view. They are React state in the app.",
   ],
   steps: [],
@@ -231,11 +493,16 @@ interface TicketClaims {
 const counts = {
   tickets: 0,
   signalSockets: 0,
+  phonePeers: 0,
+  phoneCloses: 0,
   hostPeers: 0,
   hostDisconnects: 0,
   offers: 0,
   earlyCandidates: 0,
+  earlyHostCandidates: 0,
   candidates: 0,
+  duplicateCandidates: 0,
+  relayRequests: 0,
   sessionEnds: 0,
 };
 
@@ -281,7 +548,7 @@ let makeHostPeer: (peerId: string) => HostPeer = () => {
 
 class HostLink {
   readonly peerId = `host-peer-${counts.hostPeers + 1}`;
-  readonly connection = new LibDataChannelPeerConnection({ iceServers: [] });
+  readonly connection = new LibDataChannelPeerConnection({ iceServers: [], ...LOCAL_ICE });
   readonly channels = new Map<Channel, RTCDataChannel>();
   readonly queued: { channel: Channel; data: string | ArrayBuffer }[] = [];
   socket: ServerWebSocket<SocketData>;
@@ -289,6 +556,11 @@ class HostLink {
   ready = false;
   open = false;
   closed = false;
+  sentCandidates = 0;
+  answered = false;
+  acceptedCandidates = 0;
+  holdPath: string | null = null;
+  held: string[] = [];
 
   constructor(
     socket: ServerWebSocket<SocketData>,
@@ -301,6 +573,8 @@ class HostLink {
     this.connection.onicecandidate = (event) => {
       const candidate = event.candidate;
       if (!candidate?.candidate || this.closed) return;
+      this.sentCandidates++;
+      if (!this.answered) counts.earlyHostCandidates++;
       this.signal({
         type: "ice-candidate",
         version: SIGNAL_PROTOCOL_VERSION,
@@ -310,6 +584,7 @@ class HostLink {
         sdpMid: candidate.sdpMid ?? null,
         sdpMLineIndex: candidate.sdpMLineIndex ?? null,
       });
+      changed();
     };
     this.connection.ondatachannel = (event) => {
       const channel = event.channel;
@@ -317,7 +592,11 @@ class HostLink {
       if (!kind) return;
       channel.binaryType = "arraybuffer";
       this.channels.set(kind, channel);
-      channel.onmessage = (message) => this.receive(kind, message.data);
+      const decoder = new TeamWebRtcPayloadDecoder();
+      channel.onmessage = (message) => {
+        const data = decoder.push(message.data);
+        if (data !== undefined) this.receive(kind, data);
+      };
       channel.onclose = () => this.lost();
       channel.onopen = () => void this.opened();
       if (channel.readyState === "open") void this.opened();
@@ -333,26 +612,49 @@ class HostLink {
   }
 
   receivedOffer = false;
+  private readonly phoneCandidates = new Set<string>();
+  private signalChain = Promise.resolve();
+
+  receiveSignal(message: SignalStandInMessage): void {
+    this.signalChain = this.signalChain
+      .then(async () => {
+        if (this.closed) return;
+        if (message.type === "offer" && message.sdp) await this.offer(message.sdp);
+        else if (message.type === "ice-candidate" && message.candidate)
+          await this.candidate(message.candidate, message.sdpMid, message.sdpMLineIndex);
+      })
+      .catch(() => this.close());
+  }
 
   async offer(sdp: string): Promise<void> {
     this.receivedOffer = true;
     counts.offers += 1;
+    for (const line of sdp.split(/\r?\n/u)) {
+      if (line.startsWith("a=candidate:")) this.phoneCandidates.add(line.slice(2).trim());
+    }
     await this.connection.setRemoteDescription({ type: "offer", sdp });
     const answer = await this.connection.createAnswer();
     await this.connection.setLocalDescription(answer);
+    if (candidateBeforeAnswer) await until(() => this.sentCandidates > 0 || this.closed);
+    if (this.closed) return;
+    this.answered = true;
     this.signal({
       type: "answer",
       version: SIGNAL_PROTOCOL_VERSION,
       connectionId: this.connectionId,
       channel: "team",
-      sdp: this.connection.localDescription?.sdp ?? answer.sdp,
+      sdp: answer.sdp,
     });
   }
 
   async candidate(candidate: string, sdpMid: string | null, sdpMLineIndex: number | null): Promise<void> {
     counts.candidates += 1;
+    const line = candidate.trim().replace(/^a=/u, "");
+    if (this.phoneCandidates.has(line)) counts.duplicateCandidates++;
+    this.phoneCandidates.add(line);
     if (!this.receivedOffer) counts.earlyCandidates += 1;
     await this.connection.addIceCandidate({ candidate, sdpMid, sdpMLineIndex });
+    this.acceptedCandidates++;
   }
 
   async opened(): Promise<void> {
@@ -382,15 +684,30 @@ class HostLink {
 
   receive(channel: Channel, data: unknown): void {
     if (!isString(data) && !(data instanceof ArrayBuffer)) return;
+    if (channel === "rpc" && this.holdPath && isString(data)) {
+      const frame = decodeTeamProtocolV2RpcFrame(data);
+      if (frame.type === "request" && isDynamicRecord(frame.payload) && frame.payload.path === this.holdPath) {
+        this.held.push(data);
+        changed();
+        return;
+      }
+    }
     if (!this.ready) this.queued.push({ channel, data });
     else hostBridge.emit("data", this.peerId, channel, data);
+  }
+
+  release() {
+    this.holdPath = null;
+    for (const data of this.held.splice(0)) this.receive("rpc", data);
   }
 
   send(channel: Channel, data: string | ArrayBuffer): void {
     const target = this.channels.get(channel);
     if (target?.readyState !== "open") return;
-    if (isString(data)) target.send(data);
-    else target.send(data);
+    for (const frame of encodeTeamWebRtcPayload(data, HOST_MESSAGE_BYTES)) {
+      if (isString(frame)) target.send(frame);
+      else target.send(frame);
+    }
   }
 
   lost(): void {
@@ -454,6 +771,10 @@ const signal = Bun.serve<SocketData>({
     return new Response("upgrade required", { status: 426 });
   },
   websocket: {
+    close(socket) {
+      const link = socket.data.link;
+      if (link?.socket === socket && !link.receivedOffer) link.lost();
+    },
     message(socket, raw) {
       const message = signalMessage(raw);
       if (!message) return;
@@ -496,16 +817,26 @@ const signal = Bun.serve<SocketData>({
             connectionId: link.connectionId,
             resumeToken,
             iceServers: STUN_PLACEHOLDER,
+            ...(relayMode === "disabled" ? {} : { capabilities: [SIGNAL_TEAM_RELAY_CAPABILITY] }),
           }),
         );
         return;
       }
       const link = socket.data.link;
       if (!link || link.closed) return;
-      if (message.type === "offer" && message.sdp) void link.offer(message.sdp).catch(() => link.close());
-      else if (message.type === "ice-candidate" && message.candidate)
-        void link.candidate(message.candidate, message.sdpMid, message.sdpMLineIndex).catch(() => undefined);
-      else if (message.type === "disconnect") link.close();
+      if (message.type === "disconnect") link.close();
+      else if (message.type === "team-relay-request") {
+        counts.relayRequests++;
+        if (relayMode === "refused")
+          socket.send(
+            JSON.stringify({
+              type: "team-relay-unavailable",
+              version: SIGNAL_PROTOCOL_VERSION,
+              connectionId: link.connectionId,
+            }),
+          );
+        changed();
+      } else link.receiveSignal(message);
     },
   },
 });
@@ -520,7 +851,17 @@ interface ConnectionUpdate {
 interface PhoneClient {
   connect(hostId: string, hostPublicKey: string): Promise<{ kept: boolean }>;
   newPage(): void;
-  request<T>(method: string, path: string, decode: (value: unknown) => T): Promise<T>;
+  cancelDownload(file: string): void;
+  request<T>(
+    method: string,
+    path: string,
+    decode: (value: unknown) => T,
+    body?: Parameters<TeamApiRequest>[3],
+    upload?: Parameters<TeamApiRequest>[4],
+    onUploadProgress?: (fraction: number) => void,
+    largeDownload?: { maxBytes: number; mimeType: string; file: string },
+    download?: { size: number; onProgress: (received: number, total: number) => void },
+  ): Promise<T>;
 }
 
 interface PhoneTransport {
@@ -632,6 +973,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  clearSiteData: unused,
   answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
@@ -649,6 +991,7 @@ const teamBrowser: TeamApiBrowser = {
   dispatchViewInput: unused,
   copyViewSelection: unused,
   answerViewDialog: unused,
+  answerViewFileChooser: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
   changeElementNotes: unused,
@@ -691,8 +1034,8 @@ const handlers: PhoneHandlers = {
     phoneLog.updates.push({ hostId: update.hostId, state: update.state, message: update.message });
     changed();
   },
-  onDiagnostic: (diagnostic) => {
-    phoneLog.diagnostics.push(diagnostic);
+  onDiagnostic: (step, detail) => {
+    phoneLog.diagnostics.push(detail ? `${step}: ${detail}` : step);
   },
   onPhase: (phase) => {
     phoneLog.phases.push(phase);
@@ -751,6 +1094,7 @@ try {
       server = new TeamApiServer({
         store: team,
         agents: service,
+        agentTasks: service,
         mailbox,
         browser: teamBrowser,
         sidebarLayout: sidebar,
@@ -844,6 +1188,165 @@ try {
 
   await step("Load the agents of the host", loadAgents, (agentCount) => ({ agentCount }));
 
+  const uploadLargeFile = async (bytes = new Uint8Array(randomBytes(LARGE_FILE_BYTES))) => {
+    const ref = `file:///${randomUUID()}.bin`;
+    PhoneFile.contents.set(ref, bytes);
+    try {
+      return await Effect.runPromise(
+        uploadAttachmentDraft(transport.client.request, {
+          name: "large.bin",
+          mimeType: "application/octet-stream",
+          base64: "",
+          maxBytes: bytes.length,
+          file: { ref, size: bytes.length },
+        }).pipe(Effect.mapError(({ cause }) => cause)),
+      );
+    } finally {
+      PhoneFile.contents.delete(ref);
+    }
+  };
+
+  await step("Upload a file larger than the native send queue on one connection", async () => {
+    const updates = phoneLog.updates.length;
+    nativeQueue.peakFileBytes = 0;
+    const attachment = await uploadLargeFile();
+    assert.equal(attachment.size, LARGE_FILE_BYTES);
+    assert.ok(nativeQueue.peakFileBytes > FULL_QUEUE_BYTES, "The queue never filled, so the check proves nothing.");
+    assert.ok(nativeQueue.peakFileBytes < NATIVE_QUEUE_LIMIT_BYTES / 2);
+    assert.equal(phoneLog.updates.length, updates, "The connection changed during the upload.");
+    return { fileBytes: attachment.size, peakQueuedBytes: nativeQueue.peakFileBytes };
+  });
+
+  await step("Continue an upload that waited for the queue while the app was in the background", async () => {
+    const tickets = counts.tickets;
+    const { setTimeout: realSetTimeout, clearTimeout: realClearTimeout } = globalThis;
+    const limits = new Map<unknown, { check: () => void; stop: () => void }>();
+    const takeLimit = () => {
+      const [limit] = limits.values();
+      assert.ok(limit && limits.size === 1, "The upload does not wait for the queue.");
+      limits.clear();
+      limit.stop();
+      return limit.check;
+    };
+    Reflect.set(globalThis, "setTimeout", (handler: () => void, delay?: number, ...rest: unknown[]) => {
+      const timer = realSetTimeout(handler, delay, ...rest);
+      if (delay === DRAIN_LIMIT_MS) {
+        limits.set(timer, { check: handler, stop: () => realClearTimeout(timer) });
+        changed();
+      }
+      return timer;
+    });
+    Reflect.set(globalThis, "clearTimeout", (timer: Parameters<typeof realClearTimeout>[0]) => {
+      limits.delete(timer);
+      realClearTimeout(timer);
+    });
+    try {
+      nativeQueue.peakFileBytes = 0;
+      const upload = uploadLargeFile();
+      upload.catch(() => undefined);
+      await until(() => nativeQueue.peakFileBytes > FULL_QUEUE_BYTES);
+      nativeQueue.holdFiles = true;
+      await until(() => limits.size === 2);
+      transport.setActive(false);
+      takeLimit()();
+      const nextLimit = takeLimit();
+      transport.setActive(true);
+      nextLimit();
+      nativeQueue.holdFiles = false;
+      const attachment = await upload;
+      assert.equal(attachment.size, LARGE_FILE_BYTES);
+      assert.equal(counts.tickets, tickets);
+      return { fileBytes: attachment.size };
+    } finally {
+      nativeQueue.holdFiles = false;
+      Object.assign(globalThis, { setTimeout: realSetTimeout, clearTimeout: realClearTimeout });
+    }
+  });
+
+  const compatibility = () =>
+    readTeamHostCompatibility(
+      () => transport.client.request("GET", TEAM_API_ROUTES.compatibility, (value) => value),
+      TEAM_WEB_CLIENT_PROTOCOL,
+    );
+  const downloadFile = (id: string, size: number, file: string, onProgress: (received: number) => void) =>
+    transport.client.request(
+      "GET",
+      TEAM_API_ROUTES.attachment(id),
+      (value) => value,
+      undefined,
+      undefined,
+      undefined,
+      { maxBytes: size, mimeType: "application/octet-stream", file },
+      { size, onProgress },
+    );
+
+  await step("Download files of all shapes without a decode in JavaScript", async () => {
+    await compatibility();
+    const results = [];
+    for (const size of DOWNLOAD_BYTES) {
+      const bytes = new Uint8Array(randomBytes(size));
+      const { id } = await uploadLargeFile(bytes);
+      const file = `file:///${randomUUID()}.bin`;
+      const progress: number[] = [];
+      Object.assign(PhoneFile.writes, { base64: 0, bytes: 0 });
+      packetDecodes.files = 0;
+      const answer = await downloadFile(id, size, file, (received) => progress.push(received));
+      const saved = PhoneFile.contents.get(file);
+      const inline = isDynamicRecord(answer) && isString(answer.base64) && answer.base64 !== "" ? answer.base64 : null;
+      assert.ok(
+        Buffer.from(saved ?? Buffer.from(inline ?? "", "base64")).equals(bytes),
+        `The file of ${size} bytes is different.`,
+      );
+      assert.ok(!PhoneFile.contents.has(`${file}.part`), "A partial file is left.");
+      if (saved) assert.equal(progress.at(-1), size);
+      assert.equal(packetDecodes.files, 0, "The library decoded file packets in JavaScript.");
+      assert.equal(PhoneFile.writes.bytes, 0, "File bytes were decoded in JavaScript.");
+      assert.ok(saved || size < MULTI_PART_BYTES, "A large file did not go to the disk.");
+      results.push({
+        size,
+        route: saved ? "saved" : "inline",
+        writes: { ...PhoneFile.writes },
+        progressSteps: progress.length,
+      });
+    }
+    return results;
+  });
+
+  await step("Cancel a running download and download the file again", async () => {
+    const updates = phoneLog.updates.length;
+    const bytes = new Uint8Array(randomBytes(LARGE_FILE_BYTES));
+    const { id } = await uploadLargeFile(bytes);
+    const file = `file:///${randomUUID()}.bin`;
+    let receivedAtCancel = 0;
+    await assert.rejects(
+      downloadFile(id, bytes.length, file, (received) => {
+        if (received < bytes.length / 4 || receivedAtCancel > 0) return;
+        receivedAtCancel = received;
+        transport.client.cancelDownload(file);
+      }),
+      { message: sourceText("error.remote.downloadStopped") },
+    );
+    assert.ok(receivedAtCancel > 0 && receivedAtCancel < bytes.length);
+    assert.ok(!PhoneFile.contents.has(file) && !PhoneFile.contents.has(`${file}.part`));
+    await downloadFile(id, bytes.length, file, () => undefined);
+    const saved = PhoneFile.contents.get(file);
+    assert.ok(saved && Buffer.from(saved).equals(bytes), "The second download is different.");
+    assert.equal(phoneLog.updates.length, updates, "The connection changed.");
+    return { receivedAtCancel, fileBytes: bytes.length };
+  });
+  if (FILES_ONLY) throw FILES_DONE;
+
+  await step("Keep both ICE sockets on the test interface", async () => {
+    const host = [...links.values()].find((link) => link.open);
+    assert.ok(host && phoneConnection);
+    for (const connection of [phoneConnection, host.connection]) {
+      const pair = connection.selectedCandidatePair();
+      assert.ok(pair && pair.local.address === LOCAL_ICE.bindAddress && pair.remote.address === LOCAL_ICE.bindAddress);
+      assert.ok(connection.ext_localCandidates.every((candidate) => candidate.address === LOCAL_ICE.bindAddress));
+    }
+    return { connectedPeers: 2 };
+  });
+
   const streamReply = async (label: string, chunks: number) => {
     const messageId = `message-${label}`;
     const start = phoneLog.deltas.length;
@@ -909,6 +1412,97 @@ try {
     return { candidates: counts.candidates };
   });
 
+  for (const reject of [false, true]) {
+    const name = reject ? "Replace a rejected offer once" : "Finish the pending offer when Signal is ready first";
+    await step(name, async () => {
+      const previous = phoneConnection;
+      assert.ok(previous);
+      const session = [...tickets.values()].at(-1)?.sessionId;
+      assert.ok(session);
+      const before = { ...counts };
+      const held = { reject, inspected: false, released: false };
+      nextOffer = held;
+      transport.setActive(false);
+      previous.failed = true;
+      transport.setActive(true);
+      const connecting = transport.client.connect(serverId, hostPublicKey);
+      await until(() => held.inspected);
+      assert.equal(counts.offers, before.offers);
+      held.released = true;
+      changed();
+      assert.equal((await connecting).kept, false);
+      assert.ok(phoneConnection && phoneConnection !== previous);
+      const candidate = phoneConnection.ext_localCandidates[0];
+      assert.ok(candidate);
+      phoneConnection.dispatchEvent(new RTCPeerConnectionIceEvent(candidate));
+      const agentCount = await loadAgents();
+      const peers = counts.phonePeers - before.phonePeers;
+      assert.equal(peers, reject ? 2 : 1);
+      assert.equal(counts.phoneCloses - before.phoneCloses, peers);
+      assert.equal(counts.tickets, before.tickets + 1);
+      assert.equal([...tickets.values()].at(-1)?.sessionId, session);
+      assert.equal(counts.offers, before.offers + 1);
+      assert.equal(counts.duplicateCandidates, 0);
+      return { peers, agentCount, offers: counts.offers - before.offers, duplicates: counts.duplicateCandidates };
+    });
+  }
+
+  for (const relay of ["disabled", "refused", "silent"] as const) {
+    await step(`Replace a stalled offer once when the relay is ${relay}`, async () => {
+      const previous = phoneConnection;
+      assert.ok(previous);
+      const before = { ...counts };
+      const held = { reject: false, inspected: false, released: false };
+      nextOffer = held;
+      relayMode = relay;
+      try {
+        transport.setActive(false);
+        previous.failed = true;
+        transport.setActive(true);
+        assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, false);
+        assert.ok(held.inspected);
+      } finally {
+        held.released = true;
+        changed();
+        relayMode = "silent";
+      }
+      const agentCount = await loadAgents();
+      assert.equal(counts.offers, before.offers + 1);
+      assert.equal(counts.phonePeers, before.phonePeers + 2);
+      assert.equal(counts.phoneCloses, before.phoneCloses + 2);
+      assert.equal(counts.tickets, before.tickets + 1);
+      assert.equal(counts.relayRequests, before.relayRequests + Number(relay !== "disabled"));
+      return { agentCount, relayRequests: counts.relayRequests - before.relayRequests };
+    });
+  }
+
+  await step("Request the relay during a stalled offer and cancel the offer in the background", async () => {
+    const previous = phoneConnection;
+    assert.ok(previous);
+    const before = { ...counts };
+    const held = { reject: false, inspected: false, released: false };
+    nextOffer = held;
+    transport.setActive(false);
+    previous.failed = true;
+    transport.setActive(true);
+    const canceled = assert.rejects(transport.client.connect(serverId, hostPublicKey));
+    await until(() => counts.relayRequests > before.relayRequests);
+    assert.ok(held.inspected);
+    transport.setActive(false);
+    await canceled;
+    await until(() => links.size === 0);
+    held.released = true;
+    changed();
+    transport.setActive(true);
+    assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, false);
+    const agentCount = await loadAgents();
+    assert.equal(counts.offers, before.offers + 1);
+    assert.equal(counts.phonePeers, before.phonePeers + 2);
+    assert.equal(counts.phoneCloses, before.phoneCloses + 2);
+    assert.equal(counts.relayRequests, before.relayRequests + 1);
+    return { agentCount, relayRequests: counts.relayRequests - before.relayRequests };
+  });
+
   await step("Connect again after the connection drops", async () => {
     const offlineAt = phoneLog.updates.length;
     for (const link of [...links.values()]) link.close();
@@ -934,8 +1528,172 @@ try {
     return { newHostPeers: counts.hostPeers - peersBefore, agentCount, reply };
   });
 
+  const verified = await compatibility();
+  assert.equal(verified.support.appVersion, APP_VERSION);
+
+  await step("Connect directly when a host candidate arrives before the answer", async () => {
+    const before = counts.tickets;
+    const early = counts.earlyHostCandidates;
+    candidateBeforeAnswer = true;
+    try {
+      transport.client.newPage();
+      assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, false);
+      assert.ok(counts.earlyHostCandidates > early);
+      assert.equal(phoneConnection?.ext_remoteCandidates.length, counts.earlyHostCandidates - early);
+      assert.equal(counts.tickets, before + 1);
+      assert.deepEqual(await compatibility(), verified);
+      return { agentCount: await loadAgents(), earlyCandidates: counts.earlyHostCandidates - early };
+    } finally {
+      candidateBeforeAnswer = false;
+    }
+  });
+
+  const loadTasks = async () => {
+    const snapshot = await Effect.runPromise(listAgentTasks(transport.client.request, agentId));
+    assert.equal(snapshot.agentId, agentId);
+    const branches = await Effect.runPromise(listAgentThreadBranches(transport.client.request, agentId));
+    assert.deepEqual(branches, []);
+  };
+
+  await step("Check the connection while two task reads are in flight and one waits", async () => {
+    const link = [...links.values()].findLast((item) => item.open);
+    assert.ok(link);
+    link.holdPath = AGENT_TASKS_ROUTES.list;
+    const reads = Promise.allSettled([loadTasks(), loadTasks(), loadTasks()]);
+    try {
+      await until(() => link.held.length === 2);
+      assert.deepEqual(await compatibility(), verified);
+      assert.equal(link.held.length, 2);
+    } finally {
+      link.release();
+    }
+    const results = await reads;
+    for (const result of results) if (result.status === "rejected") throw result.reason;
+    return { taskLists: results.length, branchLists: results.length };
+  });
+
+  await step("Time ten new connections, returns and replacements through the first read", async () => {
+    const samples: { connectMs: number[]; resumeMs: number[]; reconnectMs: number[] } = {
+      connectMs: [],
+      resumeMs: [],
+      reconnectMs: [],
+    };
+    const measure = async (kept: boolean) => {
+      const started = performance.now();
+      const ticketsBefore = counts.tickets;
+      assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, kept);
+      assert.deepEqual(await compatibility(), verified);
+      await loadAgents();
+      assert.equal(counts.tickets - ticketsBefore, kept ? 0 : 1);
+      return Math.round((performance.now() - started) * 10) / 10;
+    };
+    for (let index = 0; index < 10; index++) {
+      transport.client.newPage();
+      samples.connectMs.push(await measure(false));
+      transport.setActive(false);
+      transport.setActive(true);
+      samples.resumeMs.push(await measure(true));
+      assert.ok(phoneConnection);
+      transport.setActive(false);
+      phoneConnection.failed = true;
+      transport.setActive(true);
+      samples.reconnectMs.push(await measure(false));
+    }
+    return samples;
+  });
+
+  const holdCheck = async (stats: PhoneConnection["stats"]) => {
+    const link = [...links.values()].findLast((item) => item.open);
+    assert.ok(link && phoneConnection);
+    phoneConnection.stats = stats;
+    link.holdPath = TEAM_API_ROUTES.compatibility;
+    const check = compatibility();
+    await until(() => link.held.length > 0);
+    return { link, check };
+  };
+
+  for (const stats of ["live", "missing"] as const) {
+    await step(
+      `Keep the same peer when other reads succeed during a delayed return check with ${stats} stats`,
+      async () => {
+        const before = counts.tickets;
+        const updates = phoneLog.updates.length;
+        transport.setActive(false);
+        transport.setActive(true);
+        assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, true);
+        const { link, check } = await holdCheck(stats);
+        const read = stats === "live" ? loadAgents : loadTasks;
+        const replies: Promise<boolean>[] = [];
+        const send = () =>
+          replies.push(
+            read().then(
+              () => true,
+              () => false,
+            ),
+          );
+        const traffic = setInterval(send, 750);
+        try {
+          send();
+          assert.deepEqual(await check, verified);
+        } finally {
+          clearInterval(traffic);
+          link.release();
+        }
+        const results = await Promise.all(replies);
+        assert.ok(results.length > 1 && results.every(Boolean));
+        assert.equal(counts.tickets, before);
+        assert.ok(!phoneLog.updates.slice(updates).some((update) => update.state === "offline"));
+        assert.deepEqual(await compatibility(), verified);
+        return {
+          reads: stats === "live" ? "agents" : "tasks and branches",
+          answered: results.length,
+          newTickets: counts.tickets - before,
+          agentCount: await loadAgents(),
+        };
+      },
+    );
+  }
+
+  await step("Cancel a return check when the app goes back to the background", async () => {
+    const { link, check } = await holdCheck("live");
+    const cancelled = assert.rejects(check);
+    transport.setActive(false);
+    await cancelled;
+    link.release();
+    transport.setActive(true);
+    await transport.client.connect(serverId, hostPublicKey);
+    assert.deepEqual(await compatibility(), verified);
+    return { agentCount: await loadAgents() };
+  });
+
+  for (const scenario of ["missing", "stalled", "live", "stale"] as const) {
+    const stats = scenario === "stale" ? "live" : scenario;
+    const name =
+      scenario === "stale"
+        ? "Detect a lost path after a single early reply and reconnect"
+        : `Detect a lost path with ${stats} stats and reconnect`;
+    await step(name, async () => {
+      const before = counts.tickets;
+      const updates = phoneLog.updates.length;
+      await loadAgents();
+      const started = performance.now();
+      const { check } = await holdCheck(stats);
+      const failed = assert.rejects(check);
+      if (stats === "stalled" || scenario === "stale") await loadAgents();
+      await failed;
+      await until(() => phoneLog.updates.slice(updates).some((update) => update.state === "offline"));
+      const detectionMs = Math.round(performance.now() - started);
+      assert.ok(detectionMs <= (stats === "stalled" ? 3_000 : stats === "missing" ? 5_000 : 16_000));
+      const reconnectAt = performance.now();
+      assert.equal((await transport.client.connect(serverId, hostPublicKey)).kept, false);
+      assert.deepEqual(await compatibility(), verified);
+      const agentCount = await loadAgents();
+      assert.equal(counts.tickets, before + 1);
+      return { detectionMs, reconnectMs: Math.round(performance.now() - reconnectAt), agentCount };
+    });
+  }
+
   await step("A closed transport refuses requests and the host sees the phone leave", async () => {
-    const disconnectsBefore = counts.hostDisconnects;
     const sessionEndsBefore = counts.sessionEnds;
     transport.close();
     opened.phone = null;
@@ -945,16 +1703,33 @@ try {
     );
     assert.ok(refused, "The closed transport still sent a request.");
     await until(() => counts.sessionEnds > sessionEndsBefore);
-    await until(() => counts.hostDisconnects > disconnectsBefore || links.size === 0);
+    await until(() => links.size === 0);
+    assert.equal(counts.hostDisconnects, counts.hostPeers);
+    assert.equal(counts.phoneCloses, counts.phonePeers);
+    assert.equal(counts.duplicateCandidates, 0);
     return { openHostLinks: links.size, sessionEndsOnClose: counts.sessionEnds - sessionEndsBefore };
   });
 
   report.passed = report.steps.every((entry) => entry.passed);
 } catch (error) {
-  if (!report.steps.some((entry) => !entry.passed))
+  if (error === FILES_DONE) report.passed = report.steps.every((entry) => entry.passed);
+  else if (!report.steps.some((entry) => !entry.passed))
     report.steps.push({ name: "setup", passed: false, error: error instanceof Error ? error.message : String(error) });
 } finally {
-  report.counts = { ...counts, connectionUpdates: phoneLog.updates.map((update) => update.state) };
+  report.counts = {
+    ...counts,
+    connectionUpdates: phoneLog.updates.map((update) => update.state),
+    diagnostics: phoneLog.diagnostics.slice(-24),
+    phone: phoneConnection?.connectionState,
+    phoneIce: phoneConnection?.iceConnectionState,
+    hosts: [...links.values()].map((link) => ({
+      state: link.connection.connectionState,
+      ice: link.connection.iceConnectionState,
+      sentCandidates: link.sentCandidates,
+      acceptedCandidates: link.acceptedCandidates,
+      ready: link.ready,
+    })),
+  };
   opened.phone?.close();
   for (const link of [...links.values()]) link.close();
   if (server) await Effect.runPromise(server.stop()).catch(() => undefined);

@@ -263,6 +263,17 @@
   color: var(--openbot-text-muted);
 }
 
+.wfn-thread-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--openbot-text-muted);
+}
+
+.wfn-thread-mark > svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
 .wfn-media-pill > svg.wfn-model-logo {
   translate: 0 -1px;
 }
@@ -3833,6 +3844,18 @@ fieldset.wfn-picker-group {
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
+  overflow-wrap: anywhere;
+}
+
+.wfn-start-wait {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--openbot-text-primary) 6%, transparent);
+  color: var(--openbot-text-secondary);
+}
+
+.wfn-start-wait > span {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 

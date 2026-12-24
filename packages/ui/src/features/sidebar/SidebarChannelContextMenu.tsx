@@ -1,5 +1,5 @@
 import type { ChannelSummary } from "@openbot/contracts/ipc";
-import { ContextMenu, Hash, Pin, PinOff, RotateCcw } from "@openbot/ui";
+import { ContextMenu, Hash, MessageCirclePlus, Pin, PinOff, RotateCcw } from "@openbot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
 import { SidebarFolderPinItem } from "./SidebarFolderPinItem";
@@ -20,6 +20,14 @@ export function SidebarChannelContextMenu(menuProps: { channel: ChannelSummary; 
             <Hash class="agent-context-icon size-4" aria-hidden="true" />
             <span>{t("sidebar.new.channel")}</span>
           </ContextMenu.Item>
+        </Show>
+        <Show when={props.channelThreads?.onNew}>
+          {(onNew) => (
+            <ContextMenu.Item onSelect={() => onNew()(menuProps.channel.id)}>
+              <MessageCirclePlus class="agent-context-icon size-4" aria-hidden="true" />
+              <span>{t("sidebar.agentMenu.newThread")}</span>
+            </ContextMenu.Item>
+          )}
         </Show>
         <ContextMenu.Item data-cuelume-tap="toggle" onSelect={() => setMenuPin(ref(), !menuProps.pinned)}>
           <Show when={menuProps.pinned} fallback={<Pin class="agent-context-icon size-4" aria-hidden="true" />}>

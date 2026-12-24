@@ -138,6 +138,12 @@
   padding-block: 10px;
 }
 
+@container order-form (width > 760px) {
+  .hosted-pricing-hero .order-form-total:has(.hosted-pricing-consent-action) {
+    align-items: flex-start;
+  }
+}
+
 .hosted-pricing-hero::before {
   position: absolute;
   z-index: -1;

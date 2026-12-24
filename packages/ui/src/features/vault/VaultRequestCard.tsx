@@ -6,20 +6,13 @@ import {
   type UiVaultSavedItem,
 } from "@openbot/contracts/ui-blocks";
 import type { AppTextKey } from "@openbot/i18n";
-import { Button, CreditCard, Field, KeyRound, NativeSelect, UserRound } from "@openbot/ui";
-import { createEffect, createSignal, createUniqueId, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
+import { Button, CreditCard, Field, KeyRound, UserRound } from "@openbot/ui";
+import { createEffect, createSignal, createUniqueId, Match, onCleanup, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
 import { bindSecretFieldFocus } from "../conversation/ui-blocks/secret-field-focus";
 import { UiBlockCard } from "../conversation/ui-blocks/UiBlockCard";
-import {
-  VAULT_BRAND_NAME,
-  VaultCardLogo,
-  VaultContactLogo,
-  VaultRequestDialog,
-  type VaultRequestScope,
-  VaultSecretInput,
-  VaultSiteLogo,
-} from "./VaultPanel";
+import { UiBlockSelect } from "../conversation/ui-blocks/UiBlockSelect";
+import { VAULT_BRAND_NAME, VaultRequestDialog, type VaultRequestScope, VaultSecretInput } from "./VaultPanel";
 
 export interface VaultRequestCardProps {
   kind: VaultItemKind;
@@ -52,38 +45,17 @@ const text = (values: Readonly<Record<string, UiBlockValue>> | undefined, key: s
   return typeof value === "string" ? value.trim() : "";
 };
 
-function KindTile(props: { kind: VaultItemKind }) {
-  return (
-    <span class="vault-logo integration-logo-tile" aria-hidden="true">
-      <Switch>
-        <Match when={props.kind === "card"}>
-          <CreditCard />
-        </Match>
-        <Match when={props.kind === "contact"}>
-          <UserRound />
-        </Match>
-        <Match when={props.kind === "login" || props.kind === "apiKey"}>
-          <KeyRound />
-        </Match>
-      </Switch>
-    </span>
-  );
-}
-
-function SavedLogo(props: { kind: VaultItemKind; saved: UiVaultSavedItem; values: VaultRequestCardProps["values"] }) {
+function KindIcon(props: { kind: VaultItemKind }) {
   return (
     <Switch>
       <Match when={props.kind === "card"}>
-        <VaultCardLogo brand={props.saved.brand ?? null} />
+        <CreditCard aria-hidden="true" />
       </Match>
       <Match when={props.kind === "contact"}>
-        <VaultContactLogo name={text(props.values, "fullName") || props.saved.name} />
+        <UserRound aria-hidden="true" />
       </Match>
-      <Match when={props.kind === "login"}>
-        <VaultSiteLogo website={text(props.values, "website") || props.saved.name} />
-      </Match>
-      <Match when={props.kind === "apiKey"}>
-        <KindTile kind="apiKey" />
+      <Match when={props.kind === "login" || props.kind === "apiKey"}>
+        <KeyRound aria-hidden="true" />
       </Match>
     </Switch>
   );
@@ -126,12 +98,13 @@ function ApiKeyRequestForm(props: {
       <Show when={props.scope}>
         {(choice) => (
           <Field label={sourceText(choice().label)}>
-            <NativeSelect
+            <UiBlockSelect
+              label={sourceText(choice().label)}
+              options={choice().options}
               value={props.scopeChoice}
-              onChange={(event) => props.onScopeChange(event.currentTarget.value)}
-            >
-              <For each={choice().options}>{(option) => <option value={option}>{sourceText(option)}</option>}</For>
-            </NativeSelect>
+              format={sourceText}
+              onChange={props.onScopeChange}
+            />
           </Field>
         )}
       </Show>
@@ -231,20 +204,11 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
         setCardElement(element);
         props.elementRef?.(element);
       }}
-      class="vault-request"
       status={props.status}
       title={props.saved?.name || props.title}
       subtitle={subtitle()}
-      icon={
-        <span class="ui-block-icon vault-request-logo" aria-hidden="true">
-          <Show when={props.saved} fallback={<KindTile kind={props.kind} />}>
-            {(saved) => <SavedLogo kind={props.kind} saved={saved()} values={props.values} />}
-          </Show>
-        </span>
-      }
+      icon={<KindIcon kind={props.kind} />}
       outcome={saved() ? t("vault.request.saved") : props.status === "closed" ? props.closedOutcome : undefined}
-      outcomeBadge
-      inlineActions={!keyForm()}
       busy={props.busy}
       error={props.error ?? saveFailure()}
       onSkip={props.onSkip}

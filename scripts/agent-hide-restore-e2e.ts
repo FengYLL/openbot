@@ -75,7 +75,7 @@ const answer = (message) => {
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
+    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
@@ -243,6 +243,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  clearSiteData: unused,
   answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
@@ -260,6 +261,7 @@ const teamBrowser: TeamApiBrowser = {
   dispatchViewInput: unused,
   copyViewSelection: unused,
   answerViewDialog: unused,
+  answerViewFileChooser: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
   changeElementNotes: unused,
@@ -451,9 +453,10 @@ try {
       const { agents } = current();
       const agent = await runCauseEffect(
         agents.createAgentProfile({
-          name: "Night watch",
+          name: "OpenBot",
+          setupGuide: true,
           description: "Checks the logs.",
-          avatarSeed: "hide",
+          avatarSeed: "openbot:face:243",
           avatarHue: null,
         }),
       );
@@ -553,6 +556,19 @@ try {
     return { hidden: hiddenIds(read.body), routineActive: routineOf()?.active };
   });
 
+  await step("The owner cannot delete the hidden setup agent from a protocol 7 client", async () => {
+    const response = await call("DELETE", TEAM_API_ROUTES.agent.one(setup.agentId), { token: ownerToken });
+    assert.equal(response.status, 409);
+    assert.deepEqual(snapshotIds(current().agents.listHiddenAgents()), [setup.agentId]);
+    assert.equal(
+      current()
+        .agents.listAgents()
+        .find((agent) => agent.id === setup.agentId)?.setupGuide,
+      true,
+    );
+    return { status: response.status };
+  });
+
   await step("hidden: the agent answers a message", async () => {
     const { agents, mailbox } = current();
     const sent = await call("POST", TEAM_API_ROUTES.agent.messages(setup.agentId), {
@@ -619,6 +635,12 @@ try {
     await stopHost();
     host = await startHost();
     assert.deepEqual(snapshotIds(current().agents.listHiddenAgents()), []);
+    assert.equal(
+      current()
+        .agents.listAgents()
+        .find((agent) => agent.id === setup.agentId)?.setupGuide,
+      true,
+    );
     const read = await hidden(AGENT_HIDDEN_ROUTES.read, setup.memberToken, {});
     assert.deepEqual(hiddenIds(read.body), []);
     return { hidden: [] };

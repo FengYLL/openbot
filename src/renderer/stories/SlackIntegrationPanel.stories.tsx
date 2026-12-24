@@ -71,7 +71,7 @@ const args = (connections: MessagingConnection[], busy = false) => ({
   connections,
   busy,
   statusMessages: createMockMessaging(() => ORCHESTRATOR.id).statusMessages,
-  onConnectWorkspace: fn(),
+  onConnectWorkspace: fn(async () => "connected" as const),
   onDisconnectWorkspace: fn(),
   onDisconnectAll: fn(),
   onReconnect: fn(),
@@ -120,7 +120,7 @@ const dialogArgs = (connection: MessagingConnection | null) => ({
   connection,
   agents: [ORCHESTRATOR, ...AGENTS],
   busy: false,
-  onConnectWorkspace: fn(),
+  onConnectWorkspace: fn(async () => "connected" as const),
   onAddOrchestrator: fn(),
   onClose: fn(),
 });

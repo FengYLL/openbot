@@ -22,6 +22,7 @@ export interface AppPort {
   getChatWindows: OpenBotDesktopApi["getChatWindows"];
   onChatWindows: OpenBotDesktopApi["onChatWindows"];
   onQuitShortcutHint: OpenBotDesktopApi["onQuitShortcutHint"];
+  onNavigationSwipe: OpenBotDesktopApi["onNavigationSwipe"];
   setAppAppearancePreference: OpenBotDesktopApi["setAppAppearancePreference"];
   setAppInterfaceSizePreference: OpenBotDesktopApi["setAppInterfaceSizePreference"];
   setAppLanguagePreference: OpenBotDesktopApi["setAppLanguagePreference"];
@@ -35,8 +36,12 @@ export interface AppPort {
     | "searchConversationFiles"
     | "listRoutines"
     | "listAgents"
+    | "getStatus"
+    | "listModels"
+    | "updateAgent"
     | "onScopedEvent"
   >;
+  providerAdmin: Pick<OpenBotDesktopApi["providerAdmin"], "accounts">;
   agentTemplates: Pick<OpenBotDesktopApi["agentTemplates"], "onOpenLink" | "takePendingLink">;
   acpRegistry: OpenBotDesktopApi["acpRegistry"];
   hostedSites: OpenBotDesktopApi["hostedSites"];
@@ -61,8 +66,12 @@ export interface AppPort {
   routineFeed: OpenBotDesktopApi["routineFeed"];
   events: OpenBotDesktopApi["events"];
   plugins: Pick<OpenBotDesktopApi["plugins"], "onOpenListing" | "takePendingListing">;
-  marketplace: Pick<OpenBotDesktopApi["marketplace"], "onOpenListing" | "takePendingListing">;
+  marketplace: Pick<
+    OpenBotDesktopApi["marketplace"],
+    "onOpenListing" | "takePendingListing" | "onOpenMcpInstall" | "takePendingMcpInstall"
+  >;
   emailLinks: Pick<OpenBotDesktopApi["emailLinks"], "onOpen" | "takePending" | "openInMainWindow">;
+  chatLinks: Pick<OpenBotDesktopApi["chatLinks"], "onOpen" | "takePending" | "openInMainWindow">;
   servers: Pick<
     OpenBotDesktopApi["servers"],
     "onInvite" | "takePendingInvite" | "getOwnerTransfer" | "startOwnerTransfer" | "cancelOwnerTransfer"

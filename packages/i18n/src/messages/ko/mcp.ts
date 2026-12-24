@@ -9,8 +9,7 @@ export const messages = {
   "mcp.connect.getKey": "키 발급받기",
   "mcp.connect.useKey": "대신 API 키 사용",
   "mcp.connect.useSignIn": "대신 로그인",
-  "mcp.connect.keyDescription":
-    "{name} 계정의 인증 정보를 붙여넣으세요. OpenBot이 이 정보로 연결하고 {host}에 보관해요.",
+  "mcp.connect.keyDescription": "{name}용 인증 정보를 붙여넣으세요. OpenBot이 이 정보로 연결하고 {host}에 보관해요.",
   "mcp.connect.thisComputer": "이 컴퓨터",
   "mcp.connect.noCredentialDescription":
     "{name}은(는) 인증 정보가 필요 없어요. OpenBot이 한 번 연결해 제공하는 도구를 확인해요.",
@@ -48,7 +47,7 @@ export const messages = {
   "mcp.status.noAnswer": "응답 없음",
   "mcp.status.didNotStart": "시작 안 됨",
   "mcp.status.unreachable": "연결할 수 없음",
-  "mcp.server.providerLimitNote": "Claude 및 Codex 전용: 작업 디렉터리가 있는 서버는 다른 제공자에게 제공되지 않아요.",
+  "mcp.server.providerLimitNote": "일부 제공자는 작업 디렉터리에서 서버를 시작할 수 없어서 이 서버를 받지 못해요.",
   "mcp.server.runtimeDownloading":
     "STDIO 서버를 시작하는 데 쓰는 런타임을 다운로드하는 중이에요. 완료될 때까지 일부 서버는 시작되지 않을 수 있어요.",
   "mcp.server.runtimeDownloadingProgress":
@@ -86,7 +85,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "전달 변수 {position} 삭제",
   "mcp.panel.workingDirectory": "작업 디렉터리",
   "mcp.panel.workingDirectoryDescription":
-    "Claude 및 Codex 에이전트와 연결 테스트는 이 위치에서 서버를 시작해요. 비워 두면 모든 제공자에게 이 서버를 제공해요. 다른 제공자는 디렉터리를 지정할 수 없어서 디렉터리가 있는 서버는 건너뛰어요.",
+    "에이전트와 연결 테스트는 이 위치에서 서버를 시작해요. 비워 두면 모든 제공자에게 이 서버를 제공해요. 일부 제공자는 디렉터리를 지정할 수 없어서 디렉터리가 있는 서버는 건너뛰어요.",
   "mcp.panel.endpointTitle": "엔드포인트",
   "mcp.panel.endpointDescription": "모든 제공자가 HTTP MCP 서버를 사용할 수 있어요.",
   "mcp.panel.serverUrl": "서버 URL",
@@ -103,16 +102,25 @@ export const messages = {
   "mcp.panel.notTested": "아직 테스트하지 않았어요.",
   "mcp.panel.signIn": "로그인",
   "mcp.panel.signOut": "로그아웃",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot이 이미 {name}에 로그인되어 있어요. 다시 로그인하려면 “로그아웃”을 선택한 다음 “로그인”을 선택하세요.",
   "mcp.panel.cancelSignIn": "로그인 취소",
   "mcp.panel.useAddress": "이 주소 사용",
   "mcp.panel.signInTo": "{name}에 로그인",
   "mcp.panel.noSignInNeeded": "{name}은(는) 로그인이 필요 없어요. 지금 그대로 작동해요.",
+  "mcp.panel.signInAppNeeded":
+    "로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 로그인하려면 로그인 앱 섹션에서 로그인 앱을 추가하세요.",
+  "mcp.panel.signInAppNeededTools": {
+    other:
+      "서버가 응답하고 도구가 {count}개 있어요. 로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 로그인하려면 로그인 앱 섹션에서 로그인 앱을 추가하세요.",
+  },
   "mcp.panel.signInWaiting": {
     other: "브라우저에서 로그인을 완료하세요. OpenBot은 {count}분 후 대기를 중지해요.",
   },
   "mcp.panel.signInWaitingOn": {
     other: "{host}에서 로그인 페이지를 여는 중이에요. OpenBot은 {count}분 후 대기를 중지해요.",
   },
+  "mcp.panel.addSignInApp": "로그인 앱 추가",
   "mcp.panel.appTitle": "로그인 앱",
   "mcp.panel.appDescription":
     "서버 제공자에 직접 등록한 OAuth 앱을 사용하세요. 서버가 OpenBot을 직접 등록할 수 없을 때 OpenBot이 이 앱을 사용해요. 비워 두면 OpenBot이 등록해요.",
@@ -153,4 +161,22 @@ export const messages = {
   "mcp.signIn.relaySend": "보내기",
   "mcp.panel.callbackUrlRelayed":
     "로그인 페이지는 브라우저에서 열리고, 컴퓨터의 OpenBot이 로그인 정보를 {host}로 보내요. 이 URL을 그대로 앱의 허용된 리디렉션 URL에 추가하세요.",
+  "mcp.installLink.title": "링크로 MCP 서버 추가",
+  "mcp.installLink.refusedTitle": "OpenBot이 이 MCP 링크를 사용할 수 없습니다",
+  "mcp.installLink.description":
+    "OpenBot 외부의 앱이 이 링크를 보냈습니다. OpenBot이 양식을 채웁니다. 값을 확인하고 저장을 선택하기 전까지는 아무것도 저장하지 않습니다.",
+  "mcp.installLink.noServer":
+    "내 OpenBot 서버에서 MCP 서버를 추가할 수 없습니다. 서버 관리자에게 접근 권한을 요청하세요.",
+  "mcp.installLink.server": "추가할 서버",
+  "mcp.installLink.noticeTitle": "이 값은 링크에서 왔습니다",
+  "mcp.installLink.notice":
+    "OpenBot 외부의 앱이 이 이름과 주소를 보냈습니다. 저장하기 전에 확인하세요. 신뢰하는 서버만 추가하세요.",
+  "mcp.installLink.refused.config": "링크가 손상되었거나 불완전합니다.",
+  "mcp.installLink.refused.name": "링크의 이름이 없거나 너무 길거나 OpenBot이 이미 사용 중입니다.",
+  "mcp.installLink.refused.stdio":
+    "이 링크는 OpenBot에 명령 실행을 요청합니다. OpenBot은 링크로 HTTP MCP 서버만 추가합니다.",
+  "mcp.installLink.refused.transport": "이 서버는 SSE를 사용합니다. OpenBot은 Streamable HTTP MCP 서버에만 연결합니다.",
+  "mcp.installLink.refused.credentials":
+    "링크에 헤더나 환경 변수가 있습니다. OpenBot은 링크에서 키를 받지 않습니다. 서버는 로그인을 사용해야 합니다.",
+  "mcp.installLink.refused.url": "링크의 서버 주소가 올바른 http 또는 https 주소가 아닙니다.",
 } as const satisfies PartialTranslation<typeof source>;

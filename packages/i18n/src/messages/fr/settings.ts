@@ -55,7 +55,7 @@ export const messages = {
   "settings.iconAnimations.title": "Animation des icônes",
   "settings.iconAnimations.description": "Les icônes rebondissent au survol des commandes.",
   "settings.startupAnimation.title": "Animation de démarrage",
-  "settings.startupAnimation.description": "Affiche l’animation des agents pendant l’ouverture d’OpenBot.",
+  "settings.startupAnimation.description": "Affiche une animation pendant l’ouverture d’OpenBot.",
   "settings.logoColor.title": "Couleur du logo",
   "settings.logoColor.description": "Affichée dans le Dock, la barre des tâches et l’îlot dynamique.",
   "settings.logoColor.buildNote":
@@ -161,6 +161,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Utiliser",
   "settings.externalLinks.fallback.title": "Impossible d’ouvrir {name}",
   "settings.externalLinks.fallback.description": "Le lien s’est ouvert dans le navigateur par défaut.",
+  "settings.linkSource.title": "Indiquer aux sites que vous venez d’OpenBot",
+  "settings.linkSource.description": "Ajoute utm_source=openbot aux liens web que vous ouvrez depuis une discussion.",
   "settings.sendShortcut.title": "Raccourci d’envoi",
   "settings.sendShortcut.description":
     "Choisissez les touches qui envoient un message sur cet appareil et dans ce navigateur.",
@@ -198,6 +200,56 @@ export const messages = {
   "settings.agentDefaults.setAllLabel": "Régler {setting} pour tous les agents",
   "settings.agentDefaults.agentLabel": "{setting} pour {agent}",
   "settings.agentDefaults.loadFailed": "Impossible de lire les agents.",
+  "settings.agentModels.section": "Modèles",
+  "settings.agentModels.title": "Modèle et effort",
+  "settings.agentModels.inUse": {
+    one: "{count} modèle utilisé",
+    many: "{count} modèles utilisés",
+    other: "{count} modèles utilisés",
+  },
+  "settings.agentModels.agentLabel": "Modèle de {name}",
+  "settings.agentModels.changeAll": "Tout changer",
+  "settings.agentModels.changeAllLabel": "Changer le modèle de plusieurs agents",
+  "settings.agentModels.shown": {
+    one: "{count} agent affiché",
+    many: "{count} agents affichés",
+    other: "{count} agents affichés",
+  },
+  "settings.agentModels.onModel": "Agents sur {model}",
+  "settings.agentModels.changeOnModel": "Changer les agents sur {model}",
+  "settings.agentModels.change": {
+    one: "Changer {count} agent",
+    many: "Changer {count} agents",
+    other: "Changer {count} agents",
+  },
+  "settings.agentModels.newModel": "Nouveau modèle",
+  "settings.agentModels.keepEffort": "Conserver l’actuel",
+  "settings.agentModels.effortReplaced": {
+    one: "{count} agent passe à {effort}, car {model} ne propose pas son effort actuel.",
+    many: "{count} agents passent à {effort}, car {model} ne propose pas leur effort actuel.",
+    other: "{count} agents passent à {effort}, car {model} ne propose pas leur effort actuel.",
+  },
+  "settings.agentModels.alreadyUse": {
+    one: "{count} agent l’utilise déjà.",
+    many: "{count} agents l’utilisent déjà.",
+    other: "{count} agents l’utilisent déjà.",
+  },
+  "settings.agentModels.cannotUse": {
+    one: "{count} agent travaille uniquement dans son dossier et ne peut pas l’utiliser.",
+    many: "{count} agents travaillent uniquement dans leurs dossiers et ne peuvent pas l’utiliser.",
+    other: "{count} agents travaillent uniquement dans leurs dossiers et ne peuvent pas l’utiliser.",
+  },
+  "settings.agentModels.changed": {
+    one: "{count} agent passé à {model}",
+    many: "{count} agents passés à {model}",
+    other: "{count} agents passés à {model}",
+  },
+  "settings.agentModels.changeFailed": {
+    one: "{count} agent n’a pas pu être changé.",
+    many: "{count} agents n’ont pas pu être changés.",
+    other: "{count} agents n’ont pas pu être changés.",
+  },
+  "settings.agentModels.loadFailed": "Impossible de lire les modèles.",
   "settings.commitCoAuthor.sectionTitle": "Commits Git",
   "settings.commitCoAuthor.title": "Créditer OpenBot dans les commits",
   "settings.commitCoAuthor.description":
@@ -374,11 +426,14 @@ export const messages = {
   "settings.notch.xwayland.title": "Redémarrage requis",
   "settings.notch.xwayland.description":
     "Sous Wayland, OpenBot doit utiliser XWayland pour afficher l’îlot dynamique au-dessus des autres apps. D’ici là, l’îlot ne s’affiche pas.",
+  "settings.notch.xwayland.unsupportedTitle": "Non affiché sur ce bureau",
   "settings.notch.xwayland.unsupported":
     "Sur ce bureau Wayland, l’îlot dynamique ne peut pas s’afficher au-dessus des autres apps.",
   "settings.notch.xwayland.restart": "Redémarrer",
   "settings.notch.idle.title": "Afficher l’îlot au repos",
   "settings.notch.idle.description": "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif.",
+  "settings.notch.idle.descriptionNotch":
+    "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif. Sur un écran avec encoche, amenez le pointeur sur l’encoche pour les voir.",
   "settings.notch.displays.title": "Afficher sur les écrans supplémentaires",
   "settings.notch.displays.description": "Afficher l’îlot dynamique sur les écrans externes connectés.",
   "settings.notch.haptics.title": "Retour haptique",
@@ -892,7 +947,7 @@ export const messages = {
   "settings.voice.language.automatic": "Automatique",
   "settings.voice.pause.title": "Pause avant l’envoi",
   "settings.voice.pause.description":
-    "Dans une conversation vocale, OpenBot envoie vos mots quand vous arrêtez de parler pendant cette durée. Choisissez une pause plus longue si vous parlez lentement ou vous arrêtez pour réfléchir. La voix en direct Codex détecte la fin elle-même.",
+    "Dans une conversation vocale, OpenBot envoie vos mots quand vous arrêtez de parler pendant cette durée. Choisissez une pause plus longue si vous parlez lentement ou vous arrêtez pour réfléchir. La voix en direct Codex et Gemini détecte la fin elle-même.",
   "settings.voice.pause.seconds": "{seconds} s",
   "settings.voice.pause.custom": "Personnalisée",
   "settings.voice.pause.range": "Saisissez une durée de {min} à {max} secondes.",
@@ -945,8 +1000,21 @@ export const messages = {
   "settings.voice.talkKey.recording": "Pressez les touches",
   "settings.voice.talkKey.refused": "Ajoutez une touche de plus",
   "settings.voice.talkKey.reset": "Réinitialiser",
+  "settings.voice.talkKey.typesNote":
+    "Cette touche saisit du texte. Elle ne démarre pas la prise de parole quand le curseur est dans une zone de texte. Ajoutez une touche de plus, comme Ctrl, ou réinitialisez-la.",
+  "settings.voice.talkKey.pressesNote":
+    "Cette touche saisit du texte et active les boutons. Elle ne démarre pas la prise de parole quand le curseur est dans une zone de texte ou sur un bouton. Ajoutez une touche de plus, comme Ctrl, ou réinitialisez-la.",
   "settings.tab.keyboard.title": "Clavier",
   "settings.tab.keyboard.description": "Modifiez les raccourcis clavier sur cet appareil.",
+  "settings.tab.readAloud.title": "Lecture à voix haute",
+  "settings.tab.readAloud.description":
+    "Écoutez le texte que vous sélectionnez dans n’importe quelle application de cet ordinateur.",
+  "settings.readAloud.voice.title": "Voix de lecture",
+  "settings.readAloud.cloudNotice":
+    "OpenBot envoie à {provider} le texte que vous écoutez. Il supprime d’abord les mots de passe et les clés API qu’il reconnaît.",
+  "settings.readAloud.checkKey": "Vérifiez la clé API {provider} dans Réglages > Lecture à voix haute.",
+  "settings.readAloud.keepLoaded.title": "Garder le modèle chargé",
+  "settings.readAloud.keepLoaded.description": "La lecture démarre plus vite, mais OpenBot utilise plus de mémoire.",
   "settings.shortcuts.section": "Raccourcis",
   "settings.shortcuts.fixed.section": "Raccourcis fixes",
   "settings.shortcuts.command.readSelection": "Lire la sélection à voix haute",
@@ -990,6 +1058,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automatique",
   "settings.voice.live.accountDescription":
     "Le compte ChatGPT qu'utilise la voix en direct. Choisissez un compte dont l'abonnement inclut la voix.",
+  "settings.voice.live.model": "Modèle",
+  "settings.voice.live.modelAutomatic": "Automatique",
+  "settings.voice.live.modelDescription":
+    "S'applique à votre prochaine conversation vocale. Automatique conserve le modèle standard. Un serveur doté d'une ancienne version d'OpenBot utilise aussi le modèle standard.",
   "settings.voice.recognition.title": "Reconnaissance vocale",
   "settings.voice.recognition.changeLabel": "Modifier le modèle de reconnaissance vocale",
   "settings.voice.replyVoice.title": "Voix des réponses",
@@ -1038,7 +1110,7 @@ export const messages = {
     "Lomasub-open reconnaît uniquement le thaï. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.languages.title": "Langues préférées",
   "settings.voice.languages.description":
-    "Les modèles qui connaissent bien ces langues s’affichent en premier, comme suggestions.",
+    "Les modèles qui connaissent bien ces langues s’affichent en premier, comme suggestions. La voix en direct Codex s’attend aussi à entendre ces langues.",
   "settings.voice.languages.edit": "Modifier les langues préférées",
   "settings.voice.languages.dialogDescription":
     "OpenBot suggère les modèles vocaux qui connaissent le mieux ces langues.",
@@ -1082,6 +1154,7 @@ export const messages = {
     "Les messages des canaux auxquels participent les agents exportés, avec leurs fichiers et l’historique des exécutions des routines des canaux.",
   "settings.transfer.part.files": "Fichiers des espaces de travail",
   "settings.transfer.part.filesDescription": "Les fichiers créés par vos agents et le dossier partagé.",
+  "settings.transfer.part.filesSize": "{size} de fichiers créés par vos agents, plus le dossier partagé.",
   "settings.transfer.part.preferences": "Préférences du serveur",
   "settings.transfer.part.preferencesDescription":
     "Nom, logo, fuseau horaire, personnalité, valeurs par défaut des agents, choix de modèles, réglages des souvenirs et des compétences, et les niveaux de notifications et éléments épinglés de chaque personne.",
@@ -1092,6 +1165,7 @@ export const messages = {
   "settings.transfer.export.agentsLabel": "Agents à exporter",
   "settings.transfer.export.save": "Enregistrer l’exportation…",
   "settings.transfer.export.saving": "Exportation…",
+  "settings.transfer.export.preparing": "Le serveur prépare le fichier…",
   "settings.transfer.export.failed": "L’exportation n’a pas abouti",
   "settings.transfer.export.saved": "Exportation enregistrée",
   "settings.transfer.export.step1": "Copiez le fichier sur l’ordinateur du nouveau serveur",
@@ -1112,6 +1186,9 @@ export const messages = {
   "settings.transfer.upload.etaSoon": "Moins d’une minute restante",
   "settings.transfer.upload.etaMinutes": "Environ {minutes} min restantes",
   "settings.transfer.upload.etaHours": "Environ {hours} h {minutes} min restantes",
+  "settings.transfer.download.label": "Téléchargement depuis le serveur",
+  "settings.transfer.download.receiving": "Téléchargement du fichier…",
+  "settings.transfer.download.received": "{sent} sur {total} téléchargés",
   "settings.transfer.import.openFailed": "Impossible d’ouvrir le fichier",
   "settings.transfer.import.contains": "Ce fichier contient",
   "settings.transfer.import.source": "OpenBot {version} · exporté le {date}",
@@ -1158,6 +1235,12 @@ export const messages = {
     "{server} a déjà des agents avec ces noms : {names}. La copie ajoute un deuxième agent pour chacun. Chaque copie est un agent distinct, avec ses propres discussions, fichiers et souvenirs.",
   "settings.transfer.copy.duplicatesConfirm": "Copier les doublons",
   "settings.transfer.copy.copying": "Copie…",
+  "settings.transfer.copy.preparing": "Préparation des agents sur {server}…",
+  "settings.transfer.copy.downloading": "Réception des agents depuis {server}…",
+  "settings.transfer.copy.uploading": "Envoi des agents vers {server}…",
+  "settings.transfer.copy.installing": "Ajout des agents à {server}…",
+  "settings.transfer.copy.stalled":
+    "Aucune donnée depuis 30 secondes. OpenBot réessaie. Si le serveur ne répond pas, la copie s'arrête et affiche une erreur.",
   "settings.transfer.copy.done": {
     one: "{count} agent copié vers {server}.",
     other: "{count} agents copiés vers {server}.",

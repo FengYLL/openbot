@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { ListRoutineRunsInput, RoutineRun } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
+import { isRoutineStopReason } from "@openbot/ui/features/conversation/RoutineRunHistory";
 import { createEffect, createMemo, createSignal } from "solid-js";
 
 export interface RoutineRunFailureSource {
@@ -23,9 +24,9 @@ export function createRoutineRunFailures(
       messages().flatMap((message): FailedRun[] => {
         const marker = message.actionMarker;
         if (marker?.kind === "routine-run-cards") {
-          return marker.runs.flatMap((run) => (run.marker.status === "failed" ? [run.marker] : []));
+          return marker.runs.flatMap((run) => (endedEarly(run.marker.status) ? [run.marker] : []));
         }
-        return marker?.kind === "routine-run" && marker.status === "failed"
+        return marker?.kind === "routine-run" && endedEarly(marker.status)
           ? [{ routineId: marker.routineId, runId: marker.runId }]
           : [];
       }),
@@ -58,7 +59,9 @@ export function createRoutineRunFailures(
           .then((history) => {
             if (loading !== request) return;
             const failed = history.flatMap((run) =>
-              run.status === "failed" && run.error ? [[run.id, run.error] as const] : [],
+              run.error && (run.status === "failed" || (run.status === "interrupted" && isRoutineStopReason(run.error)))
+                ? [[run.id, run.error] as const]
+                : [],
             );
             if (failed.length > 0) setReasons((known) => new Map([...known, ...failed]));
           })
@@ -69,6 +72,10 @@ export function createRoutineRunFailures(
     },
   );
   return (runId) => reasons().get(runId);
+}
+
+function endedEarly(status: RoutineRun["status"]): boolean {
+  return status === "failed" || status === "interrupted";
 }
 
 function runKeys(runs: readonly FailedRun[]): string {

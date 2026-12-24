@@ -8,6 +8,7 @@ import type { AgentProfile } from "@openbot/ui/data";
 import { BROWSER_NEW_TAB_URL, browserAddressUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@openbot/ui/text";
+import { isBrowserPageKeptOpen } from "@openbot/user-errors";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { actionToast } from "../../../action-toast";
 import { desktopAnalytics } from "../../../analytics";
@@ -21,6 +22,7 @@ import { serverSupportsCapability } from "../../servers/server-capabilities";
 import { conversationPort } from "../conversation-port";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ConversationProps, ConversationTarget, RightPanelMode } from "../conversation-types";
+import { createBrowserPressHold } from "./browser-press-hold";
 
 export interface BrowserTakeoverPreviewState {
   status: "idle" | "loading" | "ready" | "failed";
@@ -28,6 +30,8 @@ export interface BrowserTakeoverPreviewState {
 }
 
 export interface BrowserTakeoverResolutionState {
+  agentId: string;
+  turnId: string;
   decision: "complete" | "cancel";
   tab: BrowserTab | undefined;
   preview: BrowserPreview | null;
@@ -103,6 +107,10 @@ export interface BrowserStoreDeps {
   setTakeoverPageRequest: (request: null) => void;
   setComposerError: (error: string | null, targetOverride?: ConversationTarget, cause?: unknown) => void;
   panels: BrowserPanels;
+}
+
+function browserPageError(error: unknown, title: string): string {
+  return isBrowserPageKeptOpen(error) ? currentText().errorMessage(error, title) : title;
 }
 
 export function createBrowserStore(deps: BrowserStoreDeps) {
@@ -260,16 +268,34 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (resolution && resolution.messageMarker !== messageMarker) setBrowserTakeoverResolution(null);
   });
   let takeoverFullViewTabId: string | null = null;
+  const [takeoverPageFocusTabId, setTakeoverPageFocusTabId] = createSignal<string | null>(null);
   createEffect(
     () => deps.panels.activeRightPanel() === "browser-expanded",
     (expanded) => {
-      if (!expanded) takeoverFullViewTabId = null;
+      if (expanded) return;
+      takeoverFullViewTabId = null;
+      setTakeoverPageFocusTabId(null);
+    },
+  );
+  createEffect(
+    () => {
+      const tabId = takeoverPageFocusTabId();
+      return (
+        tabId !== null &&
+        deps.props.browserTakeover?.tabId !== tabId &&
+        !(deps.props.takeoverTabIds ?? []).includes(tabId)
+      );
+    },
+    (takeoverEnded) => {
+      if (takeoverEnded) setTakeoverPageFocusTabId(null);
     },
   );
   const respondToBrowserTakeover = async (decision: "complete" | "cancel") => {
     const request = deps.props.browserTakeover;
     if (!request) return false;
     const resolution = {
+      agentId: request.agentId,
+      turnId: request.turnId,
       decision,
       tab: browserTakeoverTab(),
       preview: browserTakeoverPreview().preview,
@@ -319,21 +345,24 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     },
   );
 
-  function openBrowserTakeoverTab(tab = browserTakeoverTab()) {
+  function openBrowserTakeoverTab(tab = browserTakeoverTab(), focusPage = true, requestedTakeover = false) {
     if (!tab) return;
+    const takeover = focusPage && (requestedTakeover || deps.props.browserTakeover?.tabId === tab.id);
     if (browserTabs().some((entry) => entry.id === tab.id)) {
       if (deps.props.activeBrowserTabId !== tab.id) activateBrowserTab(tab.id);
+      if (takeover) setTakeoverPageFocusTabId(tab.id);
       deps.panels.setActiveRightPanel("browser-expanded");
       takeoverFullViewTabId = tab.id;
       return;
     }
     const owner = browserTabOwner(tab);
-    if (owner && showTabInAgentChat(tab, owner.id)) deps.props.onSelectAgent(owner.id);
+    if (owner && showTabInAgentChat(tab, owner.id, takeover)) deps.props.onSelectAgent(owner.id);
   }
 
-  function showTabInAgentChat(tab: BrowserTab, agentId: string): boolean {
+  function showTabInAgentChat(tab: BrowserTab, agentId: string, takeover: boolean): boolean {
     if (!browserInteractionAvailable() || closingBrowserTabIds.has(tab.id)) return false;
     deps.props.onActivateBrowserTab(tab.id);
+    if (takeover) setTakeoverPageFocusTabId(tab.id);
     deps.panels.setActiveRightPanel("browser-expanded", agentId);
     return true;
   }
@@ -343,7 +372,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     const tabId =
       wait?.kind === "waiting" && wait.reason === "takeover" ? deps.props.agentTakeoverTabIds?.[agentId] : undefined;
     const tab = tabId ? allBrowserTabs().find((entry) => entry.id === tabId) : undefined;
-    if (tab) showTabInAgentChat(tab, agentId);
+    if (tab) showTabInAgentChat(tab, agentId, true);
     deps.props.onSelectAgent(agentId, MAIN_THREAD_ID);
   }
 
@@ -396,7 +425,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       if (!target) return;
       deps.setTakeoverPageRequest(null);
       if (!target.signInFromCard) {
-        untrack(() => openBrowserTakeoverTab(target.tab));
+        untrack(() => openBrowserTakeoverTab(target.tab, true, true));
         return;
       }
       if (untrack(deps.panels.activeRightPanel) === "browser-expanded") deps.panels.setActiveRightPanel("browser");
@@ -425,6 +454,17 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       );
   }
 
+  function restartLocalSignIn(tabId: string) {
+    updateLocalSignIn(tabId, { error: undefined });
+    void conversationPort()
+      .browser.restartLocalSignIn(tabId)
+      .catch((error: unknown) =>
+        updateLocalSignIn(tabId, {
+          error: currentText().errorMessage(error, currentText().t("browser.signIn.failed")),
+        }),
+      );
+  }
+
   function startLocalSignIn(tabId: string) {
     const tab = allBrowserTabs().find((entry) => entry.id === tabId);
     const site = webHost(tab?.url);
@@ -436,7 +476,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   function signInTakeoverTabLocally() {
     const tab = browserTakeoverTab();
     if (!tab) return;
-    openBrowserTakeoverTab();
+    openBrowserTakeoverTab(tab, false);
     startLocalSignIn(tab.id);
   }
 
@@ -628,7 +668,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       await conversationRuntime(deps.props).browser.reload(tabId);
       analytics.track("browser_action", { action: "reload", result: "succeeded" });
     } catch (error) {
-      deps.setComposerError(currentText().t("browser.error.reloadTab"), target, error);
+      deps.setComposerError(browserPageError(error, currentText().t("browser.error.reloadTab")), target, error);
       analytics.track("browser_action", {
         action: "reload",
         result: "failed",
@@ -652,7 +692,11 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
         allow,
         ...(allow && always ? { always: true } : {}),
       });
-      if (result === "unavailable") deps.setComposerError(currentText().t("browser.location.unavailable"), target);
+      if (result === "denied") {
+        const key = deps.props.platform === "darwin" ? "browser.location.deniedMac" : "browser.location.denied";
+        deps.setComposerError(currentText().t(key), target);
+      }
+      if (result === "unavailable") deps.setComposerError(currentText().t("browser.location.retry"), target);
     } catch (error) {
       deps.setComposerError(currentText().t("browser.location.answerFailed"), target, error);
     } finally {
@@ -677,6 +721,10 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     }
   }
 
+  async function clearBrowserSiteData(tabId: string, origin: string) {
+    await conversationRuntime(deps.props).browser.clearSiteData({ tabId, origin });
+  }
+
   async function answerBrowserHttpSignIn(tabId: string, answer: { username: string; password: string } | null) {
     await conversationRuntime(deps.props).browser.answerHttpSignIn(
       answer ? { tabId, username: answer.username, password: answer.password } : { tabId, cancel: true },
@@ -697,7 +745,10 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       await conversationRuntime(deps.props).browser.navigate({ tabId, direction });
     } catch (error) {
       deps.setComposerError(
-        currentText().t(direction === "back" ? "browser.error.navigateBack" : "browser.error.navigateForward"),
+        browserPageError(
+          error,
+          currentText().t(direction === "back" ? "browser.error.navigateBack" : "browser.error.navigateForward"),
+        ),
         target,
         error,
       );
@@ -707,7 +758,9 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   const takenBrowserTabIds = new Set<string>();
 
   async function takeBrowserControl(tabId: string) {
-    if (await setBrowserControl(tabId, "take")) takenBrowserTabIds.add(tabId);
+    if (!(await setBrowserControl(tabId, "take"))) return;
+    takenBrowserTabIds.add(tabId);
+    if (!browserExpandedOpen()) await releaseBrowserControl(tabId);
   }
 
   async function releaseBrowserControl(tabId: string) {
@@ -745,6 +798,19 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       deps.setComposerError(text.errorMessage(error, text.t("browser.elementNotes.error")), target, error);
     }
   }
+
+  const browserPressHold = createBrowserPressHold({
+    offered: () =>
+      browserExpandedOpen() &&
+      deps.props.agent !== undefined &&
+      deps.props.server?.kind === "remote" &&
+      serverSupportsCapability(deps.props.server, BROWSER_USER_CONTROL_CAPABILITY),
+    tab: activeBrowserTab,
+    toolTurn: (tab) => browserControlForTab(tab)?.turnId,
+    activeTurnId: () => deps.props.activeTurnId,
+    asksForPage: (tab) => deps.props.browserTakeover?.tabId === tab.id,
+    runtime: () => conversationRuntime(deps.props).browser,
+  });
 
   let fullViewWasOpen = false;
   createEffect(browserExpandedOpen, (open) => {
@@ -852,9 +918,16 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     const agentId = deps.props.agent?.id;
     const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
     const threadId = current.agentId === agentId ? current.threadId : undefined;
+    const browser = conversationRuntime(deps.props).browser;
     setTeach({ phase: "ready", pending: true, threadId, agentId });
     try {
-      await conversationRuntime(deps.props).browser.startTeach(tab.id);
+      await browser.startTeach(tab.id);
+      if (!browserExpandedOpen()) {
+        setTeach(null);
+        await browser.stopTeach({ tabId: tab.id, save: false }).catch(() => undefined);
+        return;
+      }
+      browserPressHold.keep(tab.id);
       takenBrowserTabIds.add(tab.id);
       setTeach({
         phase: "recording",
@@ -918,6 +991,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     respondToBrowserTakeover,
     openBrowserTakeoverTab,
     openWaitingAgent,
+    takeoverPageFocusTabId,
+    clearTakeoverPageFocus: () => setTakeoverPageFocusTabId(null),
     canOpenBrowserTakeoverTab,
     localSignIn: {
       state: localSignIn,
@@ -928,6 +1003,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       blockedTakeover: blockedTakeoverSignIn,
       needsDesktopForTakeover: takeoverNeedsDesktopSignIn,
       reopen: openLocalSignInWindow,
+      restart: restartLocalSignIn,
       finish: finishLocalSignIn,
       cancel: cancelLocalSignIn,
     },
@@ -943,12 +1019,14 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     browserTabOwner,
     reloadBrowserTab,
     stopBrowserTab,
+    clearBrowserSiteData,
     answerBrowserPermission,
     permissionAnswerPending,
     answerBrowserHttpSignIn,
     navigateBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,
+    browserPressHold,
     changeBrowserElementNotes,
     takeBrowserElementNotes,
     startedBrowserElementPickers,

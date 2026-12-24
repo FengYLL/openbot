@@ -1,3 +1,4 @@
+import { type AgentProviderId, isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 
 export const OPENCODE_SENDS_MCP_FORMS_SINCE: string | null = null;
@@ -16,12 +17,35 @@ export function openCodeHidesMcpForms(version: string | null, sendsFormsSince: s
   return false;
 }
 
+const LONG_HELD_CALL_MS = 180_000;
+const MINUTE_HELD_CALL_MS = 60_000;
+const UNKNOWN_HELD_CALL_MS = 30_000;
+const NO_HELD_CALL_MS = 0;
+
+const HELD_CALL_MS: Partial<Record<AgentProviderId, number>> = {
+  claude: LONG_HELD_CALL_MS,
+  codex: LONG_HELD_CALL_MS,
+  cline: MINUTE_HELD_CALL_MS,
+  cursor: MINUTE_HELD_CALL_MS,
+  grok: MINUTE_HELD_CALL_MS,
+  kimi: MINUTE_HELD_CALL_MS,
+  mistral: MINUTE_HELD_CALL_MS,
+  pi: MINUTE_HELD_CALL_MS,
+};
+
+export function heldCallLimitMs(provider: AgentProviderId | undefined, openCodeVersion: string | null): number {
+  if (provider && isKeyOnlyProvider(provider)) return MINUTE_HELD_CALL_MS;
+  if (provider !== "opencode") return (provider && HELD_CALL_MS[provider]) ?? UNKNOWN_HELD_CALL_MS;
+  const [major = 0] = (openCodeVersion === null ? null : versionParts(openCodeVersion)) ?? [];
+  return major >= 2 ? LONG_HELD_CALL_MS : NO_HELD_CALL_MS;
+}
+
 function versionParts(version: string): number[] | null {
   const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(version.trim());
   return match ? match.slice(1).map(Number) : null;
 }
 
-export function withoutElicitation(body: Buffer, contentType: string | undefined): Buffer {
+export function withoutElicitation(body: Buffer<ArrayBuffer>, contentType: string | undefined): Buffer<ArrayBuffer> {
   if (!contentType?.toLowerCase().includes("json") || !body.includes('"elicitation"')) return body;
   let parsed: unknown;
   try {
@@ -68,10 +92,16 @@ export function approvalRefusalRewriter(
   serverUrl: string,
   explanation: string,
 ): ApprovalRefusalRewriter {
-  const type = contentType?.toLowerCase() ?? "";
   const refusal: Refusal = { explanation, readsText: googleServer(serverUrl) };
-  if (type.includes("text/event-stream")) return eventStreamRewriter(refusal);
-  if (type.includes("json")) return jsonRewriter(refusal);
+  return answerRewriter(contentType, (message) => explainedMessage(message, refusal));
+}
+
+type ExplainMessage = (message: DynamicRecord) => DynamicRecord;
+
+export function answerRewriter(contentType: string | null, explain: ExplainMessage): ApprovalRefusalRewriter {
+  const type = contentType?.toLowerCase() ?? "";
+  if (type.includes("text/event-stream")) return eventStreamRewriter(explain);
+  if (type.includes("json")) return jsonRewriter(explain);
   return { push: (chunk) => chunk, end: () => "" };
 }
 
@@ -84,15 +114,15 @@ export function googleServer(url: string): boolean {
   return URL.canParse(url) && new URL(url).hostname.endsWith(".googleapis.com");
 }
 
-function eventStreamRewriter(refusal: Refusal): ApprovalRefusalRewriter {
+function eventStreamRewriter(explain: ExplainMessage): ApprovalRefusalRewriter {
   let pending = "";
   const take = (final: boolean) => {
     let output = "";
     for (let match = EVENT_END.exec(pending); match; match = EVENT_END.exec(pending)) {
-      output += explainedEvent(pending.slice(0, match.index), refusal) + match[0];
+      output += explainedEvent(pending.slice(0, match.index), explain) + match[0];
       pending = pending.slice(match.index + match[0].length);
     }
-    if (final && pending) output += explainedEvent(pending, refusal);
+    if (final && pending) output += explainedEvent(pending, explain);
     if (final) pending = "";
     return output;
   };
@@ -107,19 +137,19 @@ function eventStreamRewriter(refusal: Refusal): ApprovalRefusalRewriter {
 
 const EVENT_END = /\r\n\r\n|\n\n|\r\r/u;
 
-function explainedEvent(event: string, refusal: Refusal): string {
+function explainedEvent(event: string, explain: ExplainMessage): string {
   const lines = event.split(/\r\n|\n|\r/u);
   const data = lines.filter((line) => line.startsWith("data:"));
   if (data.length === 0) return event;
   const explained = explainedJson(
     data.map((line) => line.slice("data:".length).replace(/^ /u, "")).join("\n"),
-    refusal,
+    explain,
   );
   if (explained === null) return event;
   return [...lines.filter((line) => !line.startsWith("data:")), `data: ${explained}`].join("\n");
 }
 
-function jsonRewriter(refusal: Refusal): ApprovalRefusalRewriter {
+function jsonRewriter(explain: ExplainMessage): ApprovalRefusalRewriter {
   let pending: string | null = "";
   return {
     push: (chunk) => {
@@ -132,7 +162,7 @@ function jsonRewriter(refusal: Refusal): ApprovalRefusalRewriter {
     },
     end: () => {
       if (pending === null) return "";
-      const output = explainedJson(pending, refusal) ?? pending;
+      const output = explainedJson(pending, explain) ?? pending;
       pending = null;
       return output;
     },
@@ -141,7 +171,7 @@ function jsonRewriter(refusal: Refusal): ApprovalRefusalRewriter {
 
 const JSON_REWRITE_LIMIT = 1024 * 1024;
 
-function explainedJson(text: string, refusal: Refusal): string | null {
+function explainedJson(text: string, explain: ExplainMessage): string | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -150,7 +180,7 @@ function explainedJson(text: string, refusal: Refusal): string | null {
   }
   const messages: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
   if (!messages.every(isDynamicRecord)) return null;
-  const explained = messages.map((message) => explainedMessage(message, refusal));
+  const explained = messages.map(explain);
   if (explained.every((message, index) => message === messages[index])) return null;
   return JSON.stringify(Array.isArray(parsed) ? explained : explained[0]);
 }

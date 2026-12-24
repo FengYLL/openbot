@@ -61,6 +61,8 @@ export const messages = {
   "mobile.agent.menu.actionFailed": "De server kan deze actie niet voltooien. Probeer het opnieuw.",
   "mobile.agent.menu.deleteTitle": "{name} verwijderen?",
   "mobile.agent.menu.deleteBody": "Hiermee verwijder je de agent van deze server.",
+  "mobile.agent.menu.deleteBodyWithProviderHistory":
+    "Hiermee verwijder je de agent en zijn OpenBot-gesprek uit de app. De wachtrij, herinneringen, routines en werkruimte worden verwijderd. De chatgeschiedenis die de verbonden CLI-aanbieder bewaart, wordt ook verwijderd. Codex archiveert zijn chats alleen, en een deel van de aanbiedersgeschiedenis kan blijven.",
   "mobile.agent.menu.markRead": "Markeer als gelezen",
   "mobile.agent.menu.markUnread": "Markeer als ongelezen",
   "mobile.agent.menu.mute": "Dempen",
@@ -152,8 +154,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "Deze host ondersteunt geen vaardigheden. Werk OpenBot bij op de host.",
   "mobile.agent.info.noSkills": "Nog geen vaardigheden.",
   "mobile.agent.info.skillsManaged": "Vaardigheden voor deze agent worden op de host beheerd.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Gebruik + om met deze agent een vaardigheid te maken. Voeg vaardigheden uit de marktplaats toe in OpenBot op een computer of in de web-app.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Gebruik + om met deze agent een vaardigheid te maken. Voeg andere vaardigheden toe vanuit de Marktplaats.",
   "mobile.agent.info.filesUnsupported": "Deze host ondersteunt geen bestandsbeheer. Werk OpenBot bij op de host.",
   "mobile.agent.info.memoryGone": "Deze herinnering is niet meer beschikbaar.",
   "mobile.agent.info.routineGone": "Deze routine is niet meer beschikbaar.",
@@ -192,6 +194,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "Kan de wijzigingen niet opslaan. Probeer het opnieuw.",
   "mobile.agent.record.testFailed": "Kan de testrun niet starten.",
   "mobile.agent.record.memory": "Herinnering",
+  "mobile.agent.record.memoryTooLong":
+    "Kort de herinnering in tot {limit} tekens of verdeel hem over meerdere herinneringen. Een langere herinnering wordt niet opgeslagen.",
   "mobile.agent.record.deleteMemoryTitle": "Herinnering verwijderen?",
   "mobile.agent.record.deleteMemoryBody": "Deze herinnering wordt verwijderd.",
   "mobile.agent.record.deleteMemory": "Herinnering verwijderen",
@@ -209,6 +213,8 @@ export const messages = {
   "mobile.agent.trigger.monthlyDescription": "Elke maand op een gekozen dag",
   "mobile.agent.trigger.yearlyDescription": "Elk jaar op een gekozen datum",
   "mobile.agent.trigger.customDescription": "Volgens een cron-schema",
+  "mobile.agent.trigger.interval": "Interval",
+  "mobile.agent.trigger.intervalDescription": "Met een vaste tussentijd",
   "mobile.agent.trigger.webhookDescription": "Als deze webhook een verzoek ontvangt",
   "mobile.agent.record.eventType": "Gebeurtenistype",
   "mobile.agent.record.eventTypePlaceholder": "build.completed",
@@ -288,6 +294,11 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "Maanden zonder dag {day} worden overgeslagen.",
   "mobile.agent.record.cronHint":
     "Vijf velden: minuut, uur, dag van de maand, maand en weekdag. Zo draait 0 9 * * 1-5 om 9:00 op werkdagen.",
+  "mobile.agent.record.intervalMinutes": "Elke {amount} minuten",
+  "mobile.agent.record.intervalHours": "Elke {amount} uur",
+  "mobile.agent.record.intervalDays": "Elke {amount} dagen",
+  "mobile.agent.record.intervalFirstRun": "Eerste run: {start}",
+  "mobile.agent.record.intervalStarted": "Gestart: {start}",
   "mobile.agent.record.problem.invalidDate": "Deze maand heeft deze dag niet.",
   "mobile.agent.record.problem.cronRequired": "Voer een cron-expressie in.",
   "mobile.agent.record.problem.cronTooLong": "De cron-expressie is te lang.",
@@ -350,6 +361,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
   "mobile.agent.runtime.accountApiKey": "API-sleutel",
   "mobile.agent.runtime.accountUnsupported": "Deze host kan het agentaccount niet wijzigen vanaf een extern apparaat.",
+  "mobile.agent.record.model.agent": "Zelfde als agent ({model}, {effort})",
+  "mobile.agent.record.model.own": "Ander model",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Redeneren",
   "mobile.agent.runtime.effort.none": "Geen",
@@ -361,6 +374,7 @@ export const messages = {
   "mobile.agent.runtime.effort.max": "Max",
   "mobile.agent.runtime.effort.ultra": "Ultra",
   "mobile.agent.runtime.effort.persistent": "Doorlopend",
+  "mobile.agent.runtime.effortFixed": "{effort}, vastgezet door {provider}",
   "mobile.agent.runtime.loadingModels": "Modellen laden…",
   "mobile.agent.runtime.noModels": "Geen modellen beschikbaar voor deze aanbieder.",
   "mobile.agent.runtime.searchModels": "Modellen zoeken",
@@ -372,6 +386,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "Gebruikslimiet bereikt",
   "mobile.agent.runtime.usageLimitWindow": "Limiet ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Reset op {time}",
+  "mobile.agent.runtime.pendingWait":
+    "Dit model begint als het huidige werk van de agent klaar is, ook in zijthreads. Tot dan wachten nieuwe berichten.",
+  "mobile.agent.runtime.keepCurrent": "Huidig model houden",
   "mobile.agent.access.title": "Toegang",
   "mobile.agent.access.label": "Agenttoegang",
   "mobile.agent.access.workspace": "Alleen werkruimte",
@@ -407,8 +424,13 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Als {model} de gebruikslimiet bereikt voordat {name} begint te schrijven, vraagt {name} je welk model het moet gebruiken.",
   "mobile.agent.backupModels.introAutomatic":
-    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
+    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} kan ook overschakelen als {model} een fout van de aanbieder geeft.",
+  "mobile.agent.backupModels.introLowUsage":
+    "Als {model} nog {percent} of minder van een gebruikslimiet over heeft, begint {name} het volgende bericht met het eerste beschikbare model in de volgorde. Na de reset gaat {name} terug naar {model}. {name} kan ook overschakelen als {model} een fout van de aanbieder geeft.",
   "mobile.agent.backupModels.ask": "Vragen voor overschakelen",
+  "mobile.agent.backupModels.switchAt": "Overschakelen bij",
+  "mobile.agent.backupModels.switchAtLimit": "Bij de limiet",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} over",
   "mobile.agent.backupModels.order": "Volgorde",
   "mobile.agent.backupModels.empty": "Geen volgorde ingesteld. {name} biedt elk beschikbaar model aan.",
   "mobile.agent.backupModels.add": "Reservemodel toevoegen",
@@ -521,7 +543,7 @@ export const messages = {
   "mobile.agent.newChat.unsupported": "Deze host kan geen nieuwe chat starten vanaf een extern apparaat.",
   "mobile.agent.agentNewChat.title": "Agent start nieuwe chats",
   "mobile.agent.agentNewChat.footer":
-    "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op.",
+    "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op. Andere agents kunnen er ook een voor hem starten.",
   "mobile.agent.tables.title": "Tabellen",
   "mobile.agent.tables.loading": "Tabellen laden…",
   "mobile.agent.tables.failed": "Kan tabellen niet laden.",
@@ -772,6 +794,7 @@ export const messages = {
   "mobile.agent.folders.inFolder": "{folder} staat in {parent}, en die map is al toegevoegd",
   "mobile.agent.folders.protected":
     "Je kunt {folder} niet toevoegen: de map bevat OpenBot-gegevens of bestanden van andere agents",
+  "mobile.agent.folders.wholeDrive": "{folder} is een hele schijf. Voeg een map erin toe",
   "mobile.agent.folders.missing": "{folder} is geen map op de hostcomputer",
   "mobile.agent.folders.limit": {
     one: "Je kunt maximaal {count} map toevoegen",

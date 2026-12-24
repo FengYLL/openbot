@@ -39,6 +39,10 @@ export const messages = {
   "composer.usageLimit.creditsResets":
     "Du hast das Planlimit von {provider} erreicht. Deine Agenten nutzen dein Guthaben, bis es {reset} zurückgesetzt wird.",
   "composer.usageLimit.creditsTitle": "Guthaben wird genutzt",
+  "composer.usageLimit.groupResets":
+    "Du hast das Limit von {provider} für {group} erreicht. Es wird {reset} zurückgesetzt.",
+  "composer.usageLimit.groupSelectModel":
+    "Du hast das Limit von {provider} für {group} erreicht. Wähle ein anderes Modell, um fortzufahren.",
   "composer.usageLimit.resets": "Du hast das Limit von {provider} erreicht. Es wird {reset} zurückgesetzt.",
   "composer.usageLimit.selectModel":
     "Du hast das Limit von {provider} erreicht. Wähle ein anderes Modell, um fortzufahren.",
@@ -72,6 +76,7 @@ export const messages = {
   "composer.token.unavailableMcp": "Nicht verfügbarer MCP-Server {name}",
   "composer.voice.stop": "Sprachaufnahme stoppen",
   "composer.voice.cancel": "Sprachaufnahme abbrechen",
+  "composer.voice.cancelStart": "Spracheingabe abbrechen",
   "composer.voice.preparing": "Sprachmodell wird heruntergeladen",
   "composer.voice.starting": "Sprachaufnahme wird gestartet",
   "composer.voice.requesting": "Mikrofonzugriff wird angefordert",
@@ -90,6 +95,8 @@ export const messages = {
   "composer.reply.cancel": "Antwort abbrechen",
   "composer.attachment.remove": "{name} entfernen",
   "composer.attachment.adding": "{name} wird hinzugefügt",
+  "composer.attachment.missing": "Nicht mehr verfügbar. Erneut anhängen.",
+  "composer.attachment.attachAgain": "{name} erneut anhängen",
   "composer.placeholder.hostSetup": "Schließe die Einrichtung des Anbieters auf deinem Host ab, um zu beginnen",
   "composer.placeholder.connectHost": "Verbinde dich mit deinem Host, um zu beginnen",
   "composer.placeholder.hostSleeping": "Dieser Server ruht. Drücke eine Taste oder klicke, um ihn aufzuwecken",
@@ -139,6 +146,8 @@ export const messages = {
   "composer.error.editEnded": "Die Bearbeitung der Warteschlange ist beendet.",
   "composer.error.keepAttachments": "Diese Anhänge konnten bei der Bearbeitung nicht beibehalten werden.",
   "composer.error.attachmentLimit": "Du kannst höchstens {limit} Dateien anhängen.",
+  "composer.error.folderNotAttached":
+    "Ordner können nicht angehängt werden: {name}. Hänge die Dateien aus dem Ordner an.",
   "composer.error.queuedUnavailable": "Diese Nachricht in der Warteschlange ist nicht mehr verfügbar.",
   "composer.error.holdQueued": "Die Nachricht in der Warteschlange konnte nicht zur Bearbeitung angehalten werden.",
   "composer.error.cancelEdit": "Die Bearbeitung der Warteschlange konnte nicht abgebrochen werden. Versuche es erneut.",
@@ -154,6 +163,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Das Sprachmodell konnte nicht vorbereitet werden. Versuche es erneut.",
   "composer.voice.noSpeechRecorded": "Es wurde keine Sprache aufgenommen.",
   "composer.voice.noSpeechDetected": "Es wurde keine Sprache erkannt.",
+  "composer.voice.transcriptTooShort": "Nur ein kleiner Teil dieser Aufnahme wurde transkribiert.",
   "composer.voice.silentMicrophone": "Das Mikrofon „{microphone}“ hat keinen Ton gesendet.",
   "composer.voice.silentMicrophoneUnnamed": "Das Mikrofon hat keinen Ton gesendet.",
   "composer.voice.silentMicrophoneHelp.mac":

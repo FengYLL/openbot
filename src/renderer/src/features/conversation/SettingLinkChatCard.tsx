@@ -103,13 +103,16 @@ function SettingRowChatCard(props: SettingLinkChatCardProps) {
     if (settingId === "credits.explainer") return { title: "", path: [], open: undefined, note: undefined };
     const target = appSettingLinkTarget(settingId, platform.appInfo()?.platform);
     const open = props.appSettingOpener?.(settingId);
-    if (settingId === "proactivity.enabled")
+    if (settingId === "proactivity.enabled") {
+      const state = view.props.server?.state;
+      const tooOld = !open && (state === "online" || state === "incompatible");
       return {
         title: t(target.row),
         path: [t("app.settingsPage.title")],
         open,
-        note: undefined,
+        note: tooOld ? t("followUps.updateServer") : undefined,
       };
+    }
     return {
       title: t(target.row),
       path: [t("app.settingsPage.title"), t(navItem(target.tab).titleKey)],

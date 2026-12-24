@@ -147,7 +147,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} 執行你的自定義端點。它們的模型在「自定義」分頁中。",
   "provider.picker.showCustomModels": "檢視模型",
   "provider.picker.museNoModels":
-    "Muse 沒有為此帳號返回任何模型。Muse 可能在此智慧體執行的國家或地區不可用。請選擇其他供應商的模型。",
+    "Muse Code 沒有為此帳號返回任何模型。Muse Code 可能在此智慧體執行的國家或地區不可用。請選擇其他供應商的模型。",
   "provider.picker.customEmpty":
     "新增相容 OpenAI 的端點：可以是這台電腦上的模型伺服器，也可以是任何有基礎 URL 和金鑰的服務。",
   "provider.picker.customPending": "端點的模型尚未載入。目前任務結束後供應商會讀取這些模型。",
@@ -159,6 +159,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · {time} 重置",
   "provider.picker.usageLimitLabel": "{name}，已達用量上限",
   "provider.picker.usageLimitResetsLabel": "{name}，已達用量上限，{time} 重置",
+  "provider.picker.thinking": "思考",
   "provider.picker.effort": "推理強度",
   "provider.picker.effortLabel": "助手的推理強度",
   "provider.picker.effortFixed": "{effort}（由 {provider} 固定）",
@@ -188,8 +189,8 @@ export const messages = {
   "provider.effort.max": "最大",
   "provider.effort.ultra": "Ultra",
   "provider.effort.persistent": "持續",
-  "provider.museKey.title": "用於 Muse 的 Meta API 金鑰",
-  "provider.museKey.description": "可以在主機上儲存 Meta API 金鑰，也可以用 Muse CLI 登入。",
+  "provider.museKey.title": "用於 Muse Code 的 Meta API 金鑰",
+  "provider.museKey.description": "可以在主機上儲存 Meta API 金鑰，也可以用 Muse Code CLI 登入。",
   "provider.museKey.label": "Meta API 金鑰",
   "provider.geminiKey.title": "Gemini API 金鑰",
   "provider.geminiKey.description":
@@ -218,6 +219,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "第一個之後的每個 Cursor 帳號都使用 API 金鑰。在 Cursor 控制台的 Integrations 中建立金鑰，然後貼上到這裡。金鑰儲存在主機上。",
   "provider.cursorKey.label": "Cursor API 金鑰",
+  "provider.openCodeAccountKey.title": "新增 OpenCode Go 帳號",
+  "provider.openCodeAccountKey.description":
+    "第一個之後的每個 OpenCode 帳號都使用一個 OpenCode Go 金鑰。在 OpenCode 控制台中建立金鑰並貼上到這裡。金鑰儲存在這台電腦上。",
+  "provider.openCodeAccountKey.descriptionHost":
+    "第一個之後的每個 OpenCode 帳號都使用一個 OpenCode Go 金鑰。在 OpenCode 控制台中建立金鑰並貼上到這裡。金鑰儲存在主機上。",
   "provider.inceptionKey.title": "Inception API 金鑰",
   "provider.inceptionKey.description":
     "在這台電腦上儲存 Inception API 金鑰後即可使用 Mercury 模型。OpenBot 會在它自己下載的 Pi CLI 中執行這些模型。",
@@ -304,6 +310,9 @@ export const messages = {
   "provider.settings.noMatch": "沒有供應商匹配「{query}」。",
   "provider.settings.noConnectedMatch": "沒有已連線的供應商匹配「{query}」。",
   "provider.settings.defaultHint": "新助手會從此供應商開始。",
+  "provider.settings.defaultModel": "預設模型",
+  "provider.settings.defaultModelHint": "新助手會從此模型開始。",
+  "provider.settings.useRecommended": "使用推薦",
   "provider.settings.accountsWaiting": {
     other: "{accounts} · 其中 {count} 個需登入",
   },
@@ -341,7 +350,10 @@ export const messages = {
   "provider.settings.geminiKeyInUse": "Gemini 使用此金鑰，而不是你的 Google AI 方案。不會顯示該方案的用量。",
   "provider.settings.geminiKeyReplacesAccount":
     "已儲存的 Gemini API 金鑰代替 Google 登入使用。要使用 Google 方案及其模型，請刪除該金鑰。",
-  "provider.settings.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
+  "provider.settings.claudeKeyAlternative":
+    "或使用 Anthropic API 金鑰。沒有 Claude 方案也能用，Anthropic 按金鑰對每個請求計費。",
+  "provider.settings.claudePlanHint": "登入 Claude 需要包含 Claude Code 的 Claude 方案。",
+  "provider.settings.museKeyInUse": "Muse Code 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "provider.settings.addKey": "新增金鑰",
   "provider.settings.changeKey": "更改金鑰",
   "provider.settings.runtime": "執行環境",
@@ -437,7 +449,7 @@ export const messages = {
   "provider.settings.useTitle": "啟用 {name}",
   "provider.settings.deleteTitle": "刪除 {name}",
   "provider.settings.deleteOn": "關閉 {name}，並刪除 OpenBot 下載的 CLI。帳戶、登入和智慧體會保留。",
-  "provider.settings.deleteOff": "刪除 OpenBot 為 {name} 下載的 CLI（{size}）。帳戶、登入和智慧體會保留。",
+  "provider.settings.deleteOff": "刪除 OpenBot 下載的 CLI（{size}）。帳戶、登入和智慧體會保留。",
   "provider.settings.removeDownloadFailed": "無法移除下載。",
   "provider.settings.endpoints": "端點",
   "provider.settings.noEndpoints": "暫無端點。",

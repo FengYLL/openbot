@@ -16,7 +16,8 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
+import { TelegramCallError } from "../src/backend/messaging/messaging-types";
 import { CentralAuthManager } from "../src/main/central-auth-manager";
 import { RemoteWorkflowError, toRemoteWorkflowError } from "../src/main/remote-service-effects";
 import { SignalIngress } from "../src/main/signal-ingress";
@@ -102,6 +103,7 @@ interface RawHelloFields {
 interface Scenarios {
   handoff?: unknown;
   revokedRoute?: unknown;
+  movedTelegramGroup?: unknown;
   coldStart?: unknown;
 }
 
@@ -692,6 +694,47 @@ try {
       validateCalls() === validateBeforeSecond &&
       partialAfterRevoke.passed,
     { accountRequests: secondRequests, deliveries: partialAfterRevoke },
+  );
+
+  let linkedChats: string[] = [];
+  const stopLinkedChats = full.ingress.onLinkedRoutes("telegram", (ids) => {
+    linkedChats = [...(ids ?? [])];
+  });
+  const postToGroup = () =>
+    Effect.runPromise(
+      Effect.result(
+        full.ingress.telegram.call(BOT_ID, "sendMessage", {
+          chat_id: Number(full.seeded.telegramChatId),
+          text: "Report",
+        }),
+      ),
+    );
+  const linkedPost = await postToGroup();
+  const linkedBefore = linkedChats;
+  const movedGroup = await postAuthEvent({
+    type: "telegram-route-revoked",
+    botId: BOT_ID,
+    chatId: full.seeded.telegramChatId,
+    through: Date.now(),
+  });
+  const movedPost = await postToGroup();
+  stopLinkedChats();
+  const movedCause = Result.isFailure(movedPost) ? movedPost.failure.cause : null;
+  scenarios.movedTelegramGroup = {
+    authEvent: movedGroup.status,
+    linkedBefore,
+    linkedAfter: linkedChats,
+    refusal: movedCause instanceof TelegramCallError ? `${movedCause.code} ${movedCause.message}` : null,
+  };
+  check(
+    "Moved group: the first refused post takes the Telegram group out of the host's linked groups",
+    Result.isSuccess(linkedPost) &&
+      linkedBefore.includes(full.seeded.telegramChatId) &&
+      movedGroup.status === 204 &&
+      movedCause instanceof TelegramCallError &&
+      movedCause.knownRefusal === "not_linked" &&
+      !linkedChats.includes(full.seeded.telegramChatId),
+    scenarios.movedTelegramGroup,
   );
 
   await shimCall("/__reset");

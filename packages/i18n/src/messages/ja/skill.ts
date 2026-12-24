@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} の詳細",
   "skill.assignedDescription": "{name} に割り当てられたスキル",
   "skill.addFromMarketplace": "マーケットプレイスから追加",
+  "skill.showLocal": "ローカルスキルを表示",
   "skill.limitReached":
     "このエージェントはスキルの上限（{limit} 個）に達しました。別のスキルを追加する前に、スキルを 1 つ削除してください。",
   "skill.managedOnHost": "このエージェントのスキルはホストで管理されています。",
@@ -64,6 +65,9 @@ export const messages = {
   "skill.local.add": "スキルを追加",
   "skill.local.loading": "ローカルスキルを読み込んでいます…",
   "skill.local.empty": "まだローカルスキルはありません。",
+  "skill.local.deleteDescription":
+    "スキルをスキルライブラリと、このスキルを持つすべてのエージェントから、ローカルの変更も含めて削除します。元に戻せません。",
+  "skill.local.deleteFailed": "スキルを削除できませんでした。もう一度お試しください。",
 
   "skill.preview.label": "{name} のプレビュー",
   "skill.preview.creator": "作成者: {name}",

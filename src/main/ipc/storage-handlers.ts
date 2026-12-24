@@ -51,11 +51,12 @@ import {
 } from "@openbot/contracts/team-protocol/storage-user-files-v1";
 import { STORAGE_ROUTES } from "@openbot/contracts/team-protocol/storage-v1";
 import { sourceText } from "@openbot/i18n/source";
-import type { Effect } from "effect";
+import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { StorageAgent, StorageUsageService } from "../../backend/storage-usage";
 import type { DashboardPagesService } from "../dashboard-pages-service";
 import type { DashboardService } from "../dashboard-service";
+import type { GameEngine } from "../game-engine";
 import type { LibraryFoldersService } from "../library-folders-service";
 import type { MachineAlertMonitor } from "../machine-alerts";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
@@ -85,6 +86,7 @@ export interface StorageIpcDependencies extends Omit<OpenAttachmentDependencies,
   dashboardPages: Pick<DashboardPagesService, "list" | "read" | "change">;
   machine: Pick<MachineAlertMonitor, "metrics">;
   providerRuntimes: Pick<ProviderRuntimeManager, "removableRuntimes" | "removeRemovableRuntimes">;
+  gameEngine: Pick<GameEngine, "size" | "remove"> | undefined;
   remoteServers: StorageRemoteServers;
   agents: () => StorageAgent[];
   openPath: (path: string) => Promise<string>;
@@ -109,6 +111,7 @@ export function storageIpcHandlers({
   dashboardPages,
   machine,
   providerRuntimes,
+  gameEngine,
   mailbox,
   remoteServers,
   getMainWindow,
@@ -306,6 +309,8 @@ export function storageIpcHandlers({
       }),
       getRemovableRuntimes: handler(() => runCauseEffect(providerRuntimes.removableRuntimes())),
       removeRemovableRuntimes: handler(() => runCauseEffect(providerRuntimes.removeRemovableRuntimes())),
+      getGameEngineBytes: handler(() => runCauseEffect(gameEngine?.size() ?? Effect.succeed(0))),
+      removeGameEngine: handler(() => runCauseEffect(gameEngine?.remove() ?? Effect.succeed(0))),
     },
   };
 }

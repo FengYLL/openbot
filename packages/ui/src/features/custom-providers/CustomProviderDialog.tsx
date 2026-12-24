@@ -678,7 +678,6 @@ export function CustomProviderDialog(props: CustomProviderDialogProps) {
                   rows={draft.models}
                   limit={CUSTOM_PROVIDER_LIMITS.models}
                   busy={busy()}
-                  sectionError={shown()?.models}
                   rowError={(index) => shown()?.modelRows[index]}
                   table={modelsTable()}
                   onAdd={() =>
@@ -817,6 +816,13 @@ export function CustomProviderDialog(props: CustomProviderDialogProps) {
               </div>
 
               <footer class="custom-provider-actions">
+                <Show when={shown()?.models}>
+                  {(message) => (
+                    <Text class="custom-provider-submit-error" tone="danger" variant="caption" role="alert">
+                      {message()}
+                    </Text>
+                  )}
+                </Show>
                 <Show when={props.submitError}>
                   {(message) => (
                     <Text class="custom-provider-submit-error" tone="danger" variant="caption" role="alert">

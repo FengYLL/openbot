@@ -1,0 +1,816 @@
+name: Release mobile
+
+run-name: Release mobile (${{ inputs.platform }}${{ inputs.expect_version != '' && format(', {0}', inputs.expect_version) || '' }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: The stores of this release.
+        type: choice
+        options:
+          - both
+          - ios
+          - android
+        default: both
+      expect_version:
+        description: Stop when app.json on main has a different version. Empty accepts the version of main.
+        type: string
+        default: ""
+      track:
+        description: Google Play testing track. Promote to production in Play Console.
+        type: choice
+        options:
+          - internal
+          - alpha
+        default: internal
+      release_status:
+        description: Use draft while the app has no published release in Play Console.
+        type: choice
+        options:
+          - completed
+          - draft
+        default: completed
+      upload:
+        description: Send the builds to TestFlight and Google Play. Clear it to only build and test.
+        type: boolean
+        default: true
+      android_auto:
+        description: Include Android Auto. Google Play permits it only on testing tracks, so never promote such a build to production.
+        type: boolean
+        default: false
+      wear:
+        description: Also build the Wear OS app and send it to the Wear OS track.
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      platform:
+        description: The stores of this release.
+        type: string
+        default: both
+      expect_version:
+        description: Stop when app.json on main has a different version. Empty accepts the version of main.
+        type: string
+        default: ""
+      track:
+        description: Google Play testing track. Promote to production in Play Console.
+        type: string
+        default: internal
+      release_status:
+        description: Use draft while the app has no published release in Play Console.
+        type: string
+        default: completed
+      upload:
+        description: Send the builds to TestFlight and Google Play. Clear it to only build and test.
+        type: boolean
+        default: true
+      android_auto:
+        description: Include Android Auto. Google Play permits it only on testing tracks, so never promote such a build to production.
+        type: boolean
+        default: false
+      wear:
+        description: Also build the Wear OS app and send it to the Wear OS track.
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release-mobile
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  version:
+    name: Check version and notes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Check the version and the release notes
+        env:
+          PLATFORM: ${{ inputs.platform == 'both' && 'all' || inputs.platform }}
+          EXPECT_VERSION: ${{ inputs.expect_version }}
+        run: bun scripts/mobile-release-check.ts version --platform "$PLATFORM" --expect-version "$EXPECT_VERSION"
+
+  source:
+    name: Lint, types and unit checks
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Check source
+        run: |
+          bun run lint
+          bun run typecheck
+          bun run test:desktop -- apps/mobile/src
+
+  core-flows:
+    name: Connection and chat protocol tests
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - parallel:
+          - name: Pair with a QR ticket and list the connected devices
+            run: bun run test:mobile-connected-devices
+
+          - name: Reconnect after a lost connection
+            run: bun run test:mobile-reconnect
+
+          - name: Talk to a host through the phone transport
+            run: bun run test:mobile-native-transport
+
+      - parallel:
+          - name: Join a streamed reply and its saved copy
+            run: bun run test:mobile-stream-reconcile
+
+          - name: Open the saved workspace copy
+            run: bun run test:mobile-workspace-cache
+
+          - name: Sync a server with the phone
+            run: bun run test:mobile-server-sync
+
+          - name: Find the Signal home of a host
+            run: bun run test:remote-peer-signal-home
+      - name: Save the reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mobile-core-flows-${{ github.run_id }}
+          path: |
+            .openbot-build/mobile-*-e2e/
+            .openbot-build/remote-peer-signal-home-e2e/
+          include-hidden-files: true
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 14
+
+  bundles:
+    name: JavaScript and widget bundles
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - name: Build the bundles of the app and the widgets
+        env:
+          PLATFORM: ${{ inputs.platform == 'both' && 'all' || inputs.platform }}
+        run: bun scripts/mobile-release-check.ts bundle --platform "$PLATFORM"
+
+  stores-android:
+    name: Google Play and Android dry run
+    needs: version
+    if: inputs.platform != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release-android
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - name: Check the Google Play key and tracks
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+          TRACK: ${{ inputs.track }}
+          WEAR: ${{ inputs.wear }}
+        run: |
+          args=(play --track "$TRACK")
+          [[ "$WEAR" == "true" ]] && args+=(--wear)
+          bun scripts/mobile-release-check.ts "${args[@]}"
+
+      - name: Set up Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare the Android build without the compile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROFILE: ${{ inputs.android_auto && 'production-android-auto' || 'production' }}
+        run: bun scripts/mobile-eas-dry-run.ts android "$EAS_PROFILE"
+
+  stores-ios:
+    name: App Store Connect and iOS dry run
+    needs: version
+    if: inputs.platform != 'android'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    environment: release-ios
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - name: Check the App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: bun scripts/mobile-release-check.ts apple
+
+      - name: Select and verify iOS tools
+        shell: bash
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.1.app/Contents/Developer
+          xcodebuild -version
+          pod --version
+          fastlane --version
+
+      - name: Prepare the iOS build and its signing without the compile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: bun scripts/mobile-eas-dry-run.ts ios
+
+  build-ios:
+    name: Build iOS
+    needs: [version, source, core-flows, bundles, stores-android, stores-ios]
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && needs.version.result == 'success' && inputs.platform != 'android' }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: release-ios
+    permissions:
+      contents: read
+    outputs:
+      runtime: ${{ steps.updates.outputs.runtime }}
+      build: ${{ steps.updates.outputs.build }}
+    env:
+      CI: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set the build folders
+        shell: bash
+        run: |
+          {
+            echo "IPA_PATH=$RUNNER_TEMP/openbot-testflight.ipa"
+            echo "EAS_LOCAL_BUILD_WORKINGDIR=/private/tmp/openbot-eas"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - name: Select and verify iOS tools
+        shell: bash
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.1.app/Contents/Developer
+          xcodebuild -version
+          pod --version
+          fastlane --version
+
+      - name: Restore the compiler cache
+        uses: ./.github/actions/mobile-compiler-cache
+        with:
+          mode: restore
+          name: ios-device
+          root: /private/tmp/openbot-eas
+
+      - name: Compute the runtime version of this commit
+        id: runtime
+        run: bun scripts/mobile-ota.ts runtime-version --platform ios
+
+      - name: Build production iOS on this runner
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >-
+          bunx eas-cli@24.1.2 build
+          --platform ios --profile production --local --non-interactive
+          --output "$IPA_PATH"
+
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/mobile-compiler-cache
+        with:
+          mode: save
+          name: ios-device
+
+      - name: Check the update settings of the binary
+        id: updates
+        env:
+          RUNTIME: ${{ steps.runtime.outputs.runtime }}
+        run: bun scripts/mobile-ota.ts verify-build --platform ios --artifact "$IPA_PATH" --runtime "$RUNTIME"
+
+      - name: Save signed IPA
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ios-${{ github.run_id }}
+          path: ${{ env.IPA_PATH }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  build-android:
+    name: Build Android
+    needs: [version, source, core-flows, bundles, stores-android, stores-ios]
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && needs.version.result == 'success' && inputs.platform != 'ios' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: release-android
+    permissions:
+      contents: read
+    outputs:
+      runtime: ${{ steps.updates.outputs.runtime }}
+      build: ${{ steps.updates.outputs.build }}
+    env:
+      CI: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set the build folders
+        shell: bash
+        run: |
+          {
+            echo "AAB_PATH=$RUNNER_TEMP/openbot-play.aab"
+            echo "EAS_LOCAL_BUILD_WORKINGDIR=/tmp/openbot-eas"
+          } >> "$GITHUB_ENV"
+
+      - name: Free runner disk
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Give Gradle more memory
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
+          sudo fallocate -l 8G /swapfile-build
+          sudo chmod 600 /swapfile-build
+          sudo mkswap /swapfile-build
+          sudo swapon /swapfile-build
+          free -h
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - name: Set up Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Restore the compiler cache
+        uses: ./.github/actions/mobile-compiler-cache
+        with:
+          mode: restore
+          name: android
+          root: /tmp/openbot-eas
+
+      - name: Compute the runtime version of this commit
+        id: runtime
+        run: bun scripts/mobile-ota.ts runtime-version --platform android
+
+      - name: Build production Android on this runner
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROFILE: ${{ inputs.android_auto && 'production-android-auto' || 'production' }}
+        run: |
+          vmstat -S M 30 &
+          trap 'kill $!' EXIT
+          bunx eas-cli@24.1.2 build \
+            --platform android --profile "$EAS_PROFILE" --local --non-interactive \
+            --output "$AAB_PATH"
+
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/mobile-compiler-cache
+        with:
+          mode: save
+          name: android
+
+      - name: Check the update settings of the binary
+        id: updates
+        env:
+          RUNTIME: ${{ steps.runtime.outputs.runtime }}
+        run: bun scripts/mobile-ota.ts verify-build --platform android --artifact "$AAB_PATH" --runtime "$RUNTIME"
+
+      - name: Save signed AAB
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-${{ github.run_id }}
+          path: ${{ env.AAB_PATH }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  build-wear:
+    name: Build Wear OS
+    needs: build-android
+    if: ${{ !cancelled() && !failure() && needs.build-android.result == 'success' && inputs.platform != 'ios' && inputs.wear }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: release-android
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      EAS_BUILD_DISABLE_BUNDLE_JAVASCRIPT_STEP: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free runner disk
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Give Gradle more memory
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
+          sudo fallocate -l 8G /swapfile-build
+          sudo chmod 600 /swapfile-build
+          sudo mkswap /swapfile-build
+          sudo swapon /swapfile-build
+          free -h
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: frozen
+
+      - name: Set up Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build production Wear OS on this runner
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          echo "WEAR_AAB_PATH=$RUNNER_TEMP/openbot-wear.aab" >> "$GITHUB_ENV"
+          bunx eas-cli@24.1.2 build \
+            --platform android --profile wear-production --local --non-interactive \
+            --output "$RUNNER_TEMP/openbot-wear.aab"
+
+      - name: Save signed Wear OS AAB
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-wear-${{ github.run_id }}
+          path: ${{ env.WEAR_AAB_PATH }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  upload-ios:
+    name: Send iOS to TestFlight
+    needs: build-ios
+    if: ${{ !cancelled() && !failure() && inputs.upload && needs.build-ios.result == 'success' }}
+    runs-on: xcode-27
+    timeout-minutes: 25
+    environment: release-ios
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the signed build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ios-${{ github.run_id }}
+          path: ${{ runner.temp }}/build
+
+      - name: Upload to App Store Connect
+        working-directory: apps/mobile
+        env:
+          IPA_PATH: ${{ runner.temp }}/build/openbot-testflight.ipa
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: fastlane ios beta
+
+  upload-android:
+    name: Send Android to Google Play
+    needs: build-android
+    if: ${{ !cancelled() && !failure() && inputs.upload && needs.build-android.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release-android
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby for Fastlane
+        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        with:
+          ruby-version: "3.4"
+          bundler: none
+
+      - name: Install Fastlane
+        run: gem install fastlane --version 2.240.1 --no-document
+
+      - name: Get the signed build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: android-${{ github.run_id }}
+          path: ${{ runner.temp }}/build
+
+      - name: Upload to Google Play
+        working-directory: apps/mobile
+        env:
+          AAB_PATH: ${{ runner.temp }}/build/openbot-play.aab
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+          PLAY_TRACK: ${{ inputs.track }}
+          PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+        run: fastlane android play
+
+  upload-wear:
+    name: Send Wear OS to Google Play
+    needs: [build-wear, on-google-play]
+    if: ${{ !cancelled() && !failure() && inputs.upload && needs.build-wear.result == 'success' && needs.on-google-play.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release-android
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby for Fastlane
+        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        with:
+          ruby-version: "3.4"
+          bundler: none
+
+      - name: Install Fastlane
+        run: gem install fastlane --version 2.240.1 --no-document
+
+      - name: Get the signed build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: android-wear-${{ github.run_id }}
+          path: ${{ runner.temp }}/build
+
+      - name: Upload Wear OS to Google Play
+        working-directory: apps/mobile
+        env:
+          AAB_PATH: ${{ runner.temp }}/build/openbot-wear.aab
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+          PLAY_TRACK: ${{ inputs.track }}
+          PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+        run: fastlane android wear
+
+  on-testflight:
+    name: On TestFlight
+    needs: [build-ios, upload-ios]
+    if: ${{ !cancelled() && needs.upload-ios.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release-ios
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Wait until TestFlight has the build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          BUILD: ${{ needs.build-ios.outputs.build }}
+        run: bun scripts/mobile-release-check.ts wait --platform ios --build "$BUILD"
+
+  on-google-play:
+    name: On Google Play
+    needs: [build-android, upload-android]
+    if: ${{ !cancelled() && needs.upload-android.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release-android
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Wait until Google Play has the build
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+          BUILD: ${{ needs.build-android.outputs.build }}
+          TRACK: ${{ inputs.track }}
+        run: bun scripts/mobile-release-check.ts wait --platform android --build "$BUILD" --track "$TRACK"
+
+  on-wear-os:
+    name: On Wear OS
+    needs: [build-android, upload-wear]
+    if: ${{ !cancelled() && needs.upload-wear.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release-android
+    permissions:
+      contents: read
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Wait until Google Play has the Wear OS build
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+          BUILD: ${{ needs.build-android.outputs.build }}
+          TRACK: ${{ inputs.track }}
+        run: bun scripts/mobile-release-check.ts wait --platform android --build "$BUILD" --track "$TRACK" --wear
+
+  record-ios:
+    name: Record the iOS build
+    needs: build-ios
+    if: ${{ !cancelled() && needs.build-ios.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: none
+
+      - name: Tag the commit with the build and its runtime version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.build-ios.outputs.build }}
+          RUNTIME: ${{ needs.build-ios.outputs.runtime }}
+        run: bun scripts/mobile-ota.ts record-build --platform ios --build "$BUILD" --runtime "$RUNTIME"
+
+  record-android:
+    name: Record the Android build
+    needs: build-android
+    if: ${{ !cancelled() && needs.build-android.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and Node
+        uses: ./.github/actions/setup-bun
+        with:
+          install: none
+
+      - name: Tag the commit with the build and its runtime version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.build-android.outputs.build }}
+          RUNTIME: ${{ needs.build-android.outputs.runtime }}
+        run: bun scripts/mobile-ota.ts record-build --platform android --build "$BUILD" --runtime "$RUNTIME"
+
+  apk:
+    name: Stage the APK
+    needs: [build-android, upload-android]
+    if: ${{ !cancelled() && needs.upload-android.result == 'success' }}
+    uses: ./.github/workflows/release-android-apk.yml
+    with:
+      version_code: ${{ needs.build-android.outputs.build }}
+    secrets: inherit
+    permissions:
+      contents: write

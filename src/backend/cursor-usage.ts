@@ -6,6 +6,7 @@ import { dirname, join, win32 } from "node:path";
 import { promisify } from "node:util";
 import { Effect, Option, Schema } from "effect";
 import { type AccountRateLimitsReadResult, type AccountRateLimitWindowResult, getRecord } from "./protocol";
+import { type UsageFetch, withUsageFetch } from "./usage-fetch";
 
 const CURSOR_API_ENDPOINT = "https://api2.cursor.sh";
 const CURRENT_PERIOD_USAGE_PATH = "/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
@@ -31,7 +32,7 @@ class CursorUsageFailed extends Schema.TaggedError<CursorUsageFailed>()("CursorU
   cause: Schema.Defect(),
 }) {}
 
-export function cursorAuthFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+function cursorAuthFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
   switch (platform()) {
     case "win32":
       return join(env.APPDATA || join(home, "AppData", "Roaming"), "Cursor", "auth.json");
@@ -163,18 +164,17 @@ const readAccessToken = Effect.fn("Cursor.readAccessToken")(function* () {
   }
 });
 
-const postDashboard = Effect.fn("Cursor.postDashboard")(function* (
-  endpoint: string,
-  path: string,
-  accessToken: string,
-) {
+const postDashboard = (endpoint: string, path: string, accessToken: string) =>
+  withUsageFetch(`${endpoint.replace(/\/+$/u, "")}${path}`, (fetch) => requestDashboard(accessToken, fetch));
+
+const requestDashboard = Effect.fn("Cursor.postDashboard")(function* (accessToken: string, fetch: UsageFetch) {
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
       Effect.gen(function* () {
         const response = yield* Effect.tryPromise({
           try: () =>
-            fetch(`${endpoint.replace(/\/+$/u, "")}${path}`, {
+            fetch({
               method: "POST",
               headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
               body: "{}",

@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: {skipped} memorie vengono ignorate perché sono vuote o superano {limit} caratteri.",
   "error.import.memoryLimit": "{name}: vengono importate soltanto le prime {limit} memorie.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot non ha potuto ripristinare quali memorie usare in ogni chat, quindi le ha scelte di nuovo.",
   "error.import.manifestMissing": "L’esportazione deve contenere {manifest}.",
   "error.import.skillFolderMissing": "{name}: la cartella della skill {skill} non contiene SKILL.md.",
   "error.import.avatarSkipped": "{name}: l’avatar viene saltato perché non è un PNG, JPEG o WebP sotto i 512 KB.",
@@ -43,6 +45,20 @@ export const messages = {
   "error.import.entryDamaged": "Il file è danneggiato nell'esportazione.",
   "error.import.foldersSkipped":
     "{number} file nelle cartelle .git e node_modules sono esclusi. Uno strumento può ricrearli.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} file viene escluso perché il suo nome è un percorso completo del computer.",
+    other: "{count} file vengono esclusi perché i loro nomi sono percorsi completi del computer.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} skill viene esclusa perché il nome della sua cartella è un percorso completo del computer.",
+    other:
+      "{name}: {count} skill vengono escluse perché i nomi delle loro cartelle sono percorsi completi del computer.",
+  },
+  "error.import.onlyFullPaths":
+    "Tutti i nomi dei file nell’esportazione sono percorsi completi del computer, quindi non si può importare nulla. Rifai l’esportazione con l’agente di esportazione OpenBot.",
+  "error.import.transferChannelThreadsLeftOut": "I thread di {name} non vengono trasferiti, solo la chat principale.",
+  "error.import.transferFoldersLeftOut":
+    "Le cartelle come node_modules, .venv e .git sono escluse dai file del workspace.",
   "error.import.empty": "L’esportazione è vuota.",
   "error.import.remoteZipTooLarge":
     "Per importare in un server a cui sei collegato, l’esportazione deve essere un .zip sotto i 100 MB.",
@@ -73,6 +89,8 @@ export const messages = {
   "error.import.transferModelMissing":
     "{name}: il modello «{model}» non è ancora disponibile qui, quindi l'agente usa il modello predefinito. Scegli di nuovo il modello quando il suo provider è pronto.",
   "error.import.transferSettingSkipped": "Importazione di {name} saltata. {reason}",
+  "error.import.transferRoutineModelMissing":
+    "{name}: il modello «{model}» della routine «{routine}» non è ancora disponibile qui, quindi la routine usa il modello dell’agente.",
   "error.import.transferRunsSkipped":
     "{name}: la cronologia delle esecuzioni della routine «{routine}» non viene importata.",
   "error.import.transferSharedSkillsSkipped": "Impossibile leggere le skill condivise, quindi non sono nel file.",
@@ -90,10 +108,20 @@ export const messages = {
   "error.import.transferRoutineFlowSkipped": "L'importazione ha escluso un flusso di routine. {reason}",
   "error.import.transferCustomAgentCommand":
     "{name}: gli agenti personalizzati non vengono importati, perché eseguono un comando. Controlla il comando «{command}» e aggiungi di nuovo l'agente nelle Impostazioni.",
+  "error.import.transferOlderSkillLimit":
+    "Una versione precedente di OpenBot importa solo le prime {limit} skill di ogni agente.",
   "error.import.transferSkillLimit":
     "{name}: nel file ci sono solo le prime {limit} delle sue {total} skill, perché un agente può avere {limit} skill.",
   "error.import.transferFilesGone":
     "{number} file sono stati eliminati durante l'esportazione, quindi non sono nel file.",
+  "error.import.transferFileBusy":
+    "Un altro programma sta usando “{item}”, quindi l'esportazione non può leggerlo. Chiudi quel programma e riprova.",
+  "error.import.transferFileNoAccess":
+    "OpenBot non ha l'autorizzazione per leggere “{item}”. Modifica le autorizzazioni e riprova.",
+  "error.import.transferFilePathLong":
+    "Il percorso di “{item}” è troppo lungo, quindi l'esportazione non può leggerlo. Spostalo o rinominalo per accorciare il percorso e riprova.",
+  "error.import.transferFileUnreadable":
+    "L'esportazione non può leggere “{item}”. Chiudi i programmi che lo usano o spostalo fuori da questa cartella e riprova.",
   "error.import.transferProviderKey": "{name}: inserisci di nuovo la sua chiave API nelle Impostazioni.",
   "error.import.transferAgentEnv": "{name}: inserisci di nuovo i valori di {names} nelle Impostazioni.",
   "error.import.transferMcpValues":
@@ -106,4 +134,6 @@ export const messages = {
     "{number} file della cartella condivisa sono già presenti qui, quindi restano come sono.",
   "error.import.transferPartSkipped":
     "Alcune parti del file non sono state importate. Le altre parti sono su questo server, quindi non importare di nuovo il file.",
+  "error.import.transferStalled":
+    "Il caricamento si è interrotto perché il server non ha risposto. Controlla la connessione e riprova.",
 } as const satisfies PartialTranslation<typeof source>;

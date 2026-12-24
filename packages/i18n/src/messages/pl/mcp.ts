@@ -10,7 +10,7 @@ export const messages = {
   "mcp.connect.useKey": "Użyj klucza API zamiast tego",
   "mcp.connect.useSignIn": "Zaloguj się zamiast tego",
   "mcp.connect.keyDescription":
-    "Wklej dane uwierzytelniające z konta {name}. OpenBot połączy się za ich pomocą i przechowa je na: {host}.",
+    "Wklej dane uwierzytelniające dla {name}. OpenBot połączy się za ich pomocą i przechowa je na: {host}.",
   "mcp.connect.thisComputer": "ten komputer",
   "mcp.connect.noCredentialDescription":
     "{name} nie wymaga danych uwierzytelniających. OpenBot połączy się raz, aby sprawdzić, jakie narzędzia oferuje.",
@@ -54,7 +54,7 @@ export const messages = {
   "mcp.status.didNotStart": "Nie uruchomił się",
   "mcp.status.unreachable": "Nieosiągalny",
   "mcp.server.providerLimitNote":
-    "Tylko Claude i Codex: serwer z katalogiem roboczym nie jest przekazywany innym dostawcom.",
+    "Niektórzy dostawcy nie dostają tego serwera, bo nie mogą go uruchomić w katalogu roboczym.",
   "mcp.server.runtimeDownloading":
     "Pobieranie środowiska uruchomieniowego dla serwerów STDIO. Serwer może się nie uruchomić, dopóki pobieranie się nie zakończy.",
   "mcp.server.runtimeDownloadingProgress":
@@ -92,7 +92,7 @@ export const messages = {
   "mcp.panel.removePassthroughVariable": "Usuń przekazywaną zmienną {position}",
   "mcp.panel.workingDirectory": "Katalog roboczy",
   "mcp.panel.workingDirectoryDescription":
-    "Agenci Claude i Codex oraz test połączenia uruchamiają serwer tutaj. Zostaw puste, aby przekazać ten serwer każdemu dostawcy: inni dostawcy nie mogą ustawić katalogu, więc pomijają serwer, który go wskazuje.",
+    "Agenci oraz test połączenia uruchamiają serwer tutaj. Zostaw puste, aby przekazać ten serwer każdemu dostawcy: niektórzy dostawcy nie mogą ustawić katalogu, więc pomijają serwer, który go wskazuje.",
   "mcp.panel.endpointTitle": "Endpoint",
   "mcp.panel.endpointDescription": "Każdy dostawca może używać serwera MCP przez HTTP.",
   "mcp.panel.serverUrl": "URL serwera",
@@ -110,10 +110,21 @@ export const messages = {
   "mcp.panel.notTested": "Jeszcze nie przetestowano.",
   "mcp.panel.signIn": "Zaloguj się",
   "mcp.panel.signOut": "Wyloguj się",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot jest już zalogowany do {name}. Aby zalogować się ponownie, wybierz „Wyloguj się”, a potem „Zaloguj się”.",
   "mcp.panel.cancelSignIn": "Anuluj logowanie",
   "mcp.panel.useAddress": "Użyj tego adresu",
   "mcp.panel.signInTo": "Zaloguj się do {name}",
   "mcp.panel.noSignInNeeded": "{name} nie wymaga logowania. Już działa.",
+  "mcp.panel.signInAppNeeded":
+    "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Serwer odpowiada i ma {count} narzędzie. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+    few: "Serwer odpowiada i ma {count} narzędzia. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+    many: "Serwer odpowiada i ma {count} narzędzi. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+    other:
+      "Serwer odpowiada i ma {count} narzędzia. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Dokończ logowanie w przeglądarce. OpenBot przestanie czekać po {count} minucie.",
     few: "Dokończ logowanie w przeglądarce. OpenBot przestanie czekać po {count} minutach.",
@@ -126,6 +137,7 @@ export const messages = {
     many: "Otwieranie strony logowania na: {host}. OpenBot przestanie czekać po {count} minutach.",
     other: "Otwieranie strony logowania na: {host}. OpenBot przestanie czekać po {count} minuty.",
   },
+  "mcp.panel.addSignInApp": "Dodaj aplikację logowania",
   "mcp.panel.appTitle": "Aplikacja logowania",
   "mcp.panel.appDescription":
     "Użyj aplikacji OAuth zarejestrowanej u dostawcy serwera. OpenBot używa jej, gdy serwer nie może sam zarejestrować OpenBot. Zostaw puste, aby OpenBot zarejestrował się sam.",
@@ -166,4 +178,22 @@ export const messages = {
   "mcp.signIn.relaySend": "Wyślij",
   "mcp.panel.callbackUrlRelayed":
     "Strona logowania otwiera się w twojej przeglądarce, a OpenBot na twoim komputerze wysyła logowanie do {host}. Dodaj dokładnie ten adres URL do dozwolonych adresów przekierowania aplikacji.",
+  "mcp.installLink.title": "Dodaj serwer MCP z linku",
+  "mcp.installLink.refusedTitle": "OpenBot nie może użyć tego linku MCP",
+  "mcp.installLink.description":
+    "Ten link wysłała aplikacja spoza OpenBot. OpenBot wypełnia formularz. Nic nie zapisuje, dopóki nie sprawdzisz wartości i nie wybierzesz Zapisz.",
+  "mcp.installLink.noServer":
+    "Nie możesz dodawać serwerów MCP na swoich serwerach OpenBot. Poproś administratora serwera o dostęp.",
+  "mcp.installLink.server": "Serwer, do którego go dodać",
+  "mcp.installLink.noticeTitle": "Te wartości pochodzą z linku",
+  "mcp.installLink.notice":
+    "Tę nazwę i adres wysłała aplikacja spoza OpenBot. Sprawdź je przed zapisaniem. Dodawaj tylko serwery, którym ufasz.",
+  "mcp.installLink.refused.config": "Link jest uszkodzony lub niekompletny.",
+  "mcp.installLink.refused.name": "W linku brakuje nazwy, jest za długa albo OpenBot już jej używa.",
+  "mcp.installLink.refused.stdio":
+    "Link prosi OpenBot o uruchomienie polecenia. Z linku OpenBot dodaje tylko serwery MCP HTTP.",
+  "mcp.installLink.refused.transport": "Serwer używa SSE. OpenBot łączy się tylko z serwerami MCP Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "Link zawiera nagłówki lub zmienne środowiskowe. OpenBot nie przyjmuje kluczy z linku. Serwer musi używać logowania.",
+  "mcp.installLink.refused.url": "Adres serwera w linku nie jest poprawnym adresem http ani https.",
 } as const satisfies PartialTranslation<typeof source>;
