@@ -636,20 +636,17 @@ export class SkillMarketplace {
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
-        const inserted = yield* marketplaceCall(() =>
-          bindings.DB.prepare(
-            "INSERT OR IGNORE INTO marketplace_skill_install_receipts(receipt_id, skill_id, user_id, created_at) VALUES (?, ?, ?, ?) RETURNING 1 AS changed",
-          )
-            .bind(receiptId, skillId, userId, Date.now())
-            .all(),
+        yield* marketplaceCall(() =>
+          bindings.DB.batch([
+            bindings.DB.prepare(
+              `UPDATE marketplace_skills SET installs = installs + 1 WHERE id = ?
+                AND NOT EXISTS (SELECT 1 FROM marketplace_skill_install_receipts WHERE receipt_id = ?)`,
+            ).bind(skillId, receiptId),
+            bindings.DB.prepare(
+              "INSERT OR IGNORE INTO marketplace_skill_install_receipts(receipt_id, skill_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+            ).bind(receiptId, skillId, userId, Date.now()),
+          ]),
         );
-        if (inserted.results.length === 1) {
-          yield* marketplaceCall(() =>
-            bindings.DB.prepare("UPDATE marketplace_skills SET installs = installs + 1 WHERE id = ?")
-              .bind(skillId)
-              .run(),
-          );
-        }
       }),
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }

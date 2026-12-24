@@ -525,19 +525,17 @@ export class AgentMarketplace {
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The agent was not found.")),
           );
-        const result = yield* marketplaceCall(() =>
-          bindings.DB.prepare(
-            "INSERT OR IGNORE INTO marketplace_agent_install_receipts(receipt_id, agent_id, user_id, created_at) VALUES (?, ?, ?, ?) RETURNING 1 AS changed",
-          )
-            .bind(receiptId, agentId, userId, Date.now())
-            .all(),
+        yield* marketplaceCall(() =>
+          bindings.DB.batch([
+            bindings.DB.prepare(
+              `UPDATE marketplace_agents SET installs = installs + 1 WHERE id = ?
+                AND NOT EXISTS (SELECT 1 FROM marketplace_agent_install_receipts WHERE receipt_id = ?)`,
+            ).bind(agentId, receiptId),
+            bindings.DB.prepare(
+              "INSERT OR IGNORE INTO marketplace_agent_install_receipts(receipt_id, agent_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+            ).bind(receiptId, agentId, userId, Date.now()),
+          ]),
         );
-        if (result.results.length === 1)
-          yield* marketplaceCall(() =>
-            bindings.DB.prepare("UPDATE marketplace_agents SET installs = installs + 1 WHERE id = ?")
-              .bind(agentId)
-              .run(),
-          );
       }),
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }

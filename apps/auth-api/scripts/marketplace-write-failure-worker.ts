@@ -35,12 +35,14 @@ const TABLES = {
   skill: {
     listings: "marketplace_skills",
     versions: "marketplace_skill_versions",
+    receipts: "marketplace_skill_install_receipts",
     owner: "skill_id",
     file: "bundle_key",
   },
   agent: {
     listings: "marketplace_agents",
     versions: "marketplace_agent_versions",
+    receipts: "marketplace_agent_install_receipts",
     owner: "agent_id",
     file: "avatar_key",
   },
@@ -178,6 +180,74 @@ async function probe(label: string, database: D1Database, files: R2Bucket): Prom
       ? outcome(skills.review(versionId, approve ? "approve" : "reject", approve ? undefined : "No."))
       : outcome(agents.review(versionId, approve ? "approved" : "rejected", approve ? null : "No."));
 
+  const install = (catalog: Catalog, listingId: string, userId: string, receiptId: string) =>
+    catalog === "skill"
+      ? outcome(skills.recordInstall(listingId, userId, receiptId))
+      : outcome(agents.recordInstall(listingId, userId, receiptId));
+  const installState = async (catalog: Catalog, listingId: string) => {
+    const table = TABLES[catalog];
+    const row = await database
+      .prepare(
+        `SELECT installs, (SELECT COUNT(*) FROM ${table.receipts} WHERE ${table.owner} = ?1) AS receipts
+          FROM ${table.listings} WHERE id = ?1`,
+      )
+      .bind(listingId)
+      .first<{ installs: number; receipts: number }>();
+    return `${row?.installs} installs, ${row?.receipts} receipts`;
+  };
+  const changeList =
+    label === "apps schema"
+      ? { switch: "UPDATE apps_d1_state SET reverse = ? WHERE id = 1", table: "apps_d1_reverse_changes" }
+      : { switch: "UPDATE apps_d1_capture SET enabled = ? WHERE id = 1", table: "apps_d1_changes" };
+  const whileCopying = async <A>(action: () => Promise<A>): Promise<A> => {
+    await database.prepare(changeList.switch).bind(1).run();
+    try {
+      return await action();
+    } finally {
+      await database.prepare(changeList.switch).bind(0).run();
+    }
+  };
+  const copiedInstalls = async (catalog: Catalog) => {
+    const table = TABLES[catalog];
+    const result = await database
+      .prepare(`SELECT DISTINCT table_name FROM ${changeList.table} WHERE table_name IN (?, ?) ORDER BY table_name`)
+      .bind(table.receipts, table.listings)
+      .all<{ table_name: string }>();
+    return result.results.map((row) => row.table_name);
+  };
+  const checkInstalls = async (catalog: Catalog, listingId: string, userId: string) => {
+    const table = TABLES[catalog];
+    const step = async (name: string, expected: string, receiptIds: readonly string[]) => {
+      const results = await Promise.all(
+        receiptIds.map((receiptId) => install(catalog, listingId, userId, `${catalog}-${receiptId}`)),
+      );
+      const state = await installState(catalog, listingId);
+      check(`${catalog}: ${name}`, results.every((result) => result === "ok") && state === expected, {
+        results,
+        state,
+      });
+    };
+    await step("a first install counts once", "1 installs, 1 receipts", ["one"]);
+    await step("the same receipt does not count again", "1 installs, 1 receipts", ["one"]);
+    await step("a second receipt counts", "2 installs, 2 receipts", ["two"]);
+    await step("one receipt sent four times at once counts once", "3 installs, 3 receipts", [
+      "three",
+      "three",
+      "three",
+      "three",
+    ]);
+    for (const event of [`UPDATE OF installs ON ${table.listings}`, `INSERT ON ${table.receipts}`]) {
+      const failed = await whileFailing([event], () => install(catalog, listingId, userId, `${catalog}-four`));
+      const state = await installState(catalog, listingId);
+      check(
+        `${catalog}: a failed ${event} leaves no receipt and no count`,
+        failed !== "ok" && state === "3 installs, 3 receipts",
+        { failed, state },
+      );
+    }
+    await step("a second try after the failure counts", "4 installs, 4 receipts", ["four"]);
+  };
+
   for (const catalog of ["skill", "agent"] as const) {
     const table = TABLES[catalog];
     const user = await writer(`${catalog}-writer`);
@@ -221,6 +291,9 @@ async function probe(label: string, database: D1Database, files: R2Bucket): Prom
       retriedReview,
       live,
     });
+    await whileCopying(() => checkInstalls(catalog, listing.id, user.id));
+    const copied = await copiedInstalls(catalog);
+    check(`${catalog}: the copy to the other database gets the receipts and the count`, copied.length === 2, copied);
     const repeated = await review(catalog, firstVersion.id, true);
     check(`${catalog}: a repeated approval is refused`, repeated.includes("already_reviewed"), repeated);
 
