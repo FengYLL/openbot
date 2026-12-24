@@ -313,12 +313,32 @@ function readFile(value: FormDataEntryValue): Effect.Effect<Uint8Array | null, F
   return billingCall(() => value.arrayBuffer()).pipe(Effect.map((buffer) => new Uint8Array(buffer)));
 }
 
+function limitedBody(body: ReadableStream<Uint8Array>, limit: number): ReadableStream<Uint8Array> {
+  let size = 0;
+  return body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > limit) throw invalidRequest();
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+}
+
+function submissionForm(request: Request): Promise<FormData> {
+  if (request.headers.has("Content-Length") || !request.body) return request.formData();
+  return new Response(limitedBody(request.body, REQUEST_BODY_LIMIT_BYTES), {
+    headers: { "Content-Type": request.headers.get("Content-Type") ?? "" },
+  }).formData();
+}
+
 export const readCreditMediaSubmission = Effect.fn("CreditMedia.readSubmission")(function* (
   request: Request,
 ): Effect.fn.Return<CreditMediaSubmission, Failure> {
   const length = Number(request.headers.get("Content-Length") ?? "0");
   if (!Number.isFinite(length) || length > REQUEST_BODY_LIMIT_BYTES) return yield* invalidRequest();
-  const form = yield* billingCall(() => request.formData()).pipe(Effect.mapError(() => invalidRequest()));
+  const form = yield* billingCall(() => submissionForm(request)).pipe(Effect.mapError(() => invalidRequest()));
   const head = form.get(CREDIT_MEDIA_REQUEST_PART);
   const parsed = isString(head) ? parseCreditMediaJobRequest(parseJsonRecord(head)) : null;
   if (!parsed) return yield* invalidRequest();

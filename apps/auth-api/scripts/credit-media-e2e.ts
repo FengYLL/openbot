@@ -2,10 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { CREDIT_MEDIA_REQUEST_PART } from "@openbot/contracts/credit-media";
+import { CREDIT_MEDIA_INPUTS_LIMIT_BYTES, CREDIT_MEDIA_REQUEST_PART } from "@openbot/contracts/credit-media";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { createAccountAnalytics } from "../src/server/account-analytics";
 import { BillingError, type BillingOperationError } from "../src/server/billing-errors";
 import {
@@ -367,6 +367,98 @@ function multipart(request: DynamicRecord | string, files: { role: string; value
   form.set(CREDIT_MEDIA_REQUEST_PART, typeof request === "string" ? request : JSON.stringify(request));
   for (const file of files) form.append(file.role, file.value);
   return new Request(`${ACCOUNT}/v1/media/jobs`, { method: "POST", body: form });
+}
+
+const BODY_LIMIT_BYTES = CREDIT_MEDIA_INPUTS_LIMIT_BYTES + 1024 * 1024;
+const BODY_CHUNK_BYTES = 64 * 1024;
+
+async function sizedMultipart(size: number) {
+  const encode = async (padding: number) => {
+    const file = new Uint8Array(padding).map((_, index) => (index * 31 + (index >> 8)) % 256);
+    const source = multipart({ jobId: crypto.randomUUID(), model: "video-one", prompt: "x", duration: 5 }, [
+      { role: "first", value: new Blob([file], { type: "image/png" }) },
+    ]);
+    const contentType = source.headers.get("Content-Type") ?? "";
+    return { file, body: new Uint8Array(await source.arrayBuffer()), contentType };
+  };
+  const frame = (await encode(1)).body.length - 1;
+  return encode(size - frame);
+}
+
+function chunkedRequest(body: Uint8Array<ArrayBuffer>, contentType: string) {
+  const sent = { bytes: 0, cancelled: false };
+  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller) {
+      const chunk = body.slice(sent.bytes, sent.bytes + BODY_CHUNK_BYTES);
+      sent.bytes += chunk.length;
+      if (chunk.length > 0) controller.enqueue(chunk);
+      if (sent.bytes >= body.length) controller.close();
+    },
+    cancel() {
+      sent.cancelled = true;
+    },
+  });
+  const request = new Request(`${ACCOUNT}/v1/media/jobs`, {
+    method: "POST",
+    headers: { "Content-Type": contentType },
+    body: stream,
+  });
+  return { request, sent };
+}
+
+function sameBytes(left: Uint8Array | undefined, right: Uint8Array): boolean {
+  return left !== undefined && Buffer.compare(left, right) === 0;
+}
+
+async function bodyLimitFlow() {
+  const small = await sizedMultipart(200_000);
+  const declared = new Request(`${ACCOUNT}/v1/media/jobs`, {
+    method: "POST",
+    headers: { "Content-Type": small.contentType, "Content-Length": String(small.body.length) },
+    body: small.body,
+  });
+  const withLength = await run(readCreditMediaSubmission(declared));
+  const chunked = chunkedRequest(small.body, small.contentType);
+  const headerMissing = !chunked.request.headers.has("Content-Length");
+  const withoutLength = await run(readCreditMediaSubmission(chunked.request));
+  check(
+    "a multipart job gives the same bytes with and without a declared length",
+    headerMissing &&
+      sameBytes(withLength.inputs[0]?.bytes, small.file) &&
+      sameBytes(withoutLength.inputs[0]?.bytes, small.file) &&
+      withoutLength.request.jobId === withLength.request.jobId,
+    { headerMissing, bytes: withoutLength.inputs[0]?.bytes.length },
+  );
+
+  const full = await sizedMultipart(BODY_LIMIT_BYTES);
+  const atLimit = await run(readCreditMediaSubmission(chunkedRequest(full.body, full.contentType).request));
+  check(
+    "a job without a declared length passes at exactly the body limit",
+    full.body.length === BODY_LIMIT_BYTES && sameBytes(atLimit.inputs[0]?.bytes, full.file),
+    { body: full.body.length, bytes: atLimit.inputs[0]?.bytes.length },
+  );
+
+  const over = await sizedMultipart(BODY_LIMIT_BYTES + 1);
+  const overByOne = await Effect.runPromise(
+    Effect.result(readCreditMediaSubmission(chunkedRequest(over.body, over.contentType).request)),
+  );
+  check(
+    "a job without a declared length fails one byte above the body limit",
+    Result.isFailure(overByOne) &&
+      overByOne.failure instanceof BillingError &&
+      overByOne.failure.status === 400 &&
+      overByOne.failure.code === "media_request_invalid",
+    { body: over.body.length },
+  );
+
+  const huge = await sizedMultipart(4 * BODY_LIMIT_BYTES);
+  const { request, sent } = chunkedRequest(huge.body, huge.contentType);
+  const stopped = Result.isFailure(await Effect.runPromise(Effect.result(readCreditMediaSubmission(request))));
+  check(
+    "a job without a declared length stops the read soon after the body limit",
+    stopped && sent.cancelled && sent.bytes <= BODY_LIMIT_BYTES + 16 * BODY_CHUNK_BYTES,
+    { stopped, ...sent, limit: BODY_LIMIT_BYTES, body: huge.body.length },
+  );
 }
 
 async function gatewayFlow() {
@@ -1608,6 +1700,7 @@ async function welcomeRouteFlow() {
 let passed = false;
 try {
   await mkdir(OUT, { recursive: true });
+  await bodyLimitFlow();
   await gatewayFlow();
   await routingFlow();
   await personalServerFlow();
