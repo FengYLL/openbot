@@ -486,6 +486,7 @@ export const messages = {
   "chat.selection.send": "編集の指示を送信",
   "chat.row.label": "{name} からのメッセージ",
   "chat.row.pinned": "ピン留め済み",
+  "chat.row.stillWorking": "まだ作業中です",
   "chat.row.openChat": "{name} のチャットを開く",
   "chat.row.reactions": "リアクション: {emoji}",
   "chat.row.agentReaction": "{name} が {emoji} でリアクションしました",

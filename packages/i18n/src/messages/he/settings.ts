@@ -1094,7 +1094,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.languages.title": "שפות מועדפות",
-  "settings.voice.languages.description": "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים, כמוצעים.",
+  "settings.voice.languages.description":
+    "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים, כמוצעים. גם הקול החי של Codex מצפה לשמוע את השפות האלה.",
   "settings.voice.languages.edit": "עריכת שפות מועדפות",
   "settings.voice.languages.dialogDescription": "OpenBot מציע את מודלי הדיבור שמכירים את השפות האלה הכי טוב.",
   "settings.voice.languages.search": "חיפוש שפות",

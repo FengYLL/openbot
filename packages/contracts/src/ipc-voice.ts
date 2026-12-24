@@ -750,6 +750,7 @@ export const CODEX_LIVE_MODEL_NAMES = {
 export interface VoiceLiveStart {
   agentId: string;
   taskId?: string;
+  languages?: string[];
   sdp: string;
 }
 

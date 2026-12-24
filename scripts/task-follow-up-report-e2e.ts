@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentEvent } from "@openbot/contracts/ipc";
+import type { AgentEvent, AgentTurnOrigin } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -65,6 +65,7 @@ const threads = new AgentThreadStore(database);
 const answers = new Map<string, string>();
 const shown: ShownTaskReport[] = [];
 const reportWork: Promise<void>[] = [];
+const selfStartedTurns = new Set<string>();
 const tasks = new AgentTasks({
   store: threads,
   mailbox,
@@ -81,6 +82,7 @@ const tasks = new AgentTasks({
         shown.push(shownReport);
       }),
     turnActive: () => false,
+    selfStartedTurn: (turnId) => selfStartedTurns.has(turnId),
     backgroundWork: () => false,
     waitsForUser: () => false,
     activeRoutineIds: () => new Set<string>(),
@@ -126,7 +128,13 @@ async function runTurn(deliveryId: string, turnId: string): Promise<void> {
   await runCauseEffect(mailbox.markRunning(deliveryId, turnId));
 }
 
-async function endTurn(agentId: string, threadId: string, turnId: string, status: string): Promise<boolean> {
+async function endTurn(
+  agentId: string,
+  threadId: string,
+  turnId: string,
+  status: string,
+  origin: AgentTurnOrigin = "agent",
+): Promise<boolean> {
   const before = reportWork.length;
   conversation.ensureSnapshot(agentId, threadId).messages.push({
     id: `answer-${turnId}`,
@@ -138,7 +146,7 @@ async function endTurn(agentId: string, threadId: string, turnId: string, status
     status: "completed",
     itemType: "final_answer",
   });
-  tasks.event({ type: "turn-completed", agentId, threadId, turnId, status, origin: "agent" });
+  tasks.event({ type: "turn-completed", agentId, threadId, turnId, status, origin });
   const started = reportWork.slice(before);
   await Promise.all(started);
   return started.length > 0;
@@ -288,6 +296,84 @@ try {
     const noted = notedTexts();
     assert.deepEqual(noted, ["FIRST ANSWER: the build passed.", "SECOND ANSWER: the release notes are ready."]);
     return { status: row.status, turnId: row.turnId, noted };
+  });
+
+  await step("The shown answer has a mark only while the task works in a turn that it started itself", async () => {
+    const value = await callTaskTool(agent.id, mainThread, "start_task", {
+      title: "Self turn",
+      brief: "Reply, then continue.",
+    });
+    const taskId = String(value.taskId);
+    const task = threads.task(taskId);
+    const brief = mailbox.queuedTaskMessages(agent.id, taskId)[0];
+    assert.ok(task && brief);
+    const state = () => {
+      const open = tasks.snapshot(agent.id).tasks.find((entry) => entry.id === taskId);
+      return {
+        mark: open?.continuedAnswerId ?? null,
+        works: tasks.works(task),
+        reportSaysContinues: tasks.taskReport(taskId, "")?.continues,
+      };
+    };
+    const startTurn = (turnId: string) => {
+      conversation.ensureSnapshot(agent.id, task.threadId).activeTurnId = turnId;
+      tasks.event({ type: "turn-started", agentId: agent.id, threadId: task.threadId, turnId, origin: "unknown" });
+    };
+    const stopTurn = async (turnId: string, status: string, origin: AgentTurnOrigin = "unknown") => {
+      conversation.ensureSnapshot(agent.id, task.threadId).activeTurnId = null;
+      await endTurn(agent.id, task.threadId, turnId, status, origin);
+    };
+    const shownId = (turnId: string) => shown.find((entry) => entry.turnId === turnId)?.messageId ?? null;
+    const idle = { mark: null, works: false, reportSaysContinues: false };
+
+    await runTurn(brief.deliveryId, "self-1");
+    answers.set("self-1", "FIRST SELF ANSWER");
+    await runCauseEffect(mailbox.markTerminal(brief.deliveryId, "completed"));
+    await stopTurn("self-1", "completed");
+    assert.ok(shownId("self-1"), "The main chat shows the first answer.");
+    assert.deepEqual(state(), idle, "An idle task has no mark.");
+
+    selfStartedTurns.add("self-2");
+    startTurn("self-2");
+    const during = state();
+    assert.deepEqual(during, { mark: shownId("self-1"), works: true, reportSaysContinues: true });
+    await stopTurn("self-2", "failed");
+    assert.deepEqual(state(), idle, "A failed turn removes the mark and keeps the first answer.");
+
+    selfStartedTurns.add("self-3");
+    startTurn("self-3");
+    assert.equal(state().mark, shownId("self-1"), "The next self-started turn marks the same answer.");
+    answers.set("self-3", "NEWER SELF ANSWER");
+    await stopTurn("self-3", "completed");
+    assert.deepEqual(state(), idle, "The new answer removes the mark.");
+    assert.ok(shownId("self-3"), "The new answer is a second message.");
+
+    selfStartedTurns.add("self-4");
+    startTurn("self-4");
+    assert.equal(state().mark, shownId("self-3"), "Only the newest shown answer has the mark.");
+    await stopTurn("self-4", "interrupted");
+    startTurn("prompted-turn");
+    const prompted = state();
+    assert.deepEqual(prompted, { mark: null, works: true, reportSaysContinues: false });
+    answers.set("prompted-turn", "ANSWER FOR THE USER");
+    await stopTurn("prompted-turn", "completed", "user");
+    assert.equal(shownId("prompted-turn"), null, "The answer to the user stays in the thread.");
+    selfStartedTurns.add("self-5");
+    startTurn("self-5");
+    assert.equal(state().mark, null, "An answer from before the user's turn gets no mark again.");
+    answers.set("self-5", "THIRD SELF ANSWER");
+    await stopTurn("self-5", "completed");
+    selfStartedTurns.add("self-6");
+    startTurn("self-6");
+    assert.equal(state().mark, shownId("self-5"));
+    selfStartedTurns.delete("self-6");
+    assert.equal(state().mark, null, "A message that joins the turn removes the mark.");
+    await stopTurn("self-6", "completed", "user");
+    selfStartedTurns.add("self-7");
+    startTurn("self-7");
+    assert.equal(state().mark, null, "The mark does not come back after a turn that took a message.");
+    await stopTurn("self-7", "interrupted");
+    return { during, prompted };
   });
 
   await step("A shown answer for a member's request keeps the member and can end quietly", async () => {

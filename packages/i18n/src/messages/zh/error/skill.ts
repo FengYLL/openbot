@@ -37,6 +37,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "请先选择一个本地智能体。",
   "error.skill.localLibraryUnavailable": "本地技能库暂时无法使用。",
   "error.skill.lockInvalid": "已安装技能的记录无效。它保持不变。",
+  "error.skill.recordDamaged": "此技能的安装记录已损坏。请修复或移除此技能。",
   "error.skill.installPathSymlink": "技能的安装路径不能包含符号链接。",
   "error.skill.duplicateSlug": "有两项技能都叫“{slug}”。发布之前，请重命名其中一项。",
   "error.skill.publishNeedsRepair": "{name} 有本地更改或需要修复，之后才能发布。",

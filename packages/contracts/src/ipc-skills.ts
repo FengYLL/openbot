@@ -336,6 +336,35 @@ export function decodeHostAgentSkillLimit(value: unknown): HostAgentSkillLimit {
   return { limit: value.limit, choices: [...value.choices] };
 }
 
+export interface HostNewAgentSkills {
+  skillIds: string[];
+}
+
+export interface SetNewAgentSkillInput {
+  skillId: string;
+  enabled: boolean;
+}
+
+const isNewAgentSkillId = (value: unknown): value is string =>
+  isString(value) && value.length > 0 && value.length <= 512;
+
+export function decodeHostNewAgentSkills(value: unknown): HostNewAgentSkills {
+  if (
+    !isDynamicRecord(value) ||
+    !Array.isArray(value.skillIds) ||
+    value.skillIds.length > INPUT_LIMITS.agentSkills ||
+    !value.skillIds.every(isNewAgentSkillId)
+  )
+    throw new Error("Invalid skills for new agents.");
+  return { skillIds: [...value.skillIds] };
+}
+
+export function decodeSetNewAgentSkillInput(value: unknown): SetNewAgentSkillInput {
+  if (!isDynamicRecord(value) || !isNewAgentSkillId(value.skillId) || !isBoolean(value.enabled))
+    throw new Error("A skill for new agents is required.");
+  return { skillId: value.skillId, enabled: value.enabled };
+}
+
 export const SKILL_LEARNING_MODES = ["automatic", "ask", "off"] as const;
 export type SkillLearningMode = (typeof SKILL_LEARNING_MODES)[number];
 export const DEFAULT_SKILL_LEARNING_MODE: SkillLearningMode = "automatic";

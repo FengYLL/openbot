@@ -15,6 +15,7 @@ import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
 import type { PlanUpdateStep } from "./agent/plan-updates";
+import { isSpentBalanceDiagnostic, isUsageLimitDiagnostic } from "./agent/provider-diagnostics";
 import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import {
@@ -483,7 +484,13 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
   openToolStallMs: 30 * 60_000,
   turnFailure: grokTurnFailure,
   failureCause: (error) => (grokModelRefusal(error) ? "content_blocked" : null),
+  planLimit: isGrokUsageLimit,
 };
+
+function isGrokUsageLimit(error: unknown): boolean {
+  const text = errorText(error);
+  return isUsageLimitDiagnostic(text) && !isSpentBalanceDiagnostic(text);
+}
 
 function grokSessionNotLoaded(error: unknown, sessionId: string): boolean {
   return (

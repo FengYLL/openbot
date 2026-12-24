@@ -730,6 +730,7 @@ import type { SetSidebarPinsInput, SidebarPinsSnapshot } from "./ipc-sidebar-pin
 import type {
   DeleteLibrarySkillsInput,
   HostAgentSkillLimit,
+  HostNewAgentSkills,
   HostSkillLearning,
   InstalledSkill,
   InstallLocalSkillInput,
@@ -742,6 +743,7 @@ import type {
   SaveSkillSuggestionInput,
   SaveSkillSuggestionResult,
   SetEnabledSkillInput,
+  SetNewAgentSkillInput,
   UninstallSkillInput,
 } from "./ipc-skills";
 import type {
@@ -1600,6 +1602,10 @@ export const IPC_ENDPOINTS = {
     setAgentMemoryLimit: scopedRequest<number, HostAgentMemoryLimit, "required">()("host-admin:set-agent-memory-limit"),
     getAgentSkillLimit: scopedQuery<HostAgentSkillLimit, "required">()("host-admin:get-agent-skill-limit"),
     setAgentSkillLimit: scopedRequest<number, HostAgentSkillLimit, "required">()("host-admin:set-agent-skill-limit"),
+    getNewAgentSkills: scopedQuery<HostNewAgentSkills, "required">()("host-admin:get-new-agent-skills"),
+    setNewAgentSkill: scopedRequest<SetNewAgentSkillInput, HostNewAgentSkills, "required">()(
+      "host-admin:set-new-agent-skill",
+    ),
     getRetention: scopedQuery<RetentionPolicy, "required">()("host-admin:get-retention"),
     setRetention: scopedRequest<RetentionPolicy, RetentionPolicy, "required">()("host-admin:set-retention"),
     previewRetention: scopedRequest<RetentionPolicy, RetentionPreview, "required">()("host-admin:preview-retention"),

@@ -1099,7 +1099,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.languages.title": "Bevorzugte Sprachen",
-  "settings.voice.languages.description": "Modelle, die diese Sprachen gut können, stehen oben als Vorschlag.",
+  "settings.voice.languages.description":
+    "Modelle, die diese Sprachen gut können, stehen oben als Vorschlag. Auch die Codex-Live-Sprache rechnet mit diesen Sprachen.",
   "settings.voice.languages.edit": "Bevorzugte Sprachen bearbeiten",
   "settings.voice.languages.dialogDescription":
     "OpenBot schlägt die Sprachmodelle vor, die diese Sprachen am besten können.",

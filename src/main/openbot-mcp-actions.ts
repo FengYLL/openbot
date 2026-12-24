@@ -604,6 +604,7 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
           avatarSeed: key,
           avatarHue: null,
           workspaceOnly: true,
+          newAgentSkills: true,
         });
         return { agent: profile(created) };
       }),

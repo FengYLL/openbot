@@ -1231,14 +1231,39 @@ The extension is a remote client, so no new data channel is necessary:
   `chrome:<member key>:<Chrome key>:<tab id>`; the member key is a short hash of the member id, and the
   Chrome key a short hash of the session that shares the tab, so a command reaches only the Chrome that
   listed the tab (else `not-found`). Only a turn with a message from a session that shares Chrome tabs
-  reaches a Chrome: the Team API request context sets `fromChrome` from the hub, the routes pass it to
+  reaches the tabs that the person opened: the Team API request context sets `fromChrome` from the hub, the routes pass it to
   `sendMessage` and `startTask`, and the agent service keeps those delivery ids in memory (the newest
   200; a message that waits through a host restart counts as an app message). Such a turn gets a note
   in its prompt to work in that Chrome, and `list_tabs` adds the shared tabs of each Chrome of the one
   person who requested it (`#turnRequesters`). `open` with `browser: "chrome"` opens a tab in that
-  person's newest shared Chrome. A message from the OpenBot app or the web app, a routine run, or a
-  message from another agent reaches no Chrome, and the agent instructions do not mention Chrome.
-  In a channel, the route passes `fromChrome` with the command, and only the first agent that gets the
+  person's newest shared Chrome.
+- **Turns from the app.** A message that the person sends in a direct chat or thread from the desktop
+  app, the web app or the phone can open pages in that person's Chrome while the extension shares tabs
+  with this host (#17281). `#chromeTurnOf` in `openbot-tool-router.ts` decides it: the turn has a
+  message of exactly one person in a person chat, and its answer goes only to that person. A turn of more than one
+  person, a routine run, a message from another agent, a channel message from the app, a chat-app message
+  and a script message with no member reach no Chrome. When a person's message and another agent's message are in
+  the same turn, the person's message decides, in each order, as in a side panel turn: a teammate's message that
+  joins the turn does not end the work in Chrome. But page text must go only to that person. So
+  `answersOnlyPerson` follows where the answer of each message goes: a teammate's request, a request that a thread
+  report still holds, and the request that a teammate's result answers, back through the agents that asked. When it ends
+  at a routine, another person or a chat app, or loses the trace, Chrome is refused in that turn, and the agent asks the
+  person to send the request again later. A note, a reminder, or a report of the agent's own thread that holds no request
+  sends no answer back, so it does not count when it is in the turn itself. Farther back, each step must lead to the
+  person: a thread that an agent started for somebody else refuses Chrome. The
+  prompt note goes only on a person's message. Such a turn uses only the tabs that the agent
+  opened there. `OpenedChromeTabs` keeps their ids in memory with the agent (the 200 that were used last on this host, also from
+  side panel turns), until the tab closes or the host restarts, and the host checks each command against
+  it. `list_tabs` says that the Chrome is connected and lists only those tabs: the titles and addresses of the
+  person's other tabs do not go to the agent. For a tab that the person opened, the agent asks the
+  person to send the request from the side panel. The prompt of each such message gets a note
+  (`APP_CHROME_NOTE`) while the extension shares tabs: Chrome is connected, and the agent uses it only when the
+  person asks for it. The OpenBot browser stays the default. Without the note, a Codex agent repeated its last
+  `open` with `browser: "chrome"` for unrelated sites, because only `list_tabs` gave the rule. The note and the
+  tools use the same check (`#chromeTurnOf`). The approvals in the extension are the same
+  for each kind of turn. There is no protocol change, so a released extension works with it. A person
+  with no connected extension gets the text of #16239, which does not name an extension.
+- **Channels and commands.** In a channel, the route passes `fromChrome` with the command, and only the first agent that gets the
   person's message gets the tabs; work that this agent gives to another agent does not. A channel turn
   that another person corrected, or a task that has a message from another person, counts as a turn of
   two people, so it reaches no Chrome.

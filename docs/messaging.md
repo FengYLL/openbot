@@ -155,8 +155,8 @@ agents.
   conversation.
 - The OpenBot bot has privacy mode off, so Telegram sends it every message of a group, and Signal
   passes each one to this computer. OpenBot answers only a mention, a reply to the bot, or a message
-  of a reply chain that an agent answers. It keeps the others in memory only, and an agent can read
-  the last of them with `messaging_history`. With privacy mode on, Telegram does not send a plain
+  of a reply chain that an agent answers. It keeps the others for 90 days, and an agent can read
+  them and get their files with `messaging_history`. With privacy mode on, Telegram does not send a plain
   mention to a bot that is not an admin of the group.
 - 👀 means the message arrived. "Working on it…" is replaced by the answer. 👌, 💔 or 🫡 shows the end.
 - An answer or a post that mentions a person as `@username` or `@<user ID>` pings that person. An
@@ -322,8 +322,10 @@ chat each morning. It reads only a place that the list shows. A turn that answer
 or a teammate's turn on a request from it, cannot read a different place: a person there is not the
 OpenBot user. Slack can limit it to one read a minute; it
 then fails at once, and the agent can try again. Discord gives the text only of messages that
-mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives what this
-computer saw since it started. WhatsApp keeps the messages of the allowed chats for 90 days, also
+mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives the messages
+that this computer saw in the last 90 days. A Telegram file has only its name until an agent asks for
+it: with `filesOf` and the ID of a message, the tool downloads the files of that message (up to 20 MB
+each) and gives their paths. The copies follow the same limits as the WhatsApp copies below. WhatsApp keeps the messages of the allowed chats for 90 days, also
 after a restart and also those that do not mention the number. It also keeps the messages that the
 user sends to an allowed chat from the phone or another linked device. Each WhatsApp message has a
 `direction`: `outgoing` when it is from the linked number (the user or OpenBot), `incoming` when it is

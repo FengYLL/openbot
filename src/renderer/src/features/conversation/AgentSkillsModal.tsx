@@ -555,7 +555,9 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                               <small>
                                                 {isFolderSkill(skill())
                                                   ? (problemText(skill()) ?? skill().description ?? skill().location)
-                                                  : (catalog()[skill().skillId]?.description ?? skillMeta(skill(), t))}
+                                                  : (problemText(skill()) ??
+                                                    catalog()[skill().skillId]?.description ??
+                                                    skillMeta(skill(), t))}
                                               </small>
                                             </div>
                                           </Button>
@@ -615,10 +617,10 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                   data-page-id="2"
                                   onScroll={scrollFades.measure}
                                 >
+                                  <Show when={skill().problem}>
+                                    {(problem) => <p class="agent-memory-error">{sourceText(problem())}</p>}
+                                  </Show>
                                   <Show when={isFolderSkill(skill())}>
-                                    <Show when={skill().problem}>
-                                      {(problem) => <p class="agent-memory-error">{sourceText(problem())}</p>}
-                                    </Show>
                                     <Show when={!detail() && skill().description}>
                                       {(description) => <p class="agent-memory-state">{description()}</p>}
                                     </Show>

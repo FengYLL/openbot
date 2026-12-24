@@ -762,6 +762,9 @@ export function ConversationTimeline() {
     },
   );
   const webhookRoutines = createChatWebhookRoutines(webhookRoutineSource);
+  const continuedAnswerIds = createMemo(
+    () => new Set(channel ? [] : (props.threads?.tasks ?? []).flatMap((task) => task.continuedAnswerId ?? [])),
+  );
   const threadTitle = (taskId: string) => props.threads?.tasks.find((task) => task.id === taskId)?.title;
   const openRoutineThread = (routineId: string) => {
     const routine =
@@ -2001,6 +2004,7 @@ export function ConversationTimeline() {
                             actionRow={!turnStep()}
                             actionTime={rowActionTime()}
                             pinned={pinAction(message() ?? initialMessage)?.pinned}
+                            stillWorking={continuedAnswerIds().has(message()?.id ?? "")}
                             failedSteps={<MessageFailedSteps steps={stepsMenu()} />}
                             steps={
                               <Show when={stepsMenu()}>

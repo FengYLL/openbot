@@ -778,6 +778,7 @@ export const messages = {
   "marketplace.skills.github.openName": "Ouvrir {repository} sur GitHub",
   "marketplace.skills.status.notAdded": "Non ajoutée",
   "marketplace.skills.status.on": "Activée sur {agents}",
+  "marketplace.skills.status.newAgents": "Sur les nouveaux agents",
   "marketplace.skills.agentCount": { one: "{count} agent", other: "{count} agents" },
   "marketplace.skills.allAgents": "tous les agents",
   "marketplace.skills.agentsTitle": "Agents · {total}",
@@ -797,6 +798,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "Ajouter à des agents",
   "marketplace.skills.onOf": "Activée : {have} sur {total}",
   "marketplace.skills.chooseAgents": "{name} est sur {agents}. Choisir les agents",
+  "marketplace.skills.newAgents.choice": "Ajouter aussi aux nouveaux agents",
+  "marketplace.skills.newAgents.title": "Nouveaux agents",
+  "marketplace.skills.newAgents.description": "Les agents créés plus tard reçoivent cette compétence",
+  "marketplace.skills.newAgents.inline": "nouveaux agents",
+  "marketplace.skills.newAgents.removeName": "Retirer {name} des nouveaux agents",
   "marketplace.skills.dialog.list": "Agents avec {name}",
   "marketplace.skills.dialog.search": {
     one: "Rechercher parmi {count} agent",
@@ -849,6 +855,8 @@ export const messages = {
     one: "{name} supprimé de {count} agent.",
     other: "{name} supprimé de {count} agents.",
   },
+  "marketplace.notice.newAgentsOn": "{name} est ajoutée à chaque nouvel agent.",
+  "marketplace.notice.newAgentsOff": "{name} n’est plus ajoutée aux nouveaux agents.",
   "marketplace.error.skillPartial": "{name} n’a pas changé sur ces agents : {agents}. {reason}",
 
   "marketplace.error.openLink": "Impossible d’ouvrir le lien.",

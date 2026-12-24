@@ -1000,7 +1000,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open 只能識別泰語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.languages.title": "首選語言",
-  "settings.voice.languages.description": "最擅長這些語言的模型會作為推薦，顯示在最前面。",
+  "settings.voice.languages.description":
+    "最擅長這些語言的模型會作為推薦，顯示在最前面。Codex 即時語音也會按這些語言來聽。",
   "settings.voice.languages.edit": "編輯首選語言",
   "settings.voice.languages.dialogDescription": "OpenBot 會推薦最擅長這些語言的語音模型。",
   "settings.voice.languages.search": "搜尋語言",

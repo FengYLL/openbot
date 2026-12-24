@@ -599,6 +599,21 @@ new capability. Without `model`, Codex uses its own default model. Each client s
 the device (Settings → Voice → Live voice → Model). It leaves out `model` when the user chose
 Automatic or the host does not advertise the capability.
 
+`live-voice-languages-v1` (protocol 10) adds an optional `languages` to `POST /v1/live-voice/start`: at
+most 9 language codes, the most used language first. Without a hint, OpenAI guesses the language of
+short or noisy speech, and Thai could show in the chat as Portuguese (#16958). The desktop and the
+phone send the dictation language, if the user chose one and the speech model uses it, and then the
+preferred languages of Settings → Voice. If the user saved no preferred languages, they send all app
+and system languages. The web client sends the app and browser languages. The host adds one sentence
+with the language names to the voice instructions (`spoken-languages.ts`), because Codex has no
+language field and OpenAI ends a call that has one. The user can still speak a different language.
+
+A list without the spoken language makes very short speech worse than no list. Thus the client sends
+an empty list when it knows only English from the app and the system (`liveVoiceLanguages`): that is
+the default of most computers and does not show what the user speaks. Gemini live voice gets no list.
+`gemini-4-live` has `inputAudioTranscription.languageCodes`, but Google describes automatic detection
+only for an empty list, and no test with a real call shows the effect of the codes.
+
 `live-voice-threads-v1` (protocol 10) adds an optional `taskId` to `POST /v1/live-voice/start` and
 `POST /v1/gemini-live-voice/start`. The call then belongs to that thread: the host checks that the
 thread is open and is a thread of the agent, sends each request to the thread, and says only the
@@ -1778,6 +1793,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `local-servers-v1` | List the servers that the desktop app runs on the host computer, create one, and delete one. Owner only: an admin gets 403. Only the desktop app's own server advertises it | none: only the mobile app sends it |
 | `agent-memory-limit-v1` | Read and set how many memories each agent keeps | `hostAdmin` |
 | `agent-skill-limit-v1` | Read and set how many skills each agent can have (32, 64, 128 or 256). Owner or admin. Protocol 10 only | `hostAdmin` |
+| `new-agent-skills-v1` | Read and change the skills that each new agent gets. Owner or admin. Protocol 10 only | `hostAdmin` |
 | `usage-reading-markers-v1` | Show the usage card of `openbot.read_usage` in a chat. The host leaves the card out for a client without it. Protocol 10 only | None |
 | `retention-v1` | Read, preview and set the data retention policy of the host. Protocol 10 only | `hostAdmin` |
 | `memory-review-v1` | Read and set how often the host's agents review their memories in the background, or Off | `hostAdmin` |
@@ -1792,6 +1808,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `live-voice-v1` | Start and stop Codex live voice with an agent through the host's Codex sign-in. The `live-voice` event goes to the member who started it. Protocol 9 and later | Each member who can chat with the agent |
 | `live-voice-model-v1` | Choose the OpenAI model of a Codex live voice conversation at its start. Protocol 10 and later | Each member who can chat with the agent |
 | `live-voice-threads-v1` | Start Codex or Gemini live voice in a thread of an agent. Protocol 10 only | Each member who can chat with the agent |
+| `live-voice-languages-v1` | Give the languages that the user speaks at the start of Codex live voice. Protocol 10 only | Each member who can chat with the agent |
 | `voice-agent-prepare-v1` | Load an idle Codex chat for a voice conversation. Protocol 10 and later | Each member who can chat with the agent |
 | `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
@@ -2032,6 +2049,11 @@ older version refuses an agent with more than 32 in `skills`; it imports the fir
 preview sends at most 64 skills. A host without the capability has a fixed limit of 32, and
 clients show that value. Server settings → Memory → Skills per agent sets the limit for this computer
 (`hostAdmin.setAgentSkillLimit`, local handler) and for a joined server.
+
+`new-agent-skills-v1` reads and changes the skills that each new agent of the host gets
+(`openbot-new-agent-skills-v1.json`, a list of skill IDs). An update names one skill and turns it on or
+off, so two clients do not replace each other's choices. See
+[Skills for new agents](skills-and-plugins.md#skills-for-new-agents).
 
 `memory-review-v1` reads and sets how many completed turns of one conversation pass between two
 background memory reviews of the host's agents (`openbot-memory-review-v1.json`; 10, 20 or 40, default

@@ -560,9 +560,9 @@ export const messages = {
     "音声会話でエージェントの返答中に話すと、返答が止まり、エージェントがあなたの話を聞きます。短い音だけなら返答は続きます。ヘッドホン、または電話がエコーを除去できる場合はスピーカーで使えます。",
   "mobile.settings.voice.languages.title": "優先する言語",
   "mobile.settings.voice.languages.rowFooter":
-    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。",
+    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。GPT Live Voice も、これらの言語で話されるものとして聞き取ります。",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。話す言語は「音声入力の言語」で設定します。",
+    "これらの言語に強いモデルが、モデルのページの先頭に「おすすめ」として表示されます。話す言語は「音声入力の言語」で設定します。GPT Live Voice も、これらの言語で話されるものとして聞き取ります。",
   "mobile.settings.voice.languages.search": "言語を検索",
   "mobile.settings.voice.languages.chosen": "あなたの言語",
   "mobile.settings.voice.languages.all": "すべての言語",

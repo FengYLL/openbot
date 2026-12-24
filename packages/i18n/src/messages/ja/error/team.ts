@@ -163,6 +163,7 @@ export const messages = {
   "error.team.localServersUnsupported": "この接続はこのコンピュータ上のサーバーに対応していません。",
   "error.team.routineResultsUnsupported": "この接続はルーティンの送信先に対応していません。",
   "error.team.agentSkillLimitUnsupported": "この接続はエージェントのスキル数の上限に対応していません。",
+  "error.team.newAgentSkillsUnsupported": "この接続は新しいエージェント用のスキルに対応していません。",
   "error.team.agentMemoryLimitUnsupported": "この接続はエージェントのメモリー上限に対応していません。",
   "error.team.retentionUnsupported": "この接続はデータの保持の設定に対応していません。",
   "error.team.agentMemoryArchiveUnsupported":

@@ -676,6 +676,7 @@ export const messages = {
   "mobile.chat.reply.to": "В ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Недоступное сообщение",
+  "mobile.chat.reply.stillWorking": "Ещё работает над этим",
   "mobile.chat.question.inputRequired": "Нужен ввод. {question}",
   "mobile.chat.activity.waitingForAnswer": "Ждёт вашего ответа",
   "mobile.chat.activity.waitingForApproval": "Ждём вашего подтверждения",

@@ -95,6 +95,23 @@ In a channel, the `$` list holds the skills of each agent in the channel, one en
 name, so an agent without that skill reads the name only. When the list of one agent fails, the list
 shows the skills that loaded and tries again after a reconnect.
 
+### Skills for new agents
+
+An owner or an admin can turn on "Add to new agents too" for a skill in the Marketplace. The host keeps
+the skill IDs in `openbot-new-agent-skills-v1.json`. `SkillMarketplaceService.installForNewAgent` installs
+the newest version of each one, after the agent has its own skills and before its first message.
+
+- It runs for an agent that a person, another agent, a chat app or an MCP client makes, and for an agent
+  from the Marketplace or a shared template. A duplicate, an import and a server transfer copy an agent
+  that exists, so they get only the skills of that agent.
+- A skill that the agent already has keeps its version.
+- A skill that cannot be installed (no network, the skill limit, a folder with the same name) goes to the
+  log and does not stop the new agent. The new agent waits at most 8 seconds for the installs, because a joined client waits 15 seconds for the new agent. Installs that take longer end in the background. An agent from the Marketplace or a shared template does not wait, because it has no first message.
+- "Your skills" in the Marketplace lists the skills that only new agents get, also a GitHub skill and a
+  skill that is no longer published.
+- Off removes the skill from no agent. A skill that is deleted from the library leaves the list.
+- A server transfer file does not have the list, because a library skill gets a new ID on the other server.
+
 MCP servers do not use folders. `projection_mcp_servers` in SQLite is the source of truth for the
 whole computer. No shared MCP file format exists: Claude Code reads `.mcp.json` and
 `~/.claude.json`, Codex reads `config.toml`, OpenCode reads `opencode.json`, and Cursor, Cline and

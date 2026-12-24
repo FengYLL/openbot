@@ -160,6 +160,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  appChrome?: boolean;
   sendsVoiceAudio?: boolean;
   provider?: AgentProviderId;
   sharedComputers?: readonly ClientComputerInfo[];
@@ -267,6 +268,7 @@ export interface TaskReportState {
   title: string;
   outcome: "completed" | "failed" | "interrupted" | "stopped" | null;
   closed: boolean;
+  continues: boolean;
   stillRunning: ReadonlyArray<{ taskId: string; title: string }>;
   queued: ReadonlyArray<{ taskId: string; title: string; hold: AgentTaskHold }>;
   resultsShown: boolean;
@@ -662,7 +664,9 @@ function taskReportFraming(
           ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, stopped before it finished. The text below is its last answer, or its title when it gave none, so part of the work can be done.`
           : report === null || report.closed
             ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, is closed. The text below is its last answer, or its title when it gave none.`
-            : `Task report from OpenBot: task ${name}, which you started with openbot.start_task, ended its turn. The text below is its final answer.`;
+            : report.continues
+              ? `Task report from OpenBot: task ${name}, which you started with openbot.start_task, ended a turn but still works. The text below is its answer so far, not its final answer, so do not treat the work as done. A new answer comes in another report.`
+              : `Task report from OpenBot: task ${name}, which you started with openbot.start_task, ended its turn. The text below is its final answer.`;
   const running = report?.stillRunning.length
     ? [`Still running: ${report.stillRunning.map((other) => `"${other.title}" (taskId ${other.taskId})`).join(", ")}.`]
     : [];
@@ -739,6 +743,9 @@ function endedRunLines({ status, error, answer }: EndedRoutineRun): string[] {
       : ["The run gave no answer."]),
   ];
 }
+
+const APP_CHROME_NOTE =
+  'The person\'s own Chrome is connected through the OpenBot extension. Use it only when this message asks for their own Chrome, or continues work in a Chrome tab that you opened: openbot_browser open with browser "chrome" opens a page there with their sign-ins, and they approve each new site in Chrome. For all other web work, use the OpenBot browser: call open without browser.';
 
 export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryPromptSources): DeliveryInputItem[] {
   const { delivery, managedAttachments } = context;
@@ -1078,6 +1085,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   }
   if (notes.length) text = `${notes.join("\n\n")}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.appChrome) text = `${APP_CHROME_NOTE}\n\n${text}`;
   if (delivery.sender.kind === "user" && /https:\/\/meet\.google\.com\//iu.test(delivery.text))
     text = `${MEET_LINK_NOTE}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (delivery.sender.kind === "user" && sources.sharedComputers?.length)

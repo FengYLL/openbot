@@ -4,6 +4,7 @@ import {
   BubbleContent,
   BubbleReactions,
   Button,
+  Clock3,
   ContextMenu,
   MessageAvatar,
   MessageContent,
@@ -49,6 +50,7 @@ export interface ChatMessageRowProps {
   onOpenReference?: (() => void) | undefined;
   referenceState?: "loading" | "unavailable" | undefined;
   pinned?: boolean | undefined;
+  stillWorking?: boolean | undefined;
   reactions?: readonly ConversationReaction[] | undefined;
   reactionOverflowCount?: number | undefined;
   onRemoveReaction?: (() => void) | undefined;
@@ -292,6 +294,14 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       </span>
     </Show>
   );
+  const stillWorkingMark = (): JSX.Element => (
+    <Show when={props.stillWorking}>
+      <span class="message-still-working">
+        <Clock3 aria-hidden="true" />
+        {t("chat.row.stillWorking")}
+      </span>
+    </Show>
+  );
   const markBelowBubble = () => props.actionRow === false || (beside() && own());
   const actionRow = (): JSX.Element => (
     <div class="message-action-row">
@@ -302,7 +312,10 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
           {props.message.time}
         </time>
       </Show>
-      <Show when={!markBelowBubble()}>{pinnedMark()}</Show>
+      <Show when={!markBelowBubble()}>
+        {pinnedMark()}
+        {stillWorkingMark()}
+      </Show>
     </div>
   );
   const body = (): JSX.Element => (

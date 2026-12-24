@@ -1032,6 +1032,11 @@ sends it again after an `event-reset`. The client (`packages/team-client/src/age
 full event again before the app sees it. When the base does not match, it reads the thread with
 `POST /v1/agent-tasks/read` and shows nothing partial. A peer without the capability gets the full event each time.
 
+The optional `agent-task-continued-answer-v1` capability (protocol 10 only) adds `continuedAnswerId` to a
+task: the ID of the main chat message with its newest answer, while the task works in a turn that it started
+itself. The client shows on that message that the task still works. The host leaves the field out for a client
+without the capability, and a client that gets no field shows no mark.
+
 The optional `agent-usage-limit-v1` capability (protocol 9 only) adds `POST /v1/agent-usage-limit/list`
 (empty body) and `POST /v1/agent-usage-limit/switch` (`agentId`, `provider`, `model`,
 `reasoningEffort`, optional `providerAccountId`). The released `runtime-snapshot` event does not carry

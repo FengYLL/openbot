@@ -179,6 +179,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Diese Verbindung unterstützt keine Server auf diesem Computer.",
   "error.team.routineResultsUnsupported": "Diese Verbindung unterstützt keine Ziele für Routinen.",
   "error.team.agentSkillLimitUnsupported": "Diese Verbindung unterstützt das Fähigkeitenlimit der Agenten nicht.",
+  "error.team.newAgentSkillsUnsupported": "Diese Verbindung unterstützt keine Fähigkeiten für neue Agenten.",
   "error.team.agentMemoryLimitUnsupported": "Diese Verbindung unterstützt das Erinnerungslimit der Agenten nicht.",
   "error.team.retentionUnsupported": "Diese Verbindung unterstützt die Einstellungen der Datenaufbewahrung nicht.",
   "error.team.agentMemoryArchiveUnsupported":

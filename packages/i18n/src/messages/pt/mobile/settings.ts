@@ -572,9 +572,9 @@ export const messages = {
     "Em uma conversa por voz, fale enquanto o agente responde para parar a resposta, e o agente ouve você. Se você fizer só um som curto, a resposta continua. Funciona com fones de ouvido, ou no alto-falante quando o telefone consegue cancelar o eco.",
   "mobile.settings.voice.languages.title": "Idiomas preferidos",
   "mobile.settings.voice.languages.rowFooter":
-    "Os modelos que conhecem bem esses idiomas aparecem primeiro nas páginas de modelos, como sugeridos.",
+    "Os modelos que conhecem bem esses idiomas aparecem primeiro nas páginas de modelos, como sugeridos. O GPT Live Voice também espera ouvir esses idiomas.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Os modelos que conhecem bem esses idiomas aparecem primeiro nas páginas de modelos, como sugeridos. Para definir o idioma que você fala, use Idioma do ditado.",
+    "Os modelos que conhecem bem esses idiomas aparecem primeiro nas páginas de modelos, como sugeridos. Para definir o idioma que você fala, use Idioma do ditado. O GPT Live Voice também espera ouvir esses idiomas.",
   "mobile.settings.voice.languages.search": "Pesquisar idiomas",
   "mobile.settings.voice.languages.chosen": "Seus idiomas",
   "mobile.settings.voice.languages.all": "Todos os idiomas",

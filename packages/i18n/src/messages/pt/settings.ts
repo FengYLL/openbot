@@ -1102,7 +1102,7 @@ export const messages = {
     "O Lomasub-open reconhece só tailandês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
-    "Os modelos que conhecem bem esses idiomas aparecem primeiro, como sugeridos.",
+    "Os modelos que conhecem bem esses idiomas aparecem primeiro, como sugeridos. A voz ao vivo do Codex também espera ouvir esses idiomas.",
   "settings.voice.languages.edit": "Editar idiomas preferidos",
   "settings.voice.languages.dialogDescription": "O OpenBot sugere os modelos de voz que melhor conhecem esses idiomas.",
   "settings.voice.languages.search": "Pesquisar idiomas",

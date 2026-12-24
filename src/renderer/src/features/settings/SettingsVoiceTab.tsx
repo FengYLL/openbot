@@ -14,7 +14,6 @@ import {
   isXaiSpeechVoice,
   LOCAL_SERVER_ID,
   localVoiceModelBytes,
-  modelLanguage,
   SPEECH_MODEL,
   SPEECH_MODEL_ID,
   type SpeechKeyProvider,
@@ -25,11 +24,9 @@ import {
   VOICE_TURN_PAUSES,
   type VoiceLanguage,
   type VoiceModelId,
-  type VoiceModelInfo,
   WHISPER_LANGUAGES,
 } from "@openbot/contracts/ipc";
 import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
-import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
   buttonVariants,
@@ -69,22 +66,14 @@ import { VoiceServerDialog } from "./VoiceServerDialog";
 import {
   type CatalogModel,
   defaultPreferredLanguages,
+  FIXED_LANGUAGE,
   listenModel,
   type ModelKind,
   SPEAK_MODELS,
   SPEECH_VOICE_OPTIONS,
+  shownVoiceLanguage,
   VOICE_LANGUAGE_NAME,
 } from "./voice-model-catalog";
-
-const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLanguage; description: AppTextKey }>> = {
-  "parakeet-ultra": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
-  "qwen3-asr-0.6b": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
-  "sense-voice-small": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
-  "zipformer-thai": { language: "th", description: "settings.voice.language.thaiOnly" },
-  "lomasub-open": { language: "th", description: "settings.voice.language.lomasubThaiOnly" },
-  "parakeet-unified-en-0.6b": { language: "en", description: "settings.voice.language.parakeetUnifiedEnglishOnly" },
-  "bark-3.0-plus": { language: "en", description: "settings.voice.language.englishOnly" },
-};
 
 function flagFor(language: VoiceLanguage): string {
   if (language === AUTOMATIC_VOICE_LANGUAGE) return "🌐";
@@ -261,13 +250,8 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
-    if (parakeetFindsLanguage()) return AUTOMATIC_VOICE_LANGUAGE;
-    const fixed = fixedLanguage();
-    if (fixed) return fixed.language;
-    const model = activeModel();
-    const saved = settings()?.language;
-    if (!saved) return null;
-    return model && !serverDictates() ? modelLanguage(model, saved) : saved;
+    const saved = settings();
+    return saved ? shownVoiceLanguage(saved, serverDictates()) : null;
   };
   const languageDescription = (): string => {
     if (parakeetFindsLanguage())

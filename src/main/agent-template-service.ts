@@ -129,6 +129,7 @@ interface AgentTemplateSkills {
     skillId: string;
     revision: number;
   }): Effect.Effect<unknown, SkillMarketplaceFailure>;
+  installForNewAgent?(agentId: string): Effect.Effect<void>;
 }
 
 interface OwnedTemplate {
@@ -336,6 +337,7 @@ export class AgentTemplateService {
           return yield* new AgentTemplateFailure({ cause: error });
         }
       }
+      if (this.skills.installForNewAgent) yield* Effect.forkDetach(this.skills.installForNewAgent(agent.id));
       return { agent };
     });
   }

@@ -525,6 +525,7 @@ export const messages = {
   "chat.selection.send": "Enviar instrucción de edición",
   "chat.row.label": "Mensaje de {name}",
   "chat.row.pinned": "Fijado",
+  "chat.row.stillWorking": "Sigue trabajando en esto",
   "chat.row.openChat": "Abrir chat de {name}",
   "chat.row.reactions": "Reacciones: {emoji}",
   "chat.row.agentReaction": "{name} reaccionó con {emoji}",

@@ -441,12 +441,13 @@ try {
   const refusedCases = [
     { name: "Refused", text: "OTHER-REFUSAL with a backup", status: "completed", ran: [MODEL, BACKUP_MODEL] },
     { name: "Blocked", text: "GUARDRAIL-TRIGGER with a backup", status: "failed", ran: [MODEL] },
+    { name: "Content", text: "CONTENT-BLOCK with a backup", status: "completed", ran: [MODEL, BACKUP_MODEL] },
   ];
   for (const { name, text, status, ran } of refusedCases) {
     const refused = await runCauseEffect(
       agents.createAgent({
         name,
-        description: "Checks a 403 with an automatic backup model.",
+        description: "Checks a refused request with an automatic backup model.",
         avatarSeed: name.toLowerCase(),
         avatarHue: null,
         initialMessage: `First message of ${name}.`,
@@ -477,7 +478,7 @@ try {
     };
     report.failover[name] = result;
     if (JSON.stringify(result) !== JSON.stringify({ status, model: ran.at(-1), ran }))
-      report.failures.push(`a 403 with a backup (${name}): ${JSON.stringify(result)}.`);
+      report.failures.push(`a refused request with a backup (${name}): ${JSON.stringify(result)}.`);
   }
 
   await runCauseEffect(agents.stop());

@@ -40,6 +40,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Come primo passo, scegli un agente locale.",
   "error.skill.localLibraryUnavailable": "La libreria di skill locale non è disponibile.",
   "error.skill.lockInvalid": "La voce della skill installata non è valida. È stata lasciata invariata.",
+  "error.skill.recordDamaged": "Il record di installazione di questa skill è danneggiato. Ripara la skill o rimuovila.",
   "error.skill.installPathSymlink": "Nei percorsi di installazione delle skill non sono ammessi link simbolici.",
   "error.skill.duplicateSlug": "Due skill si chiamano «{slug}». Rinomina una delle due prima di pubblicare.",
   "error.skill.publishNeedsRepair": "Prima di pubblicare, {name} richiede una riparazione oppure ha modifiche locali.",

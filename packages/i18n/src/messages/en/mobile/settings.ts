@@ -652,9 +652,9 @@ export const messages = defineMessages("mobile.settings", {
     "In a voice conversation, speak while the agent replies to stop the reply, and the agent listens to you. If you only make a short sound, the reply continues. This works with headphones, or on the loudspeaker when the phone can cancel the echo.",
   "mobile.settings.voice.languages.title": "Preferred languages",
   "mobile.settings.voice.languages.rowFooter":
-    "Models that know these languages well show first on the model pages, as suggested.",
+    "Models that know these languages well show first on the model pages, as suggested. GPT live voice also expects to hear these languages.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Models that know these languages well show first on the model pages, as suggested. To set the language that you speak, use Dictation language.",
+    "Models that know these languages well show first on the model pages, as suggested. To set the language that you speak, use Dictation language. GPT live voice also expects to hear these languages.",
   "mobile.settings.voice.languages.search": "Search languages",
   "mobile.settings.voice.languages.chosen": "Your languages",
   "mobile.settings.voice.languages.all": "All languages",

@@ -595,9 +595,9 @@ export const messages = {
     "W rozmowie głosowej zacznij mówić, gdy agent odpowiada, aby zatrzymać odpowiedź. Agent wtedy Cię słucha. Krótki dźwięk nie przerywa odpowiedzi. Działa ze słuchawkami lub z głośnikiem, gdy telefon potrafi usunąć echo.",
   "mobile.settings.voice.languages.title": "Preferowane języki",
   "mobile.settings.voice.languages.rowFooter":
-    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane.",
+    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. GPT Live Voice też spodziewa się tych języków.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. Język, w którym mówisz, ustawisz w opcji Język dyktowania.",
+    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. Język, w którym mówisz, ustawisz w opcji Język dyktowania. GPT Live Voice też spodziewa się tych języków.",
   "mobile.settings.voice.languages.search": "Szukaj języków",
   "mobile.settings.voice.languages.chosen": "Twoje języki",
   "mobile.settings.voice.languages.all": "Wszystkie języki",

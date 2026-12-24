@@ -1,11 +1,13 @@
 import {
   type GithubSkillSource,
+  type HostNewAgentSkills,
   type InstalledSkill,
   type InstallSkillInput,
   type LibrarySkill,
   LOCAL_SERVER_ID,
   type OpenBotDesktopApi,
   type SetEnabledSkillInput,
+  type SetNewAgentSkillInput,
   type UninstallSkillInput,
 } from "@openbot/contracts/ipc";
 
@@ -42,7 +44,10 @@ export interface SkillsPort {
     | "testMcpServer"
     | "uninstallAgentSkill"
   >;
-  hostAdmin: Pick<OpenBotDesktopApi["hostAdmin"], "getAgentAccess" | "getAgentSkillLimit">;
+  hostAdmin: Pick<
+    OpenBotDesktopApi["hostAdmin"],
+    "getAgentAccess" | "getAgentSkillLimit" | "getNewAgentSkills" | "setNewAgentSkill"
+  >;
   marketplaceAgents: Pick<OpenBotDesktopApi["marketplaceAgents"], "get" | "getListing" | "install" | "list">;
   macAutomation: Pick<OpenBotDesktopApi["macAutomation"], "request">;
   t3Code: Pick<OpenBotDesktopApi["t3Code"], "find">;
@@ -75,6 +80,8 @@ export interface AgentSkillCalls {
   uninstall(input: UninstallSkillInput): Promise<void>;
   setEnabled(input: SetEnabledSkillInput): Promise<InstalledSkill>;
   readGithub?(link: string): Promise<GithubSkillSource>;
+  newAgentSkills?(): Promise<HostNewAgentSkills>;
+  setNewAgentSkill?(input: SetNewAgentSkillInput): Promise<HostNewAgentSkills>;
   listLibrary?(): Promise<LibrarySkill[]>;
   deleteLibrary?(skillIds: readonly string[]): Promise<void>;
   onChanged?(listener: (agentId: string) => void): () => void;
@@ -87,9 +94,14 @@ export function agentSkillCalls(hostServerId?: string): AgentSkillCalls {
       if (event.type === "skills-changed") listener(event.agentId);
     });
   const skillLimit = async () => (await port.hostAdmin.getAgentSkillLimit(hostServerId ?? LOCAL_SERVER_ID)).limit;
+  const newAgentSkills = () => port.hostAdmin.getNewAgentSkills(hostServerId ?? LOCAL_SERVER_ID);
+  const setNewAgentSkill = (input: SetNewAgentSkillInput) =>
+    port.hostAdmin.setNewAgentSkill(input, hostServerId ?? LOCAL_SERVER_ID);
   if (!hostServerId)
     return {
       skillLimit,
+      newAgentSkills,
+      setNewAgentSkill,
       listInstalled: (agentId) => port.skills.listInstalled(agentId),
       install: (input) => port.skills.install(input),
       uninstall: (input) => port.skills.uninstall(input),
@@ -101,6 +113,8 @@ export function agentSkillCalls(hostServerId?: string): AgentSkillCalls {
     };
   return {
     skillLimit,
+    newAgentSkills,
+    setNewAgentSkill,
     listInstalled: (agentId) => port.agent.listAgentSkills(agentId, hostServerId),
     install: (input) => port.agent.installAgentSkill(input, hostServerId),
     uninstall: (input) => port.agent.uninstallAgentSkill(input, hostServerId),

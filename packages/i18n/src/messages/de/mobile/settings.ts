@@ -574,9 +574,9 @@ export const messages = {
     "Sprich in einem Sprachgespräch, während der Agent antwortet, um die Antwort zu stoppen. Der Agent hört dir dann zu. Bei einem kurzen Geräusch läuft die Antwort weiter. Das funktioniert mit Kopfhörern oder über den Lautsprecher, wenn das Telefon das Echo unterdrücken kann.",
   "mobile.settings.voice.languages.title": "Bevorzugte Sprachen",
   "mobile.settings.voice.languages.rowFooter":
-    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag.",
+    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Auch GPT Live Voice rechnet mit diesen Sprachen.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Die Sprache, die du sprichst, legst du unter Diktiersprache fest.",
+    "Modelle, die diese Sprachen gut können, stehen auf den Modellseiten oben als Vorschlag. Die Sprache, die du sprichst, legst du unter Diktiersprache fest. Auch GPT Live Voice rechnet mit diesen Sprachen.",
   "mobile.settings.voice.languages.search": "Sprachen suchen",
   "mobile.settings.voice.languages.chosen": "Deine Sprachen",
   "mobile.settings.voice.languages.all": "Alle Sprachen",

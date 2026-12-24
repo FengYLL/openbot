@@ -155,6 +155,7 @@ export async function routeLiveVoice(
           sdp: input.sdp,
           ...(input.model ? { model: input.model } : {}),
           ...(input.taskId ? { taskId: input.taskId } : {}),
+          ...(input.languages ? { languages: input.languages } : {}),
         },
         isCodexLiveVoice(input.voice) ? input.voice : null,
         { memberId: member.id, sender: memberSender(member), privileged: canAdministerServer(member.role) },

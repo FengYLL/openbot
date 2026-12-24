@@ -572,6 +572,7 @@ export const messages = {
   "mobile.chat.reply.to": "返信先: {text}",
   "mobile.chat.reply.attachment": "添付ファイル",
   "mobile.chat.reply.unavailable": "メッセージを利用できません",
+  "mobile.chat.reply.stillWorking": "まだ作業中です",
   "mobile.chat.question.inputRequired": "入力が必要です。{question}",
   "mobile.chat.activity.waitingForAnswer": "回答を待っています",
   "mobile.chat.activity.waitingForApproval": "承認を待っています",

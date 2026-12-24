@@ -1046,8 +1046,13 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   `message_thread_id`, the ID of its first message. A forum topic is one conversation, a direct chat
   is one, and a basic group finds the chain in an in-memory reply map, which a restart forgets. A
   mention starts or continues a conversation; a reply without a mention continues only a linked one.
-  Telegram has no history API, so `TelegramChatState` keeps the names and last messages it saw, in
-  memory. One Telegram Orchestrator (`telegram-orchestrator.ts`) answers every chat. A new
+  Telegram has no history API, so `TelegramChatState` keeps the names it saw in memory and the
+  messages in `projection_messaging_history`, with the Telegram ID of each file but not the file.
+  `messaging_history` with `filesOf` (a message ID) downloads the files of that one message through
+  `getFile` (`TelegramAdapter.messageWithFiles`) to `<userData>/telegram/files/<connection id>/`, and
+  a later read shows the path. A failure is not saved, so the next call tries again. The call has its
+  own limit of 2 minutes and keeps the place checks of `messaging_history`. `SavedMessagingFiles`
+  deletes the copies as it does for WhatsApp: over 2 GB for one chat, after 90 days, and at a disconnect. One Telegram Orchestrator (`telegram-orchestrator.ts`) answers every chat. A new
   conversation in a group, and a direct message, go first to the workflows' Telegram triggers (in a
   direct chat, only the triggers with a text filter); a message that starts a run does not go to the
   orchestrator ([events.md](events.md#workflow-telegram-triggers)).

@@ -166,6 +166,7 @@ export interface ChatViewProps {
   markUnreadMessageIds?: ReadonlySet<string>;
   togglePin?: (messageId: string, pinned: boolean) => Promise<void>;
   pinnedMessageIds?: ReadonlySet<string>;
+  stillWorkingMessageIds?: ReadonlySet<string>;
   unreadLineMessageIds?: ReadonlySet<string> | null;
   sendToChannel?: {
     channels: readonly { id: string; name: string }[];
@@ -285,6 +286,7 @@ export function ChatView({
   markUnreadMessageIds,
   togglePin,
   pinnedMessageIds,
+  stillWorkingMessageIds,
   unreadLineMessageIds = null,
   sendToChannel,
   questionForm,
@@ -1286,6 +1288,13 @@ export function ChatView({
     () => (pinnedMessageIds ? new Set([...pinnedMessageIds].map((id) => messageAliases.get(id) ?? id)) : undefined),
     [pinnedMessageIds, messageAliases],
   );
+  const stillWorkingRowIds = useMemo(
+    () =>
+      stillWorkingMessageIds
+        ? new Set([...stillWorkingMessageIds].map((id) => messageAliases.get(id) ?? id))
+        : undefined,
+    [stillWorkingMessageIds, messageAliases],
+  );
   const selectText = useCallback((message: ChatBubbleMessage) => {
     Keyboard.dismiss();
     setSelection((current) => (current?.message.id === message.id ? null : { message, selected: "" }));
@@ -1414,6 +1423,7 @@ export function ChatView({
                 markUnreadMessageIds={markUnreadMessageIds}
                 onTogglePin={togglePin ? togglePinListMessage : undefined}
                 pinnedMessageIds={pinnedRowIds}
+                stillWorkingMessageIds={stillWorkingRowIds}
                 unreadLineMessageIds={unreadLineMessageIds}
                 sendChannels={sendToChannel?.channels}
                 onSendToChannel={sendToChannel && !readOnly ? sendMessageToChannel : undefined}

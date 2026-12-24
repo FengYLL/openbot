@@ -159,6 +159,11 @@ export function MobileChatView({
     [conversation?.references, memberId, accountUserId],
   );
   const tasks = useOpenAgentTasks(agent.serverId, agent.id);
+  const continuedAnswerIds = tasks.flatMap((task) => task.continuedAnswerId ?? []).join("\n");
+  const stillWorkingMessageIds = useMemo(
+    () => new Set(continuedAnswerIds ? continuedAnswerIds.split("\n") : []),
+    [continuedAnswerIds],
+  );
   const threadMenu = useChatThreadMenu(agent, MAIN_THREAD_ID);
   const contextMeter = useComposerContextMeter({ serverId: agent.serverId, agentId: agent.id });
   const pins = useMessagePins(agent.serverId, agent.id);
@@ -566,6 +571,7 @@ export function MobileChatView({
       markUnreadMessageIds={markUnreadMessageIds}
       togglePin={pins.enabled ? togglePin : undefined}
       pinnedMessageIds={pinnedMessageIds}
+      stillWorkingMessageIds={stillWorkingMessageIds}
       unreadLineMessageIds={unreadLineMessageIds}
       sendToChannel={sendToChannel}
       questionForm={questionForm}

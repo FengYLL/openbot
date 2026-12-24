@@ -38,6 +38,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "請先選擇一個本機智慧體。",
   "error.skill.localLibraryUnavailable": "本機技能庫暫時無法使用。",
   "error.skill.lockInvalid": "已安裝技能的記錄無效。它保持不變。",
+  "error.skill.recordDamaged": "此技能的安裝記錄已損壞。請修復或移除此技能。",
   "error.skill.installPathSymlink": "技能的安裝路徑不能包含符號連結。",
   "error.skill.duplicateSlug": "有兩項技能都叫「{slug}」。發布之前，請重新命名其中一項。",
   "error.skill.publishNeedsRepair": "{name} 有本機更改或需要修復，之後才能發布。",

@@ -681,6 +681,7 @@ export const messages = {
   "mobile.chat.reply.to": "Odpowiedź na: {text}",
   "mobile.chat.reply.attachment": "Załącznik",
   "mobile.chat.reply.unavailable": "Wiadomość niedostępna",
+  "mobile.chat.reply.stillWorking": "Nadal nad tym pracuje",
   "mobile.chat.question.inputRequired": "Wymagana odpowiedź. {question}",
   "mobile.chat.activity.waitingForAnswer": "Czeka na twoją odpowiedź",
   "mobile.chat.activity.waitingForApproval": "Czeka na twoje zatwierdzenie",

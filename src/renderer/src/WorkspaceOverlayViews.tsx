@@ -161,6 +161,7 @@ export function MarketplaceOverlay(props: {
           xApp={manage() && serverCanAdminister(props.server, "agent-install-v1")}
           githubSkills={manage() && serverCanAdminister(props.server, "github-skills-v1")}
           skillLibrary={manage() && serverCanAdminister(props.server, "skill-library-v1")}
+          newAgentSkills={manage() && serverCanAdminister(props.server, "new-agent-skills-v1")}
           onOpenChange={(open) => {
             if (!open) {
               props.onPluginSlugConsumed();

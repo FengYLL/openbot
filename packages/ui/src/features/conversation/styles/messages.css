@@ -185,7 +185,8 @@
   padding-inline: 0;
 }
 
-.message-pinned {
+.message-pinned,
+.message-still-working {
   display: inline-flex;
   align-items: center;
   gap: var(--openbot-space-1);
@@ -196,7 +197,8 @@
   white-space: nowrap;
 }
 
-.message-pinned > svg {
+.message-pinned > svg,
+.message-still-working > svg {
   width: 12px;
   height: 12px;
   flex: none;
@@ -207,7 +209,8 @@
   grid-row: 3;
 }
 
-.message-entry-agent .message-action-row > .message-pinned {
+.message-entry-agent .message-action-row > .message-pinned,
+.message-entry-agent .message-action-row > .message-still-working {
   order: -1;
 }
 

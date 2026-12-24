@@ -540,6 +540,7 @@ export const messages = {
   "mobile.chat.reply.to": "Antwoord op: {text}",
   "mobile.chat.reply.attachment": "Bijlage",
   "mobile.chat.reply.unavailable": "Bericht niet beschikbaar",
+  "mobile.chat.reply.stillWorking": "Werkt hier nog aan",
   "mobile.chat.question.inputRequired": "Invoer nodig. {question}",
   "mobile.chat.activity.waitingForAnswer": "Wacht op je antwoord",
   "mobile.chat.activity.waitingForApproval": "Wacht op je goedkeuring",

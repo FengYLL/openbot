@@ -1314,6 +1314,7 @@ function registerIpcHandlers({
       serverSharedInstructions,
       agentMemoryLimit,
       agentSkillLimit,
+      skills,
       retention,
       memoryReview,
       skillLearning,

@@ -629,6 +629,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let retentionPolicy: RetentionPolicy = structuredClone(DEFAULT_RETENTION_POLICY);
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let agentSkillLimit: AgentSkillLimitPreference = { limit: DEFAULT_AGENT_SKILL_LIMIT };
+  let newAgentSkillIds: string[] = [];
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
@@ -4624,6 +4625,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (!isAgentSkillLimit(limit)) throw new Error("Agent skill limit is required.");
         agentSkillLimit = { limit };
         return hostAgentSkillLimit(agentSkillLimit);
+      },
+      getNewAgentSkills: async () => ({ skillIds: [...newAgentSkillIds] }),
+      setNewAgentSkill: async ({ skillId, enabled }) => {
+        const others = newAgentSkillIds.filter((id) => id !== skillId);
+        newAgentSkillIds = enabled ? [...others, skillId] : others;
+        return { skillIds: [...newAgentSkillIds] };
       },
       getRetention: async () => clone(retentionPolicy),
       setRetention: async (policy) => {

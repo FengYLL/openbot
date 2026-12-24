@@ -1046,7 +1046,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.languages.title": "ภาษาที่ต้องการ",
-  "settings.voice.languages.description": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ",
+  "settings.voice.languages.description":
+    "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ เสียงสดของ Codex จะคาดว่าได้ยินภาษาเหล่านี้ด้วย",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",
   "settings.voice.languages.dialogDescription": "OpenBot แนะนำโมเดลเสียงพูดที่รู้จักภาษาเหล่านี้ดีที่สุด",
   "settings.voice.languages.search": "ค้นหาภาษา",

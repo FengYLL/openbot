@@ -116,6 +116,7 @@ export interface AgentTask {
   naming?: boolean;
   liveMeeting?: boolean;
   startedByAgentId?: string;
+  continuedAnswerId?: string;
 }
 
 export interface AgentTaskBranch {
@@ -275,7 +276,8 @@ export function isAgentTask(value: unknown): value is AgentTask {
         value.activeRoutineCards.every(isActiveRoutineCard))) &&
     (value.naming === undefined || typeof value.naming === "boolean") &&
     (value.liveMeeting === undefined || typeof value.liveMeeting === "boolean") &&
-    (value.startedByAgentId === undefined || isIdentifier(value.startedByAgentId))
+    (value.startedByAgentId === undefined || isIdentifier(value.startedByAgentId)) &&
+    (value.continuedAnswerId === undefined || isIdentifier(value.continuedAnswerId))
   );
 }
 

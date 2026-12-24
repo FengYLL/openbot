@@ -523,9 +523,10 @@ export const messages = {
   "mobile.settings.voice.interruptions.footer":
     "在语音对话中，在智能体回复时说话即可停止回复，智能体会听你说。如果只是发出短暂的声音，回复会继续。使用耳机时可用，或在手机能消除回声时使用扬声器。",
   "mobile.settings.voice.languages.title": "首选语言",
-  "mobile.settings.voice.languages.rowFooter": "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。",
+  "mobile.settings.voice.languages.rowFooter":
+    "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。GPT Live Voice 也会按这些语言来听。",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。要设置你说的语言，请使用“听写语言”。",
+    "最擅长这些语言的模型会作为推荐，显示在模型页面顶部。要设置你说的语言，请使用“听写语言”。GPT Live Voice 也会按这些语言来听。",
   "mobile.settings.voice.languages.search": "搜索语言",
   "mobile.settings.voice.languages.chosen": "你的语言",
   "mobile.settings.voice.languages.all": "所有语言",

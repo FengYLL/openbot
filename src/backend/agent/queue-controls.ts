@@ -18,7 +18,7 @@ import type { AgentStore } from "../agent-store";
 import type { ChannelAssignment } from "../channel-store";
 import { promptMessage } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
-import { type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
+import { type DeliveryContext, type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
 import { decodeRecordResponse } from "../protocol";
 import { isSlashCommand } from "../slash-command";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -46,6 +46,7 @@ export interface QueueControlsHooks {
   tagReferences(agentId: string, threadId: string | null): TagReferenceSource;
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
+  appChrome(agentId: string, threadId: string | null, deliveries: readonly DeliveryContext[]): boolean;
   sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
   senderRole(memberId: string | undefined): TeamRole | null;
@@ -410,6 +411,10 @@ export class QueueControls {
               tags: this.#hooks.tagReferences(agent.id, publicThreadId),
               liveVoice: this.#hooks.liveVoiceRelayed(input.deliveryId),
               fromChrome: this.#hooks.fromChrome(input.deliveryId),
+              appChrome: this.#hooks.appChrome(agent.id, publicThreadId, [
+                ...this.#mailbox.findDeliveriesByTurn(agent.id, turnId),
+                context,
+              ]),
               sendsVoiceAudio: this.#hooks.sendsVoiceAudio(providerForAgent(agent)),
               provider: providerForAgent(agent),
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),

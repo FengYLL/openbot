@@ -702,7 +702,7 @@ export function whatsAppDriver(options: WhatsAppDriverOptions): MessagingDriver 
         handle.chats.attach(
           new WhatsAppArchive({
             ...history,
-            folder: runtime.filesPath(history.connectionId),
+            folder: runtime.files.folder(history.connectionId),
             session: handle.session,
           }),
         );

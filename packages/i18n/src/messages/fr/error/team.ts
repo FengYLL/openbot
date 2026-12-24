@@ -190,6 +190,8 @@ export const messages = {
   "error.team.routineResultsUnsupported": "Cette connexion ne prend pas en charge les destinations des routines.",
   "error.team.agentSkillLimitUnsupported":
     "Cette connexion ne prend pas en charge la limite de compétences des agents.",
+  "error.team.newAgentSkillsUnsupported":
+    "Cette connexion ne prend pas en charge les compétences pour les nouveaux agents.",
   "error.team.agentMemoryLimitUnsupported": "Cette connexion ne prend pas en charge la limite de souvenirs des agents.",
   "error.team.retentionUnsupported": "Cette connexion ne prend pas en charge les réglages de conservation des données.",
   "error.team.agentMemoryArchiveUnsupported":

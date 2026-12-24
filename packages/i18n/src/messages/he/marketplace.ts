@@ -700,6 +700,7 @@ export const messages = {
   "marketplace.skills.github.openName": "פתיחת {repository} ב-GitHub",
   "marketplace.skills.status.notAdded": "לא נוספה",
   "marketplace.skills.status.on": "פעילה אצל {agents}",
+  "marketplace.skills.status.newAgents": "אצל סוכנים חדשים",
   "marketplace.skills.agentCount": { one: "סוכן אחד", two: "שני סוכנים", other: "{count} סוכנים" },
   "marketplace.skills.allAgents": "כל הסוכנים",
   "marketplace.skills.agentsTitle": "סוכנים · {total}",
@@ -720,6 +721,11 @@ export const messages = {
   "marketplace.skills.addToAgents": "הוספה לסוכנים",
   "marketplace.skills.onOf": "פעילה ב-{have} מתוך {total}",
   "marketplace.skills.chooseAgents": "{name} פעילה אצל {agents}. בחירת סוכנים",
+  "marketplace.skills.newAgents.choice": "הוספה גם לסוכנים חדשים",
+  "marketplace.skills.newAgents.title": "סוכנים חדשים",
+  "marketplace.skills.newAgents.description": "סוכנים שייווצרו בהמשך יקבלו את המיומנות הזו",
+  "marketplace.skills.newAgents.inline": "סוכנים חדשים",
+  "marketplace.skills.newAgents.removeName": "הסרת {name} מסוכנים חדשים",
   "marketplace.skills.dialog.list": "סוכנים עם {name}",
   "marketplace.skills.dialog.search": {
     one: "חיפוש בסוכן אחד",
@@ -780,6 +786,8 @@ export const messages = {
     two: "{name} הוסרה משני סוכנים.",
     other: "{name} הוסרה מ-{count} סוכנים.",
   },
+  "marketplace.notice.newAgentsOn": "{name} נוספת לכל סוכן חדש.",
+  "marketplace.notice.newAgentsOff": "{name} כבר לא נוספת לסוכנים חדשים.",
   "marketplace.error.skillPartial": "{name} לא השתנתה אצל הסוכנים האלה: {agents}. {reason}",
 
   "marketplace.error.openLink": "לא ניתן לפתוח את הקישור.",

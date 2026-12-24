@@ -505,9 +505,9 @@ export const messages = {
     "Praat in een spraakgesprek terwijl de agent antwoordt om het antwoord te stoppen. De agent luistert dan naar je. Bij alleen een kort geluid gaat het antwoord verder. Dit werkt met een koptelefoon, of op de luidspreker als de telefoon de echo kan onderdrukken.",
   "mobile.settings.voice.languages.title": "Voorkeurstalen",
   "mobile.settings.voice.languages.rowFooter":
-    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld.",
+    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. GPT live voice verwacht ook deze talen.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. Stel de taal die je spreekt in bij Dicteertaal.",
+    "Modellen die deze talen goed kennen, staan bovenaan op de modelpagina's, als voorgesteld. Stel de taal die je spreekt in bij Dicteertaal. GPT live voice verwacht ook deze talen.",
   "mobile.settings.voice.languages.search": "Talen zoeken",
   "mobile.settings.voice.languages.chosen": "Jouw talen",
   "mobile.settings.voice.languages.all": "Alle talen",

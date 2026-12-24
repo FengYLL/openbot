@@ -36,6 +36,7 @@ import {
   stopToolless,
   toollessConfig,
 } from "./profile-generation";
+import { spokenLanguagesInstruction } from "./spoken-languages";
 
 const ANSWER_TIMEOUT_MS = 20_000;
 const CHATGPT_RELAY_MODEL = {
@@ -377,7 +378,12 @@ export class LiveVoice {
             includeStartupContext: false,
             prompt: VOICE_ROUTING,
             initialItems: [
-              { role: "developer", text: `${openBotVoicePersonality(name, "conversation")} ${VOICE_INSTRUCTIONS}` },
+              {
+                role: "developer",
+                text:
+                  `${openBotVoicePersonality(name, "conversation")} ${VOICE_INSTRUCTIONS}` +
+                  spokenLanguagesInstruction(input.languages),
+              },
             ],
             delegationAckFiller: false,
             ...(liveVoice ? { voice: liveVoice } : {}),

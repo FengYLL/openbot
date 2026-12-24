@@ -596,6 +596,8 @@ export interface TeamApiAdmin {
   >;
   skills?: Pick<
     SkillMarketplaceService,
+    | "newAgentSkills"
+    | "setNewAgentSkill"
     | "listInstalled"
     | "install"
     | "uninstall"

@@ -9,6 +9,7 @@ import {
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { AGENT_TASK_CONTINUED_ANSWER_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-continued-answer-v1";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_NAMING_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-naming-v1";
 import { AGENT_MEET_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/current";
@@ -31,7 +32,16 @@ import {
 } from "./request-helpers";
 
 export function agentTaskWire(task: AgentTask, capabilities: ReadonlySet<string>): AgentTask {
-  const { naming, liveMeeting, startedByAgentId, routineId, routineThreadOpened, activeRoutineCards, ...rest } = task;
+  const {
+    naming,
+    liveMeeting,
+    startedByAgentId,
+    continuedAnswerId,
+    routineId,
+    routineThreadOpened,
+    activeRoutineCards,
+    ...rest
+  } = task;
   const held = task.hold === "sign-in" && !capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY);
   const named = naming === true && capabilities.has(AGENT_THREAD_NAMING_CAPABILITY);
   const meeting = liveMeeting === true && capabilities.has(AGENT_MEET_RECOVERY_CAPABILITY);
@@ -48,6 +58,7 @@ export function agentTaskWire(task: AgentTask, capabilities: ReadonlySet<string>
     ...(named ? { naming } : {}),
     ...(meeting ? { liveMeeting } : {}),
     ...(startedByAgentId && capabilities.has(TEAMMATE_THREADS_CAPABILITY) ? { startedByAgentId } : {}),
+    ...(continuedAnswerId && capabilities.has(AGENT_TASK_CONTINUED_ANSWER_CAPABILITY) ? { continuedAnswerId } : {}),
   };
 }
 

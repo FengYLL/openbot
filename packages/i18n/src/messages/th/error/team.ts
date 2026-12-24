@@ -158,6 +158,7 @@ export const messages = {
   "error.team.localServersUnsupported": "การเชื่อมต่อนี้ไม่รองรับเซิร์ฟเวอร์บนคอมพิวเตอร์นี้",
   "error.team.routineResultsUnsupported": "การเชื่อมต่อนี้ไม่รองรับปลายทางของงานประจำ",
   "error.team.agentSkillLimitUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดสกิลของเอเจนต์",
+  "error.team.newAgentSkillsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสกิลสำหรับเอเจนต์ใหม่",
   "error.team.agentMemoryLimitUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดความจำของเอเจนต์",
   "error.team.retentionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการตั้งค่าการเก็บรักษาข้อมูล",
   "error.team.agentMemoryArchiveUnsupported": "เซิร์ฟเวอร์นี้เก็บความจำถาวรไม่ได้ อัปเดตเซิร์ฟเวอร์",

@@ -161,6 +161,7 @@ export const messages = {
   "error.team.localServersUnsupported": "שרתים במחשב הזה אינם נתמכים בחיבור הזה.",
   "error.team.routineResultsUnsupported": "יעדי שגרות אינם נתמכים בחיבור הזה.",
   "error.team.agentSkillLimitUnsupported": "מגבלת המיומנויות של הסוכן אינה נתמכת בחיבור הזה.",
+  "error.team.newAgentSkillsUnsupported": "מיומנויות לסוכנים חדשים אינן נתמכות בחיבור הזה.",
   "error.team.agentMemoryLimitUnsupported": "מגבלת הזיכרון של הסוכן אינה נתמכת בחיבור הזה.",
   "error.team.retentionUnsupported": "הגדרות שמירת הנתונים אינן נתמכות בחיבור הזה.",
   "error.team.agentMemoryArchiveUnsupported": "השרת הזה לא יכול להעביר זיכרונות לארכיון. יש לעדכן את השרת.",

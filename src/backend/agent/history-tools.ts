@@ -317,6 +317,7 @@ const WAITING_HINT =
 
 interface HistoryToolOptions {
   waitingMessages?(agentId: string, threadId: string): readonly WaitingMessage[];
+  taskWorks?(task: AgentThreadRecord): boolean;
   store: AgentStore;
   redact(text: string): string;
   capturedSteps(session: ProviderSession): Effect.Effect<Map<string, string> | null, ToolOperationFailed>;
@@ -335,6 +336,7 @@ interface ThreadEntry {
   kind?: "chat" | "routine" | "branch";
   archived?: true;
   current?: true;
+  running?: true;
   outcome?: string;
   lastActivityAt: string | null;
   lastRequest?: string;
@@ -434,6 +436,7 @@ export class HistoryTools {
           ...(kind ? { kind } : {}),
           ...(record?.closedAt ? { archived: true as const } : {}),
           ...(threadId === currentThreadId ? { current: true as const } : {}),
+          ...(record && this.#options.taskWorks?.(record) ? { running: true as const } : {}),
           ...(record?.outcome ? { outcome: record.outcome } : {}),
           lastActivityAt: activity.sort().at(-1) ?? null,
           ...(lastRequest && lastRequest !== title ? { lastRequest } : {}),

@@ -26,6 +26,7 @@ import {
   decodeLiveVoiceSessionResponse,
   isLiveVoiceName,
   LIVE_VOICE_CAPABILITY,
+  LIVE_VOICE_LANGUAGES_CAPABILITY,
   LIVE_VOICE_MODEL_CAPABILITY,
   LIVE_VOICE_ROUTES,
   LIVE_VOICE_THREADS_CAPABILITY,
@@ -290,6 +291,9 @@ export function voiceIpcHandlers({
                     ...(isLiveVoiceName(codexLiveVoice) ? { voice: codexLiveVoice } : {}),
                     ...(remoteServers.supportsCapability(target, LIVE_VOICE_MODEL_CAPABILITY) ? model : {}),
                     ...(input.taskId ? { taskId: input.taskId } : {}),
+                    ...(input.languages && remoteServers.supportsCapability(target, LIVE_VOICE_LANGUAGES_CAPABILITY)
+                      ? { languages: input.languages }
+                      : {}),
                   },
                   timeoutMs: REMOTE_LIVE_START_TIMEOUT_MS,
                 }),

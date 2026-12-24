@@ -71,6 +71,8 @@ import { isSlashCommand } from "./slash-command";
 const logger = createOpenBotLogger("mailbox-store");
 const MAX_ATTACHMENTS = INPUT_LIMITS.attachments;
 const FAILED_REQUEST_REASON_LIMIT = 2_000;
+const BLOCKED_REQUEST_UNBLOCK =
+  "Unblock: The model service blocked this request before the teammate answered. Do not send it again unchanged. Tell the user to change the words, or to choose a different model for the teammate. If an ordinary request was blocked by mistake, the user can contact the model provider.";
 const FAILED_REQUEST_KEY_PREFIX = "failed-request:";
 export const AUTO_RESULT_KEY_PREFIX = "auto-result:";
 export const CHANNEL_RETURN_KEY_PREFIX = "channel-request-result:";
@@ -785,6 +787,33 @@ export class MailboxStore {
     const delivery = this.#deliveryById(deliveryId);
     const message = delivery ? this.#messageById(delivery.messageId) : undefined;
     return message?.messaging ? structuredClone(message.messaging) : null;
+  }
+
+  answersOnlyPerson(deliveryId: string, personId: string): boolean {
+    const messages = this.#messagesById();
+    const sourceTurnIds = this.#sourceTurnIds();
+    const seen = new Set<string>();
+    const joined = this.#deliveryById(deliveryId);
+    const onlyPerson = (message: StoredMessage | undefined, recipientAgentId: string): boolean => {
+      if (!message || message.messaging || message.messagingReturn || message.sender.kind === "routine") return false;
+      if (message.sender.kind === "user") return message.senderMember?.id === personId;
+      if (seen.has(message.id)) return true;
+      seen.add(message.id);
+      const held = (message.heldRequestIds ?? []).flatMap((id) => messages.get(id) ?? []);
+      if (!held.every((request) => onlyPerson(request, recipientAgentId))) return false;
+      const waits = message.expectsReply !== false && message.sender.agentId !== recipientAgentId;
+      const answered = messages.get(message.replyToMessageId ?? "");
+      const requests = [...(waits ? [message] : []), ...(answered ? [answered] : [])];
+      if (!requests.length) return message.id === joined?.messageId;
+      return requests.every((request) => {
+        const { id, sender } = request;
+        if (sender.kind !== "agent") return onlyPerson(request, recipientAgentId);
+        const sourceTurn = sourceTurnIds.get(id);
+        const causes = sourceTurn === undefined ? [] : this.#deliveriesOfTurn(sender.agentId, sourceTurn);
+        return causes.length > 0 && causes.every((cause) => onlyPerson(messages.get(cause.messageId), sender.agentId));
+      });
+    };
+    return joined !== undefined && onlyPerson(messages.get(joined.messageId), joined.recipientAgentId);
   }
 
   #answerReturn(input: EnqueueInput, recipients: readonly string[]): MessagingOrigin | undefined {
@@ -3724,6 +3753,7 @@ export class MailboxStore {
     temporary = false,
     evidence: FailedTurnEvidence | null = null,
     stoppedByUser = false,
+    blocked = false,
   ): Effect.fn.Return<string | null, StoredStateFailure> {
     const delivery = this.#deliveryById(deliveryId);
     const request = delivery && this.#messageById(delivery.messageId);
@@ -3759,7 +3789,7 @@ export class MailboxStore {
       recipientAgentIds: [requesterId],
       text:
         failedHandoff && !workEvidence
-          ? failedHandoffNote(reason, temporary, hasStartedTurn(delivery))
+          ? failedHandoffNote(reason, temporary, hasStartedTurn(delivery), blocked)
           : [
               "Status: blocked",
               workEvidence
@@ -3774,15 +3804,17 @@ export class MailboxStore {
               `Evidence: ${workEvidence ? workEvidence.lines.join(" ") : "none"}`,
               workEvidence
                 ? `Unblock: ${workEvidence.unblock}`
-                : outcome === "failed" && temporary
-                  ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
-                  : outcome === "failed"
-                    ? "Unblock: The user must fix the cause, then ask for the request again."
-                    : stoppedByUser
-                      ? "Unblock: Do not send the request again unless the user asks for it."
-                      : steered
-                        ? "Unblock: Send the request again if you still need the result."
-                        : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
+                : outcome === "failed" && blocked
+                  ? BLOCKED_REQUEST_UNBLOCK
+                  : outcome === "failed" && temporary
+                    ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
+                    : outcome === "failed"
+                      ? "Unblock: The user must fix the cause, then ask for the request again."
+                      : stoppedByUser
+                        ? "Unblock: Do not send the request again unless the user asks for it."
+                        : steered
+                          ? "Unblock: Send the request again if you still need the result."
+                          : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
             ].join("\n"),
       replyToMessageId: request.id,
       ...(taskId ? { taskId } : {}),
@@ -6305,7 +6337,7 @@ function hasStartedTurn({ turnId, resumeAfterUsageLimit, planContinuation }: Sto
   return turnId !== null || resumeAfterUsageLimit !== undefined || planContinuation !== undefined;
 }
 
-function failedHandoffNote(reason: string, temporary: boolean, started: boolean): string {
+function failedHandoffNote(reason: string, temporary: boolean, started: boolean, blocked: boolean): string {
   const check = started ? "Check what the teammate already did, then send" : "Send";
   return [
     "Status: blocked",
@@ -6313,9 +6345,11 @@ function failedHandoffNote(reason: string, temporary: boolean, started: boolean)
       ? `Result: OpenBot note, not written by this teammate: the teammate's turn for your message failed before it finished. Part of the work can be done. ${reason}`
       : `Result: OpenBot note, not written by this teammate: your message did not run, so the teammate did not act on it. ${reason}`,
     "Evidence: none",
-    temporary
-      ? `Unblock: The failure can be temporary. ${check} the message again one time if the work is still needed. If it fails again, tell the user.`
-      : `Unblock: Tell the user. The user must fix the cause. ${check} the message again after that.`,
+    blocked
+      ? BLOCKED_REQUEST_UNBLOCK
+      : temporary
+        ? `Unblock: The failure can be temporary. ${check} the message again one time if the work is still needed. If it fails again, tell the user.`
+        : `Unblock: Tell the user. The user must fix the cause. ${check} the message again after that.`,
   ].join("\n");
 }
 

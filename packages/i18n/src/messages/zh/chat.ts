@@ -522,6 +522,7 @@ export const messages = {
   "chat.selection.send": "发送修改指令",
   "chat.row.label": "来自{name}的消息",
   "chat.row.pinned": "已置顶",
+  "chat.row.stillWorking": "仍在处理",
   "chat.row.openChat": "打开{name}的对话",
   "chat.row.reactions": "表情回应：{emoji}",
   "chat.row.agentReaction": "{name}用 {emoji} 回应了",

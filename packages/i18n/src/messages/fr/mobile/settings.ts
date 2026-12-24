@@ -576,9 +576,9 @@ export const messages = {
     "Dans une conversation vocale, parlez pendant que l’agent répond pour arrêter la réponse : l’agent vous écoute alors. Si vous faites seulement un bruit court, la réponse continue. Cela fonctionne avec des écouteurs, ou avec le haut-parleur quand le téléphone peut supprimer l’écho.",
   "mobile.settings.voice.languages.title": "Langues préférées",
   "mobile.settings.voice.languages.rowFooter":
-    "Les modèles qui connaissent bien ces langues s’affichent en premier sur les pages des modèles, comme suggestions.",
+    "Les modèles qui connaissent bien ces langues s’affichent en premier sur les pages des modèles, comme suggestions. GPT Live Voice s’attend aussi à entendre ces langues.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "Les modèles qui connaissent bien ces langues s’affichent en premier sur les pages des modèles, comme suggestions. Pour choisir la langue que vous parlez, utilisez « Langue de dictée ».",
+    "Les modèles qui connaissent bien ces langues s’affichent en premier sur les pages des modèles, comme suggestions. Pour choisir la langue que vous parlez, utilisez « Langue de dictée ». GPT Live Voice s’attend aussi à entendre ces langues.",
   "mobile.settings.voice.languages.search": "Rechercher des langues",
   "mobile.settings.voice.languages.chosen": "Vos langues",
   "mobile.settings.voice.languages.all": "Toutes les langues",

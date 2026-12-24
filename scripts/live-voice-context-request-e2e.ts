@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import type { AgentPromptQuestion, AgentSummary, VoiceLiveEvent } from "@openbot/contracts/ipc";
+import { liveVoiceLanguages } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
 import { Deferred, Effect, Schema } from "effect";
@@ -947,6 +948,38 @@ try {
   await Effect.runPromise(voice.start({ agentId: agent.id, sdp: "offer", model: "gpt-live-1.2" }, "maple", owner));
   voiceModel = { model: server.voiceStart?.model, voice: server.voiceStart?.voice };
   assert.deepEqual(voiceModel, { model: "gpt-live-1.2", voice: "maple" });
+
+  const voiceRules = async (languages?: string[]) => {
+    await Effect.runPromise(
+      voice.start({ agentId: agent.id, sdp: "offer", ...(languages ? { languages } : {}) }, null, owner),
+    );
+    return JSON.stringify(server.voiceStart?.initialItems);
+  };
+  const rules = await voiceRules();
+  assert.equal(await voiceRules([]), rules);
+  assert.equal(await voiceRules(["qqq"]), rules);
+  assert.equal(rules.includes("most used first"), false);
+  const thaiRules = await voiceRules(["th", "nb", "fil", "qqq", "en"]);
+  assert.ok(
+    thaiRules.includes("The user's languages, most used first: Thai, Norwegian Bokmål, Filipino, English."),
+    thaiRules,
+  );
+  assert.ok(thaiRules.includes("If the user clearly speaks a different language, follow it."));
+  const english = ["en", "en-US", "en-GB"];
+  assert.deepEqual(liveVoiceLanguages(null, null, english), []);
+  assert.deepEqual(liveVoiceLanguages(null, null, []), []);
+  assert.deepEqual(liveVoiceLanguages(null, ["en"], english), ["en"]);
+  assert.deepEqual(liveVoiceLanguages("en", null, english), ["en"]);
+  assert.deepEqual(liveVoiceLanguages("th", null, english), ["th", "en"]);
+  assert.deepEqual(liveVoiceLanguages("th", ["no", "en"], ["fr-FR"]), ["th", "no", "en"]);
+  assert.deepEqual(liveVoiceLanguages(null, null, ["en-US", "de-DE", "fr", "es-419", "nb_NO", "th"]), [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "nb",
+    "th",
+  ]);
 
   answer = null;
   await assert.rejects(

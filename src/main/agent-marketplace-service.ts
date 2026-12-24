@@ -87,6 +87,7 @@ interface AgentMarketplaceSkills {
     versionId: string;
   }): Effect.Effect<unknown, SkillMarketplaceFailure>;
   uninstall(input: { agentId: string; skillId: string }): Effect.Effect<void, SkillMarketplaceFailure>;
+  installForNewAgent?(agentId: string): Effect.Effect<void>;
 }
 
 export class AgentMarketplaceService {
@@ -281,6 +282,7 @@ export class AgentMarketplaceService {
         }
       }
       if (!existing) {
+        if (this.skills.installForNewAgent) yield* Effect.forkDetach(this.skills.installForNewAgent(agent.id));
         yield* this.auth
           .requestAuthorized(
             `/v1/marketplace/agents/${encodeURIComponent(detail.id)}/install`,

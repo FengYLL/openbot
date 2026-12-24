@@ -557,6 +557,7 @@ export const messages = {
   "mobile.chat.reply.to": "回覆 {text}",
   "mobile.chat.reply.attachment": "附件",
   "mobile.chat.reply.unavailable": "該訊息已不可用",
+  "mobile.chat.reply.stillWorking": "仍在處理",
   "mobile.chat.question.inputRequired": "需要輸入。{question}",
   "mobile.chat.activity.waitingForAnswer": "等你回答",
   "mobile.chat.activity.waitingForApproval": "等你批准",

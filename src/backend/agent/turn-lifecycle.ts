@@ -331,6 +331,7 @@ export function failsOver(causeCode: CauseCode, params: unknown, message: string
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
 const CODEX_USAGE_POLICY_REFUSAL = /\bflagged as potentially violating our usage policy\b/iu;
+const CONTENT_BLOCKED_REPLY = /\bcontent[_-]blocked\b/iu;
 const PROMPT_HOOK_PROVIDERS: ReadonlySet<AgentProviderId> = new Set(["codex", "claude"]);
 const PROMPT_BLOCK_TEXT = /^UserPromptSubmit operation blocked by hook(?::|$)/u;
 const PROMPT_BLOCK_ORIGINAL = "\n\nOriginal prompt: ";
@@ -888,6 +889,13 @@ export class TurnLifecycle {
   runsSubagents(agentId: string, turnId?: string): boolean {
     const turns = this.#subagentTurns.get(agentId);
     return turnId === undefined ? turns !== undefined : turns?.has(turnId) === true;
+  }
+
+  selfStartedTurn(turnId: string): boolean {
+    const running = this.#runningTurns.get(turnId);
+    return (
+      running !== undefined && selfStartedTurn(running, this.#mailbox.findDeliveriesByTurn(running.agentId, turnId))
+    );
   }
 
   hasThreadBackgroundWork(agentId: string, threadId: string): boolean {
@@ -5529,8 +5537,13 @@ export class TurnLifecycle {
             laneTaskId !== null &&
             this.#servesTeammateThread(agentId, laneTaskId) &&
             this.#hooks.userStoppedTask(laneTaskId, turnId);
+          const blocked =
+            !refused &&
+            (block
+              ? !block.stopsConversation
+              : failureCause === "content_blocked" || CONTENT_BLOCKED_REPLY.test(reportedError ?? ""));
           for (const { delivery } of deliveries)
-            yield* this.#answerFailedRequest(agentId, delivery.id, temporary, evidence, stoppedByUser);
+            yield* this.#answerFailedRequest(agentId, delivery.id, temporary, evidence, stoppedByUser, blocked);
           yield* this.#relayTaskResults(
             agentId,
             turnId,
@@ -6308,6 +6321,7 @@ export class TurnLifecycle {
     temporary: boolean,
     evidence: FailedTurnEvidence,
     stoppedByUser: boolean,
+    blocked: boolean,
   ): Effect.Effect<void> {
     return this.#mailbox
       .answerFailedRequest(
@@ -6318,6 +6332,7 @@ export class TurnLifecycle {
         temporary,
         evidence,
         stoppedByUser,
+        blocked,
       )
       .pipe(
         Effect.match({

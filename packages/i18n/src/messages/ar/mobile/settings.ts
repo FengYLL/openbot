@@ -591,9 +591,10 @@ export const messages = {
   "mobile.settings.voice.interruptions.footer":
     "في المحادثة الصوتية، تكلّم أثناء رد الوكيل لإيقاف الرد، فيستمع إليك الوكيل. إذا أصدرت صوتًا قصيرًا فقط، يستمر الرد. يعمل ذلك مع سماعات الرأس، أو مع مكبر الصوت عندما يستطيع الهاتف إلغاء الصدى.",
   "mobile.settings.voice.languages.title": "اللغات المفضلة",
-  "mobile.settings.voice.languages.rowFooter": "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة.",
+  "mobile.settings.voice.languages.rowFooter":
+    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. ويتوقع GPT Live Voice أيضًا سماع هذه اللغات.",
   "mobile.settings.voice.languages.rowFooterDictation":
-    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. لتحديد اللغة التي تتحدث بها، استخدم «لغة الإملاء».",
+    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا في صفحات النماذج، كمقترحة. لتحديد اللغة التي تتحدث بها، استخدم «لغة الإملاء». ويتوقع GPT Live Voice أيضًا سماع هذه اللغات.",
   "mobile.settings.voice.languages.search": "ابحث عن لغات",
   "mobile.settings.voice.languages.chosen": "لغاتك",
   "mobile.settings.voice.languages.all": "كل اللغات",

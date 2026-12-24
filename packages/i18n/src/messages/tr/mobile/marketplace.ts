@@ -88,6 +88,11 @@ export const messages = {
   "mobile.marketplace.skill.adding": "Beceri ekleniyor",
   "mobile.marketplace.skill.chooseAgents": "Ajan seçin",
   "mobile.marketplace.skill.loadFailed": "Beceri yüklenemedi.",
+  "mobile.marketplace.skill.newAgents": "Yeni ajanlara da ekle",
+  "mobile.marketplace.skill.newAgentsHint": "Sonradan oluşturulan ajanlar bu beceriyi alır.",
+  "mobile.marketplace.skill.newAgentsUnsupported":
+    "Yeni ajanların becerilerini burada seçmek için bu sunucudaki OpenBot'u güncelleyin.",
+  "mobile.marketplace.skill.newAgentsFailed": "Yeni ajanlar için seçim kaydedilemedi.",
   "mobile.marketplace.skill.addNamed": "{name} eklenecek ajanlar",
   "mobile.marketplace.skill.addToHint": "Bu beceriyi alacak ajanları seçin.",
   "mobile.marketplace.skill.hasIt": "Eklendi",

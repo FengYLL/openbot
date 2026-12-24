@@ -5,6 +5,7 @@ import type { VoicePhase } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
 import { createStore, onCleanup } from "solid-js";
 import { isCodexMissing } from "../live-voice-fallback";
+import { savedVoiceLanguages } from "../voice-languages";
 import { voiceCaptureError } from "../voice-status";
 import { createTalkControl } from "../voice-talk-mode";
 import {
@@ -21,7 +22,13 @@ const EVENTS_CHANNEL = "oai-events";
 export type CodexLivePort = Pick<OpenBotDesktopApi["voice"], "startLive" | "stopLive" | "onLiveEvent">;
 
 function codexLivePort(): CodexLivePort {
-  return window.openbot.voice;
+  const { voice } = window.openbot;
+  return {
+    startLive: async (input, serverId) =>
+      voice.startLive({ ...input, languages: await savedVoiceLanguages(voice) }, serverId),
+    stopLive: (input) => voice.stopLive(input),
+    onLiveEvent: (listener) => voice.onLiveEvent(listener),
+  };
 }
 
 export function createCodexLiveConversation(

@@ -596,6 +596,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.reply.to": "Reply to: {text}",
   "mobile.chat.reply.attachment": "Attachment",
   "mobile.chat.reply.unavailable": "Message unavailable",
+  "mobile.chat.reply.stillWorking": "Still working on this",
   "mobile.chat.question.inputRequired": "Input required. {question}",
   "mobile.chat.activity.waitingForAnswer": "Waiting for your answer",
   "mobile.chat.activity.waitingForApproval": "Waiting for your approval",

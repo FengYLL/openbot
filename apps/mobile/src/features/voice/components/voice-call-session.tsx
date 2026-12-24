@@ -11,6 +11,7 @@ import {
   type LiveConversation,
   useLiveConversation,
 } from "@/features/chat/components/use-live-conversation";
+import { takesDictationLanguage, useActiveRecognition } from "@/features/chat/components/use-voice-dictation";
 import { useOutbox } from "@/features/chat/context/outbox-context";
 import { type OutboxMessage, type OutboxTarget, outboxTargetKey } from "@/features/chat/model/outbox";
 import {
@@ -23,6 +24,7 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { replyVoiceReady } from "../model/reply-voice";
 import { showReplyVoiceMissing } from "../model/reply-voice-missing";
+import { spokenLanguages } from "../model/spoken-languages";
 import {
   beginVoiceCall,
   closeVoiceCall,
@@ -229,6 +231,7 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
   const shown = useShownHere(request.key);
   const voice = useVoiceSettings((state) => state.gptLiveVoice);
   const model = useVoiceSettings((state) => state.gptLiveModel);
+  const recognition = useActiveRecognition();
   const { serverId, id: agentId } = request.target;
   const live = useGptLiveConversation({
     active: true,
@@ -242,7 +245,11 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
     voice,
     model,
     serverId,
-    startSession: (input) => workspace().startLiveVoice(input, serverId),
+    startSession: (input) =>
+      workspace().startLiveVoice(
+        { ...input, languages: spokenLanguages(takesDictationLanguage(recognition)) },
+        serverId,
+      ),
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, serverId),
     onPhoneVoice: () => {
       markGptLiveMissing(serverId);

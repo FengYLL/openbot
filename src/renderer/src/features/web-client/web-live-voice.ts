@@ -1,4 +1,5 @@
 import { type AgentEvent, type CodexLiveModel, isCodexLiveModel, type TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import { liveVoiceLanguages } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   askGeminiLiveVoice,
@@ -12,6 +13,7 @@ import { Effect } from "effect";
 import { createSignal } from "solid-js";
 import type { CodexLivePort } from "../conversation/stores/codex-live-conversation-store";
 import type { GeminiLivePort } from "../conversation/stores/gemini-live-conversation-store";
+import { systemLocales } from "../conversation/voice-languages";
 
 function storedPreference<Value extends string | boolean>(
   storageKey: string,
@@ -93,14 +95,17 @@ export function webLiveVoicePort(
   request: () => TeamApiRequest,
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void,
   liveModel: () => CodexLiveModel | null,
+  hostTakesLanguages: () => boolean,
 ): CodexLivePort {
   return {
     startLive: (input) => {
       const model = liveModel();
       return runTeamEffect(
-        startLiveVoice(request(), { ...input, ...(model ? { model } : {}) }).pipe(
-          Effect.mapError((error) => error.cause),
-        ),
+        startLiveVoice(request(), {
+          ...input,
+          ...(model ? { model } : {}),
+          ...(hostTakesLanguages() ? { languages: liveVoiceLanguages(null, null, systemLocales()) } : {}),
+        }).pipe(Effect.mapError((error) => error.cause)),
       );
     },
     stopLive: (input) =>

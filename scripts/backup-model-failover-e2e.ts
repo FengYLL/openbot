@@ -3704,6 +3704,44 @@ try {
     }
   });
 
+  const refusedByGrok = async (marker: string, backupModels: AgentBackupModels) => {
+    await restart();
+    const agent = await createCodex(marker);
+    await runCauseEffect(service.updateAgent({ agentId: agent.id, provider: "grok", model: GROK_MODEL, backupModels }));
+    const since = events.length;
+    const receipt = await runCauseEffect(service.sendMessage({ agentId: agent.id, text: marker }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, "The message has a delivery.");
+    const held = () => service.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id) === true;
+    const status = await waitFor(`${marker} to end or wait`, () => {
+      const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+      return value === "completed" || value === "failed" || (value === "queued" && held()) ? value : null;
+    });
+    const outcome = {
+      status,
+      held: held(),
+      provider: agentOf(agent.id).provider,
+      errors: errorsFor(agent.id, since).length,
+    };
+    if (status === "queued") await runCauseEffect(service.cancelQueuedMessage(agent.id, deliveryId));
+    return outcome;
+  };
+
+  await check("a Grok usage limit holds the message, and a spent Grok balance does not", async () => {
+    const outcomes = [];
+    for (const marker of ["case:grok-limit-429", "case:grok-limit-402", "case:grok-balance"])
+      outcomes.push(await refusedByGrok(marker, { automatic: false, order: [] }));
+    const waits = { status: "queued", held: true, provider: "grok", errors: 0 };
+    assert.deepEqual(outcomes, [waits, waits, { status: "failed", held: false, provider: "grok", errors: 1 }]);
+    return outcomes;
+  });
+
+  await check("a Grok usage limit moves the message to the automatic backup", async () => {
+    const outcome = await refusedByGrok("case:grok-limit-429", automaticBackups);
+    assert.deepEqual(outcome, { status: "completed", held: false, provider: "claude", errors: 0 });
+    return outcome;
+  });
+
   await check("a backup that does not answer before the turn passes the message to the next backup", async () => {
     await restart();
     writeFileSync(grokControl, "hang");

@@ -76,7 +76,7 @@ export const agentTaskCodec = fields(
     updatedAt: time,
     closedAt: nullable(time),
   },
-  { naming: boolean, liveMeeting: boolean, startedByAgentId: identifier },
+  { naming: boolean, liveMeeting: boolean, startedByAgentId: identifier, continuedAnswerId: identifier },
 );
 const snapshot = fields({ agentId: identifier, tasks: list(agentTaskCodec, 50), limit: taskLimit });
 const conversation: AdminDecoder = (input) => {

@@ -634,6 +634,7 @@ export function MarketplaceStory(props: StoryProps) {
     signInRequest: () => null,
     endSignInRequest: () => {},
   };
+  const [newAgentSkills, setNewAgentSkills] = createSignal<readonly string[]>([LOCAL_SKILL.skillId]);
   const model: MarketplaceModel = {
     listAgents: async (query) => page<MarketplaceAgentSummary>(agents, query),
     loadAgent: async (id) => (id === X_AGENT_LISTING_ID ? X_LISTING : STORY_MARKETPLACE_AGENT_DETAILS[id]),
@@ -662,6 +663,12 @@ export function MarketplaceStory(props: StoryProps) {
     skillLimit: () => DEFAULT_AGENT_SKILL_LIMIT,
     skillBusy: () => false,
     changeSkill: async (skill, change) => changeSkill(skill.id, change),
+    newAgentSkills: member ? undefined : newAgentSkills,
+    setNewAgentSkill: member
+      ? undefined
+      : async (skill, on) => {
+          setNewAgentSkills((ids) => (on ? [...ids, skill.id] : ids.filter((id) => id !== skill.id)));
+        },
     librarySkills: () =>
       member
         ? undefined
