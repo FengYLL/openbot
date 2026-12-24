@@ -105,8 +105,10 @@ starts in about 50 ms. A deploy of the main Worker does not close the live socke
   `scripts/auth-api-server-size.ts` checks the limit after each build: in `api:build:check` on a pull
   request, in the CI deploy job, and in `scripts/deploy-auth-api.ts`.
 - **Deploy and rollback.** CI deploys first and verifies after, and it does not roll back. To roll
-  back, read `wrangler deployments list` and run `wrangler rollback <version>` after approval. Each
-  later push to `main` deploys again, so merge the fix before that.
+  back, first set the [deploy hold](README.md#hold-a-worker-after-a-rollback), then read
+  `wrangler deployments list` and run `wrangler rollback <version>` after approval. Without the hold,
+  each later push to `main` can deploy the bad code again. Clear the hold just before you merge the
+  fix.
 - **Vars.** Deploys use `wrangler deploy --keep-vars`, so a var that you remove from `wrangler.jsonc`
   stays on the live Worker. To retire a var, set it to `""` and merge, or remove it in the Worker
   settings.

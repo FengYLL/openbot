@@ -603,6 +603,32 @@ previous code files for 24 hours so an open tab can still load them. Each deploy
 own list at `/asset-history.json` or `/app-assets/asset-history.json`. If a file is missing,
 the browser can reload the page to get the new code.
 
+### Hold a Worker after a rollback
+
+CI cannot see that you rolled back a Worker. Without a hold, the next push to `main` can deploy the
+bad code again. The GitHub repository variable `CLOUDFLARE_DEPLOY_HOLD` stops this. Its value is a
+list of Worker names with a space or a comma between them. With no variable, or an empty one, CI
+deploys as usual.
+
+1. Set the hold: `gh variable set CLOUDFLARE_DEPLOY_HOLD --body "openbot-auth-api"`.
+2. Wait until the `Deploy Cloudflare production` job that runs now is complete. It does not read the new value.
+3. Roll back the Worker.
+4. Make sure that the next deploy job shows the warning `Cloudflare deploy hold`.
+5. When the fix is ready, clear the hold: `gh variable delete CLOUDFLARE_DEPLOY_HOLD`. Then merge the
+   fix. That push deploys all changes since the version that you rolled back to. If the fix is already
+   on `main`, the next push deploys it.
+
+| Name in the variable | CI skips |
+| --- | --- |
+| `openbot-auth-api`, `openbot-auth-api-objects`, `openbot-email-relay` or `openbot-site-router` | All four Workers and the D1 migrations. They share one build and one set of migrations |
+| `openbot-landing` | The public site |
+| `openbot-web` | The browser app |
+
+The public site and the browser app call the account Worker. If new pages need a method that the
+older account Worker does not have, hold all three: `openbot-auth-api openbot-landing openbot-web`. An
+unknown name stops the deploy job with an error, and CI deploys nothing. The hold applies only to CI:
+`bun run api:deploy` and `wrangler deploy` do not read it.
+
 ## Hosted sites
 
 `/v1/sites` takes two optional headers: `OpenBot-Host-Id` and `OpenBot-Host-Token`, the machine token

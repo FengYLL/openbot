@@ -2,6 +2,35 @@ import { spawnSync } from "node:child_process";
 
 const targets = ["api", "landing", "web"] as const;
 type Target = (typeof targets)[number];
+const targetOfWorker: ReadonlyMap<string, Target> = new Map([
+  ["openbot-auth-api", "api"],
+  ["openbot-auth-api-objects", "api"],
+  ["openbot-email-relay", "api"],
+  ["openbot-site-router", "api"],
+  ["openbot-landing", "landing"],
+  ["openbot-web", "web"],
+]);
+
+function heldTargets(hold: string): Set<Target> {
+  const held = new Set<Target>();
+  for (const worker of hold.split(/[\s,]+/).filter(Boolean)) {
+    const target = targetOfWorker.get(worker);
+    if (!target) {
+      process.stderr.write(
+        `::error title=Cloudflare deploy hold::CLOUDFLARE_DEPLOY_HOLD has an unknown Worker name. No Worker is deployed. Use these names: ${[...targetOfWorker.keys()].join(", ")}.\n`,
+      );
+      process.exit(1);
+    }
+    held.add(target);
+  }
+  for (const target of held) {
+    const workers = [...targetOfWorker].filter(([, owner]) => owner === target).map(([worker]) => worker);
+    process.stderr.write(
+      `::warning title=Cloudflare deploy hold::CLOUDFLARE_DEPLOY_HOLD stops the deployment of ${workers.join(", ")}. Clear the variable to deploy again.\n`,
+    );
+  }
+  return held;
+}
 
 function affects(target: Target, path: string): boolean {
   if (/^(packages|patches|vendor)\//.test(path)) return true;
@@ -64,6 +93,7 @@ function needsDeployment(target: Target, deployed: string | undefined): boolean 
   return diff.stdout.split("\0").some((path) => affects(target, path));
 }
 
+const held = heldTargets(process.env.CLOUDFLARE_DEPLOY_HOLD ?? "");
 for (const [index, target] of targets.entries()) {
-  process.stdout.write(`${target}=${needsDeployment(target, process.argv[index + 2])}\n`);
+  process.stdout.write(`${target}=${!held.has(target) && needsDeployment(target, process.argv[index + 2])}\n`);
 }

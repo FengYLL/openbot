@@ -1037,6 +1037,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_DEPLOY_HOLD: ${{ vars.CLOUDFLARE_DEPLOY_HOLD }}
         run: |
           api="$(bash scripts/cloudflare-deployed-commit.sh openbot-auth-api)"
           landing="$(bash scripts/cloudflare-deployed-commit.sh openbot-landing)"

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Metafile } from "esbuild";
@@ -108,7 +109,33 @@ async function checkObjectImports() {
   return { inputs: inputs.length, excluded: unrelated };
 }
 
+function selectDeployments(hold: string) {
+  const { status, stdout } = spawnSync("bun", [join(root, "scripts/cloudflare-deploy-targets.ts")], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, CLOUDFLARE_DEPLOY_HOLD: hold },
+  });
+  return { status, selected: stdout.trim().split("\n") };
+}
+
+function checkDeployHold() {
+  const deployAll = { status: 0, selected: ["api=true", "landing=true", "web=true"] };
+  const holds = [
+    { hold: "", expected: deployAll },
+    { hold: "openbot-auth-api", expected: { status: 0, selected: ["api=false", "landing=true", "web=true"] } },
+    { hold: "openbot-auth-api-objects", expected: { status: 0, selected: ["api=false", "landing=true", "web=true"] } },
+    {
+      hold: "openbot-landing, openbot-web",
+      expected: { status: 0, selected: ["api=true", "landing=false", "web=false"] },
+    },
+    { hold: "openbot-unknown", expected: { status: 1, selected: [""] } },
+  ];
+  for (const { hold, expected } of holds) assert.deepEqual(selectDeployments(hold), expected, hold);
+  return holds;
+}
+
 try {
+  const holds = checkDeployHold();
   mkdirSync(join(api, "dist/server"), { recursive: true });
   mkdirSync(join(api, "src"));
   const imports = await checkObjectImports();
@@ -130,7 +157,7 @@ try {
   await check("Return to standard options", true, "rotated-test-secret");
   versions = [];
   await check("Deployment status unavailable", true, "rotated-test-secret");
-  writeFileSync(join(output, "report.json"), `${JSON.stringify({ checks, deployments, imports }, null, 2)}\n`);
+  writeFileSync(join(output, "report.json"), `${JSON.stringify({ checks, deployments, imports, holds }, null, 2)}\n`);
   process.stdout.write("Objects Worker deployment checks passed.\n");
 } finally {
   rmSync(api, { recursive: true, force: true });
