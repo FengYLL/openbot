@@ -2,10 +2,14 @@ language js(typescript)
 
 // scope: global
 
-`type $name = unknown` as $alias where {
-  register_diagnostic(
-    span=$alias,
-    message="This type alias hides `unknown`. Keep `unknown` explicit at the parsing boundary or use the parsed owner type.",
-    severity="error"
-  )
+file(body=$body) where {
+  $body <: includes "unknown",
+  $body <: r"(?s).*=(?:[\s\x{FEFF}]|/\*.*?\*/|//[^\n]*)*(?:\|(?:[\s\x{FEFF}]|/\*.*?\*/|//[^\n]*)*)?unknown.*",
+  $body <: contains bubble `type $name = unknown` as $alias where {
+    register_diagnostic(
+      span=$alias,
+      message="This type alias hides `unknown`. Keep `unknown` explicit at the parsing boundary or use the parsed owner type.",
+      severity="error"
+    )
+  }
 }

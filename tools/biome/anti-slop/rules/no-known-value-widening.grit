@@ -2,13 +2,17 @@ language js(typescript)
 
 // scope: global
 
-or {
-  `const $name: unknown = $value`,
-  `const $name: object = $value`
-} as $binding where {
-  register_diagnostic(
-    span=$binding,
-    message="This explicit broad type can discard known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
-    severity="error"
-  )
+file(body=$body) where {
+  $body <: includes or { "unknown", "object" },
+  $body <: r"(?s).*:(?:[\s\x{FEFF}]|/\*.*?\*/|//[^\n]*)*(?:unknown|object)(?:[\s\x{FEFF}]|/\*.*?\*/|//[^\n]*)*=.*",
+  $body <: contains bubble or {
+    `const $name: unknown = $value`,
+    `const $name: object = $value`
+  } as $binding where {
+    register_diagnostic(
+      span=$binding,
+      message="This explicit broad type can discard known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
+      severity="error"
+    )
+  }
 }

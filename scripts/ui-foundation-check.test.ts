@@ -117,13 +117,13 @@ interface PluginDiagnostic {
   location?: { start?: { line?: number } };
 }
 
-function pluginDiagnostics(plugin: string, fixture: string, extension: string): PluginDiagnostic[] {
+function pluginDiagnostics(plugins: string | string[], fixture: string, extension: string): PluginDiagnostic[] {
   const workspace = mkdtempSync(resolve(tmpdir(), "ui-plugin-"));
   try {
     writeFileSync(
       resolve(workspace, "biome.json"),
       JSON.stringify({
-        plugins: [resolve(import.meta.dirname, "../tools/ui-foundation", plugin)],
+        plugins: [plugins].flat().map((plugin) => resolve(import.meta.dirname, "../tools/ui-foundation", plugin)),
         linter: { enabled: true, rules: { recommended: false } },
         formatter: { enabled: false },
         assist: { enabled: false },
@@ -177,12 +177,11 @@ it("flags hardcoded interface text on each line its fixture marks, and not on tr
   const marked = readFileSync(fixture, "utf8")
     .split("\n")
     .flatMap((line, index) => (line.trimEnd().endsWith("// flag") ? [index + 1] : []));
-  const diagnostics = pluginDiagnostics("no-hardcoded-ui-text.grit", fixture, "tsx");
+  const plugins = ["no-hardcoded-ui-text.grit", "no-hardcoded-ui-message.grit"];
+  const diagnostics = pluginDiagnostics(plugins, fixture, "tsx");
 
   expect(marked.length).toBeGreaterThan(0);
-  expect(diagnostics.map((item) => item.location?.start?.line)).toEqual(marked);
+  expect(diagnostics.map((item) => item.location?.start?.line ?? 0).sort((a, b) => a - b)).toEqual(marked);
   expect(diagnostics.every((item) => item.message.startsWith("[no-hardcoded-ui-text]"))).toBe(true);
-  expect(
-    pluginDiagnostics("no-hardcoded-ui-text.grit", resolve(cleanRenderer, "components/TranslatedText.tsx"), "tsx"),
-  ).toEqual([]);
+  expect(pluginDiagnostics(plugins, resolve(cleanRenderer, "components/TranslatedText.tsx"), "tsx")).toEqual([]);
 });

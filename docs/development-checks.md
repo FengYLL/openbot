@@ -603,6 +603,17 @@ turns off the built-in rules and enables only that plugin, and subtract the time
   `Reflect.$method($args)` costs about half as much as two `Reflect.<method>($args)` snippets.
   `JsCallExpression(callee=...)` was faster still, but it also matched `Reflect.get?.()` and a call
   with type arguments, so it was rejected.
+- A snippet pattern runs its costly match on each node of its kind. Six global rules first check
+  the text of the file: `file(body=$body) where { $body <: includes "...", $body <: r"...",
+  $body <: contains bubble ... }`. On 2026-12-24 this change and the split of
+  `no-hardcoded-ui-text` cut the plugins from about 232 to 141 CPU-seconds on a busy server.
+  - Keep `bubble`. Without it, the rule reports only the first match in a file.
+  - The text check must accept each spelling that the pattern accepts, with comments, newlines and
+    U+FEFF between the tokens. `\s` does not match U+FEFF.
+  - The text check must reject most files. `contains bubble` in many files costs more than the
+    plain pattern. For this reason `no-unsafe-dictionary-type` does not use it.
+- `no-hardcoded-ui-message` holds the call patterns of `no-hardcoded-ui-text`. Register both files
+  together. Both report `[no-hardcoded-ui-text]`.
 - Do not merge rules into one `or { ... }` file. A merged file of the 8 global rules cost 71
   CPU-seconds, against 24 for the separate files.
 - Scope a plugin only to where its pattern can mean something. `no-collections-in-stores` and
