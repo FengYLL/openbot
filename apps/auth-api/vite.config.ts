@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/solid-start/plugin/vite";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 import { lazyLanguageCatalogs } from "../../packages/i18n/src/vite-plugin";
+import { assertApiFiles } from "../../scripts/cloudflare-api-packages";
 import { DEVELOPMENT_APNS_PATH, developmentApnsProxy } from "./dev-apns-proxy";
 import { developmentNetworkRequestAllowed } from "./dev-network-access";
 import { rendererPreviewAlias, rendererWebAlias } from "./renderer-preview-alias";
@@ -107,7 +108,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       }),
       solidPlugin({ ssr: true }),
       tailwindcss({ optimize: false }),
-      !account && (await import("./content-images")).contentImages(),
+      account ? accountFiles() : (await import("./content-images")).contentImages(),
     ],
   };
 });
@@ -133,6 +134,15 @@ function developmentLanGuard(): Plugin {
         response.statusCode = 404;
         response.end();
       });
+    },
+  };
+}
+
+function accountFiles(): Plugin {
+  return {
+    name: "openbot-account-files",
+    generateBundle() {
+      assertApiFiles("The account Worker", this.getModuleIds());
     },
   };
 }

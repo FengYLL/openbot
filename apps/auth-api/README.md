@@ -578,6 +578,11 @@ password. Use it to check the signed-out screen. Use the local development serve
 CI checks the files in each commit since the last deployment of each Worker. It includes reverted
 changes so that a late job cannot publish them again. If the deployment is older than the 64 commits
 in the checkout, CI publishes that Worker. It skips newer deployments.
+A change of a file in `packages/`, `patches/` or `vendor/` publishes all Workers. The exception is
+the source that the account, objects, email relay and site router Workers never load. The list is in
+`scripts/cloudflare-api-packages.ts`. The account build and `scripts/cloudflare-objects-e2e.ts` fail
+when one of these Workers starts to load a file on the list.
+
 The first deployment needs the existing account Worker. CI publishes the
 site first, then the static app, then the account Worker with its new site binding. Keep the
 site and app routes in place when you roll back an individual deployment. To roll back the first

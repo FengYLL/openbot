@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { apiNeverLoads } from "./cloudflare-api-packages";
 
 const targets = ["api", "landing", "web"] as const;
 type Target = (typeof targets)[number];
@@ -33,6 +34,7 @@ function heldTargets(hold: string): Set<Target> {
 }
 
 function affects(target: Target, path: string): boolean {
+  if (target === "api" && apiNeverLoads(path)) return false;
   if (/^(packages|patches|vendor)\//.test(path)) return true;
   if (/^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|tsconfig[^/]*\.json)$/.test(path)) return true;
   if (/^(\.github\/(workflows\/ci\.yml|actions\/setup-bun\/)|scripts\/cloudflare-)/.test(path)) return true;
