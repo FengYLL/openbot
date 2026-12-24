@@ -4145,6 +4145,7 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
     "smoke-bot",
   );
   const pageSize = { width: 1_800, height: 1_000 };
+  const phoneLimit = 1_280;
   const watch = async (frameSize?: { width: number; height: number }) => {
     const seen: { frames: number; width: number; ended: string | null } = { frames: 0, width: 0, ended: null };
     const stop = await runCauseEffect(
@@ -4162,6 +4163,15 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
     );
     return { seen, stop: () => runCauseEffect(stop()) };
   };
+  const expectWidth = async (
+    view: { seen: { width: number } },
+    fits: (width: number) => boolean,
+    description: string,
+  ) => {
+    await waitFor(async () => fits(view.seen.width), description).catch((error: unknown) => {
+      throw new Error(`No ${description}: the last one was ${view.seen.width} px wide.`, { cause: error });
+    });
+  };
   let color = 0;
   const nextFrame = async (views: Array<{ seen: { frames: number } }>, description: string) => {
     const before = views.map((view) => view.seen.frames);
@@ -4171,15 +4181,15 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
   };
   try {
     const desktop = await watch(pageSize);
-    await waitFor(async () => desktop.seen.frames > 0, "the first live view of a still page");
-    const desktopWidth = desktop.seen.width;
+    await expectWidth(desktop, (width) => width > phoneLimit, "large picture in the first live view of a still page");
     const firstPhone = await watch();
     await waitFor(async () => firstPhone.seen.frames > 0, "a second live view of a still page");
-    const phoneWidth = firstPhone.seen.width;
     await nextFrame([desktop, firstPhone], "both live views of one tab");
+    await expectWidth(firstPhone, (width) => width === phoneLimit, "picture that fits the smaller live view");
+    const sharedWidths = [desktop.seen.width, firstPhone.seen.width];
     await firstPhone.stop();
     await nextFrame([desktop], "the live view that stays when the second one closes");
-    await waitFor(async () => desktop.seen.width === desktopWidth, "the picture size of the live view that stays");
+    await expectWidth(desktop, (width) => width > phoneLimit, "large picture when the smaller live view closes");
     const phone = await watch();
     await desktop.stop();
     await nextFrame([phone], "the smaller live view when the larger one closes");
@@ -4193,13 +4203,12 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
     await nextFrame([reopened], "a live view after all others closed");
     await reopened.stop();
     const report = {
-      phoneWidth,
-      desktopWidth,
+      sharedWidths,
+      desktopWidth: desktop.seen.width,
       framesAfterStop: later.seen.frames - stopped,
       ended: [desktop, firstPhone, phone, later, reopened].map((view) => view.seen.ended),
     };
     await writeFile(".openbot-build/browser-live-view-two-viewers.json", `${JSON.stringify(report, null, 2)}\n`);
-    assert(phoneWidth < desktopWidth, "The phone got a larger picture than it asked for.");
     assert.equal(report.framesAfterStop, 0);
     assert.deepEqual(report.ended, [null, null, null, null, null]);
   } finally {
