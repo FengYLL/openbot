@@ -79,6 +79,7 @@ const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
 const SESSION_TRUTH_PRUNE_EVERY_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
+const ACTIVITY_COPY_SINK_CALL_LIMIT = "15 seconds";
 const SIGN_IN_LIST_FRESH_MS = 60_000;
 const SIGN_IN_LIST_STORED_MS = 24 * 60 * 60_000;
 
@@ -666,7 +667,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     const shardKey = rows[0]?.id;
     if (sinks && shardKey && truthAddBackCuts(this.env).has("activity")) {
       try {
-        return await sinks.get(sinks.idFromName(hostCopySinkName(shardKey))).activity(rows);
+        const sink = sinks.get(sinks.idFromName(hostCopySinkName(shardKey)));
+        return await runApiEffect(
+          Effect.tryPromise(() => sink.activity(rows)).pipe(Effect.timeout(ACTIVITY_COPY_SINK_CALL_LIMIT)),
+        );
       } catch {
         console.error("Activity copy sink call failed.");
       }

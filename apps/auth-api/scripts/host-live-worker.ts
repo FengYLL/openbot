@@ -36,6 +36,7 @@ function probeLimiter(env: ProbeBindings): RateLimit {
 }
 
 export class MeasuredHostState extends HostState {
+  readonly #instance = crypto.randomUUID();
   #alarms = 0;
 
   constructor(ctx: DurableObjectState, env: ProbeBindings) {
@@ -50,6 +51,10 @@ export class MeasuredHostState extends HostState {
 
   alarms(): number {
     return this.#alarms;
+  }
+
+  instance(): string {
+    return this.#instance;
   }
 
   queries(): number {
@@ -131,6 +136,7 @@ export interface ProbeResult {
   generationKept?: boolean;
   rowsWritten?: number;
   alarms?: number;
+  instance?: string;
   closed?: number;
   releasedDecoderDrops?: boolean;
   presenceDecoded?: boolean;
@@ -267,7 +273,12 @@ async function probe(request: ProbeRequest, env: ProbeBindings, context: Executi
   if (request.op === "host") {
     const objects = hostObjects(env, request.push);
     const stub = objects.get(objects.idFromName(request.hostId));
-    return { ok: true, rowsWritten: await stub.rowsWritten(), alarms: await stub.alarms() };
+    return {
+      ok: true,
+      rowsWritten: await stub.rowsWritten(),
+      alarms: await stub.alarms(),
+      instance: await stub.instance(),
+    };
   }
   const stub = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));
   return { ok: true, rowsWritten: await stub.rowsWritten() };

@@ -72,6 +72,10 @@ const UNSYNCED_HOST_ID = "host-push-unsynced";
 const UNSYNCED_TOKEN = "host-push-unsynced-machine-token-0123456789";
 const ROLLED_BACK_HOST_ID = "host-push-rolled-back";
 const ROLLED_BACK_TOKEN = "host-push-rolled-back-machine-token-0123456789";
+const HIBERNATE_HOST_ID = "host-push-hibernate";
+const HIBERNATE_TOKEN = "host-push-hibernate-machine-token-0123456789";
+const HUNG_HOST_ID = "host-push-hung";
+const HUNG_TOKEN = "host-push-hung-machine-token-0123456789";
 const PUSH_HOSTS = [
   [PUSH_HOST_ID, PUSH_TOKEN],
   [STRICT_LIMIT_HOST_ID, LIMITED_TOKEN],
@@ -79,18 +83,24 @@ const PUSH_HOSTS = [
   [SOURCE_HOST_ID, SOURCE_TOKEN],
   [UNSYNCED_HOST_ID, UNSYNCED_TOKEN],
   [ROLLED_BACK_HOST_ID, ROLLED_BACK_TOKEN],
+  [HIBERNATE_HOST_ID, HIBERNATE_TOKEN],
+  [HUNG_HOST_ID, HUNG_TOKEN],
 ] as const;
 const HOST_LIVE_CREDENTIAL_CLOSE_CODE = 4003;
 const STRICT_LIMIT = 2;
 const PUSH_CONCURRENCY_LIMIT = 6;
 const SLOW_PUSHES = 10;
 const SLOW_APNS_MS = 300;
+const HIBERNATED_AFTER_MS = 12_500;
 const DEVICES = {
   sent: "a".repeat(64),
   gone: "b".repeat(64),
   rejected: "c".repeat(64),
   unavailable: "d".repeat(64),
   slow: "e".repeat(64),
+  idle: "1".repeat(64),
+  hung: "f".repeat(64),
+  hungBody: "0".repeat(64),
 } as const;
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -161,6 +171,13 @@ const apns = createServer((request, response) => {
   fakeApns.maxInFlight = Math.max(fakeApns.maxInFlight, fakeApns.inFlight);
   request.resume();
   request.on("end", () => {
+    if (device === DEVICES.hung || device === DEVICES.hungBody) fakeApns.inFlight -= 1;
+    if (device === DEVICES.hung) return;
+    if (device === DEVICES.hungBody) {
+      response.writeHead(400, { "content-type": "application/json" });
+      response.write('{"reason":');
+      return;
+    }
     const answer = apnsAnswer(device);
     const reply = () => {
       fakeApns.inFlight -= 1;
@@ -568,6 +585,41 @@ async function livePushChecks() {
   check("credential close writes 0 rows", afterClose.rowsWritten === 0, afterClose);
 }
 
+async function pushHibernationChecks() {
+  const pusher = await open(pushHostUrl(HIBERNATE_HOST_ID), { ...hostHeaders(HIBERNATE_TOKEN), ...pushOn });
+  await pusher.next();
+  const awake = await probe({ op: "host", hostId: HIBERNATE_HOST_ID, push: true });
+  const answered = await pushResult(pusher, "push-hibernate", DEVICES.idle);
+  await new Promise((resolveWait) => setTimeout(resolveWait, HIBERNATED_AFTER_MS));
+  const idle = await probe({ op: "host", hostId: HIBERNATE_HOST_ID, push: true });
+  check("socket push answers 204 before the object hibernates", isOutcome(answered, 204, null), answered);
+  check(
+    "the object hibernates after APNs answers, with no wait for the request timeout",
+    awake.instance !== undefined && idle.instance !== undefined && awake.instance !== idle.instance,
+    { awake: awake.instance, idle: idle.instance },
+  );
+  const reply = await nextIsPong(pusher);
+  check("the socket stays open while the object hibernates", reply === "pong", reply);
+}
+
+async function hungPushChecks() {
+  const pusher = await open(pushHostUrl(HUNG_HOST_ID), { ...hostHeaders(HUNG_TOKEN), ...pushOn });
+  await pusher.next();
+  sendPush(pusher, "push-hung", DEVICES.hung);
+  sendPush(pusher, "push-hung-body", DEVICES.hungBody);
+  const hung = await results(pusher, 2);
+  check(
+    "socket push answers 503 when APNs does not answer",
+    isOutcome(hung.get("push-hung") ?? null, 503, "live_activity_unavailable"),
+    hung.get("push-hung"),
+  );
+  check(
+    "socket push answers 400 when the APNs error body does not end",
+    isOutcome(hung.get("push-hung-body") ?? null, 400, "live_activity_rejected"),
+    hung.get("push-hung-body"),
+  );
+}
+
 async function sourcePushChecks() {
   const pushSource = { "x-probe-push": "source" };
   const unsynced = await open(pushHostUrl(UNSYNCED_HOST_ID), { ...hostHeaders(UNSYNCED_TOKEN), ...pushSource });
@@ -817,6 +869,10 @@ try {
   const plain = await worker.fetch(`${origin}/v2/remote/hosts/${HOST_ID}/live`, { headers: hostHeaders() });
   check("plain GET answers 426", plain.status === 426, plain.status);
 
+  const idlePushChecks = Promise.all([pushHibernationChecks(), hungPushChecks()]).then(
+    () => null,
+    (error: Error) => error.message,
+  );
   const alice = await open(accountUrl(true), bearer("alice"));
   const bob = await open(accountUrl(true), bearer("bob"));
   const erin = await open(accountUrl(false), bearer("erin"));
@@ -967,6 +1023,8 @@ try {
   check("presence writes 0 account live rows", aliceRows === 0, aliceRows);
   await livePushChecks();
   await sourcePushChecks();
+  const idlePushFailure = await idlePushChecks;
+  check("the idle push checks completed", idlePushFailure === null, idlePushFailure);
 } catch (error) {
   check("run completed", false, error instanceof Error ? error.message : String(error));
 } finally {

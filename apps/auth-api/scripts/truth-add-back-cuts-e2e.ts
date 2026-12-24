@@ -48,6 +48,7 @@ const BATCH_CANDIDATES = candidates("h-batch-");
 const ACTIVITY_CANDIDATES = candidates("act-");
 const BATCH_REVOKE = "h-batch-revoke";
 const BATCH_MEMBER = "h-batch-member";
+const LATE_SINK_MS = 18_000;
 const ACTIVITY_REVOKED = "act-revoked";
 const COPY_FAIL_TRIGGER = "probe_copy_fail";
 const ACTIVITY_FAIL_TRIGGER = "probe_activity_fail";
@@ -122,6 +123,7 @@ interface ProbeResult {
   retry?: RetryResult;
   alarm?: ProbeAlarmCopy;
   activity?: ProbeActivity;
+  lateCopied?: boolean | null;
   notices?: ProbeNotice[];
   rows?: Record<string, string | number | null>[];
   names?: string[];
@@ -430,6 +432,8 @@ async function runSide(side: SideName): Promise<SideResult> {
   const ACTIVITY_USERS = activityShard.hosts;
   const ACTIVITY_RETRY = activityShard.retry;
   const ACTIVITY_NEIGHBOR = activityShard.neighbor;
+  const ACTIVITY_LATE =
+    ACTIVITY_CANDIDATES.find((id) => ![...ACTIVITY_USERS, ACTIVITY_RETRY, ACTIVITY_NEIGHBOR].includes(id)) ?? "";
   const start = (userId: string, hostId: string) =>
     call(OBJECT, { op: "start", userId, hostId, authSessionHash: signInHash(userId) });
   const ticket = (options: ProbeOptions, userId: string, sessionId: string | undefined) =>
@@ -726,6 +730,29 @@ async function runSide(side: SideName): Promise<SideResult> {
         typeof failedObjectCopy?.alarmAt === "number" &&
         neighborActivityRow?.last_used_at === usedAt,
       { activity: failedActivity.activity, rows: [failedActivityRow, neighborActivityRow] },
+    );
+
+    await call(OBJECT, { op: "late-activity-sink", userId: ACTIVITY_LATE, lateByMs: LATE_SINK_MS });
+    const lateStartedAt = Date.now();
+    const lateActivity = await call(OBJECT, { op: "activity-copy", userIds: [ACTIVITY_LATE], usedAt });
+    const lateElapsedMs = Date.now() - lateStartedAt;
+    const [directRow] = await lastUsed([ACTIVITY_LATE]);
+    check(
+      "activity cut: when the sink does not answer in time, the object writes the use itself",
+      false,
+      lateElapsedMs < LATE_SINK_MS &&
+        directRow?.last_used_at === usedAt &&
+        lateActivity.activity?.objects[0]?.queued === 0,
+      { activity: lateActivity.activity, elapsedMs: lateElapsedMs, row: directRow },
+    );
+    await d1("UPDATE auth_sessions SET last_used_at = ? WHERE id = ?", [usedAt + 1, `auth-${ACTIVITY_LATE}`]);
+    const lateCopy = await call(OBJECT, { op: "late-activity-copy", userId: ACTIVITY_LATE });
+    const [afterLateRow] = await lastUsed([ACTIVITY_LATE]);
+    check(
+      "activity cut: the late sink copy does not lower a newer use time",
+      false,
+      lateCopy.lateCopied !== false && afterLateRow?.last_used_at === usedAt + 1,
+      { lateCopied: lateCopy.lateCopied, row: afterLateRow },
     );
 
     const hidden = await call(SIGNAL_STORES, { op: "hide-host", userId: "a", hostId: "h-ticket", hidden: true });

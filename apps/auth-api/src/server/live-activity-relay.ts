@@ -14,7 +14,7 @@ import {
 } from "@openbot/contracts/notification-relay";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { WATCH_WIDGET_PUSH_TOKEN_PATTERN } from "@openbot/contracts/watch-protocol";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema, type Scope } from "effect";
 import {
   APNS_PROVIDER_TOKEN_RENEW_SECONDS,
   type ApnsProviderTokenSource,
@@ -61,9 +61,11 @@ class ApnsRequestError extends Schema.TaggedError<ApnsRequestError>()("ApnsReque
 
 const ApnsReasonBody = Schema.Struct({ reason: Schema.String });
 
-function requestFailure(cause: unknown): ApnsRequestError {
-  const timeout = cause instanceof Error && cause.name === "TimeoutError";
-  return new ApnsRequestError({ cause: timeout ? "timeout" : "network" });
+function abortedAtScopeEnd(): Effect.Effect<AbortController, never, Scope.Scope> {
+  return Effect.acquireRelease(
+    Effect.sync(() => new AbortController()),
+    (request) => Effect.sync(() => request.abort()),
+  );
 }
 
 interface ApnsFailure {
@@ -145,7 +147,7 @@ export class ApnsRelaySender {
     device: { token: string; environment: "production" | "development" },
     headers: Record<string, string>,
     payload: unknown,
-  ): Effect.fn.Return<ApnsRelayResult> {
+  ): Effect.fn.Return<ApnsRelayResult, never, Scope.Scope> {
     const sandbox = device.environment === "development";
     const url = this.#config.origin
       ? `${this.#config.origin}/${sandbox ? "sandbox" : "production"}/3/device/${device.token}`
@@ -157,16 +159,24 @@ export class ApnsRelaySender {
       return result;
     };
     if (!token) return failed("unavailable", null, PROVIDER_TOKEN_UNAVAILABLE);
+    const request = yield* abortedAtScopeEnd();
+    const deadline = (yield* Clock.currentTimeMillis) + REQUEST_TIMEOUT_MS;
     const response = yield* Effect.tryPromise({
-      try: (signal) =>
+      try: () =>
         this.#fetch(url, {
           method: "POST",
           headers: { authorization: `bearer ${token.value}`, ...headers, "content-type": "application/json" },
           body: JSON.stringify(payload),
-          signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+          signal: request.signal,
         }),
-      catch: requestFailure,
-    }).pipe(Effect.catch((error) => Effect.succeed(error)));
+      catch: () => new ApnsRequestError({ cause: "network" }),
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: REQUEST_TIMEOUT_MS,
+        orElse: () => Effect.fail(new ApnsRequestError({ cause: "timeout" })),
+      }),
+      Effect.catch((error) => Effect.succeed(error)),
+    );
     if (response instanceof ApnsRequestError) return failed("unavailable", null, response.cause);
     if (response.ok) return "sent";
     if (response.status === 410) return "gone";
@@ -174,6 +184,10 @@ export class ApnsRelaySender {
       try: () => response.json(),
       catch: () => new ApnsProviderError({}),
     }).pipe(
+      Effect.timeoutOrElse({
+        duration: Math.max(0, deadline - (yield* Clock.currentTimeMillis)),
+        orElse: () => Effect.fail(new ApnsProviderError({})),
+      }),
       Effect.flatMap(Schema.decodeUnknownEffect(ApnsReasonBody)),
       Effect.map((value) => (APNS_REASON_PATTERN.test(value.reason) ? value.reason : "other")),
       Effect.catch(() => Effect.succeed("")),
@@ -182,7 +196,7 @@ export class ApnsRelaySender {
     if (PROVIDER_TOKEN_REASONS.has(reason)) yield* this.#replaceRejectedToken(token);
     if (GONE_REASONS.has(reason)) return "gone";
     return failed("rejected", response.status, reason);
-  });
+  }, Effect.scoped);
 
   readonly #providerToken = Effect.fn("ApnsRelaySender.providerToken")(function* (this: ApnsRelaySender) {
     const cached = this.#token;

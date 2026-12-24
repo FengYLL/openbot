@@ -232,6 +232,18 @@ export const sendAuthEvent = Effect.fn("AuthEventPush.send")(function* (
   return response.headers.get(AUTH_EVENT_STORED_HEADER) === AUTH_EVENT_STORE_VERSION;
 });
 
+const sharedSendDeadline = Effect.fn("AuthEventPush.sharedSendDeadline")(function* () {
+  const deadline = yield* Effect.acquireRelease(
+    Effect.sync(() => new AbortController()),
+    (sends) => Effect.sync(() => sends.abort()),
+  );
+  yield* Effect.sleep(AUTH_EVENT_SEND_TIMEOUT_MS).pipe(
+    Effect.andThen(Effect.sync(() => deadline.abort())),
+    Effect.forkScoped({ startImmediately: true }),
+  );
+  return deadline.signal;
+});
+
 export const pushAuthEventPayloads = Effect.fn("AuthEventPush.push")(function* (
   database: D1Database,
   sender: AuthEventSender,
@@ -240,14 +252,18 @@ export const pushAuthEventPayloads = Effect.fn("AuthEventPush.push")(function* (
 ) {
   const webhookUrls = sender.webhookSecret ? sender.webhookUrls : [];
   const sends = payloads.flatMap((payload, index) => webhookUrls.map((url) => ({ index, url, payload })));
-  const deadline = AbortSignal.timeout(AUTH_EVENT_SEND_TIMEOUT_MS);
-  const sent = yield* Effect.forEach(
-    sends,
-    ({ index, url, payload }) =>
-      Effect.result(sendAuthEvent(sender, url, payload, true, deadline)).pipe(
-        Effect.map((result) => ({ index, url, result })),
+  const sent = yield* sharedSendDeadline().pipe(
+    Effect.flatMap((deadline) =>
+      Effect.forEach(
+        sends,
+        ({ index, url, payload }) =>
+          Effect.result(sendAuthEvent(sender, url, payload, true, deadline)).pipe(
+            Effect.map((result) => ({ index, url, result })),
+          ),
+        { concurrency: AUTH_EVENT_SEND_CONCURRENCY },
       ),
-    { concurrency: AUTH_EVENT_SEND_CONCURRENCY },
+    ),
+    Effect.scoped,
   );
   const retryAt = sender.now + AUTH_EVENT_RETRY_MS;
   const fallbacks = payloads.flatMap((payload, index) => {

@@ -9,7 +9,7 @@ import { Effect } from "effect";
 import { decodeJwt } from "jose";
 import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
 import { withAccountLiveCredits } from "../src/server/account-live";
-import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
+import { ACTIVITY_COPY_GAP_MS, type ActivityRow } from "../src/server/activity-truth";
 import { REMOTE_AUTH_EVENT_DELIVERED } from "../src/server/auth-event-push";
 import { billingD1 } from "../src/server/billing-d1";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
@@ -265,6 +265,8 @@ function rememberedNamespace(
 
 export class ProbeHostCopySink extends HostCopySink {
   readonly #batches: number[];
+  #lateByMs = 0;
+  #lateCopy: Promise<boolean> | null = null;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     const batches: number[] = [];
@@ -274,6 +276,22 @@ export class ProbeHostCopySink extends HostCopySink {
 
   protected override windowMs(): number {
     return PROBE_COPY_WINDOW_MS;
+  }
+
+  override activity(rows: readonly ActivityRow[]): Promise<boolean> {
+    if (this.#lateByMs === 0) return super.activity(rows);
+    const wait = this.#lateByMs;
+    this.#lateByMs = 0;
+    this.#lateCopy = new Promise((resolve) => setTimeout(resolve, wait)).then(() => super.activity(rows));
+    return this.#lateCopy;
+  }
+
+  probeLateActivity(lateByMs: number): void {
+    this.#lateByMs = lateByMs;
+  }
+
+  async probeLateCopy(): Promise<boolean | null> {
+    return await this.#lateCopy;
   }
 
   probeBatches(): number[] {
@@ -368,6 +386,8 @@ export type ProbeRequest =
   | { op: "d1-events"; hostId: string }
   | { op: "alarm-copy"; hostIds: string[] }
   | { op: "activity-copy"; userIds: string[]; usedAt: number }
+  | { op: "late-activity-sink"; userId: string; lateByMs: number }
+  | { op: "late-activity-copy"; userId: string }
   | { op: "d1"; sql: string; binds: (string | number)[] }
   | { op: "forget-owners" }
   | { op: "revoke-account-session"; userId: string }
@@ -496,6 +516,10 @@ interface ProbeContext {
   bindings: SessionTruthBindings;
   schedule: (effect: Effect.Effect<void>) => void;
   now: () => number;
+}
+
+function activitySink(env: ProbeEnv, userId: string): DurableObjectStub<ProbeHostCopySink> {
+  return env.HOST_COPY_SINK.get(env.HOST_COPY_SINK.idFromName(hostCopySinkName(`auth-${userId}`)));
 }
 
 async function sinkBatches(env: ProbeEnv, keys: readonly string[]): Promise<number[]> {
@@ -806,6 +830,12 @@ async function run(
       const activity: ProbeActivity = { touches, objects, sink: await sinkBatches(env, sessionIds) };
       return { ok: true, activity };
     }
+    case "late-activity-sink": {
+      await activitySink(env, request.userId).probeLateActivity(request.lateByMs);
+      return { ok: true };
+    }
+    case "late-activity-copy":
+      return { ok: true, lateCopied: await activitySink(env, request.userId).probeLateCopy() };
     case "ingress-tickets": {
       const bookmark = request.bookmark ? await probeBookmark(env) : null;
       const ingress = new Request("http://probe.test/ingress-tickets", {
