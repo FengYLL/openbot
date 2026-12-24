@@ -927,10 +927,10 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "ask_ui",
     description: [
-      "Show a confirm card to approve an action or a draft in its preview, with up to 4 buttons, and wait. Information goes in your reply; questions and choices in ask_user.",
-      'Result JSON: {"status":"answered","blockId","actionId","values"}: actionId is the button id; values maps each select key to its option;',
+      "Show a confirm card to approve an action or a draft in its preview, up to 4 buttons, and wait. Information goes in your reply; questions or choices in ask_user.",
+      'Result: {"status":"answered","blockId","actionId","values"}: actionId is the button id; values maps each select key to its option;',
       'actionId "_text" with "text" for a typed answer. Or {"status":"skipped"}: no decision, do not act; or {"status":"expired"} if the turn ended.',
-      "OpenBot adds Skip (an X on phones): add no button that only postpones or closes, like Hold. Name a real no clearly, like Do not merge.",
+      "OpenBot adds Skip (X on phones): add no button that only postpones or closes, like Hold. Name a real no plainly, like Do not merge, never danger.",
       "Only the server owner or an admin can press danger or confirm buttons. Provider approvals still apply after a yes.",
       "Ids: up to 64 letters, digits and _ . : -, not starting with _. Fields are plain text. Only members who can see you see it.",
       'Example: {"block":{"type":"confirm","title":"Send this?","fields":[{"label":"To","value":"Ann"}],"preview":"Hi Ann, …","actions":[{"id":"send","label":"Send","style":"primary"},{"id":"edit_preview","label":"Edit"}]}}.',
