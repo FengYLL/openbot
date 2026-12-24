@@ -365,7 +365,7 @@ export function ServerProviderSignInScreen() {
 
   if (!available)
     return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageProviders(serverId)} />;
-  if (!admin || !provider || !method || !row || !status.data)
+  if (!admin || !provider || !method || !row || !status.data || !offKnown)
     return (
       <SettingsContent>
         {provider && method && status.isError ? (
