@@ -2978,6 +2978,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         );
         return;
       }
+      if (event.type === "runtime-snapshot") {
+        if (serverId)
+          errorBanners.clearAfterCompaction(
+            event.snapshot,
+            (agentId) => composerDraftKey({ agentId, serverId }),
+            controller.setConversationErrors,
+            controller.setConversationErrorRuns,
+          );
+        return;
+      }
       if (event.type === "model-switch-error") {
         const agent = workspace.state.agents.find((candidate) => candidate.id === event.agentId);
         if (agent && serverId)
@@ -4576,6 +4586,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 server={server()}
                                 levels={hostAgentLevels}
                                 agentName={dashboardAgentName}
+                                chatLinkAgent={(link) =>
+                                  link.serverId === serverId
+                                    ? workspace.profiles().find((agent) => agent.id === link.agentId)
+                                    : undefined
+                                }
                                 onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
                                 onOpenLink={(url) => void openWebLink(url)}
                                 pagesEnabled={dashboardPagesAllowed()}

@@ -52,7 +52,7 @@ serveFakeAcpAgent(
     initialize: (request, peer) =>
       peer.reply(request, {
         protocolVersion: 1,
-        agentInfo: { name: "fake", title, version: "1.2.3" },
+        agentInfo: { name: process.env.FAKE_NAME ?? "fake", title, version: process.env.FAKE_VERSION ?? "1.2.3" },
         agentCapabilities: { loadSession: true },
       }),
     "session/new": (request, peer) => {

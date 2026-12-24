@@ -27,11 +27,11 @@ type AcpMessage =
 
 export type AcpExtensionMethod = `_${string}`;
 
-function serverText(error: unknown): string | null {
-  if (!isDynamicRecord(error)) return null;
-  const details = isDynamicRecord(error.data) ? error.data.details : undefined;
-  const text = typeof details === "string" ? details : error.message;
-  return typeof text === "string" ? text : null;
+function serverTexts(error: unknown): string[] {
+  if (!isDynamicRecord(error)) return [];
+  const data = isDynamicRecord(error.data) ? error.data : undefined;
+  const details = typeof data?.details === "string" ? data.details : data?.message;
+  return [details, error.message].filter((text): text is string => typeof text === "string");
 }
 
 const AGY_NO_BROWSER = "No browser is available here";
@@ -39,6 +39,24 @@ const AGY_NO_BROWSER = "No browser is available here";
 const AGY_BROWSER_OPEN_FAILED = /couldn't open a web browser/iu;
 
 const AGY_GOOGLE_SIGN_IN_METHOD = "oauth-personal";
+
+const CURSOR_SIGN_IN_METHOD = "cursor_login";
+
+const CURSOR_NO_BROWSER = /Failed to open browser|Please visit: https?:\/\//u;
+
+const CURSOR_SIGN_IN_UNFINISHED = "Login failed or timed out";
+
+const SIGN_IN_ADDRESS = /https?:\/\/[^\s?]+\?\S+/gu;
+
+const ADDRESS_END_PUNCTUATION = /[.,;:!)\]}'"]+$/u;
+
+function cursorSignInFailure(text: string) {
+  for (const address of text.match(SIGN_IN_ADDRESS) ?? [])
+    registerSecretValue(address.replace(ADDRESS_END_PUNCTUATION, ""));
+  if (text.includes(CURSOR_SIGN_IN_UNFINISHED)) return sourceText("error.provider.cursorSignInUnfinished");
+  if (CURSOR_NO_BROWSER.test(text)) return sourceText("error.provider.cursorBrowserOpenFailed");
+  return null;
+}
 
 export const NETWORK_FAILURE_TEXT =
   /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
@@ -245,7 +263,13 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
           return;
         }
         if (message.error !== undefined && typeof message.id === "number" && message.id >= 1 && message.id <= 4) {
-          const text = serverText(message.error);
+          const texts = serverTexts(message.error);
+          const text = texts[0] ?? null;
+          const cursorFailure =
+            !options.logoutOnly && message.id === 2 && options.methodId === CURSOR_SIGN_IN_METHOD && text
+              ? cursorSignInFailure(text)
+              : null;
+          if (cursorFailure) return signInFailed(cursorFailure);
           const reason = signInReason(text);
           if (options.logoutOnly && reason)
             return fail(
@@ -253,20 +277,21 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             );
           if (
             !options.logoutOnly &&
-            text &&
-            (text.includes(AGY_NO_BROWSER) ||
-              (options.methodId === AGY_GOOGLE_SIGN_IN_METHOD && AGY_BROWSER_OPEN_FAILED.test(text)))
+            texts.some(
+              (serverText) =>
+                serverText.includes(AGY_NO_BROWSER) ||
+                (options.methodId === AGY_GOOGLE_SIGN_IN_METHOD && AGY_BROWSER_OPEN_FAILED.test(serverText)),
+            )
           )
             return signInFailed(sourceText("error.provider.geminiNoBrowserUseCode"));
-          if (!options.logoutOnly && text && NETWORK_FAILURE_TEXT.test(text)) {
+          if (!options.logoutOnly && texts.some((serverText) => NETWORK_FAILURE_TEXT.test(serverText))) {
             logger.warn("An ACP sign-in could not reach the provider's service.", { reason });
             return signInFailed(sourceText("error.provider.acpSignInNetwork"));
           }
           if (
             message.id === 2 &&
             options.methodId === AGY_GOOGLE_SIGN_IN_METHOD &&
-            text &&
-            googleUnreachableAfterCallback(text, performance.now() - authenticatedAt)
+            texts.some((serverText) => googleUnreachableAfterCallback(serverText, performance.now() - authenticatedAt))
           ) {
             logger.warn("A Gemini sign-in could not reach Google after the browser step.", { reason });
             return signInFailed(sourceText("error.provider.geminiSignInGoogleUnreachable"));

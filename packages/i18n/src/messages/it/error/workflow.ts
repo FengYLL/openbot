@@ -38,6 +38,10 @@ export const messages = {
   "error.workflow.checkInvalid":
     "Il controllo di questo passaggio non è valido. Correggilo, poi esegui di nuovo il passaggio.",
   "error.workflow.modelFailed": "Il modello non ha potuto rispondere. Esegui di nuovo il passaggio.",
+  "error.workflow.modelNoAnswer":
+    "Il modello non ha dato una risposta utilizzabile. Scegli un altro modello, oppure esegui di nuovo il passaggio.",
+  "error.workflow.modelStopped":
+    "Il modello si è fermato prima di rispondere. Esegui di nuovo il passaggio, oppure scegli un altro modello.",
   "error.workflow.modelTimedOut":
     "Il modello non ha risposto in tempo. Scegli un impegno più basso o un modello più veloce per questo passaggio, poi eseguilo di nuovo.",
   "error.workflow.modelToolUse":

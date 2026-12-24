@@ -173,6 +173,7 @@ export const messages = {
   "mobile.workflow.step.gone": "لم تعد هذه الخطوة في سير العمل.",
   "mobile.workflow.step.agent": "الوكيل",
   "mobile.workflow.step.agentHint": "ينفّذ الوكيل المهمة بإخراج الخطوة التي قبلها.",
+  "mobile.workflow.step.runInThread": "التشغيل في سلسلة منفصلة",
   "mobile.workflow.step.noAgents": "لا يحتوي هذا الخادم على وكلاء يمكنك استخدامهم.",
   "mobile.workflow.step.task": "المهمة",
   "mobile.workflow.step.model": "النموذج",

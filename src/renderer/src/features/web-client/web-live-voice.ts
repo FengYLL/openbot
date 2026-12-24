@@ -98,7 +98,7 @@ export function webLiveVoicePort(
     startLive: (input) => {
       const model = liveModel();
       return runTeamEffect(
-        startLiveVoice(request(), { agentId: input.agentId, sdp: input.sdp, ...(model ? { model } : {}) }).pipe(
+        startLiveVoice(request(), { ...input, ...(model ? { model } : {}) }).pipe(
           Effect.mapError((error) => error.cause),
         ),
       );
@@ -123,7 +123,7 @@ export function webGeminiLivePort(
 ): GeminiLivePort {
   return {
     startGeminiLive: (input) =>
-      runTeamEffect(startGeminiLiveVoice(request(), input.agentId).pipe(Effect.mapError((error) => error.cause))),
+      runTeamEffect(startGeminiLiveVoice(request(), { ...input }).pipe(Effect.mapError((error) => error.cause))),
     askGeminiLive: (input) =>
       runTeamEffect(askGeminiLiveVoice(request(), input).pipe(Effect.mapError((error) => error.cause))),
     stopGeminiLive: (input) =>

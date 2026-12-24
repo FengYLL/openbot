@@ -85,7 +85,7 @@ export const messages = {
   "followUps.approvalUnconfirmed": "Ik kon niet op tijd bevestigen dat {person} ‘{subject}’ had goedgekeurd.",
   "followUps.next": "Volgende controle · {time}",
   "followUps.watchAgain": "Weer volgen",
-  "followUps.pending": "Wachten op controle · {total}",
+  "followUps.pending": "Berichten die je agent nog controleert · {total}",
   "followUps.provider": "Het model kon de controle niet afronden. OpenBot probeert het later opnieuw.",
   "followUps.capacity": "Wachten op een beschikbare agent.",
   "followUps.budget": "De dagelijkse limiet voor controles is bereikt. De controles worden morgen hervat.",

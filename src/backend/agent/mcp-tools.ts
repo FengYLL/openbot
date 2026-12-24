@@ -539,13 +539,25 @@ const SIGN_IN_APP_NEXT =
 const KNOWN_APPS_ONLY_NEXT =
   "The tools that need no account work: go on with them. The tools that need the user's account fail, because this service lets only some apps sign in, and OpenBot is not one of them yet. When the user's request needs such a tool, tell the user this in plain words, and that their account is not the cause. Then offer to open the service's website in your browser, where the user can sign in. Do not ask the user to sign in to this server in OpenBot, and do not suggest a sign-in app or a local MCP server for it.";
 
-const signInAppNeeded = Effect.fnUntraced(function* (
+const KNOWN_APPS_ONLY_SERVER_NEXT =
+  "This server gives no tools without a sign-in, and it lets only some apps sign in. OpenBot is not one of them yet. Tell the user this in plain words, and that their account is not the cause. Then offer another way: the service's website in your browser, where the user can sign in, or a local MCP server when the service has one. Do not ask the user to sign in to this server in OpenBot, and do not suggest a sign-in app for it.";
+
+const signInRefused = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   when = "",
 ) {
-  if (outcome.needs !== "sign_in" || (yield* servers.signInOffer(config)) !== "refused") return null;
+  if (outcome.needs !== "sign_in") return null;
+  const offer = yield* servers.signInOffer(config);
+  if (offer === "known-apps-only")
+    return {
+      status: "error",
+      server: describeServer(config, servers.signIns()),
+      error: sourceText("error.backend.mcpRegistrationRefused"),
+      next: `${when}${KNOWN_APPS_ONLY_SERVER_NEXT}`,
+    };
+  if (offer !== "refused") return null;
   return {
     status: "error",
     server: describeServer(config, servers.signIns()),
@@ -608,13 +620,8 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
         const outcome = yield* servers.inspect(config);
         if (outcome.needs !== "sign_in" && !(outcome.error === null && (yield* awaitsSignIn(servers, config))))
           return null;
-        const appNeeded = yield* signInAppNeeded(
-          servers,
-          config,
-          outcome,
-          "When the user's request needs this server: ",
-        );
-        if (appNeeded) return appNeeded;
+        const refused = yield* signInRefused(servers, config, outcome, "When the user's request needs this server: ");
+        if (refused) return refused;
         const { status, ...signIn } = yield* askForSignIn(
           servers,
           request,
@@ -651,8 +658,8 @@ const report = Effect.fnUntraced(function* (
     });
   }
   if (outcome.error === null || outcome.needs === "sign_in") {
-    const appNeeded = yield* signInAppNeeded(servers, saved, outcome);
-    if (appNeeded) return openBotToolResult(appNeeded);
+    const refused = yield* signInRefused(servers, saved, outcome);
+    if (refused) return openBotToolResult(refused);
     const { status, ...signIn } = yield* askForSignIn(servers, call, saved);
     return openBotToolResult({
       status,

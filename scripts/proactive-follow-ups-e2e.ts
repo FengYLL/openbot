@@ -303,6 +303,12 @@ try {
   service.completed("ada", [original]);
   append("Invent a date.");
   assert.equal(snapshot().pending, 2);
+  const waiting = [{ id: "local", name: "Local", online: true, snapshot: snapshot(), failed: false }];
+  assert.equal(followUpSummary(waiting, "following").pending, 2);
+  assert.equal(followUpSummary(waiting, "history").pending, 0);
+  assert.equal(followUpSummary(waiting, "history").next, followUpSummary(waiting).next);
+  assert.equal(statusLine(), "Messages for your agent to check · 2");
+  pass("Messages that wait for a check name the agent, and History does not count them");
   assert.equal(snapshot(other).items.length, 0);
   assert.equal(service.nextDueAt(), iso(now + MINUTE));
   await fire();

@@ -145,6 +145,7 @@ export const messages = {
   "mobile.workflow.step.gone": "이 단계는 이제 워크플로에 없어요.",
   "mobile.workflow.step.agent": "에이전트",
   "mobile.workflow.step.agentHint": "에이전트가 이전 단계의 출력으로 작업을 수행해요.",
+  "mobile.workflow.step.runInThread": "별도 스레드에서 실행",
   "mobile.workflow.step.noAgents": "이 서버에는 사용할 수 있는 에이전트가 없어요.",
   "mobile.workflow.step.task": "작업",
   "mobile.workflow.step.model": "모델",

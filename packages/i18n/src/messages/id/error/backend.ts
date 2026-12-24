@@ -160,6 +160,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Dihentikan. Lanjutkan tugas ini atau alihkan ke anggota lain.",
   "error.backend.channelSteerUnconfirmed":
     "Agen belum mengonfirmasi penerimaan pesan baru Anda. Periksa balasan terakhirnya, lalu lanjutkan tugas ini atau alihkan ke anggota lain.",
+  "error.backend.channelTaskUnconfirmed":
+    "Giliran sebelumnya tidak memiliki hasil yang dikonfirmasi. Periksa hasil kerjanya sebelum Anda melanjutkan.",
   "error.backend.channelRoutingUnreadable": "Pemimpin gagal meneruskan pesan ini. Alihkan ke salah satu anggota.",
   "error.backend.channelRoutingFailed": "Perutean gagal. Pilih anggota atau coba lagi.",
   "error.backend.channelLeadTimedOut": "Pemimpin saluran tidak merespons tepat waktu. Pilih anggota atau coba lagi.",

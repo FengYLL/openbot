@@ -1843,6 +1843,14 @@ the log of that process (`sessionSignInRefusal`, by its process ID) before it as
 An agent that just moved back up to Gemini does not wait in these two cases. It goes back down to the
 lower backup after the quick tries, or at once when Gemini needs a sign-in (`#leavesMoveUp`).
 
+On Windows, Smart App Control or an antivirus program can refuse the program that Pi or a custom ACP
+agent starts for one chat (`spawn UNKNOWN`, #17254). The provider itself runs, so this is not a failed
+provider start. `WindowsBlockedStartError` names the block and keeps the raw error for the log. A routine
+run waits 5, 15 and 30 minutes and tries again, but an agent that just moved back up from its backup model
+goes back to the backup at once. A chat message or a teammate's request fails with
+`error.provider.windowsBlockedStart`, and the note to the asking agent says that the failure can be
+temporary. `UNKNOWN` is a general Windows code, so the text names only a possible cause.
+
 A teammate's reply whose turn does not start fails, for any provider, but it keeps `unreadReply` in its
 saved delivery (#37724). OpenBot tries it again after 1, 5 and 15 minutes. It goes back to the queue
 only for the try, so a waiting reply does not block a new chat, a compaction, a provider change or a

@@ -113,9 +113,20 @@ its user can view.
 - A read with `exactPath`, such as an inline picture that loads with no click, keeps the agent's
   limits: the workspace and the added folders, or all files with Full access.
 - Other members read only the agent's workspace (`resolveWorkspaceFile`).
+- A folder in Shared can be a link (a symlink or a Windows junction) to a different place. A link to a file
+  behind it, as the path in Shared or as the real location, opens on this computer and for an owner or
+  admin on a joined computer (`resolveSharedFile` with `followLinks`). The real location opens only when a
+  link directly in Shared points to a folder that contains it. Other members do not leave Shared. A
+  spreadsheet behind a link opens, but its cells cannot be edited.
+- `attach_files_to_response` follows a linked folder in the workspace or in Shared only for an agent with Full
+  access (`attachment-gateway.ts`). That agent can already copy the file and attach the copy. The same check
+  applies to the files that an answer names and to files for chat apps, so each person in that chat gets
+  the file, also a member who cannot open the link. A Workspace only agent gets a
+  refusal that names the Folders setting. A file that is itself a link is always refused.
 - When a click finds no file, the client asks the host to search the subfolders of the workspace
   (`findWorkspacePath`) and opens the path that the host answers. The tab keeps that path. A refresh, a
   reopened tab and a cell edit do not search. The host answers a path only when one file matches. It
   skips hidden folders and `node_modules`, does not follow folder links, and stops after 100,000 entries.
 
-`scripts/workspace-file-viewer-access-e2e.ts` checks these rules with a real host.
+`scripts/workspace-file-viewer-access-e2e.ts` checks these rules with a real host. `scripts/library-folders-e2e.ts`
+checks the attachment rules.

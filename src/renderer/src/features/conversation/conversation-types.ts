@@ -438,6 +438,7 @@ export interface SideThread {
   focusMessage: { messageId: string; nonce: number } | undefined;
   approval: AgentApproval | undefined;
   onSend: (text: string, attachmentDraftIds: string[], replyToMessageId?: string | null) => Promise<boolean>;
+  onSpeak?: ((text: string) => Promise<string | null>) | undefined;
   onStop: () => void;
   onRead: ((messageId: string) => void) | undefined;
   onRespondApproval: (decision: "accept" | "decline", options?: PromptAnswerOptions) => Promise<boolean>;

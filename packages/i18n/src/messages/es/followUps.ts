@@ -85,7 +85,7 @@ export const messages = {
   "followUps.approvalUnconfirmed": "No pude confirmar a tiempo que {person} hubiera aprobado «{subject}».",
   "followUps.next": "Próxima revisión · {time}",
   "followUps.watchAgain": "Volver a seguir",
-  "followUps.pending": "Pendientes de revisión · {total}",
+  "followUps.pending": "Mensajes que tu agente debe revisar · {total}",
   "followUps.provider": "El modelo no pudo terminar la revisión. OpenBot volverá a intentarlo más tarde.",
   "followUps.capacity": "Esperando a que haya un agente disponible.",
   "followUps.budget": "Se alcanzó el límite diario de revisiones. Se reanudarán mañana.",

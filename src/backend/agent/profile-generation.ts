@@ -10,6 +10,7 @@ import {
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { type CauseCode, isCauseCode } from "@openbot/telemetry";
 import { Effect, Fiber, Result, Schema } from "effect";
 import type { AgentClient } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
@@ -272,7 +273,7 @@ export const toollessTurn = Effect.fnUntraced(function* (
   existingThread?: string,
   claudeSettingsFolder: string | null = null,
 ) {
-  const provider: ProviderErrorText = { last: null };
+  const provider: ProviderErrorText = { last: null, causeCode: null };
   const structured = outputSchema !== null && client.structuredOutput === true;
   const instructions = structured ? STRUCTURED_INSTRUCTIONS : TURN_INSTRUCTIONS[mode];
   return yield* Effect.gen(function* () {
@@ -348,10 +349,23 @@ export const toollessTurn = Effect.fnUntraced(function* (
 
 interface ProviderErrorText {
   last: string | null;
+  causeCode: CauseCode | null;
+}
+
+export class ProviderReportedError extends Error {
+  readonly causeCode: CauseCode | null;
+
+  constructor(message: string, causeCode: CauseCode | null) {
+    super(message);
+    this.causeCode = causeCode;
+  }
 }
 
 function providerFailure(message: string, provider: ProviderErrorText): Error {
-  return new Error(message, provider.last ? { cause: new Error(provider.last) } : undefined);
+  return new Error(
+    message,
+    provider.last ? { cause: new ProviderReportedError(provider.last, provider.causeCode) } : undefined,
+  );
 }
 
 const profileCompletion = Effect.fnUntraced(function* (
@@ -386,7 +400,10 @@ const profileCompletion = Effect.fnUntraced(function* (
       }
       if (notification.method === "error") {
         const message = getString(params, "message") ?? getString(getRecord(params, "error"), "message");
-        if (message) provider.last = message;
+        if (message) {
+          provider.last = message;
+          provider.causeCode = isRecord(params) && isCauseCode(params.causeCode) ? params.causeCode : null;
+        }
       }
       if (notification.method === "error" && !(isRecord(params) && params.willRetry === true)) {
         const error = getRecord(params, "error");
@@ -424,7 +441,11 @@ const profileCompletion = Effect.fnUntraced(function* (
       }
       if (notification.method === "turn/completed") {
         const turn = getRecord(notification.params, "turn");
-        provider.last = getString(getRecord(turn, "error"), "message") ?? provider.last;
+        const turnError = getString(getRecord(turn, "error"), "message");
+        if (turnError && turnError !== provider.last) {
+          provider.last = turnError;
+          provider.causeCode = null;
+        }
         if (getString(turn, "status") === "completed") finish(Effect.succeed(answer()));
         else if (limit)
           finish(

@@ -119,6 +119,7 @@ export interface ConversationRuntime {
   dictation?: boolean | undefined;
   liveVoice?: CodexLivePort | undefined;
   geminiLive?: GeminiLivePort | undefined;
+  liveVoiceThreads?: boolean | undefined;
   skillCatalog?: SkillCatalogCalls | undefined;
   withdrawFeedback?: ((input: { agentId: string; messageId: string }) => Promise<WithdrawFeedbackResult>) | undefined;
   nearWallet?: NearWalletDesktopApi | undefined;

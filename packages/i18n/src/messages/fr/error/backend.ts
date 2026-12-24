@@ -160,6 +160,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Arrêtée. Continuez ou réassignez cette tâche.",
   "error.backend.channelSteerUnconfirmed":
     "L’agent n’a pas confirmé avoir reçu votre nouveau message. Vérifiez sa dernière réponse, puis continuez ou réassignez cette tâche.",
+  "error.backend.channelTaskUnconfirmed":
+    "L'exécution précédente n'a pas de résultat confirmé. Vérifiez son travail avant de reprendre.",
   "error.backend.channelRoutingUnreadable":
     "Le responsable n'a pas pu acheminer ce message. Réassignez-le à un membre.",
   "error.backend.channelRoutingFailed": "Le routage a échoué. Choisissez un membre ou réessayez.",

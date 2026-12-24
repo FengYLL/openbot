@@ -28,6 +28,7 @@ import {
   LIVE_VOICE_CAPABILITY,
   LIVE_VOICE_MODEL_CAPABILITY,
   LIVE_VOICE_ROUTES,
+  LIVE_VOICE_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
 import {
   VOICE_AGENT_PREPARE_CAPABILITY,
@@ -275,7 +276,10 @@ export function voiceIpcHandlers({
           const session = await routeToServer(serverId, {
             local: () => runCauseEffect(service.startLiveVoice({ ...input, ...model }, codexLiveVoice)),
             remote: async (target) => {
-              if (!remoteServers.supportsCapability(target, LIVE_VOICE_CAPABILITY))
+              if (
+                !remoteServers.supportsCapability(target, LIVE_VOICE_CAPABILITY) ||
+                (input.taskId !== undefined && !remoteServers.supportsCapability(target, LIVE_VOICE_THREADS_CAPABILITY))
+              )
                 throw new Error(sourceText("error.team.liveVoiceUnsupported"));
               const started = await runCauseEffect(
                 remoteServers.request(target, LIVE_VOICE_ROUTES.start, decodeLiveVoiceSessionResponse, {
@@ -285,6 +289,7 @@ export function voiceIpcHandlers({
                     sdp: input.sdp,
                     ...(isLiveVoiceName(codexLiveVoice) ? { voice: codexLiveVoice } : {}),
                     ...(remoteServers.supportsCapability(target, LIVE_VOICE_MODEL_CAPABILITY) ? model : {}),
+                    ...(input.taskId ? { taskId: input.taskId } : {}),
                   },
                   timeoutMs: REMOTE_LIVE_START_TIMEOUT_MS,
                 }),
@@ -335,17 +340,20 @@ export function voiceIpcHandlers({
       }),
       startGeminiLive: eventPayloadHandler(
         agentRequest(parseGeminiLiveStart),
-        async (event, { serverId, payload: { agentId } }): Promise<GeminiLiveSession> => {
+        async (event, { serverId, payload: input }): Promise<GeminiLiveSession> => {
           if (!speech.getSettings().geminiLive) throw new Error(sourceText("error.voice.geminiLive.off"));
           const session = await routeToServer(serverId, {
-            local: () => runCauseEffect(geminiLive.start(agentId, null)),
+            local: () => runCauseEffect(geminiLive.start(input, null)),
             remote: async (target) => {
-              if (!remoteServers.supportsCapability(target, GEMINI_LIVE_VOICE_CAPABILITY))
+              if (
+                !remoteServers.supportsCapability(target, GEMINI_LIVE_VOICE_CAPABILITY) ||
+                (input.taskId !== undefined && !remoteServers.supportsCapability(target, LIVE_VOICE_THREADS_CAPABILITY))
+              )
                 throw new Error(sourceText("error.team.geminiLiveVoiceUnsupported"));
               const started = await runCauseEffect(
                 remoteServers.request(target, GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, {
                   method: "POST",
-                  body: { agentId },
+                  body: { ...input },
                   timeoutMs: REMOTE_LIVE_START_TIMEOUT_MS,
                 }),
               );

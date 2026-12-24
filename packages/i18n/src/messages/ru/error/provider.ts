@@ -370,6 +370,8 @@ export const messages = {
     "Этому провайдеру нужен IPv6, а на этом компьютере IPv6 выключен. Включите IPv6 и повторите попытку. В WSL удалите ipv6.disable=1 из .wslconfig и выполните wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Параметры безопасности Windows, например интеллектуальное управление приложениями, не дали запустить этого провайдера. Используйте другого провайдера.",
+  "error.provider.windowsBlockedStart":
+    "Возможно, Windows или программа безопасности на компьютере, где работает OpenBot, не дала запустить {provider}, например интеллектуальное управление приложениями или антивирус. Попробуйте ещё раз. Если снова не получится, используйте другого провайдера.",
   "error.provider.windowsBlockedUpdate":
     "Windows или программа безопасности на этом компьютере, например интеллектуальное управление приложениями или антивирус, заблокировала файл новой версии {provider}. OpenBot продолжает использовать текущую версию.",
   "error.provider.opencodeDatabaseNewer":
@@ -657,6 +659,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Вход не завершён: {reason}",
   "error.provider.acpSignInNetwork":
     "Не удалось связаться с сервером провайдера при входе. Проверьте подключение к сети и настройки DNS компьютера, на котором работает OpenBot, и повторите попытку.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor не удалось открыть страницу входа в браузере. Выберите «Войти с помощью кода», чтобы открыть страницу из OpenBot, или подключитесь с ключом API Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "Вход в Cursor не завершился. Повторите попытку. Если снова не получится, проверьте, что VPN или антивирус не блокирует Cursor на этом компьютере.",
   "error.provider.acpSignOutFailed": "Выход не завершён.",
   "error.provider.acpSignOutFailedReason": "Выход не завершён: {reason}",
   "error.provider.acpSignInMethodMissing":

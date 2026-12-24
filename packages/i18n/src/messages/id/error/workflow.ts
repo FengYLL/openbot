@@ -36,6 +36,9 @@ export const messages = {
     "Salah satu langkah sebelumnya gagal atau berhenti saat terakhir dijalankan. Jalankan ulang langkah itu terlebih dahulu.",
   "error.workflow.checkInvalid": "Pemeriksaan langkah ini tidak valid. Perbaiki, lalu jalankan langkah ini lagi.",
   "error.workflow.modelFailed": "Model gagal menjawab. Jalankan langkah ini lagi.",
+  "error.workflow.modelNoAnswer":
+    "Model tidak memberikan jawaban yang dapat dipakai. Pilih model lain atau jalankan langkah ini lagi.",
+  "error.workflow.modelStopped": "Model berhenti sebelum menjawab. Jalankan langkah ini lagi atau pilih model lain.",
   "error.workflow.modelTimedOut":
     "Model tidak menjawab tepat waktu. Pilih tingkat upaya lebih rendah atau model yang lebih cepat untuk langkah ini, lalu jalankan lagi.",
   "error.workflow.modelToolUse":

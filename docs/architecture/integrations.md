@@ -493,6 +493,19 @@ servers in `KNOWN_APPS_ONLY_MCP_SERVERS`, OpenBot offers no Sign in card, a sign
 offer the service's website. The public tools and a saved sign-in app still work. Remove the entry
 when the sign-in page of GoDaddy accepts `https://openbot.run/oauth/mcp-client.json`.
 
+Xero (#25257, `https://mcp.xero.com/mcp`) is in the same list. It gives no tools without a sign-in, so
+the agent gets a different text: the service's website, or a local MCP server. Xero lists support for
+client documents and has no registration endpoint, but accepts the documents of known apps only. It
+answers `The redirect_uri is not registered for this client.` to the hosted addresses that OpenBot's
+document lists, and its firewall answers a 403 page to each request that contains `127.0.0.1`. Thus a
+saved sign-in app also ends on that page. Remove the entry when Xero's sign-in page accepts
+OpenBot's document.
+
+The list is in [`known-apps-only-mcp.ts`](../../packages/contracts/src/known-apps-only-mcp.ts),
+because the settings page of the desktop and the web client reads it too. For a listed address, the
+page shows the refusal and does not ask for a sign-in app, and a new server can still be saved. The
+error key stays `error.backend.mcpRegistrationRefused`: released phone apps and clients know it.
+
 A server that registers only the clients it approved, and that approved OpenBot's own app, gets a
 **built-in client** (`BUILT_IN_MCP_CLIENTS` in
 [`mcp-oauth-provider.ts`](../../src/backend/mcp-oauth-provider.ts)), chosen by the MCP server

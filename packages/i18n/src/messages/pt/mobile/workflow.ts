@@ -148,6 +148,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Esta etapa não está mais no fluxo de trabalho.",
   "mobile.workflow.step.agent": "Agente",
   "mobile.workflow.step.agentHint": "O agente faz a tarefa com a saída da etapa anterior.",
+  "mobile.workflow.step.runInThread": "Executar em um tópico separado",
   "mobile.workflow.step.noAgents": "Este servidor não tem agentes que você possa usar.",
   "mobile.workflow.step.task": "Tarefa",
   "mobile.workflow.step.model": "Modelo",

@@ -2036,7 +2036,9 @@ export class MessagingService {
     }).pipe(
       Effect.catch((failure) =>
         Effect.succeed({
-          error: `${refusal(failure, DISCORD_READ_PERMISSIONS)} When the platform limits reads, try again in a minute.`,
+          error:
+            discordRelayRefusal(failure) ??
+            `${refusal(failure, DISCORD_READ_PERMISSIONS)} When the platform limits reads, try again in a minute.`,
         }),
       ),
     );
@@ -3102,6 +3104,15 @@ const DISCORD_NOT_LINKED =
 const DISCORD_RELAY_REFUSED =
   "OpenBot on this computer lost its Discord session with the OpenBot service, or is not connected to that service now. Discord calls go through that service, so Discord did not refuse this call, and the connection and place ids are not the cause. When the call was a post or a change, it can be done already: check the place before you do it again. OpenBot connects again by itself. When a Discord call fails again in a few minutes, tell the user that OpenBot on this computer cannot connect to its service, and that the computer must be online and signed in to OpenBot.";
 const DISCORD_RELAY_REFUSAL_CODES = new Set(["unauthorized", "unavailable"]);
+const DISCORD_RELAY_NO_ANSWER =
+  "OpenBot did not get a usable answer from the OpenBot service for this Discord call. Discord calls go through that service, so Discord did not refuse this call, and the connection and place ids are not the cause. When the call was a post or a change, it can be done already: check the place before you do it again. When a Discord call fails again in a few minutes, tell the user that OpenBot cannot get an answer from its service, and that the computer that runs OpenBot must be online and signed in to OpenBot.";
+
+function discordRelayRefusal(failure: MessagingAdapterError): string | null {
+  const cause = failure.cause;
+  if (!(cause instanceof DiscordApiError) || cause.op === "download") return null;
+  if (DISCORD_RELAY_REFUSAL_CODES.has(cause.code)) return DISCORD_RELAY_REFUSED;
+  return cause.code === "unreachable" || cause.code.startsWith("http_5") ? DISCORD_RELAY_NO_ANSWER : null;
+}
 
 const POST_CHANGE_DISCORD_ONLY =
   "Only a Discord forum post or thread can be renamed, locked, closed, pinned or deleted. Use the connection of a Discord server.";
@@ -3261,9 +3272,9 @@ function refusal(failure: MessagingAdapterError, discordPermissions = DISCORD_PO
   if (local) return local;
   if (cause instanceof DiscordApiError && cause.code === "unknown_guild") return DISCORD_NOT_LINKED;
   if (cause instanceof DiscordApiError && cause.code === "forbidden") return discordForbidden(discordPermissions);
-  if (cause instanceof DiscordApiError && DISCORD_RELAY_REFUSAL_CODES.has(cause.code)) return DISCORD_RELAY_REFUSED;
   const relay =
-    cause instanceof TelegramCallError ? TELEGRAM_RELAY_REFUSALS.get(`${cause.code} ${cause.message}`) : undefined;
+    discordRelayRefusal(failure) ??
+    (cause instanceof TelegramCallError ? TELEGRAM_RELAY_REFUSALS.get(`${cause.code} ${cause.message}`) : undefined);
   if (relay) return relay;
   const known = telegramKnownRefusal(failure);
   if (known) return TELEGRAM_KNOWN_REFUSALS[known];

@@ -78,3 +78,7 @@ export function parseOpenBotChatUrl(value: string): ChatLink | null {
   if (serverId === undefined || agentId === undefined || extra.length > 0) return null;
   return chatLinkFromParts(serverId, agentId, url.searchParams.get(APP_THREAD_PARAM));
 }
+
+export function parseChatLinkUrl(value: string): ChatLink | null {
+  return parseWebAppChatUrl(value) ?? parseOpenBotChatUrl(value);
+}

@@ -158,6 +158,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Interrotta. Continua o riassegna questa attività.",
   "error.backend.channelSteerUnconfirmed":
     "L’agente non ha confermato di aver ricevuto il tuo nuovo messaggio. Controlla la sua ultima risposta, poi continua o riassegna questa attività.",
+  "error.backend.channelTaskUnconfirmed":
+    "L'esecuzione precedente non ha un risultato confermato. Controlla il suo lavoro prima di riprendere.",
   "error.backend.channelRoutingUnreadable":
     "Il responsabile non ha potuto instradare questo messaggio. Riassegnalo a un membro.",
   "error.backend.channelRoutingFailed": "L'instradamento non è riuscito. Scegli un membro o riprova.",

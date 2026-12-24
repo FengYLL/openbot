@@ -144,6 +144,7 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.step.gone": "This step is not in the workflow now.",
   "mobile.workflow.step.agent": "Agent",
   "mobile.workflow.step.agentHint": "The agent does the task with the output of the step before it.",
+  "mobile.workflow.step.runInThread": "Run in a separate thread",
   "mobile.workflow.step.noAgents": "This server has no agents that you can use.",
   "mobile.workflow.step.task": "Task",
   "mobile.workflow.step.model": "Model",

@@ -195,6 +195,7 @@ export function ConversationComposer() {
     openSideQuestion,
     voiceConversationAvailable,
     voiceConversationOpen,
+    mainVoiceConversationOpen,
     toggleVoiceConversation,
     channel,
     providerSilentMinutes,
@@ -244,7 +245,7 @@ export function ConversationComposer() {
   };
   const callVoice = (): ComposerSendVoice | undefined => {
     if (!(props.agent || channel) || !voiceConversationAvailable() || voicePhase() === "recording") return undefined;
-    return voiceConversationOpen() ? "end" : "start";
+    return mainVoiceConversationOpen() ? "end" : "start";
   };
   const callBlocked = () =>
     callVoice() === "start" && (!agentReady() || Boolean(providerUpdateRequired()) || sharedVoicePhase() !== "idle");

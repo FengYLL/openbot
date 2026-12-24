@@ -374,6 +374,8 @@ export const messages = {
     "Bu sağlayıcı IPv6 gerektiriyor ve bu bilgisayarda IPv6 kapalı. IPv6’yı açın, sonra yeniden deneyin. WSL’de .wslconfig dosyasından ipv6.disable=1 satırını kaldırın ve wsl --shutdown komutunu çalıştırın.",
   "error.provider.windowsBlocked":
     "Akıllı Uygulama Denetimi gibi Windows güvenlik ayarları bu sağlayıcının başlamasını engelledi. Başka bir sağlayıcı kullanın.",
+  "error.provider.windowsBlockedStart":
+    "OpenBot'u çalıştıran bilgisayardaki Windows veya bir güvenlik programı, örneğin Akıllı Uygulama Denetimi ya da bir virüsten koruma programı, {provider} uygulamasının başlamasını engellemiş olabilir. Tekrar deneyin. Yine başarısız olursa başka bir sağlayıcı kullanın.",
   "error.provider.windowsBlockedUpdate":
     "Windows veya bu bilgisayardaki bir güvenlik programı, örneğin Akıllı Uygulama Denetimi ya da bir virüsten koruma programı, yeni {provider} sürümünün bir dosyasını engelledi. OpenBot geçerli sürümü kullanmaya devam ediyor.",
   "error.provider.opencodeDatabaseNewer":
@@ -665,6 +667,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Oturum açma tamamlanmadı: {reason}",
   "error.provider.acpSignInNetwork":
     "Oturum açma, sağlayıcının sunucusuna ulaşamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını ve DNS ayarlarını kontrol edip yeniden deneyin.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor oturum açma sayfasını tarayıcınızda açamadı. Sayfayı OpenBot'tan açmak için “Kodla oturum aç”ı seçin veya bir Cursor API anahtarıyla bağlanın.",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor oturum açma işlemi tamamlanmadı. Yeniden deneyin. Yine başarısız olursa bir VPN'in veya virüsten koruma programının bu bilgisayarda Cursor'ı engellemediğinden emin olun.",
   "error.provider.acpSignOutFailed": "Oturum kapatma tamamlanmadı.",
   "error.provider.acpSignOutFailedReason": "Oturum kapatma tamamlanmadı: {reason}",
   "error.provider.acpSignInMethodMissing":

@@ -82,7 +82,7 @@ export const messages = defineMessages("followUps", {
   "followUps.approvalUnconfirmed": "I could not confirm that {person} approved “{subject}” by the deadline.",
   "followUps.next": "Next check {time}",
   "followUps.watchAgain": "Watch again",
-  "followUps.pending": "Waiting for review · {total}",
+  "followUps.pending": "Messages for your agent to check · {total}",
   "followUps.provider": "The model could not finish the review. OpenBot will try again later.",
   "followUps.capacity": "Waiting for an available agent.",
   "followUps.budget": "The daily review limit is reached. Checks will resume tomorrow.",

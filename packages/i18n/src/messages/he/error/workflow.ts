@@ -30,6 +30,8 @@ export const messages = {
   "error.workflow.sourceNotDone": "שלב קודם נכשל או נעצר בפעם האחרונה שרץ. הרץ קודם את השלב הזה שוב.",
   "error.workflow.checkInvalid": "הבדיקה של השלב הזה לא תקינה. יש לתקן אותה ולהריץ את השלב שוב.",
   "error.workflow.modelFailed": "המודל לא הצליח לענות. יש להריץ את השלב שוב.",
+  "error.workflow.modelNoAnswer": "המודל לא נתן תשובה שאפשר להשתמש בה. יש לבחור מודל אחר, או להריץ את השלב שוב.",
+  "error.workflow.modelStopped": "המודל נעצר לפני שענה. יש להריץ את השלב שוב, או לבחור מודל אחר.",
   "error.workflow.modelTimedOut":
     "המודל לא ענה בזמן. יש לבחור רמת מאמץ נמוכה יותר או מודל מהיר יותר לשלב הזה, ואז להריץ אותו שוב.",
   "error.workflow.modelToolUse":

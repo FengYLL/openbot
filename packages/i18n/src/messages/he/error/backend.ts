@@ -143,6 +143,7 @@ export const messages = {
   "error.backend.channelTaskStopped": "נעצרה. אפשר להמשיך או להקצות מחדש את המשימה הזו.",
   "error.backend.channelSteerUnconfirmed":
     "הסוכן לא אישר שקיבל את ההודעה החדשה שלך. בדקו את התשובה האחרונה שלו, ואז המשיכו או הקצו מחדש את המשימה הזו.",
+  "error.backend.channelTaskUnconfirmed": "להרצה הקודמת אין תוצאה מאושרת. יש לבדוק את העבודה שלה לפני שממשיכים.",
   "error.backend.channelRoutingUnreadable": "המוביל לא הצליח לנתב את ההודעה הזו. יש להקצות אותה מחדש לחבר.",
   "error.backend.channelRoutingFailed": "הניתוב נכשל. יש לבחור חבר או לנסות שוב.",
   "error.backend.channelLeadTimedOut": "מוביל הערוץ לא ענה בזמן. יש לבחור חבר או לנסות שוב.",

@@ -599,6 +599,23 @@ new capability. Without `model`, Codex uses its own default model. Each client s
 the device (Settings → Voice → Live voice → Model). It leaves out `model` when the user chose
 Automatic or the host does not advertise the capability.
 
+`live-voice-threads-v1` (protocol 10) adds an optional `taskId` to `POST /v1/live-voice/start` and
+`POST /v1/gemini-live-voice/start`. The call then belongs to that thread: the host checks that the
+thread is open and is a thread of the agent, sends each request to the thread, and says only the
+answers of the thread. Reports of other threads stay with calls in the main chat. A start with
+`taskId` from a client that did not declare the capability gets 400. A host without the capability
+drops the field and sends the words to the main chat, so a client sends `taskId` only when the host
+advertises it. Without it, the desktop uses the normal voice conversation in a thread, and the web
+client hides the voice button there.
+
+The normal voice conversation sends each spoken message to the thread like a typed one and follows
+the reply in the messages of the thread (`followDictatedThreadReply` in `speech-replies.ts`),
+because a joined client gets no turn event for a user thread. A call ends when its chat leaves the
+view: a main chat call ends when a thread opens in its place, and a thread call ends when the
+thread closes or another chat takes its place. During a reconnect the client has no thread list for a
+moment, and a member has no known chat access until the client reads the levels again; a thread call
+stays open then. The host checks the access for each request.
+
 ### Gemini live voice
 
 `gemini-live-voice-v1` (`team-protocol/gemini-live-voice-v1.ts`) lets a member talk to an agent of the
@@ -998,6 +1015,10 @@ the format number is the protection for older clients. The host refuses a create
 or changes a step value that it does not know (`error.workflow.unknownValue`), and keeps a value that
 is already saved. A server transfer copies saved values as they are. A client shows content of a
 newer format only when `hostFormat` is at least that format.
+
+Format 6 adds `runIn` on an agent step (see [Workflows](agents.md#workflows)). Only a graph with the
+value `thread` has this format. A host before it ignores the field and uses the main chat, so a client
+shows the switch only when `hostFormat` is 6 or higher.
 
 Format 2 adds the output `message` and `{{name}}` in the output title, labels and person. A host of
 format 1 sends the input and keeps `{{...}}` text as it is, so a client shows the message field only
@@ -1770,6 +1791,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent through the host's Codex sign-in. The `live-voice` event goes to the member who started it. Protocol 9 and later | Each member who can chat with the agent |
 | `live-voice-model-v1` | Choose the OpenAI model of a Codex live voice conversation at its start. Protocol 10 and later | Each member who can chat with the agent |
+| `live-voice-threads-v1` | Start Codex or Gemini live voice in a thread of an agent. Protocol 10 only | Each member who can chat with the agent |
 | `voice-agent-prepare-v1` | Load an idle Codex chat for a voice conversation. Protocol 10 and later | Each member who can chat with the agent |
 | `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |

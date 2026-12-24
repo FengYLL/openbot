@@ -83,7 +83,7 @@ export const messages = {
   "followUps.approvalUnconfirmed": "ฉันยืนยันไม่ได้ว่า {person} อนุมัติ “{subject}” ก่อนถึงกำหนด",
   "followUps.next": "ตรวจครั้งถัดไป {time}",
   "followUps.watchAgain": "ติดตามอีกครั้ง",
-  "followUps.pending": "รอตรวจ · {total}",
+  "followUps.pending": "ข้อความที่รอเอเจนต์ตรวจ · {total}",
   "followUps.provider": "โมเดลตรวจไม่สำเร็จ OpenBot จะลองอีกครั้งในภายหลัง",
   "followUps.capacity": "กำลังรอเอเจนต์ที่ว่าง",
   "followUps.budget": "ถึงขีดจำกัดการตรวจรายวันแล้ว จะเริ่มตรวจอีกครั้งพรุ่งนี้",

@@ -590,6 +590,24 @@ async function checkRoutineThreads() {
   const waiting = await threadOf("Waiting report");
   source.agents.reopenTask({ agentId: agent.id, taskId: waiting.id });
   await threadOf("Archived report");
+  const stepDelivery = await runCauseEffect(
+    source.agents.enqueueRoutineHandoff({
+      run: {
+        id: "workflow-run",
+        routineId: "workflow-morning",
+        routineName: "Morning workflow",
+        scheduledFor: new Date().toISOString(),
+      },
+      agentId: agent.id,
+      text: "Write the notes.",
+      inThread: true,
+      idempotencyKey: "workflow-step:notes",
+    }),
+  );
+  await waitFor(
+    "the workflow step",
+    () => source.mailbox.getDelivery(stepDelivery)?.delivery.status === "completed" || undefined,
+  );
 
   const listed = (host: ReturnType<typeof profile>, agentId: string) =>
     host.agents
@@ -599,7 +617,10 @@ async function checkRoutineThreads() {
       .sort();
   const expectListed = (name: string, actual: string[], expected: string[]) =>
     pass(name, JSON.stringify(actual) === JSON.stringify(expected), JSON.stringify(actual));
-  expectListed("source lists only the opened routine thread", listed(source, agent.id), ["Opened report:idle"]);
+  expectListed("source lists only the opened routine thread and the workflow step thread", listed(source, agent.id), [
+    "Morning workflow:idle",
+    "Opened report:idle",
+  ]);
 
   const file = join(root, "routine-threads.zip");
   await runCauseEffect(
@@ -633,12 +654,25 @@ async function checkRoutineThreads() {
   expectListed(
     "an imported routine thread keeps its place in or out of the list",
     listed(target.host, target.agentId),
-    ["Opened report:idle"],
+    ["Morning workflow:closed", "Opened report:idle"],
+  );
+  const movedStep = target.host.agents
+    .listTasks(target.agentId)
+    .tasks.find((task) => task.title === "Morning workflow" && task.state === "closed");
+  pass(
+    "a workflow step thread moves to the archive with its messages, because the workflow gets a new ID",
+    movedStep !== undefined &&
+      !movedStep.routineId &&
+      target.host.agents
+        .readTransferHistory(target.agentId)
+        .some((thread) => thread.title === "Morning workflow" && thread.archived && thread.messages.length > 0),
+    JSON.stringify(movedStep),
   );
   await runCauseEffect(target.host.agents.stop());
   const restarted = profile("routine-target");
   await runCauseEffect(restarted.agents.initialize());
   expectListed("the opened routine thread stays in the list after a restart", listed(restarted, target.agentId), [
+    "Morning workflow:closed",
     "Opened report:idle",
   ]);
 
@@ -655,7 +689,7 @@ async function checkRoutineThreads() {
   expectListed(
     "a file from an older OpenBot lists each routine thread that is not archived",
     listed(older.host, older.agentId),
-    ["Opened report:idle", "Waiting report:idle"],
+    ["Morning workflow:closed", "Opened report:idle", "Waiting report:idle"],
   );
 }
 

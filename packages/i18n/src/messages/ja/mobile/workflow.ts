@@ -150,6 +150,7 @@ export const messages = {
   "mobile.workflow.step.gone": "このステップは現在ワークフローにありません。",
   "mobile.workflow.step.agent": "エージェント",
   "mobile.workflow.step.agentHint": "エージェントは前のステップの出力を使ってタスクを実行します。",
+  "mobile.workflow.step.runInThread": "別のスレッドで実行",
   "mobile.workflow.step.noAgents": "このサーバーには使用できるエージェントがありません。",
   "mobile.workflow.step.task": "タスク",
   "mobile.workflow.step.model": "モデル",

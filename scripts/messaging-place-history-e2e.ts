@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import type { DiscordApiErrorCode, DiscordApiRequest } from "@openbot/contracts/signal-protocol/discord-api";
+import type { DiscordApiRequest } from "@openbot/contracts/signal-protocol/discord-api";
 import { Effect } from "effect";
 import {
   type DiscordRestRequest,
@@ -211,7 +211,7 @@ signal.handle(
 );
 const signalApi = makeDiscordApi(rest, signal);
 
-let relayRefusal: DiscordApiErrorCode | null = null;
+let relayRefusal: string | null = null;
 const ingress: MessagingIngress = {
   acquire: () => () => {},
   state: () => "online",
@@ -224,7 +224,7 @@ const ingress: MessagingIngress = {
   discord: (request, decode) => {
     hostRequests.push(request);
     const decoded = decodeDiscordApiRequest(JSON.parse(JSON.stringify(request)));
-    const refused = (code: DiscordApiErrorCode) =>
+    const refused = (code: string) =>
       Effect.fail(new MessagingAdapterError({ cause: new DiscordApiError(request.op, code) }));
     if (relayRefusal) return refused(relayRefusal);
     if (!decoded) return refused("invalid_request");
@@ -518,7 +518,7 @@ try {
     await step("a call that the OpenBot service refuses does not blame Discord or the place ids", async () => {
       const errors: string[] = [];
       try {
-        for (const code of ["unauthorized", "unavailable"] as const) {
+        for (const code of ["unauthorized", "unavailable", "unreachable", "http_500"]) {
           relayRefusal = code;
           for (const [tool, args] of [
             ["messaging_list_places", { connection }],
@@ -529,7 +529,7 @@ try {
             const error = String(refused.result.error);
             assert.equal(refused.success, false, `${tool} accepted a refused call.`);
             assert.match(error, /Discord did not refuse this call/u);
-            assert.doesNotMatch(error, /The platform refused the call/u);
+            assert.doesNotMatch(error, /The platform refused the call|When the platform limits reads/u);
             errors.push(`${code} ${tool}: ${error}`);
           }
         }

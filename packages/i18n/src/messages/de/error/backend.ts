@@ -162,6 +162,8 @@ export const messages = {
   "error.backend.channelTaskStopped": "Gestoppt. Setze diese Aufgabe fort oder weise sie neu zu.",
   "error.backend.channelSteerUnconfirmed":
     "Der Agent hat nicht bestätigt, dass er deine neue Nachricht erhalten hat. Prüfe seine letzte Antwort, dann setze diese Aufgabe fort oder weise sie neu zu.",
+  "error.backend.channelTaskUnconfirmed":
+    "Der vorherige Durchlauf hat kein bestätigtes Ergebnis. Prüfe seine Arbeit, bevor du fortsetzt.",
   "error.backend.channelRoutingUnreadable":
     "Die Leitung konnte diese Nachricht nicht zuweisen. Weise sie einem Mitglied zu.",
   "error.backend.channelRoutingFailed": "Die Zuweisung ist fehlgeschlagen. Wähle ein Mitglied oder versuche es erneut.",

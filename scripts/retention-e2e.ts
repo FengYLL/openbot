@@ -499,9 +499,34 @@ try {
     };
     const oldWorkflowRun = workflowRun(90, "WORKFLOW-OLD-TEXT");
     const newestWorkflowRun = workflowRun(60, "WORKFLOW-NEWEST");
+    const waiting = workflows.create({ title: "Waits for approval" });
+    runs.startRun(
+      {
+        workflowId: waiting.summary.id,
+        triggerNodeId: null,
+        fromNodeId: null,
+        source: "manual",
+        scheduledFor: null,
+        idempotencyKey: randomUUID(),
+        revision: 0,
+        graph: { nodes: [], edges: [], strokes: [] },
+        payload: null,
+      },
+      new Date(Date.parse(ago(80))),
+    );
+    const stepThread = app.threads.create({
+      agentId: agent.id,
+      origin: "agent",
+      title: "Waits for approval",
+      titleSource: "agent",
+      routineId: waiting.summary.id,
+      listed: true,
+    });
+    say(agent.id, stepThread.threadId, "STEP-THREAD-TEXT", 90);
+    const openStepMessage = say(agent.id, stepThread.threadId, "STEP-THREAD-OPEN", 75);
     policy = { enabled: true, kinds: ["runs"], archiveDays: 14, deleteDays: 30, files: false };
     const counted = await preview(policy);
-    assert.equal(counted.delete.runs, 3, "Two runs and one message of the routine thread.");
+    assert.equal(counted.delete.runs, 4, "Two runs, and one message of the routine thread and of the step thread.");
     await run();
     const left = app.database.connection
       .prepare("SELECT run_id FROM projection_routine_runs WHERE routine_id = ?")
@@ -512,8 +537,13 @@ try {
     assert.equal(runs.run(oldWorkflowRun), null);
     assert.ok(runs.run(newestWorkflowRun), "The canvas keeps the newest result of each step.");
     assert.deepEqual(messageIds(routineThread.threadId), [openRunMessage], "The messages of an open run stay.");
+    assert.deepEqual(
+      messageIds(stepThread.threadId),
+      [openStepMessage],
+      "The step thread keeps the messages of an open workflow run.",
+    );
     assert.ok(app.threads.task(routineThread.taskId), "The routine keeps its thread.");
-    assertGone("RUN-OLD-TEXT", "RUN-THREAD-TEXT", "WORKFLOW-OLD-TEXT");
+    assertGone("RUN-OLD-TEXT", "RUN-THREAD-TEXT", "STEP-THREAD-TEXT", "WORKFLOW-OLD-TEXT");
     healthy();
     return counted;
   });

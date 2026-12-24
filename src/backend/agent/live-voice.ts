@@ -177,6 +177,7 @@ export interface LiveVoiceRelayed {
 
 export interface LiveVoiceHooks {
   agent(agentId: string): AgentSummary;
+  requireThread(agentId: string, taskId: string): void;
   relay(agent: AgentSummary): Effect.Effect<LiveVoiceRelay, { readonly cause: unknown }>;
   prepare(agentId: string): Effect.Effect<void>;
   send(
@@ -184,14 +185,15 @@ export interface LiveVoiceHooks {
     relayed: LiveVoiceRelayed,
     sender: ConversationMessageSender | undefined,
     privileged: boolean,
+    taskId: string | null,
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   turn(deliveryId: string): string | null;
   questions(agentId: string, turnId: string, requestId: string | number): readonly AgentPromptQuestion[] | null;
   queued(deliveryId: string): boolean;
   readonly queueNoticeDelay: Effect.Effect<void>;
-  busy(agentId: string): boolean;
-  answer(agentId: string, threadId: string, turnId: string): string | null;
+  busy(agentId: string, taskId: string | null): boolean;
+  answer(agentId: string, threadId: string, turnId: string, taskId: string | null): string | null;
   summarize(agentId: string, prompt: string): Effect.Effect<string, { readonly cause: unknown }>;
   emit(event: VoiceLiveEvent, memberId: string | null): void;
   redact(text: string): string;
@@ -235,6 +237,7 @@ interface DeliveryUpdates {
 interface LiveSession {
   readonly id: string;
   readonly agentId: string;
+  readonly taskId: string | null;
   readonly agentName: string;
   readonly provider: AgentProviderId;
   readonly owner: LiveVoiceOwner | null;
@@ -285,6 +288,8 @@ export class LiveVoice {
     owner: LiveVoiceOwner | null = null,
   ) {
     const agent = yield* liveStep(() => this.#hooks.agent(input.agentId));
+    const taskId = input.taskId ?? null;
+    if (taskId !== null) yield* liveStep(() => this.#hooks.requireThread(agent.id, taskId));
     const liveVoice = agent.liveVoice ?? voice;
     const name = this.#hooks
       .redact(agent.name.replace(/["\s]+/g, " ").trim())
@@ -303,6 +308,7 @@ export class LiveVoice {
     const session: LiveSession = {
       id: randomUUID(),
       agentId: agent.id,
+      taskId,
       agentName: agent.name,
       provider: agent.provider,
       owner,
@@ -414,14 +420,14 @@ export class LiveVoice {
     for (const session of this.#sessions.values()) {
       if (session.agentId !== event.agentId || !session.threadId) continue;
       if (session.answeredTurns.has(event.turnId)) continue;
-      const answer = this.#hooks.answer(event.agentId, event.threadId, event.turnId);
+      const answer = this.#hooks.answer(event.agentId, event.threadId, event.turnId, session.taskId);
       if (answer) this.#sayAnswer(session, { success: true, text: answer, turnId: event.turnId });
     }
   }
 
   sayReport(agentId: string, reportId: string, text: string): void {
     for (const session of this.#sessions.values())
-      if (session.agentId === agentId && session.threadId)
+      if (session.agentId === agentId && session.taskId === null && session.threadId)
         this.#sayAnswer(session, { success: true, text, turnId: reportId });
   }
 
@@ -467,7 +473,7 @@ export class LiveVoice {
         const final = notification.method === "thread/realtime/transcript/done";
         const text = getString(params, final ? "text" : "delta");
         if (role === "user" && !final && !session.userLine && text?.trim())
-          this.#run(session, this.#hooks.prepare(session.agentId));
+          if (session.taskId === null) this.#run(session, this.#hooks.prepare(session.agentId));
         if (text)
           this.#hooks.emit(
             { type: "transcript", sessionId: session.id, role, text, final },
@@ -525,7 +531,8 @@ export class LiveVoice {
       request: this.#hooks.redactForAgent(request),
       heard: heard.map(({ role, text }) => ({ role, text: this.#hooks.redactForAgent(text) })),
     };
-    yield* this.#hooks.send(session.agentId, relayed, session.owner?.sender, session.owner?.privileged ?? true).pipe(
+    const { sender, privileged = true } = session.owner ?? {};
+    yield* this.#hooks.send(session.agentId, relayed, sender, privileged, session.taskId).pipe(
       Effect.match({
         onFailure: (failure) => {
           if (partial && pending) {
@@ -574,13 +581,17 @@ export class LiveVoice {
       Effect.runFork(Fiber.interrupt(notice.fiber));
     }
     session.queueNotice = null;
-    if (!deliveryId || !this.#hooks.busy(session.agentId)) return;
+    if (!deliveryId || !this.#hooks.busy(session.agentId, session.taskId)) return;
     const updates = session.updates.get(deliveryId);
     if (!updates) return;
     const request = { started: false };
     const speech = this.#hooks.queueNoticeDelay.pipe(
       Effect.map(() => {
-        if (!session.threadId || this.#waitingDelivery(session) !== deliveryId || !this.#hooks.busy(session.agentId))
+        if (
+          !session.threadId ||
+          this.#waitingDelivery(session) !== deliveryId ||
+          !this.#hooks.busy(session.agentId, session.taskId)
+        )
           return { text: "" };
         session.queueNotice = "spoken";
         request.started = true;

@@ -145,6 +145,7 @@ export const messages = {
   "mobile.workflow.step.gone": "השלב הזה כבר אינו בתהליך העבודה.",
   "mobile.workflow.step.agent": "סוכן",
   "mobile.workflow.step.agentHint": "הסוכן מבצע את המשימה עם הפלט של השלב שלפניו.",
+  "mobile.workflow.step.runInThread": "הרצה בשרשור נפרד",
   "mobile.workflow.step.noAgents": "בשרת הזה אין סוכנים שאפשר להשתמש בהם.",
   "mobile.workflow.step.task": "משימה",
   "mobile.workflow.step.model": "מודל",

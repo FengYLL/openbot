@@ -32,6 +32,7 @@ import { checkResourceAllowed, resourceUrlFromServerUrl } from "@modelcontextpro
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { GOOGLE_MCP_SCOPES } from "@openbot/contracts/google-mcp";
 import { MCP_SIGN_IN_TIMEOUT_MS, relayCallbackQuery } from "@openbot/contracts/ipc";
+import { KNOWN_APPS_ONLY_MCP_SERVERS } from "@openbot/contracts/known-apps-only-mcp";
 import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { isMcpSignInReturnUrl, META_ADS_MCP_URL } from "@openbot/contracts/mcp-sign-in-return";
 import { isOutlookMcpUrl } from "@openbot/contracts/outlook-mcp";
@@ -138,10 +139,6 @@ const HOSTED_RETURN_DOCUMENT_MCP_SERVERS: readonly McpSignInServer[] = [
 
 const HIDDEN_FRAME_RETURN_MCP_SERVERS: readonly McpSignInServer[] = [
   { resource: "https://mcp.octoparse.com", issuer: "https://identity.octoparse.com" },
-];
-
-const KNOWN_APPS_ONLY_MCP_SERVERS: readonly McpSignInServer[] = [
-  { resource: "https://mcp.godaddy.com", issuer: "https://oauth.api.godaddy.com" },
 ];
 
 function listsSignInServer(servers: readonly McpSignInServer[], resource: string, issuer: string | undefined): boolean {

@@ -133,6 +133,7 @@ export const messages = {
   "workflow.agent.run": "Uruchom krok",
   "workflow.agent.task": "Zadanie",
   "workflow.agent.taskPlaceholder": "Powiedz agentowi, co ma zrobić",
+  "workflow.agent.runInThread": "Uruchamiaj w osobnym wątku",
   "workflow.agent.pill": "Agent: {name}",
   "workflow.agent.choose": "Wybierz agenta",
   "workflow.agent.removed": "Agent usunięty",

@@ -127,13 +127,13 @@ interface OpenBotToolDefinition {
 
 const VISUAL_PAGE_RULES = [
   "One HTML document, inline CSS and scripts. With remote content off, scripts and CDN/http(s) loads wait for Run page. No local paths, cookies, storage or popups. Web links open externally.",
-  "Fluid reply width (360px on phones), transparent html/body, no outer card or banner. Use fixed px chart heights and natural page height, never 100vh or 100% height. Edges clip: use borders, not outlines or shadows.",
-  "Theme on :root, body font/color supplied: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-8, --radius, --font-sans, --font-mono.",
+  "Fluid reply width (360px on phones), transparent html/body, no outer card or banner. Fixed px chart heights, natural page height, never 100vh or 100%. Edges clip: use borders, not outlines or shadows.",
+  "Theme on :root, body font/color set: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-8, --radius, --font-sans, --font-mono.",
 ].join(" ");
 
 const VISUAL_PAGE_ACTIONS = [
-  "On click, openbotPage.sendMessage(text) drafts a message for the user to send.",
-  `openbotPage.setContext(text) on click quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check window.openbotPage first: mobile runs scripts without it. Full screen and image zoom are built in.`,
+  "On click, openbotPage.sendMessage(text) drafts a message for the user to send, openbotPage.copyText(text) copies (navigator.clipboard fails),",
+  `openbotPage.setContext(text) quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check each exists: mobile and old apps lack it. Full screen and image zoom are built in.`,
 ].join(" ");
 
 const userComputerToolShape = {
@@ -681,7 +681,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "start_new_chat",
     description:
-      "Start a new chat for yourself, or with agentId from list_agents for another agent that allows it, such as before a new task. Channel work keeps its context. For yourself: when this chat is long and its messages no longer matter, or when a routine asks for it. First save what you need with remember or in a file. The user still sees earlier messages; find them with history_search. It starts when this turn ends and your queue is empty or holds only routine runs; a queued message that runs first ends the request. Only from your own chat or routine, if your settings allow it.",
+      "Start a new chat for yourself, or with agentId from list_agents for another agent that allows it, such as before a new task. For yourself: when this chat is long and its messages no longer matter, or when a routine asks for it. First save what you need with remember or in a file. The user still sees earlier messages; find them with history_search. It starts when this turn ends and your queue is empty or holds only routine runs; a queued message that runs first ends the request. In a channel task, it resets your context there after the task. Your settings must allow it.",
     shape: startNewChatToolSchema.shape,
   },
   {

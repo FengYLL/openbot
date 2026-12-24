@@ -1056,6 +1056,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const permissionRequests: PermissionRequestCalls = new Map();
     return new AcpConnection({
       provider: this.options.provider,
+      namesWindowsBlock: this.options.provider === "acp",
       cli: this.#cli,
       argv: this.options.argv,
       env: this.options.env,

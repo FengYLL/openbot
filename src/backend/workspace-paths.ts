@@ -85,6 +85,19 @@ export function isWithin(root: string, candidate: string): boolean {
   return first !== "..";
 }
 
+export function isWrittenWithin(roots: readonly string[], candidate: string): boolean {
+  const normalized = resolve(candidate);
+  return roots.some((root) => isWithin(resolve(root), normalized));
+}
+
+const isInsideLinkedFolder = Effect.fn("Workspace.isInsideLinkedFolder")(function* (root: string, path: string) {
+  const entries = yield* attachmentCall(() => readdir(root, { withFileTypes: true })).pipe(
+    Effect.orElseSucceed((): Dirent[] => []),
+  );
+  const links = entries.filter((entry) => entry.isSymbolicLink()).map((entry) => join(root, entry.name));
+  return (yield* realRoots(links)).some((target) => isWithin(target, path));
+});
+
 export function decodePath(value: string): string {
   try {
     return decodeURIComponent(value);
@@ -106,9 +119,11 @@ export const resolveSharedFile = Effect.fn("Workspace.resolveSharedFile")(functi
       return attachmentCall(() => realpath(withoutLocation));
     }),
   );
-  const writtenInside =
-    options.followLinks === true && [sharedRootPath, sharedRoot].some((root) => isWithin(resolve(root), candidatePath));
-  if (!writtenInside && !isWithin(sharedRoot, resolvedPath)) {
+  const throughLink =
+    options.followLinks === true &&
+    (isWrittenWithin([sharedRootPath, sharedRoot], candidatePath) ||
+      (yield* isInsideLinkedFolder(sharedRoot, resolvedPath)));
+  if (!throughLink && !isWithin(sharedRoot, resolvedPath)) {
     return yield* attachmentFailure(new Error(sourceText("error.backend.sharedFileOutside")));
   }
   const metadata = yield* attachmentCall(() => stat(resolvedPath));

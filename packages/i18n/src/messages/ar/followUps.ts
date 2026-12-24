@@ -83,7 +83,7 @@ export const messages = {
   "followUps.approvalUnconfirmed": "لم أتمكن من تأكيد موافقة {person} على «{subject}» قبل الموعد النهائي.",
   "followUps.next": "الفحص التالي · {time}",
   "followUps.watchAgain": "متابعة مجددًا",
-  "followUps.pending": "بانتظار المراجعة · {total}",
+  "followUps.pending": "رسائل بانتظار فحص وكيلك · {total}",
   "followUps.provider": "تعذّر على النموذج إكمال المراجعة. سيحاول OpenBot مرة أخرى لاحقًا.",
   "followUps.capacity": "بانتظار وكيل متاح.",
   "followUps.budget": "بلغت الحد اليومي للمراجعات. ستُستأنف المراجعات غدًا.",

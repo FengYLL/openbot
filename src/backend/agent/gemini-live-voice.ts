@@ -8,6 +8,7 @@ import {
   type GeminiLiveEvent,
   type GeminiLiveLine,
   type GeminiLiveSession,
+  type GeminiLiveStart,
 } from "@openbot/contracts/ipc";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { sourceText } from "@openbot/i18n/source";
@@ -83,12 +84,14 @@ export type GeminiLiveFetch = (input: string, init: RequestInit) => Promise<Resp
 
 export interface GeminiLiveVoiceHooks {
   agent(agentId: string): AgentSummary;
+  requireThread(agentId: string, taskId: string): void;
   apiKey(): string | null;
   send(
     agentId: string,
     relayed: LiveVoiceRelayed,
     sender: LiveVoiceOwner["sender"],
     privileged: boolean,
+    taskId: string | null,
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   earlierTurns(deliveryId: string): readonly string[];
@@ -103,6 +106,7 @@ export interface GeminiLiveVoiceHooks {
 interface GeminiSession {
   readonly id: string;
   readonly agentId: string;
+  readonly taskId: string | null;
   readonly owner: LiveVoiceOwner | null;
   readonly calls: Set<string>;
   readonly turnAnswers: Set<string>;
@@ -174,11 +178,16 @@ export class GeminiLiveVoice {
 
   readonly start = Effect.fn("GeminiLiveVoice.start")(function* (
     this: GeminiLiveVoice,
-    agentId: string,
+    input: GeminiLiveStart,
     owner: LiveVoiceOwner | null = null,
   ) {
+    const taskId = input.taskId ?? null;
     const agent = yield* Effect.try({
-      try: () => this.#hooks.agent(agentId),
+      try: () => {
+        const found = this.#hooks.agent(input.agentId);
+        if (taskId !== null) this.#hooks.requireThread(found.id, taskId);
+        return found;
+      },
       catch: (cause) => new GeminiLiveVoiceFailed({ cause }),
     });
     const key = this.#hooks.apiKey();
@@ -209,6 +218,7 @@ export class GeminiLiveVoice {
     const session: GeminiSession = {
       id: randomUUID(),
       agentId: agent.id,
+      taskId,
       owner,
       calls: new Set(),
       turnAnswers: new Set(),
@@ -251,6 +261,7 @@ export class GeminiLiveVoice {
         { shown: said || request, request, heard },
         session.owner?.sender,
         session.owner?.privileged ?? true,
+        session.taskId,
       )
       .pipe(Effect.result);
     if (Result.isFailure(sent)) {

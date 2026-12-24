@@ -59,7 +59,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     busy: null,
     error: "",
     test: signInAppNeed ?? null,
-    signInAppShown: signInAppNeed !== undefined,
+    signInAppShown: asksForSignInApp(signInAppNeed?.test),
     signInAppSaved: false,
     signInAppOpened: false,
     alreadySignedIn: false,

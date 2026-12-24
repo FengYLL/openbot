@@ -376,6 +376,8 @@ export const messages = {
     "Penyedia ini memerlukan IPv6, tetapi IPv6 nonaktif di komputer ini. Aktifkan IPv6, lalu coba lagi. Di WSL, hapus ipv6.disable=1 dari .wslconfig dan jalankan wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Pengaturan keamanan Windows seperti Smart App Control mencegah penyedia ini dimulai. Gunakan penyedia lain.",
+  "error.provider.windowsBlockedStart":
+    "Windows atau program keamanan di komputer yang menjalankan OpenBot mungkin mencegah {provider} dimulai, misalnya Smart App Control atau program antivirus. Coba lagi. Jika gagal lagi, gunakan penyedia lain.",
   "error.provider.windowsBlockedUpdate":
     "Windows atau program keamanan di komputer ini, seperti Smart App Control atau program antivirus, memblokir sebuah file dari versi baru {provider}. OpenBot tetap menggunakan versi saat ini.",
   "error.provider.opencodeDatabaseNewer":
@@ -665,6 +667,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Proses masuk tidak selesai: {reason}",
   "error.provider.acpSignInNetwork":
     "Proses masuk gagal menghubungi server penyedia. Periksa koneksi jaringan dan pengaturan DNS komputer yang menjalankan OpenBot, lalu coba lagi.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor gagal membuka halaman masuk di browser Anda. Pilih Masuk dengan kode untuk membuka halaman dari OpenBot, atau hubungkan dengan kunci API Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "Proses masuk Cursor tidak selesai. Coba lagi. Jika gagal lagi, pastikan VPN atau program antivirus tidak memblokir Cursor di komputer ini.",
   "error.provider.acpSignOutFailed": "Proses keluar tidak selesai.",
   "error.provider.acpSignOutFailedReason": "Proses keluar tidak selesai: {reason}",
   "error.provider.acpSignInMethodMissing":

@@ -116,6 +116,7 @@ export const messages = {
   "workflow.agent.run": "Adımı çalıştır",
   "workflow.agent.task": "Görev",
   "workflow.agent.taskPlaceholder": "Ajana ne yapacağını söyleyin",
+  "workflow.agent.runInThread": "Ayrı bir dizide çalıştır",
   "workflow.agent.pill": "Ajan: {name}",
   "workflow.agent.choose": "Ajan seç",
   "workflow.agent.removed": "Ajan kaldırıldı",

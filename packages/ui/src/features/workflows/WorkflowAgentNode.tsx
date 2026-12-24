@@ -1,6 +1,15 @@
 import { ProviderLogo } from "@openbot/brand";
 import type { AppTextKey } from "@openbot/i18n";
-import { Bot, Button, buttonVariants, ChevronDown, DropdownMenu, Play, TriangleAlert } from "@openbot/ui";
+import {
+  Bot,
+  Button,
+  buttonVariants,
+  ChevronDown,
+  DropdownMenu,
+  MessagesSquare,
+  Play,
+  TriangleAlert,
+} from "@openbot/ui";
 import { Show, untrack } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
@@ -19,6 +28,7 @@ import {
   NodeToolbar,
   ResultField,
   RunReason,
+  ToolAction,
   useField,
   useLocked,
   useStepRun,
@@ -129,6 +139,8 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
     "task",
     untrack(() => props.task ?? ""),
   );
+  const [runIn, setRunIn] = useField(() => props.id, "runIn", "", asString);
+  const inThread = () => board.catalogs().stepThread === true && runIn() === "thread";
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
   const runReason = (): AppTextKey | undefined => {
@@ -164,6 +176,14 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
       toolbar={
         <NodeToolbar id={props.id} name={t("workflow.agent.name")} locked={locked()} onLock={setLocked}>
           <AnswerAction id={props.id} field="answer" locked={locked()} />
+          <Show when={board.catalogs().stepThread === true && !locked()}>
+            <ToolAction
+              text={t("workflow.agent.runInThread")}
+              pressed={inThread()}
+              icon={<MessagesSquare />}
+              onClick={() => setRunIn(inThread() ? "chat" : "thread")}
+            />
+          </Show>
           <StepSettingsAction id={props.id} kind="agent" />
         </NodeToolbar>
       }
@@ -188,6 +208,11 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
             disabled={locked()}
             onChange={(choice) => board.setFields(props.id, { agentId: choice.id, provider: choice.provider })}
           />
+          <Show when={inThread()}>
+            <span class="wfn-thread-mark" role="img" aria-label={t("workflow.agent.runInThread")}>
+              <MessagesSquare aria-hidden="true" />
+            </span>
+          </Show>
           <Show when={agent()}>{(found) => <AgentModel agent={found()} />}</Show>
         </div>
       </Field>

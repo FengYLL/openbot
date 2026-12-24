@@ -112,7 +112,8 @@ export class AgentHistoryTransfer {
         ...(routineId ? { routineId, listed: thread.listed } : {}),
       });
       if (thread.titleSource === "user") options.threads.rename(record.threadId, thread.title);
-      if (thread.archived) options.threads.close(record.taskId);
+      const lostRoutine = Boolean(thread.routineId) && !routineId;
+      if (thread.archived || lostRoutine) options.threads.close(record.taskId);
       options.registerTaskThread(agentId, record.threadId);
       return record.threadId;
     });

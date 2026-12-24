@@ -386,6 +386,8 @@ export const messages = {
     "このプロバイダーには IPv6 が必要ですが、このコンピューターでは IPv6 がオフになっています。IPv6 をオンにしてから、もう一度お試しください。WSL では、.wslconfig から ipv6.disable=1 を削除し、wsl --shutdown を実行してください。",
   "error.provider.windowsBlocked":
     "スマート アプリ コントロールなどの Windows のセキュリティ設定により、このプロバイダーを起動できませんでした。別のプロバイダーを使ってください。",
+  "error.provider.windowsBlockedStart":
+    "OpenBot を実行しているコンピューターの Windows またはセキュリティ プログラム（スマート アプリ コントロールやウイルス対策ソフトなど）が、{provider} の起動を妨げた可能性があります。もう一度試してください。それでも失敗する場合は、別のプロバイダーを使ってください。",
   "error.provider.windowsBlockedUpdate":
     "Windows またはこのコンピューターのセキュリティ プログラム（スマート アプリ コントロールやウイルス対策ソフトなど）が、{provider} の新しいバージョンのファイルをブロックしました。OpenBot は現在のバージョンを引き続き使います。",
   "error.provider.opencodeDatabaseNewer":
@@ -679,6 +681,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "サインインが完了しませんでした: {reason}",
   "error.provider.acpSignInNetwork":
     "サインインでプロバイダーのサーバーに接続できませんでした。OpenBot を実行しているコンピューターのネットワーク接続と DNS 設定を確認してから、もう一度お試しください。",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor はブラウザーでサインインページを開けませんでした。「コードでログイン」を選んで OpenBot からページを開くか、Cursor の API キーで接続してください。",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor のサインインが完了しませんでした。もう一度お試しください。再び失敗する場合は、VPN やウイルス対策ソフトがこのコンピューターで Cursor をブロックしていないか確認してください。",
   "error.provider.acpSignOutFailed": "サインアウトが完了しませんでした。",
   "error.provider.acpSignOutFailedReason": "サインアウトが完了しませんでした: {reason}",
   "error.provider.acpSignInMethodMissing":

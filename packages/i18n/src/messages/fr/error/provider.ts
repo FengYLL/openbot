@@ -392,6 +392,8 @@ export const messages = {
     "Ce fournisseur a besoin d’IPv6, et IPv6 est désactivé sur cet ordinateur. Activez IPv6, puis réessayez. Sous WSL, supprimez ipv6.disable=1 de .wslconfig et exécutez wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Les paramètres de sécurité de Windows, comme le Contrôle intelligent des applications, ont empêché ce fournisseur de démarrer. Utilisez un autre fournisseur.",
+  "error.provider.windowsBlockedStart":
+    "Windows ou un logiciel de sécurité de l'ordinateur qui exécute OpenBot a peut-être empêché {provider} de démarrer, par exemple le Contrôle intelligent des applications ou un antivirus. Réessayez. Si l'échec se répète, utilisez un autre fournisseur.",
   "error.provider.windowsBlockedUpdate":
     "Windows ou un logiciel de sécurité de cet ordinateur, comme le Contrôle intelligent des applications ou un antivirus, a bloqué un fichier de la nouvelle version de {provider}. OpenBot continue d'utiliser la version actuelle.",
   "error.provider.opencodeDatabaseNewer":
@@ -684,6 +686,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "La connexion n’a pas abouti : {reason}",
   "error.provider.acpSignInNetwork":
     "La connexion n’a pas pu joindre le serveur du fournisseur. Vérifiez la connexion réseau et les réglages DNS de l’ordinateur qui exécute OpenBot, puis réessayez.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor n’a pas pu ouvrir la page de connexion dans votre navigateur. Choisissez « Connexion par code » pour ouvrir la page depuis OpenBot, ou connectez-vous avec une clé API Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "La connexion à Cursor ne s’est pas terminée. Réessayez. Si elle échoue encore, vérifiez qu’un VPN ou un antivirus ne bloque pas Cursor sur cet ordinateur.",
   "error.provider.acpSignOutFailed": "La déconnexion n’a pas abouti.",
   "error.provider.acpSignOutFailedReason": "La déconnexion n’a pas abouti : {reason}",
   "error.provider.acpSignInMethodMissing":

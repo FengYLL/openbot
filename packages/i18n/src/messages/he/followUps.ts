@@ -83,7 +83,7 @@ export const messages = {
   "followUps.approvalUnconfirmed": "לא הצלחתי לאמת עד המועד האחרון שהתקבל אישור מאת {person} בנושא ״{subject}״.",
   "followUps.next": "בדיקה הבאה · {time}",
   "followUps.watchAgain": "מעקב מחדש",
-  "followUps.pending": "ממתינים לבדיקה · {total}",
+  "followUps.pending": "הודעות שממתינות לבדיקת הסוכן · {total}",
   "followUps.provider": "המודל לא הצליח לסיים את הבדיקה. OpenBot ינסה שוב מאוחר יותר.",
   "followUps.capacity": "בהמתנה לסוכן זמין.",
   "followUps.budget": "הגעת למכסת הבדיקות היומית. הבדיקות יתחדשו מחר.",

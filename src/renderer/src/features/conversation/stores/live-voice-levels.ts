@@ -15,6 +15,7 @@ export interface LiveState {
 
 export interface LiveConversationDeps {
   agentId: string;
+  taskId: string | null;
   serverId: string;
   agentName: () => string | undefined;
   end: () => void;

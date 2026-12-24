@@ -1,14 +1,15 @@
 import { constants } from "node:fs";
-import { basename, isAbsolute } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type {
-  AgentEvent,
-  AttachmentSummary,
-  ConversationMessage,
-  ConversationSnapshot,
-  ImageGenerationInfo,
-  VideoGenerationInfo,
+import {
+  type AgentEvent,
+  type AttachmentSummary,
+  type ConversationMessage,
+  type ConversationSnapshot,
+  type ImageGenerationInfo,
+  type VideoGenerationInfo,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { Deferred, Effect, Result } from "effect";
 import {
@@ -20,7 +21,13 @@ import {
 } from "../attachment-effects";
 import { fsPromisesWithoutAsarArchives } from "../fs-without-asar-archives";
 import type { GeneratedAttachmentSource, MailboxStore } from "../mailbox-store";
-import { isWithin, rebaseLegacyWorkspacePath, sharedPathFromInput, workspacePathFromInput } from "../workspace-paths";
+import {
+  isWithin,
+  isWrittenWithin,
+  rebaseLegacyWorkspacePath,
+  sharedPathFromInput,
+  workspacePathFromInput,
+} from "../workspace-paths";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { type AgentLibraryFolders, placeInLibraryFolder } from "./library-folder-tools";
 import { type OpenBotToolResponse, openBotToolResult } from "./routine-tools";
@@ -39,6 +46,9 @@ export interface AttachmentSourceScope {
 }
 
 const WORKSPACE_OR_SHARED: AttachmentSourceScope = { allowAnyReadablePath: false };
+
+const LINKED_FOLDER_REFUSED =
+  "the file is behind a linked folder, and this agent has Workspace only access; the user can add the folder that the link points to in this agent's settings, under Folders";
 
 const sentToTeammate = (message: ConversationMessage) => message.exchange?.direction === "outgoing";
 const shownInChat = (message: ConversationMessage) => !sentToTeammate(message);
@@ -418,7 +428,8 @@ export class AttachmentGateway {
         : [workspacePathFromInput(agent.workspacePath, agent.id, value), sharedPathFromInput(this.#sharedRoot, value)];
 
     const reasons: string[] = [];
-    for (const candidate of candidates) {
+    for (const written of candidates) {
+      const candidate = scope.allowAnyReadablePath ? written : resolve(written);
       try {
         if (
           !scope.allowAnyReadablePath &&
@@ -432,8 +443,14 @@ export class AttachmentGateway {
           !scope.allowAnyReadablePath &&
           ![workspaceRoot, sharedRoot, ...folderRoots].some((root) => isWithin(root, resolved))
         ) {
-          reasons.push("the file is outside these folders");
-          continue;
+          const behindLinkedFolder = isWrittenWithin(
+            [agent.workspacePath, workspaceRoot, this.#sharedRoot, sharedRoot],
+            candidate,
+          );
+          if (!behindLinkedFolder || workspaceAccessEnforced(agent)) {
+            reasons.push(behindLinkedFolder ? LINKED_FOLDER_REFUSED : "the file is outside these folders");
+            continue;
+          }
         }
         const authorizedMetadata = attachmentResult(yield* Effect.result(attachmentCall(() => lstat(resolved))));
         if (authorizedMetadata.isSymbolicLink() || !authorizedMetadata.isFile()) {

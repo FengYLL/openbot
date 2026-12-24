@@ -69,6 +69,7 @@
     "./invite-links": "./src/invite-links.ts",
     "./landing-preview-messages": "./src/landing-preview-messages.ts",
     "./markdown-lists": "./src/markdown-lists.ts",
+    "./known-apps-only-mcp": "./src/known-apps-only-mcp.ts",
     "./mcp-accounts": "./src/mcp-accounts.ts",
     "./markdown-preview-text": "./src/markdown-preview-text.ts",
     "./markdown-stream": "./src/markdown-stream.ts",

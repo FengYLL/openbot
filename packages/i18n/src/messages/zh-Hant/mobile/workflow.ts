@@ -145,6 +145,7 @@ export const messages = {
   "mobile.workflow.step.gone": "該步驟已不在工作流中。",
   "mobile.workflow.step.agent": "助手",
   "mobile.workflow.step.agentHint": "助手會用上一步的輸出完成任務。",
+  "mobile.workflow.step.runInThread": "在單獨的討論串中執行",
   "mobile.workflow.step.noAgents": "該伺服器上沒有你可以使用的助手。",
   "mobile.workflow.step.task": "任務",
   "mobile.workflow.step.model": "模型",

@@ -86,7 +86,7 @@ export const messages = {
     "Ich konnte bis zur Frist nicht bestätigen, dass {person} „{subject}“ genehmigt hat.",
   "followUps.next": "Nächste Prüfung {time}",
   "followUps.watchAgain": "Wieder verfolgen",
-  "followUps.pending": "Noch zu prüfen · {total}",
+  "followUps.pending": "Vom Agenten noch zu prüfende Nachrichten · {total}",
   "followUps.provider": "Das Modell konnte die Prüfung nicht abschließen. OpenBot versucht es später erneut.",
   "followUps.capacity": "Warte auf einen verfügbaren Agenten.",
   "followUps.budget": "Das Tageslimit ist erreicht. Die Prüfungen gehen morgen weiter.",

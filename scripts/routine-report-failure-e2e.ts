@@ -16,6 +16,7 @@ import {
   routineRunConversationEvent,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -2409,6 +2410,85 @@ try {
       awaitedRun.run.status === "succeeded" &&
       awaitedRun.run.quiet === undefined,
     { run: awaitedRun.run, wait: toolResults(awaitedRun.delivery.turnId, "await_event")[0]?.result },
+  );
+
+  const stepAgent = await createAgent("Stepworker");
+  const stepWorkflow = "workflow-quiet-research";
+  const stepChatMessages = () =>
+    store.database.connection
+      .prepare("SELECT message_id FROM projection_thread_messages WHERE thread_id = ? ORDER BY message_id")
+      .all(store.list().find((entry) => entry.id === stepAgent.id)?.threadId ?? "")
+      .map((row) => String(row.message_id));
+  const stepTasks = () => agents.listTasks(stepAgent.id).tasks.filter((task) => task.routineId === stepWorkflow);
+  const sendStep = (id: string, text: string) =>
+    runCauseEffect(
+      agents.enqueueRoutineHandoff({
+        run: { id, routineId: stepWorkflow, routineName: "Quiet research", scheduledFor: new Date().toISOString() },
+        agentId: stepAgent.id,
+        text,
+        inThread: true,
+        idempotencyKey: `workflow-step:${id}`,
+      }),
+    );
+  const stepDelivery = (deliveryId: string) => mailbox.getDelivery(deliveryId)?.delivery;
+  const endedStep = (deliveryId: string) =>
+    waitFor(`the workflow step ${deliveryId}`, () => {
+      const found = stepDelivery(deliveryId);
+      return ended(found?.status) ? found : null;
+    });
+  const messagesBefore = stepChatMessages();
+  const firstStep = await sendStep("step-one", finalAnswer("Notes for the next step."));
+  const firstEnd = await endedStep(firstStep);
+  const secondStep = await sendStep("step-two", finalAnswer("Notes of the second run."));
+  const secondEnd = await endedStep(secondStep);
+  pass(
+    "A workflow step in its own thread gives its answer to the workflow",
+    turnAnswer(stepAgent.id, firstEnd.turnId ?? "") === "Notes for the next step." &&
+      turnAnswer(stepAgent.id, secondEnd.turnId ?? "") === "Notes of the second run.",
+    { firstEnd, secondEnd },
+  );
+  pass(
+    "A workflow step in its own thread adds nothing to the main chat",
+    JSON.stringify(stepChatMessages()) === JSON.stringify(messagesBefore),
+    { before: messagesBefore, after: stepChatMessages() },
+  );
+  const stepTask = stepTasks()[0];
+  pass(
+    "Two runs of a workflow use one thread, which the thread list shows with the workflow name",
+    stepTasks().length === 1 &&
+      stepTask !== undefined &&
+      stepTask.title === "Quiet research" &&
+      isAgentTaskListed(stepTask) &&
+      [firstStep, secondStep].every((deliveryId) => mailbox.taskIdForDelivery(deliveryId) === stepTask.id),
+    stepTasks(),
+  );
+
+  const heldStep = await sendStep("step-held", "Keep working. QUIET-HANG");
+  const heldTurn = await waitFor("the running workflow step", () => {
+    const found = stepDelivery(heldStep);
+    return found?.status === "running" ? found.turnId : null;
+  });
+  const queuedStep = await sendStep("step-queued", finalAnswer("Never sent."));
+  const chatMessage = await runCauseEffect(agents.sendMessage({ agentId: stepAgent.id, text: "Are you free?" }));
+  await waitFor("the main chat answer", () =>
+    agents
+      .listQueue(stepAgent.id)
+      .deliveries.some((delivery) => delivery.messageId === chatMessage.messageId && delivery.status === "completed"),
+  );
+  pass("The main chat answers while a workflow step works in its thread", stepDelivery(heldStep)?.status === "running");
+  await runCauseEffect(agents.cancelQueuedMessage(stepAgent.id, queuedStep));
+  await runCauseEffect(agents.interruptHandoff(stepAgent.id, heldStep, heldTurn));
+  const stoppedStep = await endedStep(heldStep);
+  pass(
+    "A stop ends the running and the queued workflow step in the thread",
+    stoppedStep.status === "interrupted" && stepDelivery(queuedStep)?.status === "cancelled",
+    { stoppedStep, queued: stepDelivery(queuedStep) },
+  );
+  await Effect.runPromise(agents.archiveWorkflowStepThreads(stepWorkflow));
+  pass(
+    "A deleted workflow archives the thread of its steps",
+    stepTasks().every((task) => task.state === "closed"),
+    stepTasks(),
   );
   report.passed = true;
 } catch (error) {

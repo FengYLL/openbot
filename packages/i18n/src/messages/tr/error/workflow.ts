@@ -34,6 +34,9 @@ export const messages = {
     "Önceki bir adım son çalıştığında başarısız oldu veya durduruldu. Önce o adımı yeniden çalıştırın.",
   "error.workflow.checkInvalid": "Bu adımın denetimi geçerli değil. Düzeltin, sonra adımı yeniden çalıştırın.",
   "error.workflow.modelFailed": "Model yanıt veremedi. Adımı yeniden çalıştırın.",
+  "error.workflow.modelNoAnswer":
+    "Model kullanılabilir bir yanıt vermedi. Başka bir model seçin ya da adımı yeniden çalıştırın.",
+  "error.workflow.modelStopped": "Model yanıt vermeden durdu. Adımı yeniden çalıştırın ya da başka bir model seçin.",
   "error.workflow.modelTimedOut":
     "Model zamanında yanıt vermedi. Bu adım için daha düşük bir efor veya daha hızlı bir model seçin, sonra adımı yeniden çalıştırın.",
   "error.workflow.modelToolUse":

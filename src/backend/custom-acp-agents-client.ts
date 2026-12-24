@@ -47,6 +47,7 @@ import {
 } from "./protocol";
 import { ProviderClientOperationError, toProviderClientOperationError } from "./provider-client-effects";
 import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "./provider-history";
+import { WindowsBlockedStartError } from "./windows-file-block";
 
 const { sync: customStep } = causeHelpers(ProviderClientOperationError);
 
@@ -802,7 +803,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 
   #redactError<E>(error: E): E | Error {
-    if (!(error instanceof Error)) return error;
+    if (!(error instanceof Error) || error instanceof WindowsBlockedStartError) return error;
     const message = this.#redact(error.message);
     return message === error.message ? error : new Error(message);
   }

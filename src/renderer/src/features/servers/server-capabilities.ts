@@ -212,6 +212,7 @@ export function serverSupportsCapability(
       capability === "channel-assignment-limit-v1" ||
       capability === "side-question-v1" ||
       capability === "side-question-threads-v1" ||
+      capability === "live-voice-threads-v1" ||
       capability === "workflows-github-v1" ||
       capability === "agent-notification-levels-v1" ||
       capability === "notification-rules-v1" ||

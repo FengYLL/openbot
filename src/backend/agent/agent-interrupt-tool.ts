@@ -15,6 +15,8 @@ import { toolCallIdempotencyKey } from "./tool-call-idempotency";
 import { ToolOperationFailed, toolStep, toToolOperationFailed } from "./tool-operation";
 import { unknownAgentMessage } from "./unknown-agent";
 
+const STARTING_TURN_WAIT_MS = 30_000;
+
 export const interruptAgentToolSchema = z.strictObject({
   agentId: z.string().trim().min(1).max(INPUT_LIMITS.identifier),
   reason: z.string().trim().min(1).max(2_000).optional(),
@@ -70,9 +72,9 @@ export class AgentInterruptTool {
 
     let cancelledMessages = yield* toolStep(() => this.#cancelQueuedFrom(agentId, callerAgentId));
     if (this.#mailbox.startingDeliveryForAgent(agentId, null)) {
-      const task = this.#drain.taskFor(agentId);
-      if (task) {
-        yield* task.pipe(toToolOperationFailed);
+      const start = this.#drain.mainLaneTaskFor(agentId);
+      if (start) {
+        yield* Effect.interruptible(Effect.ignore(start)).pipe(Effect.timeoutOption(STARTING_TURN_WAIT_MS));
         cancelledMessages += yield* toolStep(() => this.#cancelQueuedFrom(agentId, callerAgentId));
       }
     }

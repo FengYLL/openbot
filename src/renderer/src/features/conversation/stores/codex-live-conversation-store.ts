@@ -218,9 +218,12 @@ export function createCodexLiveConversation(
       if (!offer.sdp) throw new Error(currentText().t("conversation.voice.error"));
       starting = true;
       endedEarly.clear();
-      const session = await port.startLive({ agentId: deps.agentId, sdp: offer.sdp }, deps.serverId).finally(() => {
-        starting = false;
-      });
+      const thread = deps.taskId === null ? {} : { taskId: deps.taskId };
+      const session = await port
+        .startLive({ agentId: deps.agentId, sdp: offer.sdp, ...thread }, deps.serverId)
+        .finally(() => {
+          starting = false;
+        });
       if (disposed) {
         void port.stopLive({ sessionId: session.sessionId }).catch(() => undefined);
         return;

@@ -77,6 +77,7 @@ export function ConversationThread() {
     requestThreadFocus,
     messagePins,
     threadVoice,
+    threadVoiceCall,
     sideQuestionAvailable,
     openSideQuestion,
     threadSearch,
@@ -375,6 +376,7 @@ export function ConversationThread() {
             onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
             voice={threadVoice(threadComposer.openDraftKey())}
+            voiceCall={threadVoiceCall(current().threads.open?.id)}
             focusRequest={focusRequest()}
             onSend={(text) => {
               const key = threadComposer.openDraftKey();

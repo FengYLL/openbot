@@ -38,6 +38,10 @@ export const messages = {
     "Een eerdere stap is de laatste keer mislukt of gestopt. Voer eerst die stap opnieuw uit.",
   "error.workflow.checkInvalid": "De controle van deze stap is ongeldig. Corrigeer hem en voer de stap opnieuw uit.",
   "error.workflow.modelFailed": "Het model kon niet antwoorden. Voer de stap opnieuw uit.",
+  "error.workflow.modelNoAnswer":
+    "Het model gaf geen bruikbaar antwoord. Kies een ander model, of voer de stap opnieuw uit.",
+  "error.workflow.modelStopped":
+    "Het model stopte voordat het antwoordde. Voer de stap opnieuw uit, of kies een ander model.",
   "error.workflow.modelTimedOut":
     "Het model antwoordde niet op tijd. Kies een lager denkniveau of een sneller model voor deze stap en voer hem opnieuw uit.",
   "error.workflow.modelToolUse":

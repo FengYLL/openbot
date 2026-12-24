@@ -5481,6 +5481,37 @@ try {
     },
   );
 
+  await check("a Gemini live voice call in a side thread keeps its request and answer in that thread", async () => {
+    const agent = await createAgent("Voicethread");
+    const task = await runCauseEffect(
+      current.service.startTask({ agentId: agent.id, text: `Start. ${plan({ steps: [], answer: "Started." })}` }),
+    );
+    const threadTexts = () => current.service.readTask(agent.id, task.id).messages.map((message) => message.text);
+    await waitFor("the called thread to start", () => threadTexts().includes("Started."));
+    await assert.rejects(
+      runCauseEffect(current.service.startGeminiLive({ agentId: agent.id, taskId: "openbot-thread-gone" })),
+    );
+    const { sessionId } = await runCauseEffect(current.service.startGeminiLive({ agentId: agent.id, taskId: task.id }));
+    const answers: string[] = [];
+    const onVoice = (event: GeminiLiveEvent) => {
+      if (event.type === "answer" && event.sessionId === sessionId) answers.push(event.text);
+    };
+    current.service.on("geminiLive", onVoice);
+    const request = `Update the media page. ${plan({ steps: [], answer: "The media page is new." })}`;
+    await runCauseEffect(current.service.askGeminiLive({ sessionId, callId: "thread-call", request, heard: [] }));
+    await waitFor("the spoken answer of the thread", () => answers.length > 0);
+    current.service.off("geminiLive", onVoice);
+    await runCauseEffect(current.service.stopGeminiLive(sessionId));
+    assert.deepEqual(answers, ["The media page is new."]);
+    assert.ok(threadTexts().includes(request) && threadTexts().includes("The media page is new."));
+    const main = await runCauseEffect(current.service.readConversation(agent.id));
+    assert.ok(
+      main.messages.every((message) => !message.text.includes("media page")),
+      "The main chat gets nothing.",
+    );
+    return { answers };
+  });
+
   await check(
     "a Gemini live voice request gets its answers once, after the finish check and the continuation",
     async () => {
@@ -5488,7 +5519,7 @@ try {
       const gap = (missing: string): Verdict => ({ verdict: "continue", missing, delayMs: 3_000 });
       const call = async (name: string) => {
         const agent = await createAgent(name);
-        const session = await runCauseEffect(current.service.startGeminiLive(agent.id));
+        const session = await runCauseEffect(current.service.startGeminiLive({ agentId: agent.id }));
         const answers: [string, string][] = [];
         const onVoice = (event: GeminiLiveEvent) => {
           if (event.type === "answer" && event.sessionId === session.sessionId)

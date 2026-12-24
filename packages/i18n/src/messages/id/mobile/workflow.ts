@@ -147,6 +147,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Langkah ini sudah tidak ada dalam alur kerja.",
   "mobile.workflow.step.agent": "Agen",
   "mobile.workflow.step.agentHint": "Agen mengerjakan tugas dengan keluaran langkah sebelumnya.",
+  "mobile.workflow.step.runInThread": "Jalankan di utas terpisah",
   "mobile.workflow.step.noAgents": "Server ini tidak memiliki agen yang dapat Anda gunakan.",
   "mobile.workflow.step.task": "Tugas",
   "mobile.workflow.step.model": "Model",

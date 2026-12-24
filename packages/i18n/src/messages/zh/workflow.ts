@@ -116,6 +116,7 @@ export const messages = {
   "workflow.agent.run": "运行步骤",
   "workflow.agent.task": "任务",
   "workflow.agent.taskPlaceholder": "告诉助手要做什么",
+  "workflow.agent.runInThread": "在单独的话题中运行",
   "workflow.agent.pill": "助手：{name}",
   "workflow.agent.choose": "选择助手",
   "workflow.agent.removed": "助手已移除",

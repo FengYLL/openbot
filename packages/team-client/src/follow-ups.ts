@@ -844,7 +844,7 @@ export function followUpOverview(groups: readonly FollowUpGroup[], view: FollowU
   return { rows, views, hasContent, title: upcoming ? "followUps.upcoming" : viewLabel[view] } as const;
 }
 
-export function followUpSummary(groups: readonly FollowUpGroup[]) {
+export function followUpSummary(groups: readonly FollowUpGroup[], view: FollowUpView | null = null) {
   const snapshots = connectedSnapshots(groups);
   const last = snapshots
     .flatMap((snapshot) => snapshot.lastCheckedAt ?? [])
@@ -869,8 +869,8 @@ export function followUpSummary(groups: readonly FollowUpGroup[]) {
     incomplete:
       groups.some((server) => server.failed || !server.online) ||
       snapshots.some((snapshot) => snapshot.settings.enabled && snapshot.issue),
-    reviewing: snapshots.some((snapshot) => snapshot.reviewing),
-    pending: snapshots.reduce((n, s) => n + s.pending, 0),
+    reviewing: view !== "history" && snapshots.some((snapshot) => snapshot.reviewing),
+    pending: view === "history" ? 0 : snapshots.reduce((n, s) => n + s.pending, 0),
     last,
     next,
   };

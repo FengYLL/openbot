@@ -99,6 +99,7 @@ import type {
   ProviderHistoryRequest,
   ReadProviderHistory,
 } from "./provider-history";
+import { withWindowsBlockNamed } from "./windows-file-block";
 import { stopProcessTree } from "./windows-process-tree";
 
 const logger = createOpenBotLogger("provider-runtime");
@@ -1003,7 +1004,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const environment = { ...extension?.environment, ...keyExtension?.environment };
       const sessionArgs = startsOnSession && requestedId ? ["--session", requestedId] : [];
       const modelsAtStart = this.#keptModelListing?.models;
-      yield* providerSync(() => this.#spawn(rpc, cwd, [...sessionArgs, ...args], environment));
+      yield* providerSync(() =>
+        withWindowsBlockNamed(agentProviderName(this.provider), () =>
+          this.#spawn(rpc, cwd, [...sessionArgs, ...args], environment),
+        ),
+      );
       if (switchesSession) {
         const loaded = yield* piSetupRequest(
           rpc,

@@ -331,7 +331,7 @@ export class AgentTasks implements TaskLanes {
     return task;
   }
 
-  routineThread(agentId: string, routineId: string, routineName: string): AgentThreadRecord | null {
+  routineThread(agentId: string, routineId: string, routineName: string, listed = false): AgentThreadRecord | null {
     const existing = this.#store.threadForRoutine(agentId, routineId);
     const title = taskTitle(routineName);
     if (!existing && !title) return null;
@@ -355,7 +355,7 @@ export class AgentTasks implements TaskLanes {
       const opened = this.#openWithRoom(agentId, existing);
       return opened ? this.#followRoutineName(opened, title) : null;
     }
-    const task = this.#store.create({ agentId, origin: "agent", title, titleSource: "agent", routineId });
+    const task = this.#store.create({ agentId, origin: "agent", title, titleSource: "agent", routineId, listed });
     this.#conversation.registerTaskThread(agentId, task.threadId);
     this.changed(agentId);
     return task;

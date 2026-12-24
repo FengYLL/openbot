@@ -109,6 +109,7 @@ export const messages = {
   "workflow.agent.run": "Jalankan langkah",
   "workflow.agent.task": "Tugas",
   "workflow.agent.taskPlaceholder": "Beri tahu agen apa yang harus dilakukan",
+  "workflow.agent.runInThread": "Jalankan di utas terpisah",
   "workflow.agent.pill": "Agen: {name}",
   "workflow.agent.choose": "Pilih agen",
   "workflow.agent.removed": "Agen dihapus",

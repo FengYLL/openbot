@@ -115,6 +115,7 @@ export const messages = defineMessages("workflow", {
   "workflow.agent.run": "Run step",
   "workflow.agent.task": "Task",
   "workflow.agent.taskPlaceholder": "Tell the agent what to do",
+  "workflow.agent.runInThread": "Run in a separate thread",
   "workflow.agent.pill": "Agent: {name}",
   "workflow.agent.choose": "Choose agent",
   "workflow.agent.removed": "Agent removed",

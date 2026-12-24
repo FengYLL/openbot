@@ -75,6 +75,8 @@ import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 
 export type DashboardModelPicker = ComponentProps<typeof ProviderModelPicker>;
 
+export type DashboardChatLinkAgent = NonNullable<ComponentProps<typeof MarkdownMessageText>["chatLinkAgent"]>;
+
 export type DashboardPageDocumentProps = Readonly<{
   readOnly: boolean;
   draftState: ReturnType<typeof createDashboardPageDraft>;
@@ -87,6 +89,7 @@ export type DashboardPageDocumentProps = Readonly<{
   onSetIcon?: ((icon: DashboardPageIcon | null) => void) | undefined;
   onOpenChat?: (() => void) | undefined;
   onOpenLink: (url: string) => void;
+  chatLinkAgent?: DashboardChatLinkAgent | undefined;
   publishing?: DashboardPagePublishing | undefined;
   remoteContent?: boolean | undefined;
   htmlSource?: string | null | undefined;
@@ -1258,6 +1261,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
         agents={[]}
         onSelectAgent={() => undefined}
         onOpenLink={props.onOpenLink}
+        chatLinkAgent={props.chatLinkAgent}
         onAction={props.readOnly ? undefined : (action, label) => choose(part, raw, action, label)}
         actionState={actionState(part, raw)}
       />

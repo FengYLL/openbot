@@ -183,7 +183,7 @@ export function parseSpeechSettings(input: unknown): SpeechSettings {
 }
 
 export function parseGeminiLiveStart(input: unknown): GeminiLiveStart {
-  return { agentId: decodeGeminiLiveVoiceStart(input) };
+  return decodeGeminiLiveVoiceStart(input);
 }
 
 export function parseGeminiLiveAsk(input: unknown): GeminiLiveAsk {
@@ -202,7 +202,9 @@ export function parseVoiceLiveStart(input: unknown): VoiceLiveStart {
   if (!isObject(input) || !isString(input.agentId) || !input.agentId || !isString(input.sdp) || !input.sdp)
     throw new Error("Live voice needs an agent and an offer.");
   if (input.sdp.length > VOICE_LIVE_LIMITS.maximumSdpLength) throw new Error("The live voice offer is too long.");
-  return { agentId: input.agentId, sdp: input.sdp };
+  if (input.taskId !== undefined && (!isString(input.taskId) || !input.taskId))
+    throw new Error("Live voice needs a valid thread.");
+  return { agentId: input.agentId, sdp: input.sdp, ...(input.taskId ? { taskId: input.taskId } : {}) };
 }
 
 export function parseVoiceLiveStop(input: unknown): VoiceLiveStop {

@@ -37,6 +37,10 @@ export const messages = {
     "Une étape précédente a échoué ou a été arrêtée lors de sa dernière exécution. Relance d’abord cette étape.",
   "error.workflow.checkInvalid": "La vérification de cette étape n’est pas valide. Corrigez-la, puis relancez l’étape.",
   "error.workflow.modelFailed": "Le modèle n’a pas pu répondre. Relancez l’étape.",
+  "error.workflow.modelNoAnswer":
+    "Le modèle n’a pas donné de réponse utilisable. Choisissez un autre modèle, ou relancez l’étape.",
+  "error.workflow.modelStopped":
+    "Le modèle s’est arrêté avant de répondre. Relancez l’étape, ou choisissez un autre modèle.",
   "error.workflow.modelTimedOut":
     "Le modèle n’a pas répondu à temps. Choisissez un effort plus bas ou un modèle plus rapide pour cette étape, puis relancez-la.",
   "error.workflow.modelToolUse":

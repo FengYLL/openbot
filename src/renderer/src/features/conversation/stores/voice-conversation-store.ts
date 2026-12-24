@@ -15,7 +15,7 @@ import { currentText } from "@openbot/ui/text";
 import { isDigitallySilent, recordingToWav } from "@openbot/ui/voice-recording";
 import { createEffect, createStore, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
-import { holdSpeech, releaseSpeech, speechReading } from "../../speech/speech-playback";
+import { holdSpeech, releaseSpeech, type SpeechAgent, speechReading } from "../../speech/speech-playback";
 import { speechPort } from "../../speech/speech-port";
 import {
   dropDictatedReply,
@@ -83,6 +83,7 @@ interface VoiceConversationState {
 
 export interface VoiceConversationDeps {
   agentId: string;
+  taskId: string | null;
   startMuted: boolean;
   serverId: string;
   voice: ConversationRuntime["voice"];
@@ -119,7 +120,9 @@ interface Turn extends Recording {
 }
 
 export function createVoiceConversation(deps: VoiceConversationDeps) {
-  const target = { agentId: deps.agentId, serverId: deps.serverId };
+  const target = { agentId: deps.agentId, serverId: deps.serverId, taskId: deps.taskId ?? undefined };
+  const isTarget = (agent: SpeechAgent) =>
+    agent.serverId === target.serverId && agent.agentId === target.agentId && agent.taskId === target.taskId;
   const [state, setState] = createStore<VoiceConversationState>({
     phase: "starting",
     muted: deps.startMuted,
@@ -232,7 +235,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   const stopReplyStart = onDictatedReplyStart((agent) => {
-    if (agent.serverId !== deps.serverId || agent.agentId !== deps.agentId) return;
+    if (!isTarget(agent)) return;
     if (held) {
       if (heldReplyEnded) heldReplyEnded = false;
       else followingReplies += 1;
@@ -257,7 +260,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   });
 
   const stopReplyEnd = onDictatedReplyEnd((agent, end) => {
-    if (agent.serverId !== deps.serverId || agent.agentId !== deps.agentId) return;
+    if (!isTarget(agent)) return;
     if (followingReplies > 0) followingReplies -= 1;
     else if (held) heldReplyEnded = true;
     else if (step === "waiting") resumeListening();
@@ -379,7 +382,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       if (own !== generation || disposed) return;
       if (model.phase !== "ready")
         throw new Error(currentText().errorMessage(model.message, currentText().t("composer.voice.prepareFailed")));
-      if (!deps.inChannel) void speech.prepareAgent(deps.agentId, deps.serverId).catch(() => undefined);
+      if (!deps.inChannel && deps.taskId === null)
+        void speech.prepareAgent(deps.agentId, deps.serverId).catch(() => undefined);
       const selected = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
       ownServer = server?.routes.dictation === true;
       cloud = !ownServer && selected?.kind === "cloud";

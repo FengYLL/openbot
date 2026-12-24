@@ -329,6 +329,8 @@ export const messages = {
   "error.provider.ipv6Missing":
     "此服务商需要 IPv6，但这台电脑上的 IPv6 已关闭。请开启 IPv6 后重试。在 WSL 中，请从 .wslconfig 中删除 ipv6.disable=1，然后运行 wsl --shutdown。",
   "error.provider.windowsBlocked": "Windows 安全设置（例如智能应用控制）阻止了此服务商启动。请使用其他服务商。",
+  "error.provider.windowsBlockedStart":
+    "运行 OpenBot 的电脑上的 Windows 或安全程序（例如智能应用控制或杀毒软件）可能阻止了 {provider} 启动。请重试。如果再次失败，请使用其他服务商。",
   "error.provider.windowsBlockedUpdate":
     "Windows 或此电脑上的安全程序（例如智能应用控制或杀毒软件）阻止了 {provider} 新版本的一个文件。OpenBot 会继续使用当前版本。",
   "error.provider.opencodeDatabaseNewer":
@@ -595,6 +597,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "登录没有完成：{reason}",
   "error.provider.acpSignInNetwork":
     "登录时无法连接到提供方的服务器。请检查运行 OpenBot 的电脑的网络连接和 DNS 设置，然后重试。",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor 无法在你的浏览器中打开登录页面。请选择“用代码登录”，从 OpenBot 打开该页面，或使用 Cursor API 密钥连接。",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor 登录未完成。请重试。如果再次失败，请确认 VPN 或杀毒软件没有在这台电脑上阻止 Cursor。",
   "error.provider.acpSignOutFailed": "退出登录未完成。",
   "error.provider.acpSignOutFailedReason": "退出登录未完成：{reason}",
   "error.provider.acpSignInMethodMissing": "该服务商在这台电脑上不提供此登录方式。请更新服务商，然后重试。",

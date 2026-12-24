@@ -731,7 +731,8 @@ export function createGeminiLiveConversation(
       output.connect(context.destination);
       starting = true;
       endedEarly.clear();
-      const session = await port.startGeminiLive({ agentId: deps.agentId }, deps.serverId).finally(() => {
+      const thread = deps.taskId === null ? {} : { taskId: deps.taskId };
+      const session = await port.startGeminiLive({ agentId: deps.agentId, ...thread }, deps.serverId).finally(() => {
         starting = false;
       });
       if (disposed) {

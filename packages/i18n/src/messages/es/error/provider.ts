@@ -380,6 +380,8 @@ export const messages = {
     "Este proveedor necesita IPv6, y IPv6 está desactivado en este equipo. Activa IPv6 y vuelve a intentarlo. En WSL, quita ipv6.disable=1 de .wslconfig y ejecuta wsl --shutdown.",
   "error.provider.windowsBlocked":
     "La configuración de seguridad de Windows, como el Control inteligente de aplicaciones, impidió que este proveedor se iniciara. Usa otro proveedor.",
+  "error.provider.windowsBlockedStart":
+    "Es posible que Windows o un programa de seguridad del equipo que ejecuta OpenBot haya impedido que {provider} se iniciara, por ejemplo, el Control inteligente de aplicaciones o un antivirus. Vuelve a intentarlo. Si vuelve a fallar, usa otro proveedor.",
   "error.provider.windowsBlockedUpdate":
     "Windows o un programa de seguridad de este equipo, como el Control inteligente de aplicaciones o un antivirus, bloqueó un archivo de la nueva versión de {provider}. OpenBot sigue usando la versión actual.",
   "error.provider.opencodeDatabaseNewer":
@@ -668,6 +670,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "El inicio de sesión no se completó: {reason}",
   "error.provider.acpSignInNetwork":
     "El inicio de sesión no pudo llegar al servidor del proveedor. Revisa la conexión de red y la configuración DNS del equipo que ejecuta OpenBot y vuelve a intentarlo.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor no pudo abrir la página de inicio de sesión en tu navegador. Elige «Usar código» para abrir la página desde OpenBot, o conéctate con una clave de API de Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "El inicio de sesión en Cursor no terminó. Vuelve a intentarlo. Si vuelve a fallar, comprueba que una VPN o un antivirus no bloquee Cursor en este equipo.",
   "error.provider.acpSignOutFailed": "El cierre de sesión no se completó.",
   "error.provider.acpSignOutFailedReason": "El cierre de sesión no se completó: {reason}",
   "error.provider.acpSignInMethodMissing":

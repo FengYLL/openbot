@@ -87,7 +87,7 @@ export const messages = {
     "До истечения срока не удалось подтвердить одобрение от {person} по теме «{subject}».",
   "followUps.next": "Следующая проверка · {time}",
   "followUps.watchAgain": "Снова отслеживать",
-  "followUps.pending": "Ожидают проверки · {total}",
+  "followUps.pending": "Сообщения, которые проверит агент · {total}",
   "followUps.provider": "Модель не смогла завершить проверку. OpenBot повторит попытку позже.",
   "followUps.capacity": "Ожидание свободного агента.",
   "followUps.budget": "Достигнут дневной лимит проверок. Проверки возобновятся завтра.",

@@ -141,6 +141,7 @@ export const messages = {
   "workflow.agent.run": "تشغيل الخطوة",
   "workflow.agent.task": "المهمة",
   "workflow.agent.taskPlaceholder": "أخبر الوكيل بما يجب أن يفعله",
+  "workflow.agent.runInThread": "التشغيل في سلسلة منفصلة",
   "workflow.agent.pill": "الوكيل: {name}",
   "workflow.agent.choose": "اختيار وكيل",
   "workflow.agent.removed": "تمت إزالة الوكيل",

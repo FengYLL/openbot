@@ -39,6 +39,10 @@ export const messages = {
   "error.workflow.checkInvalid":
     "Die Prüfung dieses Schritts ist ungültig. Korrigiere sie und führe den Schritt erneut aus.",
   "error.workflow.modelFailed": "Das Modell konnte nicht antworten. Führe den Schritt erneut aus.",
+  "error.workflow.modelNoAnswer":
+    "Das Modell hat keine brauchbare Antwort gegeben. Wähle ein anderes Modell, oder führe den Schritt erneut aus.",
+  "error.workflow.modelStopped":
+    "Das Modell wurde vor seiner Antwort beendet. Führe den Schritt erneut aus, oder wähle ein anderes Modell.",
   "error.workflow.modelTimedOut":
     "Das Modell hat nicht rechtzeitig geantwortet. Wähle für diesen Schritt einen geringeren Aufwand oder ein schnelleres Modell und führe ihn erneut aus.",
   "error.workflow.modelToolUse":

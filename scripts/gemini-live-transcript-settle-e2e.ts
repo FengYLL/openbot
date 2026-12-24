@@ -72,6 +72,7 @@ const tokenBodies: Json[] = [];
 function geminiVoice(refuseTurnEnd: boolean, hooks: Partial<GeminiLiveVoiceHooks> = {}): GeminiLiveVoice {
   return new GeminiLiveVoice({
     agent: () => agent,
+    requireThread: () => undefined,
     apiKey: () => "gemini-test-key",
     send: () => Effect.succeed("delivery"),
     reply: () => null,
@@ -102,7 +103,7 @@ function geminiVoice(refuseTurnEnd: boolean, hooks: Partial<GeminiLiveVoiceHooks
   });
 }
 
-const tuned = await Effect.runPromise(geminiVoice(false).start(agent.id));
+const tuned = await Effect.runPromise(geminiVoice(false).start({ agentId: agent.id }));
 const tunedSetup: Json = JSON.parse(tuned.setup);
 const turnEnd = field(tunedSetup, "setup", "realtimeInputConfig", "automaticActivityDetection");
 check(
@@ -116,7 +117,7 @@ check(
 
 tokenBodies.length = 0;
 const refusingVoice = geminiVoice(true);
-const fallback = await Effect.runPromise(refusingVoice.start(agent.id));
+const fallback = await Effect.runPromise(refusingVoice.start({ agentId: agent.id }));
 check(
   "a Google refusal of the turn-end setting starts the call with Google's default instead of failing",
   tokenBodies.length === 2 &&
@@ -125,7 +126,7 @@ check(
     fallback.token === "auth_tokens/token-2",
   tokenBodies.length,
 );
-await Effect.runPromise(refusingVoice.start(agent.id));
+await Effect.runPromise(refusingVoice.start({ agentId: agent.id }));
 check(
   "after one refusal the next call asks Google only once",
   tokenBodies.length === 3 && field(tokenBodies[2], "bidiGenerateContentSetup", "realtimeInputConfig") === undefined,
@@ -925,7 +926,7 @@ const signedOutHost = geminiVoice(false, {
     hostEvent({ ...event, sessionId: session.sessionId });
   },
 });
-const hostSession = await Effect.runPromise(signedOutHost.start(agent.id));
+const hostSession = await Effect.runPromise(signedOutHost.start({ agentId: agent.id }));
 const undeliveredWords: string[] = [];
 for (const endsAtOnce of [false, true]) {
   const words = await keptBy(async (call) => {
@@ -962,7 +963,7 @@ const slowHost = geminiVoice(false, {
     }),
   emit: (event) => hostEvent({ ...event, sessionId: session.sessionId }),
 });
-const slowSession = await Effect.runPromise(slowHost.start(agent.id));
+const slowSession = await Effect.runPromise(slowHost.start({ agentId: agent.id }));
 const repeatedThenFailedWords = await keptBy(async (call) => {
   hostAsk = (input) =>
     Effect.runPromise(

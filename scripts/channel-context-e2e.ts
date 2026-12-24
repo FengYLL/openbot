@@ -73,6 +73,7 @@ let threads = 0;
 let turns = 0;
 let calls = 0;
 const quietCompactions = new Set();
+const handedOff = new Set();
 const waiting = new Map();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
@@ -147,17 +148,29 @@ const answer = (message) => {
         write({ method: "item/completed", params: { threadId, turnId, item } });
         write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
       };
-      const call = (args, then) => {
+      const call = (tool, args, then) => {
         const id = "tool-" + (++calls);
         waiting.set(id, (response) => {
           log({ threadId, turnId, method: "tool/result", text: JSON.stringify(response.result ?? response.error) });
           then();
         });
-        write({ id, method: "item/tool/call", params: { threadId, turnId, callId: "call-" + calls, namespace: "openbot", tool: "remember", arguments: args } });
+        write({ id, method: "item/tool/call", params: { threadId, turnId, callId: "call-" + calls, namespace: "openbot", tool, arguments: args } });
       };
       if (assignment.startsWith("REMEMBER")) {
         const text = assignment.slice("REMEMBER: ".length);
-        steps.push(() => call({ text, memoryId: "memory-1" }, () => call({ text }, finish)));
+        steps.push(() => call("remember", { text, memoryId: "memory-1" }, () => call("remember", { text }, finish)));
+      } else if (assignment.startsWith("FRESH") && !handedOff.has(assignment)) {
+        if (/^FRESH (ASSIGN|EMPTY)/.test(assignment)) handedOff.add(assignment);
+        const [, action, target] = assignment.split(" ");
+        const next = {
+          HOLD: () => {},
+          EMPTY: () => write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } }),
+          ASSIGN: () => {
+            const source = (text.match(/"requestMessageId":"([^"]+)"/) || [])[1];
+            call("channel_assign", { recipientAgentId: target, task: "Check one part.", expectedResult: "One word.", sourceMessageIds: [source] }, finish);
+          },
+        };
+        steps.push(() => call("start_new_chat", {}, next[action] || finish));
       } else if (assignment.startsWith("HOLD") || /Current assignment:\\nRequest from [^\\n]*\\n\\nHOLD/.test(text))
         steps.push(() => {
           const wait = setInterval(() => {
@@ -1326,6 +1339,96 @@ try {
     await runCauseEffect(channels().clearContext(roomId, PERSON, { busy: () => false, end: () => Effect.void }));
     change("deletion before New chat", 8, remove);
     pass("A deletion before New chat does not bring back the cleared summary", hasSummary(0));
+
+    const freshId = randomUUID();
+    await runCauseEffect(
+      channels().command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId: freshId,
+          draft: {
+            name: "fresh-room",
+            title: "",
+            instructions: "",
+            members: [{ agentId: lead.id }, { agentId: tester.id }],
+            leadAgentId: lead.id,
+          },
+        },
+        PERSON,
+      ),
+    );
+    const sessionOf = (packet: string) =>
+      packets().findLast((entry) => entry.text === packet)?.threadId ?? assert.fail("The packet has no session.");
+    const publicThread = (agentId: string) => store.context(freshId, agentId).threadId;
+    const liveSession = (agentId: string) =>
+      database.activeProviderSession(publicThread(agentId), "codex")?.externalSessionId ?? null;
+    const lastToolResult = () => turnLogs().findLast((entry) => entry.method === "tool/result")?.text ?? "";
+
+    const testerSession = sessionOf(await send(freshId, tester.id, "Say one word."));
+    const earlierSession = sessionOf(await send(freshId, lead.id, "Say one word."));
+    const requestSession = sessionOf(await send(freshId, lead.id, "FRESH"));
+    pass("A channel member may ask for a new context", lastToolResult().includes("requested"), lastToolResult());
+    pass("The task that asks keeps its session", requestSession === earlierSession);
+    await waitFor("the channel session of the member to end", () => liveSession(lead.id) === null);
+    pass("The other member keeps its session", liveSession(tester.id) === testerSession);
+    pass("The channel shows no context reset", store.contextResetSequence(freshId) === 0);
+    const freshPacket = await send(freshId, lead.id, "Say one more word.");
+    pass("The next task starts in a new session", sessionOf(freshPacket) !== earlierSession);
+    pass(
+      "The new session gets the complete packet with the recent messages",
+      freshPacket.includes(CHANNEL_RULE) && transcript(freshPacket).includes("Say one word."),
+    );
+
+    const beforeAssign = sessionOf(freshPacket);
+    const memberTurns = () =>
+      turnLogs()
+        .filter((entry) => entry.turnId && !entry.method && entry.threadId !== testerSession)
+        .map((entry) => entry.threadId);
+    const turnsBefore = memberTurns().length;
+    await send(freshId, lead.id, `FRESH ASSIGN ${tester.id}`);
+    const waitingTurns = memberTurns().slice(turnsBefore);
+    pass(
+      "A task that waits for a teammate keeps its session until it ends",
+      waitingTurns.length === 2 && waitingTurns.every((threadId) => threadId === beforeAssign),
+      JSON.stringify(waitingTurns),
+    );
+    await waitFor("the session to end after the waiting task", () => liveSession(lead.id) === null);
+
+    const turnsBeforeRetry = memberTurns().length;
+    await send(freshId, lead.id, "FRESH EMPTY");
+    const retriedTurns = memberTurns().slice(turnsBeforeRetry);
+    pass(
+      "A task that runs again after an empty answer keeps its session until it ends",
+      retriedTurns.length === 2 && retriedTurns[0] === retriedTurns[1],
+      JSON.stringify(retriedTurns),
+    );
+    await waitFor("the session to end after the second run", () => liveSession(lead.id) === null);
+
+    const heldSession = sessionOf(await send(freshId, lead.id, "FRESH HOLD", null, true));
+    await waitFor("the request of the held task", () =>
+      turnLogs().some((entry) => entry.method === "tool/result" && entry.threadId === heldSession),
+    );
+    const heldTask = await waitFor("the held task", () =>
+      store.tasks(freshId).find((task) => task.instruction.includes("FRESH HOLD") && task.state === "running"),
+    );
+    await runCauseEffect(
+      channels().command(
+        { type: "stop", operationId: randomUUID(), channelId: freshId, taskId: heldTask.id, recipientAgentId: null },
+        PERSON,
+      ),
+    );
+    await settled(freshId);
+    const afterStop = await send(freshId, lead.id, "Say one word after the stop.");
+    pass("A stopped task ends the request", sessionOf(afterStop) === heldSession);
+
+    await runCauseEffect(agents.updateAgent({ agentId: lead.id, allowNewChat: false }));
+    const refusedSession = sessionOf(await send(freshId, lead.id, "FRESH"));
+    pass("The agent setting refuses the request", lastToolResult().includes("not allowed"), lastToolResult());
+    pass(
+      "A refused request keeps the session",
+      sessionOf(await send(freshId, lead.id, "Say the last word.")) === refusedSession,
+    );
   }
   report.passed = true;
 } catch (error) {

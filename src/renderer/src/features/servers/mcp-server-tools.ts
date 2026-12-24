@@ -1,3 +1,4 @@
+import { isKnownAppsOnlyMcpUrl } from "@openbot/contracts/known-apps-only-mcp";
 import type { McpSignInPageSource, McpSignInRelaySource } from "@openbot/ui/features/settings/McpSignInPage";
 import { useText } from "@openbot/ui/text";
 import type { McpPanelSignInApp } from "./McpSignInAppSection";
@@ -80,9 +81,11 @@ export function useMcpRuns(tools: () => McpServerTools) {
   const takesSignInApp = (config: McpServerConfig) =>
     tools().signIn()?.app !== undefined && !tools().isCatalogServer(config);
 
-  function signInAppNeeded(error: string, config: McpServerConfig, toolCount: number): SettledTest | null {
+  function signInRefused(error: string, config: McpServerConfig, toolCount: number): SettledTest | null {
     const needed = isMcpRegistrationRefused(error) || mcpFailureKind(error) === "sign-in-app";
     if (!needed || !takesSignInApp(config)) return null;
+    if (isMcpRegistrationRefused(error) && isKnownAppsOnlyMcpUrl(config.url))
+      return { status: "failed", error: sourceText(error), kind: "known-apps-only" };
     return {
       status: "failed",
       error: toolCount > 0 ? t("mcp.panel.signInAppNeededTools", { count: toolCount }) : t("mcp.panel.signInAppNeeded"),
@@ -92,8 +95,8 @@ export function useMcpRuns(tools: () => McpServerTools) {
 
   function settled(result: McpTestResult, config: McpServerConfig): SettledTest {
     if (result.error) {
-      const appNeeded = signInAppNeeded(result.error, config, result.toolCount);
-      if (appNeeded) return appNeeded;
+      const refused = signInRefused(result.error, config, result.toolCount);
+      if (refused) return refused;
       const address = mcpSignInAddress(result.error);
       return {
         status: "failed",
@@ -108,8 +111,8 @@ export function useMcpRuns(tools: () => McpServerTools) {
 
   function thrown(error: unknown, config: McpServerConfig): SettledTest {
     if (!(error instanceof Error)) return { status: "failed", error: t("mcp.panel.noAnswer"), kind: "other" };
-    const appNeeded = signInAppNeeded(error.message, config, 0);
-    if (appNeeded) return appNeeded;
+    const refused = signInRefused(error.message, config, 0);
+    if (refused) return refused;
     return {
       status: "failed",
       error: errorMessage(error, t("mcp.panel.noAnswer")),
@@ -154,6 +157,10 @@ export function asksForSignIn(test: McpTestState): boolean {
 
 export function asksForSignInApp(test: McpTestState | null | undefined): boolean {
   return test?.status === "failed" && test.kind === "sign-in-app";
+}
+
+export function endsWithoutSignIn(test: McpTestState | null | undefined): boolean {
+  return asksForSignInApp(test) || (test?.status === "failed" && test.kind === "known-apps-only");
 }
 
 export function takesKeyOnly(test: McpTestState | null | undefined): boolean {

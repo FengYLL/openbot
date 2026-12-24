@@ -1047,6 +1047,46 @@ try {
   assert.equal(knownAppsOnly.result.error, sourceText("error.backend.mcpRegistrationRefused"));
   assert.match(knownAppsOnly.result.next ?? "", /lets only some apps sign in.*open the service's website/u);
 
+  const lockedServer = {
+    ...tools,
+    inspect: () => Effect.succeed({ toolCount: 0, tools: [], error: "sign in", needs: "sign_in" as const }),
+  };
+  const knownAppsOnlyLocked = { ...lockedServer, signInOffer: () => Effect.succeed("known-apps-only" as const) };
+  const checksKnownAppsOnlyLocked = (entry: { result: ToolAnswer; signInCards: string[] }) => {
+    assert.equal(entry.result.status, "error");
+    assert.equal(entry.signInCards.length, 0);
+    assert.equal(entry.result.error, sourceText("error.backend.mcpRegistrationRefused"));
+    assert.match(entry.result.next ?? "", /gives no tools without a sign-in.*lets only some apps sign in/u);
+    assert.doesNotMatch(entry.result.next ?? "", /work: go on with them/u);
+  };
+  checksKnownAppsOnlyLocked(
+    await call(
+      "a server that needs a sign-in and lets only known apps sign in shows no card",
+      "test_mcp_server",
+      { name: "wiki" },
+      true,
+      knownAppsOnlyLocked,
+    ),
+  );
+  checksKnownAppsOnlyLocked(
+    await call(
+      "a saved server that needs a sign-in and lets only known apps sign in shows no card",
+      "save_mcp_server",
+      { name: "wiki" },
+      true,
+      knownAppsOnlyLocked,
+    ),
+  );
+  const lockedOffered = await call(
+    "a server that needs a sign-in and accepts OpenBot still shows the card",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    { ...lockedServer, signInOffer: () => Effect.succeed("offered" as const) },
+  );
+  assert.equal(lockedOffered.result.status, "needs_sign_in");
+  assert.equal(lockedOffered.signInCards.length, 1);
+
   const accounts = await accountServer();
   const records = new Map<string, McpOAuthRecord>();
   const openedPage = Promise.withResolvers<URL>();

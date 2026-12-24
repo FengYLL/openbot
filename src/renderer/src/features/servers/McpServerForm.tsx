@@ -21,6 +21,7 @@ import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import {
   asksForSignInApp,
+  endsWithoutSignIn,
   holdSignInAppNeed,
   type McpServerTools,
   mcpTestTone,
@@ -208,7 +209,7 @@ export function McpServerForm(props: McpServerFormProps) {
         const shown = test();
         const hasSignInApp = state.signInAppSaved && !signInAppUrlChanged();
         saved = await props.tools.save(submitted());
-        if (shown && !hasSignInApp && asksForSignInApp(shown)) holdSignInAppNeed(saved, shown);
+        if (shown && !hasSignInApp && endsWithoutSignIn(shown)) holdSignInAppNeed(saved, shown);
       }
     } catch (error) {
       setState((current) => {
@@ -236,7 +237,7 @@ export function McpServerForm(props: McpServerFormProps) {
     }
     if (result.kind !== "sign-in" || !runs.canSignIn(state.draft)) return true;
     const signedIn = await signInDraft();
-    if (runs.takesSignInApp(submitted()) && asksForSignInApp(signedIn)) return true;
+    if (runs.takesSignInApp(submitted()) && endsWithoutSignIn(signedIn)) return true;
     if (signedIn?.status === "failed")
       setState((current) => {
         current.error = signedIn.error;

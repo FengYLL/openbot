@@ -373,7 +373,7 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
   const topics = createMemo(() => followUpTopics(groups(), props.preferences));
   const [lastMove, setLastMove] = createSignal<FollowUpMove | null>(null);
   const recent = createMemo(() => movedFollowUp(groups(), lastMove(), current() ?? "today"));
-  const summary = createMemo(() => followUpSummary(groups()));
+  const summary = createMemo(() => followUpSummary(groups(), current()));
   async function changeItem(serverId: string, command: FollowUpChange) {
     const saved = await props.change(serverId, command);
     if (saved) {

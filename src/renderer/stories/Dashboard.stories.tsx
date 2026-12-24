@@ -11,7 +11,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { DashboardView } from "@openbot/ui/features/dashboard/DashboardView";
 import { currentText } from "@openbot/ui/text";
-import { createSignal, onCleanup } from "solid-js";
+import { type ComponentProps, createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ChatChartProvider } from "../src/features/conversation/chat-chart";
 import { LEFT_PANEL_COLLAPSED_STORAGE_KEY } from "../src/layout-constants";
@@ -38,6 +38,31 @@ const EMPTY: DashboardSnapshot = { revision: 0, cards: [] };
 function agentName(agentId: string): string | undefined {
   return STORY_AGENTS.find((agent) => agent.id === agentId)?.name;
 }
+
+const CHAT_LINKS: DashboardSnapshot = {
+  revision: 1,
+  cards: [
+    {
+      id: "chat-links",
+      agentId: "chief",
+      title: "Needs you",
+      cols: 2,
+      rows: 2,
+      updatedAt: "2026-12-24T08:30:00.000Z",
+      body: {
+        kind: "text",
+        text: [
+          "| Decision | Due | Chat |",
+          "| --- | --- | --- |",
+          "| Approve the Q4 launch email | Today | [Chief](https://openbot.run/app?chat=local&chatAgent=chief) |",
+          "| Pick two of the five pricing sources | Tomorrow | [Pricing sources](openbot://chat/local/research?thread=pricing) |",
+          "| Send the follow-up to Northwind | Friday | <https://openbot.run/app?chat=local&chatAgent=sales> |",
+          "| Read the notes of a deleted agent | Friday | [Notes](https://openbot.run/app?chat=local&chatAgent=deleted) |",
+        ].join("\n"),
+      },
+    },
+  ],
+};
 
 const ANSWER_MS = 1_500;
 
@@ -99,6 +124,7 @@ function DashboardStory(props: { seed: DashboardSnapshot; pages?: DashboardPageV
             if (card.id === MOCK_REVENUE_UPDATE.cardId) change(MOCK_REVENUE_UPDATE);
           }}
           onOpenLink={() => undefined}
+          chatLinkAgent={(link) => STORY_AGENTS.find((agent) => agent.id === link.agentId)}
           onOpenWindow={() => undefined}
           pages={pages().map(pageSummary)}
           selectedPageId={selectedPageId()}
@@ -144,7 +170,7 @@ function useDashboardOpened(): void {
   onCleanup(() => observer.disconnect());
 }
 
-function DashboardInApp() {
+function DashboardInApp(props: { options: ComponentProps<typeof OpenBotPlayground>["options"] }) {
   const previous = window.localStorage.getItem(LEFT_PANEL_COLLAPSED_STORAGE_KEY);
   window.localStorage.setItem(LEFT_PANEL_COLLAPSED_STORAGE_KEY, "false");
   onCleanup(() => {
@@ -152,7 +178,7 @@ function DashboardInApp() {
     else window.localStorage.setItem(LEFT_PANEL_COLLAPSED_STORAGE_KEY, previous);
   });
   useDashboardOpened();
-  return <OpenBotPlayground options={{ dashboard: MOCK_DASHBOARD }} />;
+  return <OpenBotPlayground options={props.options} />;
 }
 
 const meta = {
@@ -177,6 +203,7 @@ export const SparklineCards: Story = {
   render: () => <DashboardStory seed={MOCK_DASHBOARD_SPARKLINES} />,
 };
 
+export const ChatLinks: Story = { name: "Chat links", render: () => <DashboardStory seed={CHAT_LINKS} /> };
 export const UsageInKorean: Story = {
   name: "Usage in Korean",
   render: () => <DashboardStory seed={MOCK_DASHBOARD_USAGE} />,
@@ -201,4 +228,11 @@ export const ManyChoices: Story = {
   render: () => <DashboardStory seed={EMPTY} pages={mockDashboardPagesWithManyChoices()} />,
 };
 export const Empty: Story = { render: () => <DashboardStory seed={EMPTY} /> };
-export const InTheApp: Story = { name: "In the app", render: () => <DashboardInApp /> };
+export const InTheApp: Story = {
+  name: "In the app",
+  render: () => <DashboardInApp options={{ dashboard: MOCK_DASHBOARD }} />,
+};
+export const ChatLinksInTheApp: Story = {
+  name: "Chat links in the app",
+  render: () => <DashboardInApp options={{ dashboard: CHAT_LINKS, dashboardPages: [] }} />,
+};

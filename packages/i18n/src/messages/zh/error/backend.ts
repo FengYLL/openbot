@@ -133,6 +133,7 @@ export const messages = {
   "error.backend.channelTaskStopped": "已停止。请继续或重新分派该任务。",
   "error.backend.channelSteerUnconfirmed":
     "智能体没有确认收到你的新消息。请查看它的最后一条回复，然后继续或重新分派该任务。",
+  "error.backend.channelTaskUnconfirmed": "上一次运行没有确认的结果。继续之前，请检查它完成的工作。",
   "error.backend.channelRoutingUnreadable": "负责人无法分派这条消息。请将其分派给一位成员。",
   "error.backend.channelRoutingFailed": "路由失败。请选择一位成员，或重试。",
   "error.backend.channelLeadTimedOut": "频道负责人未能及时响应。请选择一位成员，或重试。",

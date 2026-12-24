@@ -88,7 +88,7 @@ export const messages = {
     "Je n’ai pas pu confirmer avant l’échéance que {person} avait approuvé « {subject} ».",
   "followUps.next": "Prochaine vérification · {time}",
   "followUps.watchAgain": "Suivre à nouveau",
-  "followUps.pending": "En attente de vérification · {total}",
+  "followUps.pending": "Messages que votre agent doit vérifier · {total}",
   "followUps.provider": "Le modèle n’a pas pu terminer la vérification. OpenBot réessaiera plus tard.",
   "followUps.capacity": "En attente d’un agent disponible.",
   "followUps.budget": "La limite quotidienne de vérifications est atteinte. Elles reprendront demain.",

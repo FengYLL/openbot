@@ -35,6 +35,9 @@ export const messages = {
   "error.workflow.checkInvalid":
     "Warunek sprawdzenia w tym kroku jest nieprawidłowy. Popraw go i uruchom krok ponownie.",
   "error.workflow.modelFailed": "Model nie mógł odpowiedzieć. Uruchom krok ponownie.",
+  "error.workflow.modelNoAnswer": "Model nie dał użytecznej odpowiedzi. Wybierz inny model albo uruchom krok ponownie.",
+  "error.workflow.modelStopped":
+    "Model zatrzymał się przed odpowiedzią. Uruchom krok ponownie albo wybierz inny model.",
   "error.workflow.modelTimedOut":
     "Model nie odpowiedział na czas. Wybierz mniejszy wysiłek lub szybszy model dla tego kroku, a potem uruchom go ponownie.",
   "error.workflow.modelToolUse":

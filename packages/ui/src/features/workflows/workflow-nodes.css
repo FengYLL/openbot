@@ -263,6 +263,17 @@
   color: var(--openbot-text-muted);
 }
 
+.wfn-thread-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--openbot-text-muted);
+}
+
+.wfn-thread-mark > svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
 .wfn-media-pill > svg.wfn-model-logo {
   translate: 0 -1px;
 }

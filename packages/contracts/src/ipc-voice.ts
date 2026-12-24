@@ -749,6 +749,7 @@ export const CODEX_LIVE_MODEL_NAMES = {
 
 export interface VoiceLiveStart {
   agentId: string;
+  taskId?: string;
   sdp: string;
 }
 
@@ -781,6 +782,7 @@ export interface GeminiLiveKeyInput {
 
 export interface GeminiLiveStart {
   agentId: string;
+  taskId?: string;
 }
 
 export interface GeminiLiveSession {

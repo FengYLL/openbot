@@ -51,9 +51,18 @@ export interface ChannelReplyView {
   tasks: readonly ChannelTask[];
 }
 
+export interface ThreadReplyView {
+  messages: readonly ConversationMessage[];
+  activeTurnId: string | null;
+  queuedMessageIds: readonly string[];
+  idle: boolean;
+}
+
 const WORKING_TASK_STATES: ReadonlySet<ChannelTask["state"]> = new Set(["queued", "running", "waiting"]);
 
 const STOPPED_DELIVERY_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["cancelled", "failed", "interrupted"]);
+
+const ENDED_DELIVERY_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["completed", ...STOPPED_DELIVERY_STATUSES]);
 
 export type DictatedReplyEnd = "finished" | "failed";
 
@@ -83,7 +92,7 @@ type SpeechTrigger = "voice_conversation" | "progress_update" | "dictation" | "r
 export type { SpeechAgent };
 
 function agentKey(agent: SpeechAgent): string {
-  return `${agent.serverId}\n${agent.agentId}`;
+  return `${agent.serverId}\n${agent.agentId}\n${agent.taskId ?? ""}`;
 }
 
 const dictated = new Map<string, DictatedMessage>();
@@ -172,7 +181,7 @@ function dropQueuedReplies(replies: readonly QueuedReply[]): void {
 }
 
 function isSpoken(agent: SpeechAgent): boolean {
-  return spoken?.serverId === agent.serverId && spoken.agentId === agent.agentId;
+  return spoken !== undefined && agentKey(spoken) === agentKey(agent);
 }
 
 function stopRepliesOf(agent: SpeechAgent): void {
@@ -270,6 +279,37 @@ export function followDictatedChannelReply(channel: SpeechAgent, view: ChannelRe
   dictated.delete(key);
   if (answer?.message.status === "completed") void readChannelReply(channel, answer, message);
   else endAfterReadings(channel, task.state === "failed" ? "failed" : "finished");
+}
+
+export function followDictatedThreadReply(thread: SpeechAgent, view: ThreadReplyView): void {
+  const key = agentKey(thread);
+  const message = dictated.get(key);
+  if (!message?.messageId) return;
+  const index = view.messages.findIndex((entry) => entry.id === message.messageId);
+  const sent = view.messages[index];
+  if (!sent) {
+    if (view.queuedMessageIds.includes(message.messageId)) message.queued = true;
+    else if (message.queued && view.idle) {
+      dictated.delete(key);
+      endAfterReadings(thread);
+    }
+    return;
+  }
+  const turnId = sent.turnId;
+  message.queued = false;
+  message.turnId = turnId;
+  prepareReplyAndReadUpdates(view.messages, thread);
+  const status = sent.delivery?.status;
+  if (!status || !ENDED_DELIVERY_STATUSES.has(status) || (turnId && view.activeTurnId === turnId)) return;
+  dictated.delete(key);
+  if (status !== "completed" || !turnId) {
+    endAfterReadings(thread, turnReplyEnd(status));
+    return;
+  }
+  const later = view.messages.slice(index + 1);
+  const next = later.findIndex((entry) => entry.author === "user" && entry.turnId !== turnId);
+  const answer = later.slice(0, next < 0 ? undefined : next).findLast(isAgentAnswer);
+  void readReply(thread, turnId, message, async () => answer);
 }
 
 function deliveryOf(message: DictatedMessage): QueueDelivery | undefined {
@@ -475,20 +515,28 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
   }
 }
 
-async function readReply(agent: SpeechAgent, turnId: string, message: DictatedMessage): Promise<void> {
-  const port = speechPort();
+async function loadTurnAnswer(agent: SpeechAgent, turnId: string): Promise<ConversationMessage | undefined> {
+  const page = await speechPort().agent.readConversationPage(
+    { agentId: agent.agentId, anchor: { type: "latest" }, limit: ANSWER_LOOKUP_LIMIT },
+    agent.serverId,
+  );
+  return latestTurnAnswer(page.messages, turnId);
+}
+
+async function readReply(
+  agent: SpeechAgent,
+  turnId: string,
+  message: DictatedMessage,
+  loadAnswer = () => loadTurnAnswer(agent, turnId),
+): Promise<void> {
   const own = { ...agent };
   const ended = replyEndedUnlessDropped(agent);
   loading.add(own);
   try {
-    if (!message.always && !(await port.voice.getSpeechSettings()).readReplies) return;
-    const page = await port.agent.readConversationPage(
-      { agentId: agent.agentId, anchor: { type: "latest" }, limit: ANSWER_LOOKUP_LIMIT },
-      agent.serverId,
-    );
+    if (!message.always && !(await speechPort().voice.getSpeechSettings()).readReplies) return;
+    const answer = await loadAnswer();
     if (!loading.has(own)) return;
     loading.delete(own);
-    const answer = latestTurnAnswer(page.messages, turnId);
     const read = readUpdates.get(agentKey(agent));
     const heard = answer !== undefined && read?.turnId === turnId && read.ids.has(answer.id);
     await readAfterReadings(
@@ -627,7 +675,7 @@ async function speak(
   trigger: SpeechTrigger,
   prepared?: UpcomingReading,
 ): Promise<void> {
-  const own = { serverId: source.serverId, agentId: source.agentId };
+  const own = { serverId: source.serverId, agentId: source.agentId, taskId: source.taskId };
   const analytics = desktopAnalytics.scope();
   try {
     if (voiceServer() === undefined) {

@@ -69,10 +69,12 @@ import {
   workflowMediaKind,
   workflowMediaModel,
   workflowMediaSpecs,
+  workflowStepRunsInThread,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import {
   Cause,
   Context,
@@ -352,6 +354,7 @@ export interface WorkflowsDependencies {
     agentId: string;
     text: string;
     sourcePaths: readonly string[];
+    inThread: boolean;
     idempotencyKey: string;
   }): Effect.Effect<string, { readonly cause: unknown }>;
   filePath?: (attachmentId: string) => Effect.Effect<string | null, { readonly cause: unknown }>;
@@ -399,6 +402,7 @@ export interface WorkflowsDependencies {
   ) => Effect.Effect<{ posted: true } | { failure: MessagingPostFailure }>;
   emailSend?: (accountId: string, send: WorkflowEmailSend) => Effect.Effect<WorkflowEmailResult>;
   changed(workflowId: string, agentId?: string): void;
+  removed?: (workflowId: string) => Effect.Effect<void>;
   rearm(): void;
   timezone(): string;
   runEnded?: (end: WorkflowRunEnd) => void;
@@ -659,6 +663,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               agentId: step.agentId,
               text: agentHandoffText(step.input, sourcePaths.length),
               sourcePaths,
+              inThread: workflowStepRunsInThread(step.settings),
               idempotencyKey: `workflow-step:${step.id}`,
             })
             .pipe(Effect.exit);
@@ -671,7 +676,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             agentId: step.agentId,
             cause: String(sent.cause),
           });
-          settle(step, { status: "failed", error: sourceText("error.workflow.handoffFailed") });
+          const refused = Option.getOrUndefined(Exit.findErrorOption(sent))?.cause;
+          settle(step, {
+            status: "failed",
+            error: refused instanceof RoutineInputError ? refused.message : sourceText("error.workflow.handoffFailed"),
+          });
         });
 
         const askAnswerFix = Effect.fn("Workflows.askAnswerFix")(function* (
@@ -692,6 +701,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               agentId,
               text,
               sourcePaths: [],
+              inThread: workflowStepRunsInThread(step.settings),
               idempotencyKey: `workflow-step:${step.id}:answer`,
             })
             .pipe(Effect.option);
@@ -1847,17 +1857,19 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         });
 
         const remove = Effect.fn("Workflows.remove")(function* (workflowId: string) {
-          yield* locked(
+          const removed = yield* locked(
             Effect.gen(function* () {
               for (const step of runs.openSteps())
                 if (step.workflowId === workflowId) yield* stopNow(step).pipe(Effect.ignore);
-              const removed = yield* attempt(() => store.remove(workflowId, now()));
-              if (!removed) return;
+              const gone = yield* attempt(() => store.remove(workflowId, now()));
+              if (!gone) return false;
               changed(workflowId);
               rearm();
               watchGitHub();
+              return true;
             }),
           );
+          if (removed && dependencies.removed) yield* dependencies.removed(workflowId);
         });
 
         const saveGraph = Effect.fn("Workflows.saveGraph")(function* (input: SaveWorkflowGraphInput, agentId?: string) {

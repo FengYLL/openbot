@@ -115,7 +115,8 @@ At each start of a release build (the AppImage, or an extracted AppImage), OpenB
 `~/.local/share/icons/hicolor/256x256/apps/openbot.png`, and makes the entry the `openbot://` handler with `xdg-mime` (the `x-scheme-handler/openbot` line in
 `~/.config/mimeapps.list`). An extracted AppImage keeps an entry that starts another installed copy.
 This lets an `openbot://` link - an invitation, or a plugin listing - open the app and gives the
-launcher an icon that stays after the app exits. The entry names the icon `openbot`, so an icon theme
+launcher an icon that stays after the app exits. The icon has the color from Settings > Appearance >
+Logo color. The entry names the icon `openbot`, so an icon theme
 can replace it. Delete the two files, `~/.local/share/icons/openbot.png` from earlier versions,
 and the `mimeapps.list` line to undo it.
 A Nix install writes no entry, because the entry of its package starts OpenBot and opens the links.

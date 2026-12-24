@@ -31,6 +31,9 @@ export const messages = defineMessages("error.workflow", {
     "A step before this one failed or stopped the last time it ran. Run that step again first.",
   "error.workflow.checkInvalid": "The check of this step is not valid. Correct it, then run the step again.",
   "error.workflow.modelFailed": "The model could not answer. Run the step again.",
+  "error.workflow.modelNoAnswer": "The model gave no usable answer. Choose a different model, or run the step again.",
+  "error.workflow.modelStopped":
+    "The model stopped before it answered. Run the step again, or choose a different model.",
   "error.workflow.modelTimedOut":
     "The model did not answer in time. Choose a lower effort or a faster model for this step, then run it again.",
   "error.workflow.modelToolUse":

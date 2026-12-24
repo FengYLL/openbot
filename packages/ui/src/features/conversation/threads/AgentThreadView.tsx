@@ -61,7 +61,11 @@ import {
 } from "@openbot/ui/features/conversation/ComposerEditor";
 import { ComposerNotice } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerReplyPreview } from "@openbot/ui/features/conversation/ComposerReplyPreview";
-import { ComposerSendControl } from "@openbot/ui/features/conversation/ComposerSendControl";
+import {
+  ComposerSendControl,
+  type ComposerSendVoice,
+  ComposerVoiceCallButton,
+} from "@openbot/ui/features/conversation/ComposerSendControl";
 import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import { ContextUsageMeter, type ContextUsageView } from "@openbot/ui/features/conversation/ContextUsage";
 import { ApprovalCard } from "@openbot/ui/features/conversation/ConversationPrompts";
@@ -218,6 +222,12 @@ export interface AgentThreadVoice {
   onSend: () => void;
 }
 
+export interface AgentThreadVoiceCall {
+  voice: ComposerSendVoice;
+  disabled: boolean;
+  onVoice: () => void;
+}
+
 export interface AgentThreadOlderMessages {
   loading: boolean;
   onLoad: () => void;
@@ -280,6 +290,7 @@ export interface AgentThreadViewProps {
   onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
   voice?: AgentThreadVoice | undefined;
+  voiceCall?: AgentThreadVoiceCall | undefined;
   focusRequest?: number | undefined;
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
@@ -1615,6 +1626,16 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   <Show when={props.context}>
                     {(usage) => <ContextUsageMeter usage={usage()} compact={props.onCompactContext} />}
                   </Show>
+                )}
+              </Show>
+              <Show when={props.voiceCall}>
+                {(call) => (
+                  <ComposerVoiceCallButton
+                    voice={call().voice}
+                    class={call().voice === "end" ? "voice-button voice-button-active" : "dictation-button"}
+                    disabled={call().disabled}
+                    onVoice={() => call().onVoice()}
+                  />
                 )}
               </Show>
               <Show when={props.voice} fallback={sendButton()}>

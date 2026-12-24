@@ -3,6 +3,7 @@ import { adminRoute, empty, fields, identifier, type OptionalRouteCodec, oneOf, 
 
 export const LIVE_VOICE_CAPABILITY = "live-voice-v1";
 export const LIVE_VOICE_MODEL_CAPABILITY = "live-voice-model-v1";
+export const LIVE_VOICE_THREADS_CAPABILITY = "live-voice-threads-v1";
 
 export const LIVE_VOICE_ROUTES = {
   start: "/v1/live-voice/start",
@@ -57,7 +58,7 @@ export const LIVE_VOICE_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Ma
     adminRoute(
       fields(
         { agentId: identifier, sdp: string(SDP_LIMIT) },
-        { voice: oneOf(...LIVE_VOICE_NAMES), model: string(MODEL_LIMIT) },
+        { voice: oneOf(...LIVE_VOICE_NAMES), model: string(MODEL_LIMIT), taskId: identifier },
       ),
       fields({ sessionId: identifier, sdp: string(SDP_LIMIT) }),
     ),
@@ -70,6 +71,7 @@ export interface LiveVoiceStartRequest {
   sdp: string;
   voice?: LiveVoiceName;
   model?: string;
+  taskId?: string;
 }
 
 export interface LiveVoiceSessionResponse {
@@ -82,11 +84,13 @@ export function decodeLiveVoiceStartRequest(value: unknown): LiveVoiceStartReque
     throw new Error("Invalid live voice start.");
   if (value.voice !== undefined && !isLiveVoiceName(value.voice)) throw new Error("Invalid live voice start.");
   if (value.model !== undefined && !isLiveVoiceModel(value.model)) throw new Error("Invalid live voice start.");
+  if (value.taskId !== undefined && !isIdentifier(value.taskId)) throw new Error("Invalid live voice start.");
   return {
     agentId: value.agentId,
     sdp: value.sdp,
     ...(value.voice ? { voice: value.voice } : {}),
     ...(value.model ? { model: value.model } : {}),
+    ...(value.taskId ? { taskId: value.taskId } : {}),
   };
 }
 

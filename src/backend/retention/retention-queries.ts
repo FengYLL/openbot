@@ -158,9 +158,9 @@ export class RetentionQueries {
          COALESCE((SELECT min(r.created_at) FROM projection_routine_runs r
            WHERE r.routine_id = t.routine_id AND r.status NOT IN (${ENDED_ROUTINE_RUNS})), ?),
          COALESCE((SELECT min(r.started_at) FROM workflow_runs r
-           WHERE r.workflow_id = t.workflow_id AND r.status IN ('running', 'approval', 'stopping')), ?),
+           WHERE r.workflow_id IN (t.workflow_id, t.routine_id) AND r.status IN ('running', 'approval', 'stopping')), ?),
          COALESCE((SELECT min(s.created_at) FROM workflow_steps s
-           WHERE s.workflow_id = t.workflow_id AND s.status IN ('running', 'approval')), ?)
+           WHERE s.workflow_id IN (t.workflow_id, t.routine_id) AND s.status IN ('running', 'approval')), ?)
        ) AS before
        FROM projection_agent_threads t
        WHERE t.routine_id IS NOT NULL OR t.workflow_id IS NOT NULL ORDER BY t.thread_id`,

@@ -1,6 +1,7 @@
 import { fileReferenceName, isFileReference } from "@openbot/brand/file-reference";
 import { attachmentReferenceAt } from "@openbot/contracts/attachment-references";
 import { nestedMarkdownFence } from "@openbot/contracts/chat-code-fence";
+import { type ChatLink, parseChatLinkUrl } from "@openbot/contracts/chat-links";
 import {
   blockChatMath,
   chatMathBlockInterrupts,
@@ -25,7 +26,9 @@ import markedCjkFriendly from "marked-cjk-friendly";
 import { createMemo, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
 import { blockDirectionOverride, textDirection } from "../../content-direction";
+import type { ComposerAgent } from "../../data";
 import { useText } from "../../text";
+import { AgentAvatar } from "../agents/AgentAvatar";
 import { AttachmentReferenceVisual, attachmentReferenceTone } from "./AttachmentReference";
 import { CodeBlock, type MessageCodeBlock } from "./CodeBlock";
 import { CodePreview } from "./CodePreview";
@@ -54,6 +57,7 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   streaming?: boolean;
   cut?: boolean | undefined;
   pages?: MessagePages | undefined;
+  chatLinkAgent?: ((link: ChatLink) => ComposerAgent | undefined) | undefined;
   imagesAsLinks?: boolean | undefined;
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
@@ -289,6 +293,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
   const contentProps = createMemo(
     (): MarkdownContentProps => ({
       pages: props.pages,
+      chatLinkAgent: props.chatLinkAgent,
       imagesAsLinks: props.imagesAsLinks,
       document: props.document,
       math: props.math,
@@ -889,26 +894,52 @@ function MarkdownInline(props: {
               (props.content.mailLinks === true && /mailto:/iu.test(token.raw) && !isMaskedLinkTarget(token.href)
                 ? mailLinkAddress(token.href)
                 : null) ?? safeBrowserUrl(token.href);
-            if (url)
+            const webLink = (address: string) => (
+              <MessageLink
+                url={address}
+                title={token.title || linkTitle(token.text, address)}
+                isolate={linkTitle(token.text, token.href) === undefined}
+                favicon={props.content.linkFavicons !== false && props.content.remoteContent === true}
+                onOpenLink={props.content.onOpenLink}
+              >
+                {token.text === token.href ? (
+                  token.text
+                ) : (
+                  <MarkdownInline
+                    tokens={token.tokens}
+                    content={{ ...props.content, onOpenImage: undefined }}
+                    streamingTailAfter={tailInside(token, token.tokens, after())}
+                  />
+                )}
+              </MessageLink>
+            );
+            const chatLink = parseChatLinkUrl(token.href);
+            if (chatLink)
               return (
-                <MessageLink
-                  url={url}
-                  title={token.title || linkTitle(token.text, url)}
-                  isolate={linkTitle(token.text, token.href) === undefined}
-                  favicon={props.content.linkFavicons !== false && props.content.remoteContent === true}
-                  onOpenLink={props.content.onOpenLink}
+                <Show
+                  when={props.content.chatLinkAgent?.(chatLink)}
+                  fallback={
+                    url ? (
+                      webLink(url)
+                    ) : (
+                      <RichText body={token.text} content={props.content} streamingTailAfter={after()} />
+                    )
+                  }
                 >
-                  {token.text === token.href ? (
-                    token.text
-                  ) : (
-                    <MarkdownInline
-                      tokens={token.tokens}
-                      content={{ ...props.content, onOpenImage: undefined }}
-                      streamingTailAfter={tailInside(token, token.tokens, after())}
+                  {(agent) => (
+                    <ReferenceChip
+                      kind={chatLink.threadId === null ? "agent" : "thread"}
+                      name={
+                        token.text === token.href ? agent().name : markdownInlinePlainText(token.tokens) || token.text
+                      }
+                      class="message-reference-chip message-agent-tag"
+                      icon={<AgentAvatar agent={agent()} />}
+                      onClick={() => props.content.onOpenLink(token.href)}
                     />
                   )}
-                </MessageLink>
+                </Show>
               );
+            if (url) return webLink(url);
             const written = writtenLinkTarget(token);
             const linked = withoutLinkFragment(written);
             const linkedAsWritten = linked === written ? undefined : written;

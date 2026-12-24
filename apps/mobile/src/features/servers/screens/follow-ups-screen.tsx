@@ -2,6 +2,7 @@ import { FOLLOW_UP_TOPICS } from "@openbot/contracts/follow-up-preferences";
 import { FOLLOW_UP_LIMITS } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
   type FollowUpGroup,
+  type FollowUpView,
   followUpAgentChoices,
   followUpAgentScope,
   followUpCleared,
@@ -404,9 +405,17 @@ function EmptyFollowUps({ title, description }: { title: string; description: st
   );
 }
 
-function ServerNotes({ groups, retry }: { groups: readonly FollowUpGroup[]; retry: () => void }) {
+function ServerNotes({
+  groups,
+  retry,
+  view,
+}: {
+  groups: readonly FollowUpGroup[];
+  retry: () => void;
+  view?: FollowUpView;
+}) {
   const { t, format } = useText();
-  const summary = followUpSummary(groups);
+  const summary = followUpSummary(groups, view);
   const notes: ReactNode[] = groups.map((server) => {
     const { snapshot } = server;
     if (!server.online)
@@ -519,7 +528,7 @@ export function FollowUpListScreen() {
           />
         </View>
       ) : null}
-      <ServerNotes groups={showing} retry={state.retry} />
+      <ServerNotes groups={showing} retry={state.retry} view={view} />
       {current ? <ControlsErrors groups={showing} state={state} /> : null}
       {current ? <ClearedFollowUps state={state} now={now} /> : null}
       <FollowUpEntries

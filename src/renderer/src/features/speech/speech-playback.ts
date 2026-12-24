@@ -10,6 +10,7 @@ const SPEECH_FULL_RMS = 0.12;
 export interface SpeechSource {
   serverId: string;
   agentId: string;
+  taskId?: string | undefined;
   messageId: string | null;
   speakerId?: string;
 }
@@ -37,7 +38,7 @@ const DECODED_RECORDING_LIMIT = 4;
 const SYNTHESIS_AHEAD_SECONDS = 30;
 const SELECTION_BUFFER_SECONDS = 12;
 
-export type SpeechAgent = Pick<SpeechSource, "serverId" | "agentId">;
+export type SpeechAgent = Pick<SpeechSource, "serverId" | "agentId" | "taskId">;
 
 interface SelectionPlayback {
   selectionId: number;
@@ -203,7 +204,13 @@ export function resumeSpeech(): void {
 }
 
 function sameAgent(first: SpeechAgent | null | undefined, second: SpeechAgent | undefined): boolean {
-  return !!first && !!second && first.serverId === second.serverId && first.agentId === second.agentId;
+  return (
+    !!first &&
+    !!second &&
+    first.serverId === second.serverId &&
+    first.agentId === second.agentId &&
+    first.taskId === second.taskId
+  );
 }
 
 export function holdSpeech(agent: SpeechAgent): void {
@@ -500,7 +507,7 @@ function newReading(reply: boolean, agent: SpeechAgent | null = null): Reading {
   const own: Reading = {
     stopped: false,
     selection: undefined,
-    agent: agent && { serverId: agent.serverId, agentId: agent.agentId },
+    agent: agent && { serverId: agent.serverId, agentId: agent.agentId, taskId: agent.taskId },
     held: false,
     paused: false,
     reply,

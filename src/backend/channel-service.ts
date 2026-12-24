@@ -2934,7 +2934,7 @@ export class ChannelService {
                 {
                   ...task,
                   state: "paused",
-                  error: "The previous turn has no confirmed result. Check its work before you resume.",
+                  error: sourceText("error.backend.channelTaskUnconfirmed"),
                 },
               ]
             : [],
@@ -3843,6 +3843,32 @@ export class ChannelService {
     return isReplyTask(task)
       ? null
       : channelRequester(task, tasks, (messageId) => this.store.message(channelId, messageId));
+  }
+
+  readonly runningTaskId = Effect.fn("ChannelService.runningTaskId")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentId: string,
+    turnId: string,
+  ) {
+    const { task } = yield* this.#runningTask(channelId, agentId, turnId);
+    return task.id;
+  });
+
+  contextRequestState(channelId: string, agentId: string, requestTaskId: string): "ready" | "open" | "stopped" {
+    const started = new Set(
+      this.store
+        .agentAssignments(channelId, agentId)
+        .flatMap((assignment) => (assignment.turnId === null ? [] : [assignment.taskId])),
+    ).add(requestTaskId);
+    const tasks = this.store.tasks(channelId).filter((task) => task.ownerAgentId === agentId && started.has(task.id));
+    const request = tasks.find((task) => task.id === requestTaskId);
+    if (request && STOPPED_TASK_STATES.includes(request.state) && request.retry?.at == null) return "stopped";
+    return tasks.some(
+      (task) => ["queued", "running", "waiting"].includes(task.state) || (!terminal(task) && task.retry?.at != null),
+    )
+      ? "open"
+      : "ready";
   }
 
   readonly requestedByPerson = Effect.fn("ChannelService.requestedByPerson")(function* (

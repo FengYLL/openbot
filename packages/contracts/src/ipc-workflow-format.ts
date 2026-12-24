@@ -1,6 +1,10 @@
 import { workflowAnswerSources, workflowNodeAnswerNames } from "./ipc-workflow-answers";
 import { WORKFLOW_EMAIL_FORMAT } from "./ipc-workflow-email";
-import { workflowNodeHasUnknownValue } from "./ipc-workflow-nodes";
+import {
+  WORKFLOW_STEP_THREAD_FORMAT,
+  workflowNodeHasUnknownValue,
+  workflowStepRunsInThread,
+} from "./ipc-workflow-nodes";
 import { WORKFLOW_TRIGGER_FIELDS_FORMAT } from "./ipc-workflow-trigger-fields";
 import {
   isWorkflowFormat,
@@ -17,7 +21,7 @@ import {
 } from "./ipc-workflows";
 import { type DynamicRecord, isDynamicRecord, isOneOf } from "./runtime-values";
 
-export const WORKFLOW_FORMAT = 5;
+export const WORKFLOW_FORMAT = 6;
 
 interface WorkflowFormatRule {
   readonly since: number;
@@ -63,6 +67,10 @@ const WORKFLOW_FORMAT_RULES: readonly WorkflowFormatRule[] = [
   },
   { since: WORKFLOW_ASSET_CLIPS_FORMAT, uses: (graph) => graph.nodes.some(isClipAsset) },
   { since: WORKFLOW_EMAIL_FORMAT, uses: (graph) => graph.nodes.some(usesEmail) },
+  {
+    since: WORKFLOW_STEP_THREAD_FORMAT,
+    uses: (graph) => graph.nodes.some((node) => node.kind === "agent" && workflowStepRunsInThread(node.fields)),
+  },
 ];
 
 export function workflowGraphFormat(graph: WorkflowGraph): number {

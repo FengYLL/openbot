@@ -121,6 +121,7 @@ export const messages = {
   "workflow.agent.run": "הרצת השלב",
   "workflow.agent.task": "משימה",
   "workflow.agent.taskPlaceholder": "יש לתאר לסוכן מה לעשות",
+  "workflow.agent.runInThread": "הרצה בשרשור נפרד",
   "workflow.agent.pill": "סוכן: {name}",
   "workflow.agent.choose": "בחירת סוכן",
   "workflow.agent.removed": "הסוכן הוסר",

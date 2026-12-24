@@ -690,7 +690,7 @@ try {
   );
   await releaseAll();
   report.newChats.push({ name: "task", toolResult, personTurnKept: null, order: [] });
-  assert.match(toolResult, /only from your own chat or a run of your own routine/, "task: no refusal");
+  assert.match(toolResult, /only from your own chat, a run of your own routine or a channel task/, "task: no refusal");
   assert.equal(await resets(), resetsBeforeTask, "task: a new chat started");
   report.passed = true;
 } catch (error) {

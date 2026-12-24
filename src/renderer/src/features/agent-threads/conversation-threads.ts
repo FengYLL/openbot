@@ -89,6 +89,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       approval: sideApproval,
       onSend: (text, attachmentDraftIds, replyToMessageId) =>
         tabs.send(agentId, task.id, text, attachmentDraftIds, replyToMessageId),
+      onSpeak: (text) => tasks.deliverToTask(agentId, task.id, text),
       onStop: () => tasks.stopTask(agentId, task.id),
       onRead: tasks.taskReadHandler(agentId, task.id),
       onRespondApproval: (decision, options) =>

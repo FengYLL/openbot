@@ -113,6 +113,7 @@ export const messages = {
   "workflow.agent.run": "ステップを実行",
   "workflow.agent.task": "タスク",
   "workflow.agent.taskPlaceholder": "エージェントにやってほしいことを伝えてください",
+  "workflow.agent.runInThread": "別のスレッドで実行",
   "workflow.agent.pill": "エージェント: {name}",
   "workflow.agent.choose": "エージェントを選択",
   "workflow.agent.removed": "エージェントは削除済み",

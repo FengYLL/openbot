@@ -821,13 +821,13 @@ export function createAgentTasks(options: AgentTasksOptions) {
 
   const sendIds = retryOperationIds(() => crypto.randomUUID());
 
-  async function sendToTask(
+  async function deliverToTask(
     agentId: string,
     taskId: string,
     text: string,
     attachmentDraftIds: string[] = [],
     replyToMessageId: string | null = null,
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     void loadLatest(agentId, taskId);
     const message = sendIds([agentId, taskId, text, attachmentDraftIds, replyToMessageId]);
     const receipt = await runAction(
@@ -842,8 +842,15 @@ export function createAgentTasks(options: AgentTasksOptions) {
         }),
       "conversation.threads.error.send",
     );
-    if (receipt === null) message.failed();
-    return receipt !== null;
+    if (receipt === null) {
+      message.failed();
+      return null;
+    }
+    return receipt.deliveries[0]?.id ?? receipt.messageId;
+  }
+
+  async function sendToTask(...input: Parameters<typeof deliverToTask>): Promise<boolean> {
+    return (await deliverToTask(...input)) !== null;
   }
 
   const cancellingDeliveries = new Set<string>();
@@ -1102,6 +1109,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     canBranch,
     branchTask,
     sendToTask,
+    deliverToTask,
     routineCards: options.routineCards,
     stopRoutineRun,
     stopTask,

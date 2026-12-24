@@ -147,6 +147,7 @@ export const messages = {
   "mobile.workflow.step.gone": "Bu adım artık iş akışında yok.",
   "mobile.workflow.step.agent": "Ajan",
   "mobile.workflow.step.agentHint": "Ajan, görevi önceki adımın çıktısıyla yapar.",
+  "mobile.workflow.step.runInThread": "Ayrı bir dizide çalıştır",
   "mobile.workflow.step.noAgents": "Bu sunucuda kullanabileceğiniz ajan yok.",
   "mobile.workflow.step.task": "Görev",
   "mobile.workflow.step.model": "Model",

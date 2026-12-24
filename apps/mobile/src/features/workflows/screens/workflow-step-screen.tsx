@@ -3,6 +3,7 @@ import {
   canAdministerServer,
   type WorkflowNode,
   workflowReasoningEfforts,
+  workflowStepRunsInThread,
 } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
-import { SettingsPicker } from "@/features/settings/components/settings-controls";
+import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { AssetFields } from "@/features/workflows/components/workflow-asset-fields";
 import {
   SlackOutputFields,
@@ -128,6 +129,25 @@ function AgentChoice({ node, agents }: { node: WorkflowNode; agents: readonly Mo
           <Typography.Paragraph numberOfLines={1}>{agent.name}</Typography.Paragraph>
         </SettingsRow>
       ))}
+    </SettingsSection>
+  );
+}
+
+function ThreadChoice({ node, editable }: { node: WorkflowNode; editable: boolean }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const setFields = useWorkflowDraft((state) => state.setFields);
+  return (
+    <SettingsSection>
+      <SettingsRow>
+        <SettingsSwitch
+          value={workflowStepRunsInThread(node.fields)}
+          disabled={!editable}
+          label={t("mobile.workflow.step.runInThread")}
+          dark={theme === "dark"}
+          onValueChange={(on) => setFields(node.id, { runIn: on ? "thread" : "chat" })}
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }
@@ -354,6 +374,7 @@ export function WorkflowStepScreen() {
             label={t("mobile.workflow.step.task")}
             placeholder={t("mobile.workflow.step.taskDefault")}
           />
+          {draft.stepThreads ? <ThreadChoice node={node} editable={draft.mode !== "read-only"} /> : null}
         </>
       ) : null}
       {node.kind === "llm" ? (
