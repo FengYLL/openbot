@@ -4170,17 +4170,19 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
     await waitFor(async () => views.every((view, index) => view.seen.frames > (before[index] ?? 0)), description);
   };
   try {
-    const phone = await watch();
-    await waitFor(async () => phone.seen.frames > 0, "the first live view of a still page");
-    const phoneWidth = phone.seen.width;
     const desktop = await watch(pageSize);
-    await waitFor(async () => desktop.seen.frames > 0, "a second live view of a still page");
-    await nextFrame([phone, desktop], "both live views of one tab");
-    await waitFor(async () => desktop.seen.width > phoneWidth, "the picture size of the larger live view");
+    await waitFor(async () => desktop.seen.frames > 0, "the first live view of a still page");
     const desktopWidth = desktop.seen.width;
+    const firstPhone = await watch();
+    await waitFor(async () => firstPhone.seen.frames > 0, "a second live view of a still page");
+    const phoneWidth = firstPhone.seen.width;
+    await nextFrame([desktop, firstPhone], "both live views of one tab");
+    await firstPhone.stop();
+    await nextFrame([desktop], "the live view that stays when the second one closes");
+    await waitFor(async () => desktop.seen.width === desktopWidth, "the picture size of the live view that stays");
+    const phone = await watch();
     await desktop.stop();
-    await nextFrame([phone], "the live view that stays when the second one closes");
-    await waitFor(async () => phone.seen.width === phoneWidth, "the picture size of the live view that stays");
+    await nextFrame([phone], "the smaller live view when the larger one closes");
     const later = await watch();
     await waitFor(async () => later.seen.frames > 0, "a later live view of a still page");
     await phone.stop();
@@ -4194,11 +4196,12 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
       phoneWidth,
       desktopWidth,
       framesAfterStop: later.seen.frames - stopped,
-      ended: [phone, desktop, later, reopened].map((view) => view.seen.ended),
+      ended: [desktop, firstPhone, phone, later, reopened].map((view) => view.seen.ended),
     };
     await writeFile(".openbot-build/browser-live-view-two-viewers.json", `${JSON.stringify(report, null, 2)}\n`);
+    assert(phoneWidth < desktopWidth, "The phone got a larger picture than it asked for.");
     assert.equal(report.framesAfterStop, 0);
-    assert.deepEqual(report.ended, [null, null, null, null]);
+    assert.deepEqual(report.ended, [null, null, null, null, null]);
   } finally {
     await runCauseEffect(browser.close(tab.id));
   }

@@ -300,16 +300,20 @@ interface ScreencastView {
   rejoin: () => void;
 }
 
-function largestScreencastView(views: Iterable<ScreencastView>): ScreencastView | undefined {
-  let largest: ScreencastView | undefined;
-  for (const view of views) {
-    if (!largest || screencastArea(view) > screencastArea(largest)) largest = view;
-  }
-  return largest;
+type ScreencastLimits = Pick<BrowserScreencastOptions, "quality" | "maxWidth" | "maxHeight">;
+
+function limitsForEveryView(views: ReadonlySet<ScreencastView>): ScreencastLimits | undefined {
+  if (views.size === 0) return undefined;
+  const options = [...views].map((view) => view.options);
+  return {
+    quality: Math.min(...options.map((option) => option.quality)),
+    maxWidth: Math.min(...options.map((option) => option.maxWidth)),
+    maxHeight: Math.min(...options.map((option) => option.maxHeight)),
+  };
 }
 
-function screencastArea({ options }: ScreencastView): number {
-  return options.maxWidth * options.maxHeight;
+function sameLimits(left: ScreencastLimits, right: ScreencastLimits): boolean {
+  return left.quality === right.quality && left.maxWidth === right.maxWidth && left.maxHeight === right.maxHeight;
 }
 
 export type BrowserViewportInput =
@@ -641,7 +645,7 @@ export class BrowserCdpEngine {
   #liveViews = 0;
   readonly #screencastViews = new Set<ScreencastView>();
   readonly #screencastChange = Semaphore.makeUnsafe(1);
-  #screencastSizedFor: ScreencastView | undefined;
+  #screencastLimits: ScreencastLimits | undefined;
   #sentScale = 1;
   #sentScaleDrawn = true;
   #navigationGeneration = 0;
@@ -3405,18 +3409,12 @@ export class BrowserCdpEngine {
     this: BrowserCdpEngine,
     send: SendCommand,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    this.#screencastSizedFor = undefined;
+    this.#screencastLimits = undefined;
     yield* send("Page.stopScreencast");
-    const view = largestScreencastView(this.#screencastViews);
-    if (!view) return;
-    yield* send("Page.startScreencast", {
-      format: "jpeg",
-      quality: view.options.quality,
-      maxWidth: view.options.maxWidth,
-      maxHeight: view.options.maxHeight,
-      everyNthFrame: 1,
-    });
-    this.#screencastSizedFor = view;
+    const limits = limitsForEveryView(this.#screencastViews);
+    if (!limits) return;
+    yield* send("Page.startScreencast", { format: "jpeg", ...limits, everyNthFrame: 1 });
+    this.#screencastLimits = limits;
   });
 
   #joinScreencast(send: SendCommand): Effect.Effect<void, BrowserOperationError> {
@@ -3427,8 +3425,9 @@ export class BrowserCdpEngine {
     return this.#screencastChange
       .withPermits(1)(
         Effect.suspend(() => {
-          const view = largestScreencastView(this.#screencastViews);
-          return view && view === this.#screencastSizedFor ? Effect.void : this.#restartScreencast(send);
+          const limits = limitsForEveryView(this.#screencastViews);
+          const keeps = limits && this.#screencastLimits && sameLimits(limits, this.#screencastLimits);
+          return keeps ? Effect.void : this.#restartScreencast(send);
         }),
       )
       .pipe(

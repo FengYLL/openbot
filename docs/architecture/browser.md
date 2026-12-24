@@ -1153,8 +1153,10 @@ second `Page.startScreencast` on the debugger session of a tab with "Screencast 
 
 - The screencast starts again when a view joins, so a view of a page that does not change also gets a
   picture. The engine does not keep the last picture for it, because the page can be protected since then.
-- The picture has the size that the largest view asked for. When that view closes, the screencast starts
-  again at the size of the largest view that stays. The last view to close stops it.
+- The picture fits the size that each open view asked for. A larger picture could go over the frame limit
+  of the gateway (1 MiB) and stop the picture of a phone. So a large desktop view is less sharp while a
+  phone shows the same tab. When a view closes, the screencast starts again if a larger picture fits the
+  views that stay. The last view to close stops it.
 - Each view keeps its own frame rate, page copy, dialogs and check for a protected page.
 
 The `live-view` scenario of `scripts/browser-smoke.ts` covers two views of one tab.
