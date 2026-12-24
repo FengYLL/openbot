@@ -170,6 +170,79 @@ async function checkIsolation() {
   for (const session of directories) session.close();
 }
 
+async function checkWaitingJsonCall(mcpHeaders: Record<string, string>) {
+  const eagerBridge = new LocalMcpBridge(20);
+  const waiting = new Map<unknown, (text: string) => void>();
+  const stopped: unknown[] = [];
+  const openWaiting = (id: string, streamsProgress: boolean) =>
+    runCauseEffect(
+      eagerBridge.createSession(
+        id,
+        [namespace],
+        () => `turn-${id}`,
+        (_call, signal) =>
+          Effect.callback((resume) => {
+            const answer = (text: string) =>
+              resume(Effect.succeed({ success: true, contentItems: [{ type: "inputText", text }] }));
+            waiting.set(id, answer);
+            signal.addEventListener(
+              "abort",
+              () => {
+                stopped.push(signal.reason);
+                answer("stopped");
+              },
+              { once: true },
+            );
+          }),
+        undefined,
+        streamsProgress,
+      ),
+    );
+  const call = (session: LocalMcpSession, signal: AbortSignal, progressToken?: string) =>
+    fetch(session.servers[0]?.url ?? "", {
+      method: "POST",
+      headers: { ...mcpHeaders, Authorization: authorization(session), "MCP-Protocol-Version": "2025-11-25" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 8,
+        method: "tools/call",
+        params: { name: "whoami", arguments: {}, ...(progressToken ? { _meta: { progressToken } } : {}) },
+      }),
+      signal,
+    });
+
+  const other = await openWaiting("thread-other-client", true);
+  const otherResponse = call(other, AbortSignal.timeout(5_000));
+  await untilTrue(() => waiting.has("thread-other-client"));
+
+  const session = await openWaiting("thread-waiting", false);
+  const response = await call(session, AbortSignal.timeout(5_000), "tok-3");
+  assert.ok(waiting.has("thread-waiting"), "The response starts while the tool call still waits.");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^application\/json\b/i, "A waiting call answers as JSON.");
+  waiting.get("thread-waiting")?.("Zażółć");
+  const text = await response.text();
+  assert.match(text, /^\n+\{/, "Only line breaks come before the JSON of a waiting call.");
+  assert.deepEqual(
+    JSON.parse(text),
+    { jsonrpc: "2.0", id: 8, result: { isError: false, content: [{ type: "text", text: "Zażółć" }] } },
+    "A call that waited carries its whole result.",
+  );
+
+  const leaving = new AbortController();
+  const left = await call(session, leaving.signal, "tok-4");
+  leaving.abort();
+  await left.text().catch(() => undefined);
+  await untilTrue(() => stopped.length === 1);
+  assert.deepEqual(stopped, [PROVIDER_STOPPED_WAITING], "A client that leaves after the headers still stops waiting.");
+  session.close();
+
+  waiting.get("thread-other-client")?.("done");
+  assert.match(await (await otherResponse).text(), /^\{/, "Other clients get their JSON reply with no line breaks.");
+  other.close();
+  await runCauseEffect(eagerBridge.close());
+}
+
 try {
   await checkDirectory();
   await checkIsolation();
@@ -371,6 +444,8 @@ try {
   );
   assert.deepEqual(detachTimes, [undefined], "A progress token still means that a question can wait in its call.");
   quietSession.close();
+
+  await checkWaitingJsonCall(mcpHeaders);
 
   let disconnectReason: unknown;
   let callStarted = false;
