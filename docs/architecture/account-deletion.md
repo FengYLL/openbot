@@ -62,7 +62,8 @@ same email can make a new account. Name, picture, chat color and analytics answe
 ## Not deleted
 
 - Data on the user's computers and servers. It stays where it is.
-- Billing records and invoices.
+- Billing records and invoices, with the credit purchases, ledger entries, holds, grants, code
+  redemptions and audit records. The audit records end after 400 days, as for each account.
 - The name of each server that the user owned, in its `remote_hosts` row.
 - Marketplace items, hosted sites and webhook routes of the account.
 - Invites that other users sent to the user's email.

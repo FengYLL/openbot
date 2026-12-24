@@ -182,7 +182,8 @@ and owns no server that has other members. The deletion happens 30 days later, a
 until then. Then the account service deletes your name, picture, chat color, sign-ins, server
 memberships and the servers that you own, and replaces your email with a placeholder. It keeps an
 empty account record with its ID, and your billing records and invoices, because the law requires
-them. Data on your computers and servers stays there.
+them. It also keeps your OpenBot credit records, so that payments and balances can be checked later.
+Data on your computers and servers stays there.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has
@@ -776,29 +777,30 @@ The service stores:
   that gets the credits (when one is selected), the number of credits, the currency, the amount, the
   Stripe payment ID, the status and the times. For each purchase, move, reversal, use, free monthly
   grant and expiry, the service keeps a ledger entry: the amount, the account or server whose balance changes, the account that
-  made the change, and the time. A balance is the sum of its entries. Deleting the account removes
-  its purchases and the entries of its own balance. The entries of a server stay with the server,
-  without the ID of the deleted account. For each image or video that OpenBot credits pay for, the
-  service keeps a hold record: the job ID, the account or server that pays, the account that started
+  made the change, and the time. A balance is the sum of its entries. These records stay
+  after you delete the account, with the ID of its empty account record. For each image or video that
+  OpenBot credits pay for, the service keeps a hold record: the job ID, the account or server that pays, the account that started
   it, the model, the credits held and charged, the result (completed, failed, canceled, refused or
   expired), whether welcome credits paid for it, the media generation processor and its job ID, and
-  the times. It keeps no prompt, picture or result file. Deleting the account removes the hold records of its own balance.
+  the times. It keeps no prompt, picture or result file. The hold records stay after you delete the account.
   When a server pays credits for Gmail, Google Calendar and Google Drive calls through the OpenBot
   Google sign-in app, the server sends only the month and a random request ID. The service keeps a
   hold record of the model `google-apps` with the server, the month, that ID, the credits and the
   times. The calls, the app of each call and the Google account stay on the server. For the free
   monthly credits of a paid license, it keeps a grant record: the license, the account or server that
-  has them, the credits given and left, and the start and end times. Deleting the account removes the
-  grant records of its own balance. The 10 welcome credits of each account have a grant record of the
-  same kind, without a license.
+  has them, the credits given and left, and the start and end times. The grant
+  records stay after you delete the account. The 10 welcome credits of each account have a grant
+  record of the same kind, without a license. For an account with a Gmail address, the service also
+  keeps that address without its dots and without the part after a plus sign, with the account ID, so
+  that one inbox gets the welcome credits only once.
   For credit codes, it keeps the SHA-256 hash of each code, never the code itself, with the credits,
   the number of uses, the end date, and a campaign name and a note from OpenBot. For each redemption it
   keeps the code, the account, the server that got the credits (when one is selected), the grant and
   the time, and a grant record as for free monthly credits. To stop guessing and abuse, it counts the
   tries and the wrong codes of each account and of each network address (an IPv6 address to its /64
   network) in the current hour. With each count it keeps only a SHA-256 hash of the account ID or the
-  network address, never the address, and it deletes the counts when the hour ends. Deleting the
-  account removes its redemptions.
+  network address, never the address, and it deletes the counts when the hour ends. The
+  redemptions stay after you delete the account.
   Settings > Billing shows an account the ledger entries and holds of its own balance and of the
   servers where it is a member. The owner and the admins of a server see all of the server's entries,
   with the names of the accounts that acted. Other members see only the entries that they made. No
@@ -809,8 +811,7 @@ The service stores:
   error code, the account or server, the account that acted, the credits, the model, the job, Checkout
   Session or Stripe object ID, and for a generation that the processor refused, the HTTP status and error
   code of the processor. It keeps no prompt, picture, result file, credit code, card data or email address. The
-  service deletes a record after 400 days. Deleting the account removes the records of its own balance,
-  and removes the account from the records of a server.
+  service deletes a record after 400 days, also when you delete the account before that.
 - for the EU VAT limit: for each paid invoice of a consumer in an EU country other than Poland, the
   Stripe invoice ID, the year, the country and the net amount in euro, with no account ID. The service
   deletes them after the end of the next year.
