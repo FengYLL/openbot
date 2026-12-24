@@ -927,13 +927,13 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "ask_ui",
     description: [
-      "Show a confirm card to approve an action or a draft in its preview, up to 4 buttons, and wait. Information goes in your reply; questions or choices in ask_user.",
+      "Show a confirm card to approve an action or a draft in preview, up to 4 buttons, and wait. Information goes in your reply; choices in ask_user.",
       'Result: {"status":"answered","blockId","actionId","values"}: actionId is the button id; values maps each select key to its option;',
       'actionId "_text" with "text" for a typed answer. Or {"status":"skipped"}: no decision, do not act; or {"status":"expired"} if the turn ended.',
-      "OpenBot adds Skip (X on phones): add no button that only postpones or closes, like Hold. Name a real no plainly, like Do not merge, never danger. With edit_preview, add Keep draft: Skip drops edits.",
-      "Only the server owner or an admin can press danger or confirm buttons. Provider approvals still apply.",
-      "Ids: up to 64 letters, digits and _ . : -, not starting with _. Fields are plain text. Only members who can see you see it.",
-      'Example: {"block":{"type":"confirm","title":"Send it?","preview":"Hi Ann, …","actions":[{"id":"send","label":"Send","style":"primary"},{"id":"edit_preview","label":"Edit"}]}}.',
+      "OpenBot adds Skip (X on phones): add no button that only postpones or closes, like Hold. Name a real no plainly, like Do not merge, never danger. With edit_preview add Keep draft: Skip drops edits.",
+      "Only the server owner or admins can press danger or confirm buttons. Provider approvals still apply.",
+      "Ids: up to 64 letters, digits or _.:-, not starting with _. Fields are plain text. Members who can see you see it.",
+      'Example: {"block":{"type":"confirm","title":"Send?","preview":"Hi, …","actions":[{"id":"send","label":"Send","style":"primary"},{"id":"edit_preview","label":"Edit"},{"id":"keep","label":"Keep draft"}]}}.',
     ].join(" "),
     shape: askUiToolSchema.shape,
   },
