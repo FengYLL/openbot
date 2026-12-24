@@ -8,7 +8,8 @@ import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
 import { createAccountDeletion } from "./account-deletion-runtime";
 import { withAccountLiveCredits } from "./account-live";
-import { applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
+import { AgentTemplates } from "./agent-templates";
+import { type AppsD1ModeBindings, applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
 import {
   type AuthRetentionResult,
   pruneDeliveredHostAuthEvents,
@@ -335,6 +336,7 @@ export function createWorkerHandler(
             | "TRUTH_ADD_BACK_CUTS"
             | "CF_VERSION_METADATA"
             | "AVATARS"
+            | "SKILLS"
           > &
             SignalEntryBindings
         > &
@@ -788,7 +790,8 @@ function tickHostedServers(
 
 function tickAccountDeletion(
   bindings: RemoteAuthEventBindings &
-    Partial<Pick<WorkerBindings, HostedServerTickBindingKey | SessionTruthBindingKey | "AVATARS">>,
+    AppsD1ModeBindings &
+    Partial<Pick<WorkerBindings, HostedServerTickBindingKey | SessionTruthBindingKey | "AVATARS" | "SKILLS">>,
   now: number,
 ) {
   const scheduled: Effect.Effect<void, unknown>[] = [];
@@ -809,6 +812,7 @@ function tickAccountDeletion(
       return remote;
     },
     avatars: bindings.AVATARS ?? null,
+    templates: bindings.SKILLS ? new AgentTemplates({ DB: appsD1(bindings), SKILLS: bindings.SKILLS }) : null,
     profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, later),
   });
   return deletion.tick(now).pipe(

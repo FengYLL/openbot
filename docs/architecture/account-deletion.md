@@ -41,8 +41,13 @@ scheduling, it cancels the deletion. Otherwise it:
    each other server (`changeMembership` with `revoke`), which also revokes the open invites that the
    user made there.
 2. Ends the user's Signal sessions.
-3. Deletes the avatar from R2. When the delete fails, the attempt fails and the job tries again.
-4. Closes the account (`D1AuthRepository.closeAccount`): revokes sign-in, watch and mobile connect
+3. Deletes the agent templates that the user shared (`AgentTemplates.removeAllOf`), also the
+   unpublished ones: first the pictures in R2, then the rows, so their links stop working. One run
+   deletes at most 25 templates. When more are left, the job frees the lease, gives the attempt back
+   and continues in the next run. When an R2 delete fails, the attempt fails, the rows stay and the
+   job tries again.
+4. Deletes the avatar from R2. When the delete fails, the attempt fails and the job tries again.
+5. Closes the account (`D1AuthRepository.closeAccount`): revokes sign-in, watch and mobile connect
    sessions, deletes company sign-in identities and activity days, stops the pending billing
    analytics events and clears their profile reference (as the `users` delete triggers do), and makes
    the `users` row a tombstone.

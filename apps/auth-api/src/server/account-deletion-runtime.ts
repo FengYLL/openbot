@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { AccountDeletion, AccountDeletionError, type AccountDeletionRemote } from "./account-deletion";
+import type { AgentTemplates } from "./agent-templates";
 import { deleteStoredAvatar } from "./avatar-storage";
 import type { D1AuthRepository } from "./d1-auth-repository";
 import type { RemoteControlPlane } from "./remote-control-plane";
@@ -46,9 +47,10 @@ export function createAccountDeletion(input: {
   repository: Pick<D1AuthRepository, "closeAccount">;
   remote: () => DeletionControlPlane;
   avatars: R2Bucket | null;
+  templates: Pick<AgentTemplates, "removeAllOf"> | null;
   profileChanged: (userId: string) => Effect.Effect<void, unknown>;
 }): AccountDeletion {
-  const avatars = input.avatars;
+  const { avatars, templates } = input;
   return new AccountDeletion({
     database: input.database,
     hosts: input.hosts,
@@ -56,6 +58,10 @@ export function createAccountDeletion(input: {
     remote: () => accountDeletionRemote(input.hosts, input.remote()),
     closeAccount: (userId, at) => input.repository.closeAccount(userId, at),
     removeAvatar: (userId, avatarUrl) => (avatars ? deleteStoredAvatar(avatars, userId, avatarUrl) : Effect.void),
+    removeTemplates: (userId) =>
+      templates
+        ? templates.removeAllOf(userId)
+        : Effect.fail(new AccountDeletionError({ message: "Agent template storage is not available." })),
     profileChanged: input.profileChanged,
   });
 }

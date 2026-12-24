@@ -26,6 +26,19 @@ const PAYER_EMAIL = "payer@example.com";
 const RETRY_EMAIL = "retry@example.com";
 const RETRY_HOST = "retry-rack";
 const FRIEND_ID = "friend";
+const AUTHOR_EMAIL = "author@example.com";
+const READER_EMAIL = "reader@example.com";
+const MANY_EMAIL = "many@example.com";
+const TEMPLATE_CONTENT = {
+  name: "Sentinel",
+  title: "",
+  description: "Keep the systems healthy.",
+  avatarSeed: "sentinel",
+  avatarHue: 150,
+  skills: [],
+  routines: [],
+};
+const MANY_TEMPLATES = 60;
 const RESEND_COOLDOWN_MS = 2 * 60_000;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -42,6 +55,7 @@ function stringField(value: unknown, key: string): string {
 interface TickResult {
   deleted: number;
   stopped: number;
+  continued: number;
   failed: number;
 }
 
@@ -51,8 +65,10 @@ function recordOf(value: unknown): DynamicRecord {
 
 function tickResult(value: unknown): TickResult | null {
   const record = recordOf(value);
-  const { deleted, stopped, failed } = record;
-  return isNumber(deleted) && isNumber(stopped) && isNumber(failed) ? { deleted, stopped, failed } : null;
+  const { deleted, stopped, continued = 0, failed } = record;
+  return isNumber(deleted) && isNumber(stopped) && isNumber(continued) && isNumber(failed)
+    ? { deleted, stopped, continued, failed }
+    : null;
 }
 
 function startAccountServer(databasePath: string): Promise<{ child: ChildProcess; port: number }> {
@@ -86,6 +102,21 @@ function deletionRow(database: DatabaseSync, userId: string) {
     .prepare("SELECT deletion_scheduled_at, deletion_attempts, deleted_at FROM users WHERE id = ?")
     .get(userId);
   return isDynamicRecord(row) ? row : {};
+}
+
+function templateRows(database: DatabaseSync, userId: string) {
+  return database.prepare("SELECT * FROM agent_templates WHERE owner_user_id = ? ORDER BY id").all(userId);
+}
+
+function addUnpublishedTemplates(database: DatabaseSync, userId: string, count: number) {
+  const now = Date.now();
+  const insert = database.prepare(
+    `INSERT INTO agent_templates(id, owner_user_id, source_agent_id, snapshot_json, unpublished_at, created_at, updated_at)
+     VALUES (?, ?, ?, '{}', ?, ?, ?)`,
+  );
+  for (let index = 0; index < count; index += 1) {
+    insert.run(`unpublished-${String(index).padStart(10, "0")}`, userId, `agent-${index}`, now, now, now + index);
+  }
 }
 
 function addHost(database: DatabaseSync, hostId: string, ownerId: string, memberIds: readonly string[]) {
@@ -155,6 +186,132 @@ try {
       body: JSON.stringify({ now }),
     });
     return tickResult(await response.json());
+  }
+
+  async function send(method: "GET" | "POST" | "DELETE", path: string, token?: string, body?: unknown) {
+    const response = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: recordOf(await response.json()) };
+  }
+
+  async function publishTemplate(token: string, sourceAgentId: string): Promise<string> {
+    const answer = await send("POST", "/v1/agent-templates", token, { sourceAgentId, snapshot: TEMPLATE_CONTENT });
+    const id = stringField(answer.body, "id");
+    if (!id) throw new Error(`Could not publish the agent template (${answer.status}).`);
+    return id;
+  }
+
+  async function imagesOf(templateId: string): Promise<string[]> {
+    const { body } = await send("GET", "/test/images");
+    const keys = Array.isArray(body.keys) ? body.keys.filter(isString) : [];
+    return keys.filter((key) => key.startsWith(`agent-templates/${templateId}/`)).sort();
+  }
+
+  async function dueDeletion(token: string): Promise<number> {
+    const answer = await deletionOverHttp(token, "POST");
+    if (!answer || answer.scheduledAt === null) throw new Error("The deletion was not scheduled.");
+    return answer.scheduledAt + CLOCK_SLACK_MS;
+  }
+
+  async function checkTemplateRemoval() {
+    const author = await signIn(AUTHOR_EMAIL);
+    const reader = await signIn(READER_EMAIL);
+    const first = await publishTemplate(author.token, "shared-agent-id");
+    const second = await publishTemplate(author.token, "second-agent");
+    const unpublished = await publishTemplate(author.token, "unpublished-agent");
+    await send("DELETE", `/v1/agent-templates/${unpublished}`, author.token);
+    await send("POST", "/test/images", undefined, { key: `agent-templates/${unpublished}/left-over.avatar` });
+    const others = await publishTemplate(reader.token, "shared-agent-id");
+    const otherRows = templateRows(database, reader.userId);
+    const otherImages = await imagesOf(others);
+    const authorImages = async () =>
+      (await Promise.all([first, second, unpublished].map((id) => imagesOf(id)))).flat().length;
+
+    await dueDeletion(author.token);
+    await deletionOverHttp(author.token, "DELETE");
+    await tick(Date.now() + DELAY_MS + CLOCK_SLACK_MS);
+    check(
+      "a cancelled deletion keeps the agent templates and their images",
+      templateRows(database, author.userId).length === 3 && (await authorImages()) === 5,
+    );
+
+    const blockedAt = await dueDeletion(author.token);
+    addHost(database, "author-shared", author.userId, [reader.userId]);
+    const blocked = await tick(blockedAt);
+    check(
+      "a deletion that a blocker stops keeps the agent templates and their images",
+      blocked?.stopped === 1 && templateRows(database, author.userId).length === 3 && (await authorImages()) === 5,
+      blocked,
+    );
+    database
+      .prepare("UPDATE remote_memberships SET status = 'revoked' WHERE host_id = 'author-shared' AND user_id = ?")
+      .run(reader.userId);
+
+    const dueAt = await dueDeletion(author.token);
+    await send("POST", "/test/image-deletes", undefined, { left: 1 });
+    const failed = await tick(dueAt);
+    const failedRow = deletionRow(database, author.userId);
+    const imagesAfterFailure = await authorImages();
+    check(
+      "an image that the bucket does not delete fails the attempt and keeps the account and the template rows",
+      failed?.failed === 1 &&
+        failed.deleted === 0 &&
+        failedRow.deleted_at === null &&
+        failedRow.deletion_attempts === 1 &&
+        templateRows(database, author.userId).length === 3 &&
+        imagesAfterFailure > 0 &&
+        imagesAfterFailure < 5,
+      { tick: failed, user: failedRow, images: imagesAfterFailure },
+    );
+    await send("POST", "/test/image-deletes", undefined, {});
+    const retryAt = failedRow.deletion_scheduled_at;
+    const retried = isNumber(retryAt) ? await tick(retryAt + CLOCK_SLACK_MS) : null;
+    const links = await Promise.all([first, second].map((id) => send("GET", `/v1/agent-templates/${id}`)));
+    check(
+      "the next try removes each agent template, its link and its images, also images of an unpublished one",
+      retried?.deleted === 1 &&
+        isNumber(deletionRow(database, author.userId).deleted_at) &&
+        templateRows(database, author.userId).length === 0 &&
+        (await authorImages()) === 0 &&
+        links.every((link) => link.status === 404),
+      { tick: retried, links: links.map((link) => link.status), images: await authorImages() },
+    );
+
+    const otherLink = await send("GET", `/v1/agent-templates/${others}`);
+    check(
+      "the agent template of another user with the same local agent ID stays with its images",
+      otherLink.status === 200 &&
+        otherImages.length === 2 &&
+        JSON.stringify(templateRows(database, reader.userId)) === JSON.stringify(otherRows) &&
+        JSON.stringify(await imagesOf(others)) === JSON.stringify(otherImages),
+      { link: otherLink.status, rows: otherRows.length, images: otherImages.length },
+    );
+
+    const many = await signIn(MANY_EMAIL);
+    addUnpublishedTemplates(database, many.userId, MANY_TEMPLATES);
+    const manyDueAt = await dueDeletion(many.token);
+    const runs = [];
+    for (let run = 0; run < 3; run += 1) {
+      runs.push({
+        tick: await tick(manyDueAt),
+        rows: templateRows(database, many.userId).length,
+        attempts: deletionRow(database, many.userId).deletion_attempts,
+      });
+    }
+    check(
+      "many agent templates go over more than one run, and a run that continues uses no attempt",
+      runs.map((run) => run.tick?.continued).join() === "1,1,0" &&
+        runs.map((run) => run.rows).join() === "35,10,0" &&
+        runs.slice(0, 2).every((run) => run.attempts === 0) &&
+        runs[2]?.tick?.deleted === 1,
+      runs,
+    );
   }
 
   const desktop = new CentralAuthManager({
@@ -368,6 +525,8 @@ try {
       before: userId,
       after: returning.userId,
     });
+
+    await checkTemplateRemoval();
   } finally {
     await runCauseEffect(desktop.dispose());
   }

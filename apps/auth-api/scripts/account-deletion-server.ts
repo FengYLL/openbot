@@ -2,7 +2,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { DatabaseSync } from "node:sqlite";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { createAccountDeletion } from "../src/server/account-deletion-runtime";
+import { AgentMarketplaceError } from "../src/server/agent-marketplace";
+import { AgentTemplates } from "../src/server/agent-templates";
 import { AuthService, AuthServiceError } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
@@ -30,12 +33,28 @@ const remote = new RemoteControlPlane(
   },
   { schedule: () => undefined },
 );
+const storage = new Miniflare(
+  convertV4MiniflareOptions({ modules: true, script: "", r2Buckets: { SKILLS: "account-deletion-skills" } }),
+);
+const { SKILLS: images } = await storage.getBindings<{ SKILLS: R2Bucket }>();
+let imageDeletesLeft = Number.POSITIVE_INFINITY;
+const failingImages: R2Bucket = Object.create(images, {
+  delete: {
+    value: async (keys: string | string[]) => {
+      if (imageDeletesLeft <= 0) throw new Error("The image bucket failed.");
+      imageDeletesLeft -= 1;
+      await images.delete(keys);
+    },
+  },
+});
+const templates = new AgentTemplates({ DB: d1, SKILLS: failingImages });
 const deletion = createAccountDeletion({
   database: d1,
   hosts: d1,
   repository,
   remote: () => remote,
   avatars: null,
+  templates,
   profileChanged: () => Effect.void,
 });
 
@@ -66,6 +85,20 @@ function readBody(request: IncomingMessage): Promise<DynamicRecord> {
     });
   });
 }
+
+function pngHeader(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(24);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  return bytes;
+}
+
+const imageKeys = Effect.fn("AccountDeletionServer.imageKeys")(function* () {
+  const listed = yield* Effect.tryPromise(() => images.list());
+  return listed.objects.map((object) => object.key);
+});
 
 const DELETION_ACTIONS: Partial<Record<string, "status" | "schedule" | "cancel">> = {
   GET: "status",
@@ -101,16 +134,45 @@ function route(request: IncomingMessage, body: DynamicRecord) {
       if (!isNumber(body.now)) return failure(400, "invalid_now", "Pass the time.");
       return { status: 200, body: yield* deletion.tick(body.now) };
     }
+    if (key === "GET /test/images") return { status: 200, body: { keys: yield* imageKeys() } };
+    if (key === "POST /test/images") {
+      const imageKey = body.key;
+      if (!isString(imageKey)) return failure(400, "invalid_key", "Pass the image key.");
+      yield* Effect.tryPromise(() => images.put(imageKey, "image"));
+      return { status: 200, body: {} };
+    }
+    if (key === "POST /test/image-deletes") {
+      imageDeletesLeft = isNumber(body.left) ? body.left : Number.POSITIVE_INFINITY;
+      return { status: 200, body: {} };
+    }
+    const templateId = /^\/v1\/agent-templates\/([^/]+)$/u.exec(url.pathname)?.[1];
+    if (templateId && request.method === "GET") return { status: 200, body: yield* templates.get(templateId) };
     if (!token) return failure(401, "unauthorized", "Sign in is required.");
     const user = yield* service.authenticate(token);
     if (!user) return failure(401, "unauthorized", "The session is invalid.");
     if (key === "GET /v1/me") return { status: 200, body: user };
+    if (key === "POST /v1/agent-templates") {
+      return {
+        status: 200,
+        body: yield* templates.publish({
+          user,
+          sourceAgentId: body.sourceAgentId,
+          snapshot: body.snapshot,
+          avatar: { bytes: pngHeader(1, 1), mimeType: "image/png" },
+          card: pngHeader(1200, 630),
+        }),
+      };
+    }
+    if (templateId && request.method === "DELETE") {
+      yield* templates.unpublish(user.id, templateId);
+      return { status: 200, body: { deleted: true } };
+    }
     const action = url.pathname === "/v1/me/deletion" ? DELETION_ACTIONS[request.method ?? ""] : undefined;
     if (action) return { status: 200, body: yield* deletion[action](user.id) };
     return failure(404, "not_found", "Not found.");
   }).pipe(
     Effect.catchIf(
-      (error) => error instanceof AuthServiceError,
+      (error) => error instanceof AuthServiceError || error instanceof AgentMarketplaceError,
       (error) => Effect.succeed(failure(error.status, error.code, error.message)),
     ),
   );
@@ -137,5 +199,5 @@ server.listen(0, "127.0.0.1", () => {
 process.on("SIGTERM", () => {
   server.close();
   database.close();
-  process.exit(0);
+  void storage.dispose().finally(() => process.exit(0));
 });

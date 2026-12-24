@@ -45,6 +45,9 @@ const RETRY_SQL = `UPDATE users SET deletion_scheduled_at = ?2, deletion_lease_u
 const STOP_SQL = `UPDATE users SET deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0
   WHERE id = ?1 AND deletion_scheduled_at IS NOT NULL`;
 
+const CONTINUE_SQL = `UPDATE users SET deletion_lease_until = NULL, deletion_attempts = MAX(deletion_attempts - 1, 0)
+  WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL`;
+
 const CANCEL_SQL = `${STOP_SQL} AND (deletion_lease_until IS NULL OR deletion_lease_until <= ?2)`;
 
 interface DeletionLease {
@@ -55,6 +58,7 @@ interface DeletionLease {
 interface AccountDeletionTickResult {
   deleted: number;
   stopped: number;
+  continued: number;
   failed: number;
 }
 
@@ -77,6 +81,7 @@ export interface AccountDeletionOptions {
   remote: () => AccountDeletionRemote;
   closeAccount: (userId: string, now: number) => Effect.Effect<void, unknown>;
   removeAvatar: (userId: string, avatarUrl: string) => Effect.Effect<void, unknown>;
+  removeTemplates: (userId: string) => Effect.Effect<{ finished: boolean }, unknown>;
   profileChanged: (userId: string) => Effect.Effect<void, unknown>;
 }
 
@@ -167,7 +172,7 @@ export class AccountDeletion {
   });
 
   readonly tick = Effect.fn("AccountDeletion.tick")(function* (this: AccountDeletion, now: number) {
-    const result: AccountDeletionTickResult = { deleted: 0, stopped: 0, failed: 0 };
+    const result: AccountDeletionTickResult = { deleted: 0, stopped: 0, continued: 0, failed: 0 };
     const database = this.#options.database;
     const due = yield* deletionCall(() =>
       database
@@ -228,6 +233,11 @@ export class AccountDeletion {
     for (const hostId of yield* remote.ownedHosts(userId)) yield* remote.removeOwnedHost(userId, hostId);
     for (const membership of memberships) yield* remote.leave(userId, membership);
     yield* remote.endUserSessions(userId);
+    const templates = yield* options.removeTemplates(userId);
+    if (!templates.finished) {
+      yield* deletionCall(() => options.database.prepare(CONTINUE_SQL).bind(userId).run());
+      return "continued" as const;
+    }
     if (leased.avatar_url) yield* options.removeAvatar(userId, leased.avatar_url);
     yield* options.closeAccount(userId, now);
     yield* options.profileChanged(userId).pipe(Effect.catch(() => Effect.void));
