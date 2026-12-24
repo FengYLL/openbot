@@ -4049,7 +4049,7 @@ export class AttentionRegistry {
     this.#scriptSkippedLogins.delete(tabId);
     const withCode = pending.secret.withCode;
     const codeFields =
-      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode", also in another language that OpenBot supports, whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. A password input is a code field only with such a word, and with no password word or password autocomplete. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
+      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode", also in another language that OpenBot supports, whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. A password input is a code field only with such a word, and with no password word or password autocomplete. Its name and label have no backup, recovery, mail, phone, SMS, name, label (except "floating label"), promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
     if (pending.secret.vaultFillable !== true) {
       waitNote(kind === "password" ? "field-kind" : "code-field-kind");
       return skip(
