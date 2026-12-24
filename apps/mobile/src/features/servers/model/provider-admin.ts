@@ -156,6 +156,7 @@ import {
   getHostProviderEnvironment,
   getProviderApiKeyState,
   getProviderRuntimes,
+  getProviderUse,
   type HostProviderDefault,
   listCustomAgents,
   listCustomProviders,
@@ -325,6 +326,7 @@ export function providerRows(
   status: AgentStatus | undefined,
   snapshot: ProviderRuntimeSnapshot | undefined,
   capabilities: readonly string[],
+  offProviders: readonly AgentProviderId[] = [],
 ): ProviderRow[] {
   const runtimes = runtimeProviders(capabilities);
   return AGENT_PROVIDERS.filter(
@@ -334,7 +336,8 @@ export function providerRows(
   )
     .sort((left, right) => agentProviderDescriptor(left).pickerOrder - agentProviderDescriptor(right).pickerOrder)
     .map((provider) => {
-      const agent = status?.providers?.find((candidate) => candidate.id === provider);
+      const reported = status?.providers?.find((candidate) => candidate.id === provider);
+      const agent = offProviders.includes(provider) ? turnedOff(provider, reported) : reported;
       const managed = isOneOf(runtimes, provider) ? provider : undefined;
       const raw = managed && snapshot ? snapshot.providers[managed] : undefined;
       const runtime =
@@ -361,6 +364,10 @@ export function providerRows(
         apiKey: providerHasApiKey(provider, capabilities),
       };
     });
+}
+
+function turnedOff(provider: AgentProviderId, reported: AgentProviderStatus | undefined): AgentProviderStatus {
+  return { id: provider, state: "not-started", version: null, message: null, ...reported, off: true };
 }
 
 export function providerStatusText(row: ProviderRow): { key: MobileTextKey } | { percent: number } {
@@ -674,6 +681,7 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
       : null,
     providerUse: has(PROVIDER_USE_CAPABILITY)
       ? {
+          read: (): Promise<AgentProviderId[]> => runTeamRequest(getProviderUse(request)),
           set: (provider: AgentProviderId, on: boolean): Promise<AgentProviderId[]> =>
             runTeamRequest(setProviderUse(request, provider, on)),
         }

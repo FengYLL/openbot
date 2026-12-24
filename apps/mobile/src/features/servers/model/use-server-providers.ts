@@ -51,8 +51,9 @@ export function useServerProviders(serverId: string, options: { watchStatus?: bo
   const queryClient = useQueryClient();
   const statusKey = queryKeys.providerStatus(queryScope, serverId);
   const runtimesKey = queryKeys.providerRuntimes(queryScope, serverId);
-  const keys = useRef({ statusKey, runtimesKey });
-  keys.current = { statusKey, runtimesKey };
+  const offProvidersKey = queryKeys.providerUse(queryScope, serverId);
+  const keys = useRef({ statusKey, runtimesKey, offProvidersKey });
+  keys.current = { statusKey, runtimesKey, offProvidersKey };
   const applyStatus = useCallback(
     async (next: AgentStatus) => {
       const queryKey = keys.current.statusKey;
@@ -64,6 +65,14 @@ export function useServerProviders(serverId: string, options: { watchStatus?: bo
   const applyRuntimes = useCallback(
     async (next: ProviderRuntimeSnapshot) => {
       const queryKey = keys.current.runtimesKey;
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, next);
+    },
+    [queryClient],
+  );
+  const applyOffProviders = useCallback(
+    async (next: AgentProviderId[]) => {
+      const queryKey = keys.current.offProvidersKey;
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData(queryKey, next);
     },
@@ -86,18 +95,27 @@ export function useServerProviders(serverId: string, options: { watchStatus?: bo
         : false,
     queryFn: admin ? () => admin.readRuntimes() : skipToken,
   });
+  const providerUse = admin?.providerUse;
+  const offProviders = useQuery({
+    queryKey: offProvidersKey,
+    retry: false,
+    staleTime: 0,
+    queryFn: providerUse ? () => providerUse.read() : skipToken,
+  });
   const rows = useMemo(
-    () => (admin ? providerRows(status.data, runtimes.data, admin.capabilities) : []),
-    [admin, status.data, runtimes.data],
+    () => (admin ? providerRows(status.data, runtimes.data, admin.capabilities, offProviders.data) : []),
+    [admin, status.data, runtimes.data, offProviders.data],
   );
   return {
     available,
     admin,
     status,
     runtimes,
+    offProviders,
     rows,
     applyStatus,
     applyRuntimes,
+    applyOffProviders,
     refreshStatus,
   };
 }

@@ -197,6 +197,7 @@ export function syncEventQueries(
   if (event.type === "status") {
     for (const queryKey of [
       queryKeys.providerStatus(scope, serverId),
+      queryKeys.providerUse(scope, serverId),
       queryKeys.providerModels(scope, serverId),
       queryKeys.providerPromptCache(scope, serverId),
       queryKeys.providerCacheExpiryCompaction(scope, serverId),

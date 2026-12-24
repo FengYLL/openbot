@@ -79,7 +79,7 @@ export function ServerProviderSignInScreen() {
   const providers = useServerProviders(serverId, {
     watchStatus: signIn !== null && signIn.kind !== "relay" && method !== "account-code",
   });
-  const { available, admin, status, rows, applyStatus, refreshStatus } = providers;
+  const { available, admin, status, offProviders, rows, applyStatus, refreshStatus } = providers;
   const refreshAccounts = useRefreshProviderAccounts(serverId);
   const retry = useRelayStatusRetry();
   const row = rows.find((candidate) => candidate.id === provider);
@@ -355,7 +355,8 @@ export function ServerProviderSignInScreen() {
   }
 
   const started = useRef(false);
-  const ready = Boolean(admin && row && status.data);
+  const offKnown = !admin?.providerUse || !offProviders.isPending;
+  const ready = Boolean(admin && row && status.data && offKnown);
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
