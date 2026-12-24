@@ -9950,6 +9950,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     purpose: "chat" | "background" = "background",
     readerId?: string,
   ): ConversationSnapshot {
+    this.#deltas.saveAgent(agentId);
     const snapshot = structuredClone(this.#tasks.read(agentId, taskId));
     if (purpose === "chat") {
       this.#checkFeedback(snapshot);

@@ -6,8 +6,9 @@
   agents. The first start after this update prepares a new search index, which can take some seconds
   with a very large chat history.
 - Browser screenshots with photos are much smaller, so agents use less data for them.
-- Local MCP servers of Pi agents, and of Claude agents whose server has a working folder, start at the
-  first tool call and not with each chat, so unused servers use no memory.
+- Local MCP servers start at the first tool call and not with each chat, so unused servers use no memory.
+  This applies to OpenCode agents, to Workspace only Pi agents, and to Claude agents whose server has a
+  working folder.
 - Chats with ChatGPT agents write less data to the disk, and the usage report opens faster.
 - Agent email writes only the thread that changed to the disk.
 - Threads on a joined server use much less data. The server must also be on the new version.
