@@ -3351,6 +3351,9 @@ export async function createApplicationServices({
     pinnedLinkHosts.delete(hostId);
     logger.warn("A server link connection failed.", { code, message: message.slice(0, 500) });
   });
+  linkTransport.on("connectFailed", (hostId, cause) => {
+    if (authApiErrorCode(cause) === "host_not_found") pinnedLinkHosts.delete(hostId);
+  });
   const pinLinkHostKey = (targetHostId: string) => {
     const own = linkHostId();
     if (pinnedLinkHosts.has(targetHostId)) return Effect.void;
