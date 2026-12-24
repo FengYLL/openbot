@@ -56,6 +56,8 @@ plugin({
 });
 
 const { CentralAuthOperationError } = await import("../src/main/central-auth-effects");
+const { AuthApiError } = await import("../src/main/central-auth-manager");
+const { MissingLinkHosts } = await import("../src/main/missing-link-hosts");
 const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 const { RemoteWorkflowError } = await import("../src/main/remote-service-effects");
 const { TeamStore } = await import("../src/main/team-store");
@@ -240,7 +242,15 @@ async function linkedServers() {
   const identity = team.getIdentity();
   assert.ok(identity);
   const target = identity.serverId;
-  const state = { sessionMs: HOUR_MS, workMs: 0, ran: 0, tooLarge: false, started: Promise.withResolvers<void>() };
+  const state = {
+    sessionMs: HOUR_MS,
+    workMs: 0,
+    ran: 0,
+    tooLarge: false,
+    hostGone: false,
+    keyRequests: 0,
+    started: Promise.withResolvers<void>(),
+  };
   const linked = mcpServer(join(dir, "linked"), target);
   const wire = new LinkWire(target, (owner, peerId) => {
     return new TeamWebRtcHostPeer(
@@ -312,8 +322,20 @@ async function linkedServers() {
   });
   transport.on("error", () => undefined);
   transport.pinHostKey(target, identity.publicKey);
+  const missing = new MissingLinkHosts();
+  const askHostKey = Effect.suspend(() => {
+    state.keyRequests += 1;
+    return state.hostGone
+      ? Effect.fail(
+          new CentralAuthOperationError({
+            cause: new AuthApiError(404, "host_not_found", "The remote host does not exist."),
+          }),
+        )
+      : Effect.succeed(identity.publicKey);
+  });
   const calling = mcpServer(join(dir, "calling"), own, {
-    linkConnect: (hostId, joinExpiringSession) => transport.connect(hostId, false, joinExpiringSession),
+    linkConnect: (hostId, joinExpiringSession) =>
+      missing.check(hostId, askHostKey).pipe(Effect.andThen(transport.connect(hostId, false, joinExpiringSession))),
     linkRequest: (hostId, body, joinExpiringSession) =>
       transport
         .request(hostId, OPENBOT_MCP_LINK_ROUTE, {
@@ -351,7 +373,7 @@ async function linkedServers() {
     return { answer };
   };
   const unlink = () => Effect.runPromise(linked.server.manage({ action: "unlink", peerHostId: own }));
-  return { state, wire, post, call, startCall, unlink };
+  return { state, wire, missing, post, call, startCall, unlink };
 }
 
 type LinkedServers = Awaited<ReturnType<typeof linkedServers>>;
@@ -399,6 +421,21 @@ const cases: Record<string, (servers: LinkedServers) => Promise<unknown>> = {
     assert.equal(wire.dials, 2, "New calls share one new session.");
     assert.equal(state.ran, 3);
     return { ran: state.ran, dials: wire.dials, listMs };
+  },
+  "a removed server gets few key requests and answers at once after a change": async ({ state, missing, call }) => {
+    state.hostGone = true;
+    const calls = 40;
+    for (let index = 0; index < calls; index += 1) {
+      assert.equal(await call(), sourceText("error.mcp.linkCallNotSent"));
+      await sleep(150);
+    }
+    const whileGone = state.keyRequests;
+    assert.ok(whileGone >= 2 && whileGone <= 5, `${calls} calls sent ${whileGone} key requests.`);
+    state.hostGone = false;
+    missing.forgetAll();
+    assert.equal(await call(), "ok");
+    assert.equal(state.keyRequests, whileGone + 1);
+    return { calls, keyRequests: whileGone };
   },
   "a too large answer says so": async ({ state, call }) => {
     state.tooLarge = true;
