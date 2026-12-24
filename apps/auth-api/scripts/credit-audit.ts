@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
-import { type OperatorTarget, query } from "./operator-d1";
+import { creditDatabase, type OperatorTarget, query } from "./operator-d1";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const ID_PATTERN = /^[A-Za-z0-9_.:-]{1,200}$/;
@@ -87,19 +87,33 @@ function readOptions(args: string[]): Options {
   return options;
 }
 
+type CreditQuery = (statement: string) => Promise<DynamicRecord[]>;
+
 function sql(value: string | number): string {
   if (isNumber(value)) return String(value);
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function userIdSql(user: string): string {
-  return user.includes("@") ? `(SELECT id FROM users WHERE email = ${sql(user)})` : sql(user);
+async function resolveUser(options: Options): Promise<string | null> {
+  if (!options.user?.includes("@")) return options.user;
+  const [user] = await query(options, `SELECT id FROM users WHERE email = ${sql(options.user)}`);
+  if (!isString(user?.id)) throw new Error("No account has this email address.");
+  return user.id;
+}
+
+async function userEmails(options: Options, ids: readonly unknown[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter(isString))];
+  const emails = new Map<string, string>();
+  if (unique.length === 0) return emails;
+  const rows = await query(options, `SELECT id, email FROM users WHERE id IN (${unique.map(sql).join(", ")})`);
+  for (const row of rows) if (isString(row.id) && isString(row.email)) emails.set(row.id, row.email);
+  return emails;
 }
 
 function filters(options: Options): string {
   const conditions = [`a.created_at >= ${sql(Date.now() - options.sinceDays * DAY_MS)}`];
   if (options.user !== null) {
-    const id = userIdSql(options.user);
+    const id = sql(options.user);
     conditions.push(`(a.user_id = ${id} OR a.actor_user_id = ${id})`);
   }
   if (options.server !== null) conditions.push(`a.server_id = ${sql(options.server)}`);
@@ -129,26 +143,32 @@ function print(rows: readonly DynamicRecord[], columns: readonly string[]): void
   for (const row of rows) process.stdout.write(line(columns.map((column) => cell(row[column]))));
 }
 
-async function list(options: Options): Promise<void> {
-  const rows = await query(
-    options,
+async function list(options: Options, credits: CreditQuery): Promise<void> {
+  const rows = await credits(
     `SELECT strftime('%Y-%m-%d %H:%M:%S', a.created_at / 1000, 'unixepoch') AS time, a.event, a.result, a.code,
             CASE WHEN a.server_id IS NOT NULL THEN 'server:' || a.server_id ELSE 'user:' || a.user_id END AS wallet,
-            u.email AS actor, a.credits_tenths / 10.0 AS credits, a.model_id AS model, a.reference, a.detail
-       FROM credit_audit a LEFT JOIN users u ON u.id = a.actor_user_id
+            a.actor_user_id, a.credits_tenths / 10.0 AS credits, a.model_id AS model, a.reference, a.detail
+       FROM credit_audit a
       WHERE ${filters(options)}
       ORDER BY a.created_at DESC, a.rowid DESC
       LIMIT ${sql(options.limit)}`,
   );
-  print(rows, ["time", "event", "result", "code", "wallet", "actor", "credits", "model", "reference", "detail"]);
+  const emails = await userEmails(
+    options,
+    rows.map((row) => row.actor_user_id),
+  );
+  const named = rows.map((row) => ({
+    ...row,
+    actor: isString(row.actor_user_id) ? (emails.get(row.actor_user_id) ?? row.actor_user_id) : null,
+  }));
+  print(named, ["time", "event", "result", "code", "wallet", "actor", "credits", "model", "reference", "detail"]);
 }
 
-async function summary(options: Options): Promise<void> {
+async function summary(options: Options, credits: CreditQuery): Promise<void> {
   const where = filters(options);
   process.stdout.write(`Last ${options.sinceDays} days on ${options.target}.\n\nBy event:\n`);
   print(
-    await query(
-      options,
+    await credits(
       `SELECT a.event, a.result, a.code, COUNT(*) AS rows, SUM(a.credits_tenths) / 10.0 AS credits
          FROM credit_audit a WHERE ${where}
         GROUP BY a.event, a.result, a.code ORDER BY rows DESC`,
@@ -157,8 +177,7 @@ async function summary(options: Options): Promise<void> {
   );
   process.stdout.write("\nGenerations by model:\n");
   print(
-    await query(
-      options,
+    await credits(
       `SELECT a.model_id AS model,
               SUM(a.event = 'charged') AS charged, SUM(a.event = 'released') AS released,
               SUM(CASE WHEN a.event = 'charged' THEN a.credits_tenths ELSE 0 END) / 10.0 AS credits_spent,
@@ -170,25 +189,34 @@ async function summary(options: Options): Promise<void> {
     ["model", "charged", "released", "credits_spent", "failed_requests"],
   );
   process.stdout.write("\nAccounts that spend most:\n");
+  const accounts = await credits(
+    `SELECT COALESCE(a.actor_user_id, a.user_id, 'server:' || a.server_id) AS account,
+            COUNT(*) AS generations, SUM(a.credits_tenths) / 10.0 AS credits_spent
+       FROM credit_audit a
+      WHERE ${where} AND a.event = 'charged'
+      GROUP BY account ORDER BY credits_spent DESC LIMIT 20`,
+  );
+  const emails = await userEmails(
+    options,
+    accounts.map((row) => row.account),
+  );
   print(
-    await query(
-      options,
-      `SELECT COALESCE(u.email, a.actor_user_id, 'server:' || a.server_id) AS account,
-              COUNT(*) AS generations, SUM(a.credits_tenths) / 10.0 AS credits_spent
-         FROM credit_audit a LEFT JOIN users u ON u.id = COALESCE(a.actor_user_id, a.user_id)
-        WHERE ${where} AND a.event = 'charged'
-        GROUP BY account ORDER BY credits_spent DESC LIMIT 20`,
-    ),
+    accounts.map((row) => ({
+      ...row,
+      account: isString(row.account) ? (emails.get(row.account) ?? row.account) : null,
+    })),
     ["account", "generations", "credits_spent"],
   );
 }
 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
-  const options = readOptions(rest);
-  if (command === "list") return list(options);
-  if (command === "summary") return summary(options);
-  usage();
+  const requested = readOptions(rest);
+  if (command !== "list" && command !== "summary") usage();
+  const options = { ...requested, user: await resolveUser(requested) };
+  const database = await creditDatabase(options);
+  const credits: CreditQuery = (statement) => query({ ...options, database }, statement);
+  await (command === "list" ? list(options, credits) : summary(options, credits));
 }
 
 await main();

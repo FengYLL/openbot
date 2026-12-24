@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { creditsFromTenths, creditTenths, formatCreditCode } from "@openbot/contracts/credits";
 import { type DynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import { CREDIT_CODE_CAMPAIGN_PATTERN, creditCodeHash, generateCreditCode } from "../src/server/credit-codes";
-import { type OperatorTarget, query, runWrangler, wranglerArgs } from "./operator-d1";
+import { creditDatabase, type OperatorTarget, query, runWrangler, wranglerArgs } from "./operator-d1";
 
 const MAX_COUNT = 1_000;
 const MAX_CREDITS = 100_000;
@@ -145,11 +145,12 @@ function sql(value: string | number | null): string {
 }
 
 async function execute(options: Options, statements: string[]): Promise<void> {
+  const database = await creditDatabase(options);
   const directory = await mkdtemp(join(tmpdir(), "openbot-credit-codes-"));
   try {
     const file = join(directory, "change.sql");
     await writeFile(file, `${statements.join("\n")}\n`, { mode: 0o600 });
-    await runWrangler([...wranglerArgs(options), "--file", file, "--yes"]);
+    await runWrangler([...wranglerArgs({ ...options, database }), "--file", file, "--yes"]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -224,8 +225,9 @@ function state(row: DynamicRecord, now: number): "disabled" | "expired" | "used"
 
 async function list(options: Options): Promise<void> {
   const filter = options.campaign === null ? "" : `WHERE campaign = ${sql(options.campaign)}`;
+  const database = await creditDatabase(options);
   const rows = await query(
-    options,
+    { ...options, database },
     `SELECT code_id, credits_tenths, redemptions, max_redemptions, grant_days, expires_at, disabled_at, campaign, note, created_at
        FROM credit_codes ${filter} ORDER BY created_at DESC LIMIT ${options.limit}`,
   );

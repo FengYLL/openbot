@@ -47,6 +47,8 @@ is `BILLING_DB` (`billing_d1_mixed_batch`).
 | Truth, fence, reverse outbox, audit triggers | `apps/auth-api/migrations-billing/0003_billing_d1_truth.sql` |
 | Hold after a failed cutover or rollback | `apps/auth-api/migrations-billing/0004_billing_d1_hold.sql` |
 | Check script | `apps/auth-api/scripts/billing-d1-check.ts` (`bun run api:billing-d1:check`) |
+| Credit audit report (reads the truth database, and the account emails from the main D1) | `apps/auth-api/scripts/credit-audit.ts` |
+| Credit codes: create, list and disable (uses the truth database) | `apps/auth-api/scripts/credit-codes.ts` |
 | E2E | `apps/auth-api/scripts/billing-d1-dual-write-e2e.ts` (`bun run test:billing-d1-dual-write`) |
 
 ## Read mode
