@@ -387,6 +387,7 @@ try {
     ["ONCE", "completed", [], "Done.", 2],
     ["STEP", "completed", [], "Done.", 2],
     ["STOPPED", "completed", [], "Done.", 2],
+    ["RETRIED", "completed", [], "Done.", 2],
     ["AGAIN", "failed", [NO_ANSWER], null, 2],
     ["BUSY", "failed", [NO_ANSWER], null, 1],
     ["ANSWERED", "completed", [], "Done.", 1],

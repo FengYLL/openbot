@@ -77,7 +77,12 @@ function fullSession(name: string): void {
     assistant([], name.endsWith("STOPPED") ? "stop" : "length");
   }
   if (name === "BUSY")
-    failCompaction("overflow", "Context overflow recovery failed: Summarization failed: 429 rate limit");
+    failCompaction("overflow", "Context overflow recovery failed: Summarization failed: 429 Provider returned error");
+  else if (name === "RETRIED")
+    failCompaction(
+      "overflow",
+      "Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.",
+    );
   else if (["STOPPED", "STEPSTOPPED", "ANSWERED"].includes(name))
     failCompaction("threshold", `Auto-compaction failed: ${CUT_SUMMARY}`);
   else failCompaction("overflow", `Context overflow recovery failed: ${CUT_SUMMARY}`);

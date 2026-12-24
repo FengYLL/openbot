@@ -209,6 +209,8 @@ const PI_COPY_COMPACTION_TIMEOUT_MS = 20 * 60_000;
 const PI_COPY_COMPACTION_SKIPPED =
   /^\s*(?:nothing to compact \(session too small\)|already compacted|compaction cancelled)\s*$/iu;
 
+const PI_OVERFLOW_RECOVERY_PREFIX = /^Context overflow recovery failed:\s*/u;
+
 function toPiStartTimeout(provider: string) {
   return (failure: ProviderClientOperationError): ProviderClientOperationError =>
     failure.cause instanceof RequestTimeoutError
@@ -1656,13 +1658,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   }
 
   #noteCompactionEnd(turn: PiTurn, record: DynamicRecord): void {
-    const failure = getString(record, "errorMessage");
-    turn.compactionFailure = failure ? this.#redact(failure) : null;
-    if (turn.compactionFailure)
+    const message = getString(record, "errorMessage");
+    const failure = message ? this.#redact(message) : null;
+    turn.compactionFailure = failure?.replace(PI_OVERFLOW_RECOVERY_PREFIX, "") ?? null;
+    if (failure)
       logger.warn("Pi could not compact a chat during a turn.", {
         provider: this.provider,
         reason: getString(record, "reason"),
-        error: turn.compactionFailure,
+        error: failure,
       });
   }
 
