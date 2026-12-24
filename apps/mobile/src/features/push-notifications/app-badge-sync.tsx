@@ -11,12 +11,14 @@ import { mutedUntil, usePushNotificationPreference } from "@/features/settings/m
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/workspace-store";
 import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspace-store";
+import { serverUnreachable } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { pushNotificationsNative as native } from "./push-notifications-native";
 
 interface AppBadgeSyncProps {
   servers: readonly MobileServer[];
   serversReady: boolean;
+  activeServerId: string | null;
   agents: readonly MobileAgent[];
   preferences: Readonly<Record<string, RemoteWorkspacePreferences>>;
 }
@@ -24,20 +26,20 @@ interface AppBadgeSyncProps {
 const BADGE_DELAY_MS = 500;
 const UNREAD_KEYS = ["unreadAgentIds", "unreadCounts"] as const;
 
-export function AppBadgeSync({ servers, serversReady, agents, preferences }: AppBadgeSyncProps): null {
+export function AppBadgeSync({ servers, serversReady, activeServerId, agents, preferences }: AppBadgeSyncProps): null {
   const { liveState, channelStore } = useMobileWorkspaceActions();
   const shown = usePushNotificationPreference((state) =>
     state.ready ? state.enabled && state.permission !== "denied" : null,
   );
 
-  const input = useRef({ servers, agents, preferences });
+  const input = useRef({ servers, activeServerId, agents, preferences });
   const scheduleRef = useRef<(() => void) | null>(null);
   const serverIds = servers.map((server) => server.id).join("\n");
 
   useEffect(() => {
-    input.current = { servers, agents, preferences };
+    input.current = { servers, activeServerId, agents, preferences };
     scheduleRef.current?.();
-  }, [servers, agents, preferences]);
+  }, [servers, activeServerId, agents, preferences]);
 
   useEffect(() => {
     const setBadge = native?.setBadge;
@@ -91,6 +93,7 @@ export function AppBadgeSync({ servers, serversReady, agents, preferences }: App
 
 function unreadTotal({
   servers,
+  activeServerId,
   agents,
   preferences,
   liveState,
@@ -107,6 +110,7 @@ function unreadTotal({
   const now = Date.now();
   let total = 0;
   for (const server of servers) {
+    if (server.hidden || (server.id !== activeServerId && serverUnreachable(server))) continue;
     const setting = effectiveServerNotificationSetting(preference, synced[server.id], server.id);
     if (setting.level === "nothing" || mutedUntil(setting, now) === Number.POSITIVE_INFINITY) continue;
     const muted = mutedAgentIds(synced[server.id]);
