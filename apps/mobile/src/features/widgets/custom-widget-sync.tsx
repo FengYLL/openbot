@@ -136,7 +136,7 @@ export function CustomWidgetSync({
   const groups = useCustomWidgetServers(!locked);
   const loadedRef = useRef(new Map<string, readonly CustomWidget[]>());
   const [files, setFiles] = useState(() => customWidgetFiles(kit.dir));
-  const [drawing, setDrawing] = useState(false);
+  const artRunsInProgress = useRef(0);
   const triedArt = useRef(new Set<string>());
   const loaded = useMemo(() => {
     const next = new Map<string, readonly CustomWidget[]>();
@@ -294,9 +294,9 @@ export function CustomWidgetSync({
       return;
     }
     for (const name of pending.keys()) triedArt.current.add(name);
-    setDrawing(true);
+    artRunsInProgress.current += 1;
     void drawCustomWidgetArt(kit.dir, pending).finally(() => {
-      setDrawing(false);
+      artRunsInProgress.current -= 1;
       setFiles(customWidgetFiles(kit.dir));
     });
   }, [built, kit.dir, locked, serversReady, savedLoaded]);
@@ -304,9 +304,9 @@ export function CustomWidgetSync({
   const sentKey = useRef<string | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
-  const ready = savedLoaded && (serversReady || locked) && !drawing;
+  const ready = savedLoaded && (serversReady || locked);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || artRunsInProgress.current > 0) return;
     const key = JSON.stringify(props);
     if (key === sentKey.current) return;
     const send = () => {
